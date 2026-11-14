@@ -1,0 +1,13 @@
+
+Importado.
+  rutas reescritas en 12 líneas
+  ! 1 línea no era JSON válido: se copió tal cual, sin reescribir
+  NO copiado porque ya existe distinto: /m/MEMORY.md
+  ! enlace omitido
+  respaldo de lo reemplazado: /bk/1
+
+Para reanudar:
+  cd /home/u/repo && claude-trabajo --resume aaaa-1111
+(claude-trabajo es la función de shell de la cuenta trabajo; si no existe en tu shell: copysse shell-init --install)
+
+Si copiaste el paquete a un USB, bórralo de ahí.

@@ -1,0 +1,55 @@
+import { useCallback, useEffect, useReducer, useState } from "react";
+import type { Bridge } from "../bridge/api";
+import { useBridge } from "../bridge/context";
+import { errorMessage } from "../bridge/errors";
+import { initialOp, opReducer, type OpState } from "./opState";
+import { OpSubscription } from "./opSubscription";
+
+export interface Operation {
+  state: OpState;
+  /** Arranca la operación. `start` llama a un Start* del puente; no se guarda en ningún sitio. */
+  run: (start: (bridge: Bridge) => Promise<string>) => Promise<void>;
+  answer: (yes: boolean) => void;
+  cancel: () => void;
+  reset: () => void;
+}
+
+export function useOperation(): Operation {
+  const bridge = useBridge();
+  const [state, dispatch] = useReducer(opReducer, initialOp);
+  const [sub] = useState(() => new OpSubscription(bridge, (ev) => dispatch({ type: "event", ev })));
+  useEffect(() => () => sub.stop(), [sub]);
+
+  const run = useCallback(async (start: (b: Bridge) => Promise<string>) => {
+    dispatch({ type: "start" });
+    sub.listen();
+    try {
+      const opId = await start(bridge);
+      dispatch({ type: "started", opId });
+      sub.bind(opId);
+    } catch (e) {
+      sub.stop();
+      dispatch({ type: "failed", message: errorMessage(e) });
+    }
+  }, [bridge, sub]);
+
+  const { opId, question } = state;
+  const answer = useCallback((yes: boolean) => {
+    if (!opId || !question) return;
+    dispatch({ type: "answered" });
+    bridge.Answer(opId, question.confirmId, yes).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
+  }, [bridge, opId, question]);
+
+  const cancel = useCallback(() => {
+    if (!opId) return;
+    dispatch({ type: "cancelling" });
+    bridge.Cancel(opId).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
+  }, [bridge, opId]);
+
+  const reset = useCallback(() => {
+    sub.stop();
+    dispatch({ type: "reset" });
+  }, [sub]);
+
+  return { state, run, answer, cancel, reset };
+}

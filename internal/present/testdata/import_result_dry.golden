@@ -1,0 +1,7 @@
+
+Se escribirían 2 destinos.
+  + /a
+  + /b
+  conflictos: /c
+
+(--dry-run: no se escribió nada)

@@ -1,0 +1,166 @@
+// Tipos del contrato normativo docs/DESKTOP_BRIDGE.md. Mismo nombre en Go y en TS.
+// No cambiar sin aprobación del arquitecto.
+
+export type LineKind = "info" | "ok" | "warn" | "danger" | "error";
+/** Texto ya saneado: se pinta como texto, nunca como HTML. */
+export interface Line {
+  kind: LineKind;
+  text: string;
+}
+
+export type AuthExportMode = "token" | "creds";
+
+export interface Caps {
+  sessions: boolean;
+  export: boolean;
+  import: boolean;
+  auth: boolean;
+  accounts: boolean;
+  credentials: boolean;
+}
+export interface Tool {
+  id: string;
+  /** Nombre para mostrar (si el adaptador no lo da, el id). */
+  name: string;
+  version: string;
+  detected: boolean;
+  experimental: boolean;
+  caps: Caps;
+  /** Modos de llevar el inicio de sesión que admite el adaptador (token primero). Vacío si ninguno. */
+  authModes: AuthExportMode[];
+}
+
+export interface Account {
+  tool: string;
+  name: string;
+  command: string;
+  email: string;
+  home: string;
+  /** Etiqueta para mostrar (solo en "Detalles"); el estado es `loggedIn`. */
+  auth: string;
+  /** La herramienta confirma que hay sesión iniciada (de domain.AuthStatus). */
+  loggedIn: boolean;
+  sessions: number;
+  main: boolean;
+  active: boolean;
+}
+
+export interface Session {
+  id: string;
+  title: string;
+  cwd: string;
+  size: number;
+  /** RFC3339 */
+  modTime: string;
+  running: boolean;
+}
+export interface SessionList {
+  items: Session[];
+  warnings: Line[];
+}
+
+export interface ExportReq {
+  tool: string;
+  account: string;
+  ids: string[];
+  project: string;
+  withMemory: boolean;
+  withCheckpoints: boolean;
+  out: string;
+}
+export interface ImportReq {
+  path: string;
+  tool: string;
+  account: string;
+  destCwd: string;
+  withMemory: boolean;
+  withCheckpoints: boolean;
+  force: boolean;
+  noRewrite: boolean;
+  dryRun: boolean;
+}
+export interface AddAccountReq {
+  tool: string;
+  name: string;
+  command: string;
+  copy: string[];
+}
+
+export interface ProvisionItems {
+  all: string[];
+  defaults: string[];
+}
+
+export interface BundleSession {
+  id: string;
+  title: string;
+  size: number;
+}
+/** Resumen de un paquete .copysse (InspectBundle): no instala nada. */
+export interface BundleSummary {
+  tool: string;
+  sourceHost: string;
+  sourceOS: string;
+  createdAt: string;
+  sessions: BundleSession[];
+  hasMemory: boolean;
+  hasCheckpoints: boolean;
+  lines: Line[];
+}
+
+// Ampliación para el rediseño de UX (docs/UX_DESKTOP.md).
+export type CheckLevel = "ok" | "info" | "warn" | "error";
+export interface Check {
+  id: string;
+  tool: string;
+  account: string;
+  level: CheckLevel;
+  title: string;
+  detail: string;
+  /** "" si no hay arreglo seguro. */
+  fixId: string;
+  /** Texto del botón del arreglo (p. ej., "Corregir permisos"); "" si no hay arreglo. */
+  fixLabel: string;
+}
+export interface TokenSetup {
+  command: string;
+  intro: Line[];
+  hasToken: boolean;
+}
+
+/** Rechazo de cualquier método: mensaje en español y saneado. */
+export interface BridgeError {
+  message: string;
+}
+
+// Eventos de las operaciones largas.
+export interface OpReviewPayload {
+  opId: string;
+  lines: Line[];
+}
+export interface OpConfirmPayload {
+  opId: string;
+  confirmId: string;
+  question: Line;
+  danger: boolean;
+}
+export interface OpDonePayload {
+  opId: string;
+  lines: Line[];
+  resume: string[];
+}
+export interface OpErrorPayload {
+  opId: string;
+  lines: Line[];
+  /** true si terminó por Cancel o por responder "No". */
+  canceled: boolean;
+}
+
+export type OpEvent =
+  | { type: "op:review"; payload: OpReviewPayload }
+  | { type: "op:confirm"; payload: OpConfirmPayload }
+  | { type: "op:done"; payload: OpDonePayload }
+  | { type: "op:error"; payload: OpErrorPayload };
+
+export type OpEventName = OpEvent["type"];
+export const OP_EVENT_NAMES: readonly OpEventName[] = ["op:review", "op:confirm", "op:done", "op:error"];

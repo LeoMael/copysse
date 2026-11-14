@@ -1,0 +1,59 @@
+// Implementación real: Wails v2. Los métodos de la estructura Go `desktop.API`
+// se publican en window.go.desktop.API.<Método> y devuelven promesas; los eventos
+// llegan por window.runtime.EventsOn (que devuelve la función para desuscribirse).
+import type { Bridge, BridgeMethods } from "./api";
+import { toBridgeError } from "./errors";
+import { OP_EVENT_NAMES, type OpEvent } from "./types";
+
+type AnyFn = (...args: unknown[]) => Promise<unknown>;
+
+// Lista exhaustiva: si el contrato añade un método, tsc obliga a ponerlo aquí.
+const METHODS = {
+  Tools: true, Accounts: true, Sessions: true, DefaultExportPath: true, DefaultAuthExportPath: true,
+  InspectBundle: true, Doctor: true, DoctorChecks: true, TokenSetupInfo: true,
+  AuthStatus: true, ProvisionItems: true, PickFile: true, PickDir: true, SaveFile: true,
+  StartExport: true, StartImport: true, StartAddAccount: true, StartRemoveAccount: true,
+  StartUseAccount: true, StartTokenInstall: true, StartAuthExport: true, StartAuthImport: true,
+  StartAuthSend: true, StartFix: true,
+  Answer: true, Cancel: true,
+} satisfies Record<keyof BridgeMethods, true>;
+
+function goApi(): Record<string, AnyFn> {
+  const api = window.go?.desktop?.API;
+  if (!api) throw { message: "El puente con la aplicación no está disponible." };
+  return api;
+}
+
+function runtime(): WailsRuntime {
+  if (!window.runtime) throw { message: "El runtime de Wails no está disponible." };
+  return window.runtime;
+}
+
+function bind(name: string): AnyFn {
+  return async (...args: unknown[]) => {
+    const fn = goApi()[name];
+    if (!fn) throw { message: `Método no disponible: ${name}` };
+    try {
+      return await fn(...args);
+    } catch (e) {
+      throw toBridgeError(e);
+    }
+  };
+}
+
+function onOpEvent(handler: (ev: OpEvent) => void): () => void {
+  const offs = OP_EVENT_NAMES.map((type) =>
+    runtime().EventsOn(type, (payload: unknown) => handler({ type, payload } as OpEvent)),
+  );
+  return () => offs.forEach((off) => off());
+}
+
+function onFileDrop(handler: (paths: string[]) => void): () => void {
+  runtime().OnFileDrop((_x, _y, paths) => handler(paths), true);
+  return () => runtime().OnFileDropOff();
+}
+
+export function createWailsBridge(): Bridge {
+  const methods = Object.fromEntries(Object.keys(METHODS).map((n) => [n, bind(n)]));
+  return { ...(methods as unknown as BridgeMethods), onOpEvent, onFileDrop };
+}

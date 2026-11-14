@@ -1,0 +1,16 @@
+Paquete de mac?[2Jhola?mal (darwin), claude, creado 2026-11-13 10:30
+Proyecto original: /Users/u/repo
+Proyecto aquí:     /home/u/repo
+Cuenta:            trabajo (/home/u/.claude-trabajo)
+  • aaaa-1111  2 KB  Arreglar el login
+  • memoria del proyecto: OMITIDA (el paquete la trae; usa --with-memory solo si confías en su origen)
+  • checkpoints → /home/u/.claude-trabajo/file-history
+  • índice de sesiones → /x/index (se fusiona, no se pisa)
+Se reescribirán las rutas de la sesión: /Users/u/repo → /home/u/repo (solo esos campos)
+Se reemplazará la sesión existente aaaa-1111 (con respaldo)
+Aviso: aviso del adaptador ?[2Jhola?mal
+Aviso: en el origen el repo estaba en la rama main, commit 0123456789 (git@x:r.git)
+Aviso: versión de claude distinta: origen 2.1.0, aquí 2.2.0; el formato interno puede cambiar entre versiones
+
+Se te pedirá confirmar:
+  ? >>> ¿Reemplazar la sesión aaaa-1111 que ya existe (con respaldo)?

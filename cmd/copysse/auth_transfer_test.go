@@ -1,0 +1,223 @@
+package main
+
+import (
+	"bytes"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"copysse/internal/domain"
+	"copysse/internal/infra/secret"
+)
+
+func TestAuthExportImportToken(t *testing.T) {
+	home, _ := authEnv(t)
+	writeToken(t, "", goodToken)
+	file := filepath.Join(home, "usb", "t.copysse-auth")
+	mustMkdir(t, filepath.Dir(file))
+	pass := "frase-de-paso-larga\n"
+	pipeStdin(t, pass+pass)
+	out, err := runOut(t, "auth", "export", "--mode", "token", "-o", file, "-y")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	noSecrets(t, out)
+	fi, err := os.Stat(file)
+	if err != nil || fi.Mode().Perm() != 0o600 {
+		t.Fatalf("archivo: %v %v", fi, err)
+	}
+	if enc, _ := os.ReadFile(file); bytes.Contains(enc, []byte(goodToken)) || !bytes.HasPrefix(enc, []byte("-----BEGIN AGE")) {
+		t.Fatal("el archivo no está cifrado y armado")
+	}
+	pipeStdin(t, pass+pass)
+	if _, err := runOut(t, "auth", "export", "--mode", "token", "-o", file, "-y"); err == nil {
+		t.Fatal("se esperaba error al pisar")
+	}
+	if _, err := runOut(t, "auth", "export", "-y"); err == nil || !strings.Contains(err.Error(), "--mode") {
+		t.Fatalf("sin --mode: %v", err)
+	}
+
+	// Otro "equipo": HOME nuevo.
+	authEnv(t)
+	addAccount(t, "work")
+	pipeStdin(t, "otra-frase-incorrecta\n")
+	if _, err := runOut(t, "auth", "import", file, "--account", "work", "-y"); err == nil {
+		t.Fatal("frase incorrecta: se esperaba error")
+	}
+	pipeStdin(t, pass)
+	if out, err = runOut(t, "auth", "import", file, "--account", "work", "-y"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	noSecrets(t, out)
+	if got, _ := readToken("work"); got != goodToken {
+		t.Fatalf("token importado: %q", got)
+	}
+	if !strings.Contains(out, "Recuerda borrar") || !strings.Contains(out, "Siguientes pasos") {
+		t.Errorf("falta el recordatorio de borrar o los pasos:\n%s", out)
+	}
+}
+
+func TestAuthExportImportCreds(t *testing.T) {
+	home, _ := authEnv(t)
+	cfg := filepath.Join(home, ".claude")
+	mustMkdir(t, cfg)
+	os.WriteFile(filepath.Join(cfg, ".credentials.json"), []byte(testCreds), 0o600)
+	file := filepath.Join(home, "c.copysse-auth")
+	pass := "frase-de-paso-larga\n"
+	pipeStdin(t, pass+pass)
+	out, err := runOut(t, "auth", "export", "--mode", "creds", "-o", file, "-y")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "refreshToken") || strings.Count(out, "vía recomendada") != 1 {
+		t.Errorf("el aviso del refreshToken debe salir una vez:\n%s", out)
+	}
+
+	home2, _ := authEnv(t)
+	a := addAccount(t, "work")
+	mustMkdir(t, a.Home)
+	os.WriteFile(filepath.Join(a.Home, ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"viejo","refreshToken":"viejo"}}`), 0o600)
+	writeToken(t, "work", "sk-ant-oat01-otro")
+	pipeStdin(t, pass)
+	if out, err = runOut(t, "auth", "import", file, "--account", "work", "-y"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	noSecrets(t, out)
+	if got, _ := os.ReadFile(filepath.Join(a.Home, ".credentials.json")); !strings.Contains(string(got), "at-secreto") {
+		t.Fatalf("credenciales no escritas: %s", got)
+	}
+	backups, _ := filepath.Glob(filepath.Join(home2, ".local", "state", "copysse", "backups", "*", "*credentials.json"))
+	if len(backups) != 1 {
+		t.Fatalf("respaldos: %v", backups)
+	}
+	if b, _ := os.ReadFile(backups[0]); !strings.Contains(string(b), "viejo") {
+		t.Error("el respaldo no tiene las credenciales anteriores")
+	}
+	if acc, _ := getAccount(t, "work"); acc.AuthMode != domain.AuthCreds {
+		t.Errorf("modo: %q", acc.AuthMode)
+	}
+	if strings.Count(out, "tiene además un token guardado") != 1 {
+		t.Errorf("falta el aviso del token que tapa las credenciales:\n%s", out)
+	}
+}
+
+func TestAuthSendAndReceive(t *testing.T) {
+	_, logs := authEnv(t)
+	writeToken(t, "", goodToken)
+	out, err := runOut(t, "auth", "send", "user@otro", "--remote-account", "work", "--remote-bin", "~/bin/my copysse", "-y")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	noSecrets(t, out)
+	if !strings.Contains(out, "remoto: ok") || !strings.Contains(out, "Enviado a user@otro") {
+		t.Errorf("salida:\n%s", out)
+	}
+	argv, _ := os.ReadFile(filepath.Join(logs, "ssh-argv"))
+	if want := "--\nuser@otro\n~/'bin/my copysse'\nauth\nreceive\n--account\nwork\n"; string(argv) != want {
+		t.Fatalf("argv de ssh:\n%q\nse esperaba\n%q", argv, want)
+	}
+	in, _ := os.ReadFile(filepath.Join(logs, "ssh-stdin"))
+	p, err := secret.ParsePayload(bytes.TrimSpace(in))
+	if err != nil || p.Data != goodToken || p.Mode != domain.AuthToken {
+		t.Fatalf("carga por stdin: %v %v", p, err)
+	}
+
+	// Lado remoto: otro HOME, la carga llega por stdin.
+	authEnv(t)
+	addAccount(t, "work")
+	setStdin(t, in)
+	if out, err = runOut(t, "auth", "receive", "--account", "work"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	noSecrets(t, out)
+	if got, _ := readToken("work"); got != goodToken {
+		t.Fatalf("token recibido: %q", got)
+	}
+	// Basura por stdin: error sin aplicar nada.
+	setStdin(t, []byte("no es json"))
+	if _, err := runOut(t, "auth", "receive"); err == nil {
+		t.Fatal("basura: se esperaba error")
+	}
+	if _, err := readToken(""); err == nil {
+		t.Fatal("se instaló algo con una carga inválida")
+	}
+}
+
+func TestAuthSendRejectsBadHost(t *testing.T) {
+	authEnv(t)
+	writeToken(t, "", goodToken)
+	for _, h := range []string{"-oProxyCommand=x", "a b", "a;b"} {
+		if _, err := runOut(t, "auth", "send", h, "-y"); err == nil {
+			t.Errorf("host %q: se esperaba error", h)
+		}
+	}
+	if _, err := runOut(t, "auth", "send", "h", "--remote-bin", "", "-y"); err == nil {
+		t.Error("--remote-bin vacío sin error")
+	}
+}
+
+// Sin --account, receive usa la cuenta de origen si existe aquí.
+func TestAuthReceiveDefaultsToPayloadAccount(t *testing.T) {
+	authEnv(t)
+	plain := payload(t, "work", goodToken)
+	setStdin(t, plain)
+	if _, err := runOut(t, "auth", "receive"); err == nil || !strings.Contains(err.Error(), "--account") {
+		t.Fatalf("cuenta de origen sin registrar: %v", err)
+	}
+	if _, err := readToken("default"); err == nil {
+		t.Fatal("se instaló en la principal")
+	}
+	addAccount(t, "work")
+	setStdin(t, plain)
+	out, err := runOut(t, "auth", "receive")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got, _ := readToken("work"); got != goodToken {
+		t.Fatalf("token en work: %q", got)
+	}
+	if strings.Contains(out, "\x1b") || !strings.Contains(out, "equipo?[31mrojo") {
+		t.Fatalf("source_host sin limpiar:\n%q", out)
+	}
+	setStdin(t, payload(t, "", goodToken))
+	if _, err := runOut(t, "auth", "receive"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := readToken("default"); got != goodToken {
+		t.Fatalf("token en default: %q", got)
+	}
+}
+
+// En modo creds solo viaja claudeAiOauth y al recibir se conservan las demás
+// claves del destino.
+func TestAuthCredsOnlyOAuthMerged(t *testing.T) {
+	home, logs := authEnv(t)
+	cfg := filepath.Join(home, ".claude")
+	mustMkdir(t, cfg)
+	full := strings.TrimSuffix(testCreds, "}") + `,"mcpOAuth":{"srv":"mcp-origen"}}`
+	os.WriteFile(filepath.Join(cfg, ".credentials.json"), []byte(full), 0o600)
+	if out, err := runOut(t, "auth", "send", "otro", "--mode", "creds", "-y"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	in, _ := os.ReadFile(filepath.Join(logs, "ssh-stdin"))
+	if bytes.Contains(in, []byte("mcp-origen")) {
+		t.Fatal("la carga lleva mcpOAuth")
+	}
+
+	home2, _ := authEnv(t)
+	dst := filepath.Join(home2, ".claude")
+	mustMkdir(t, dst)
+	os.WriteFile(filepath.Join(dst, ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"viejo","refreshToken":"viejo"},"mcpOAuth":{"srv":"mcp-destino"}}`), 0o600)
+	setStdin(t, in)
+	if out, err := runOut(t, "auth", "receive"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	got, _ := os.ReadFile(filepath.Join(dst, ".credentials.json"))
+	if !strings.Contains(string(got), "mcp-destino") || !strings.Contains(string(got), "at-secreto") || strings.Contains(string(got), "viejo") {
+		t.Fatalf("fusión: %s", got)
+	}
+	if backups, _ := filepath.Glob(filepath.Join(home2, ".local", "state", "copysse", "backups", "*", "*credentials.json")); len(backups) != 1 {
+		t.Fatalf("respaldos: %v", backups)
+	}
+}

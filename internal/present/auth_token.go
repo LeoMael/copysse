@@ -1,0 +1,75 @@
+package present
+
+import (
+	"copysse/internal/app"
+	"copysse/internal/domain"
+)
+
+// TokenSetupIntro explica qué hace `auth token setup` antes de ejecutar el
+// generador de la herramienta: la cuenta y lo que la herramienta cuenta de
+// su token (TokenGenerator.TokenSetupIntro, saneado).
+func TokenSetupIntro(ts *app.TokenSetup) Lines {
+	if ts == nil {
+		return nil
+	}
+	out := info("Token de larga duración para la cuenta "+san(ts.Account.Name)+" ("+san(ts.Account.Home)+")", "")
+	for _, l := range splitLines(ts.Intro) {
+		out = out.add(KindInfo, "  "+san(l))
+	}
+	return out.add(KindInfo, "")
+}
+
+// TokenInstallIntro es la primera línea de `auth token install` en una terminal.
+func TokenInstallIntro(acc domain.Account) Lines {
+	return info("Instalar un token de larga duración de " + san(string(acc.Tool)) + " en la cuenta " + san(acc.Name) +
+		" (" + san(acc.Home) + ").")
+}
+
+// TokenNextSteps explica cómo seguir tras instalar un token. En el equipo de
+// destino (dest) no se repite cómo llevarlo a otro equipo.
+func TokenNextSteps(acc domain.Account, dest bool) Lines {
+	flag := accountCLIFlags(acc)
+	out := info("",
+		"Siguientes pasos:",
+		"  1. copysse shell-init --install   (una vez; luego abre una terminal nueva)",
+		"     Desde entonces `"+san(acc.Launcher())+"` carga el token en cada llamada, sin dejarlo en tu entorno.",
+	)
+	if !dest {
+		out = out.add(KindInfo,
+			"  2. Para usarlo en otro equipo:",
+			"       copysse auth send HOST"+flag+"                 (por ssh, el token viaja por stdin)",
+			"       copysse auth export --mode token"+flag+" -o token.copysse-auth   (cifrado, para USB)",
+			"     y allí: copysse auth import token.copysse-auth")
+	}
+	return out.add(KindInfo, "  Recuerda: el token caduca. Para dejar de usarlo: copysse auth revoke-help"+toolFlag(acc.Tool))
+}
+
+// ForgetResult dibuja el token borrado.
+func ForgetResult(r *app.ForgetResult) Lines {
+	if r == nil {
+		return nil
+	}
+	out := Lines{{KindOK, "Token borrado de este equipo" + inParens(san(r.TokenPath)) + "."}}
+	if len(r.ShellFiles) > 0 {
+		out = out.add(KindInfo, "Funciones de shell actualizadas: "+sanJoin(r.ShellFiles))
+	}
+	return out.add(KindWarn,
+		"El token sigue siendo válido hasta que caduque si existe otra copia (otro equipo, un archivo exportado).").add(KindInfo,
+		"Más información: copysse auth revoke-help")
+}
+
+// RemindDelete recuerda borrar un archivo de secreto importado.
+func RemindDelete(path string, deleted bool) Lines {
+	if deleted {
+		return Lines{{KindOK, "Borrado " + san(path) + ". (En memorias USB y SSD el borrado no es seguro: el archivo sigue " +
+			"cifrado, pero no reutilices la frase de paso.)"}}
+	}
+	return info("").add(KindWarn, "Recuerda borrar "+san(path)+" del medio donde lo trajiste.")
+}
+
+func inParens(s string) string {
+	if s == "" {
+		return ""
+	}
+	return " (" + s + ")"
+}

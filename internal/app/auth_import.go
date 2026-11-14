@@ -1,0 +1,157 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"copysse/internal/domain"
+)
+
+// AuthInstallResult es el resultado de Import, Receive e InstallToken.
+type AuthInstallResult struct {
+	Preview    *AuthPreview
+	Result     *AuthImportResult
+	ShellFiles []string           // funciones de shell regeneradas al guardar el modo
+	Status     *domain.AuthStatus // estado tras instalar (nil si no se pudo comprobar)
+}
+
+// Import descifra src ("-" = stdin), muestra la carga a c, confirma con c y
+// la instala en la cuenta tg.Account (o, si está vacía, en la de origen si
+// existe aquí).
+func (a *Auth) Import(ctx context.Context, src string, tg Target, c Confirmer) (*AuthInstallResult, error) {
+	return a.importFile(ctx, src, tg, false, c)
+}
+
+// ImportOrMain es Import para la app de escritorio: con tg.Account vacía y
+// una cuenta de origen que no está registrada aquí, instala en la principal
+// en vez de fallar. La vista previa (que se confirma) dice en qué cuenta.
+func (a *Auth) ImportOrMain(ctx context.Context, src string, tg Target, c Confirmer) (*AuthInstallResult, error) {
+	return a.importFile(ctx, src, tg, true, c)
+}
+
+func (a *Auth) importFile(ctx context.Context, src string, tg Target, orMain bool, c Confirmer) (*AuthInstallResult, error) {
+	if c == nil {
+		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
+	}
+	p, err := a.d.Vault.Unseal(ctx, src)
+	if err != nil {
+		return nil, fmt.Errorf("abrir %s: %w", src, err)
+	}
+	return a.install(ctx, p, tg, installOpts{act: AuthImportFile, orMain: orMain}, c)
+}
+
+// Receive es el extremo remoto de Send: lee la carga del Transport y la
+// instala sin preguntar (quien la envió ya confirmó). La herramienta sale
+// de la carga.
+func (a *Auth) Receive(ctx context.Context, tg Target) (*AuthInstallResult, error) {
+	p, err := a.d.Transport.Receive(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("recibir la carga: %w", err)
+	}
+	return a.install(ctx, p, tg, installOpts{act: AuthReceive}, nil)
+}
+
+// installOpts son la acción que se muestra y si, sin cuenta indicada y con
+// la de origen sin registrar, se instala en la principal.
+type installOpts struct {
+	act    AuthAction
+	orMain bool
+}
+
+// install instala la carga; con c != nil la muestra y la confirma antes.
+func (a *Auth) install(ctx context.Context, p domain.SecretPayload, tg Target, o installOpts, c Confirmer) (*AuthInstallResult, error) {
+	if err := p.Validate(); err != nil {
+		return nil, err
+	}
+	if tg.Tool != "" && tg.Tool != p.Tool {
+		return nil, fmt.Errorf("la carga es para %s, no para %s", p.Tool, tg.Tool)
+	}
+	t, prov, err := port[AuthProvider](a.d.Tools, p.Tool, "importar el inicio de sesión")
+	if err != nil {
+		return nil, err
+	}
+	acc, err := a.payloadAccount(ctx, t, p, tg.Account, o.orMain)
+	if err != nil {
+		return nil, err
+	}
+	pv := &AuthPreview{Action: o.act, Account: acc, Payload: payloadInfo(p)}
+	if c != nil {
+		q := domain.Confirmation{ID: domain.ConfirmInstallAuth, Text: "¿Instalar?", Danger: p.Mode == domain.AuthCreds}
+		if err := reviewAndConfirm(ctx, c, pv, q); err != nil {
+			return nil, err
+		}
+	}
+	return a.apply(ctx, prov, pv, p)
+}
+
+// apply instala la carga, guarda el modo y comprueba el estado. Si el
+// adaptador instaló pero la herramienta rechaza el secreto, el modo se
+// guarda igual (el secreto quedó instalado) y se devuelve el error.
+func (a *Auth) apply(ctx context.Context, prov AuthProvider, pv *AuthPreview, p domain.SecretPayload) (*AuthInstallResult, error) {
+	acc := pv.Account
+	r, ierr := prov.Import(ctx, acc, p)
+	if r == nil {
+		return nil, fmt.Errorf("instalar el secreto en %s: %w", acc.Name, ierr)
+	}
+	out := &AuthInstallResult{Preview: pv, Result: r}
+	paths, err := a.d.Modes.RecordAuthMode(ctx, acc, p.Mode)
+	out.ShellFiles = paths
+	if err != nil {
+		return out, err
+	}
+	acc.AuthMode = p.Mode
+	if ierr != nil {
+		return out, ierr
+	}
+	r.Warnings = append(r.Warnings, a.tokenShadowsCreds(ctx, acc, p.Mode)...)
+	if st, err := prov.Status(ctx, acc); err == nil {
+		out.Status = &st
+	}
+	return out, nil
+}
+
+// tokenShadowsCreds avisa si se instalaron credenciales en una cuenta que
+// además tiene un token guardado (su función de shell usa el token).
+func (a *Auth) tokenShadowsCreds(ctx context.Context, acc domain.Account, mode domain.AuthMode) []domain.Warning {
+	if mode != domain.AuthCreds || acc.IsMain() {
+		return nil
+	}
+	has, err := a.d.Tokens.HasToken(ctx, acc.Tool, acc.Name)
+	if err != nil || !has {
+		return nil
+	}
+	return []domain.Warning{{Code: domain.WarnTokenOverride, Text: fmt.Sprintf(
+		"esta cuenta tiene además un token guardado, que tiene prioridad sobre las credenciales en `%s`. "+
+			"Si quieres usar las credenciales: copysse auth forget --account %s", acc.Launcher(), acc.Name)}}
+}
+
+// payloadAccount decide la cuenta de destino: la indicada o, si no, la misma
+// de origen siempre que sea la principal o esté registrada aquí (con orMain,
+// si no lo está, la principal).
+func (a *Auth) payloadAccount(ctx context.Context, t Tool, p domain.SecretPayload, name string, orMain bool) (domain.Account, error) {
+	if name != "" {
+		return a.resolve(ctx, p.Tool, name)
+	}
+	src := p.Account
+	if src == "" {
+		src = domain.DefaultAccount
+	}
+	if domain.ValidAccountName(src) != nil {
+		return domain.Account{}, fmt.Errorf("la carga viene de una cuenta con un nombre no válido (%q): indica la de destino con --account", src)
+	}
+	acc, err := a.resolve(ctx, p.Tool, src)
+	switch {
+	case err == nil:
+		return acc, nil
+	case orMain && src != domain.DefaultAccount && errors.Is(err, ErrUnknownAccount):
+		return a.resolve(ctx, p.Tool, domain.DefaultAccount)
+	case t.Layout() == nil && src != domain.DefaultAccount:
+		// Sin cuentas con nombre (p. ej. opencode): solo existe la principal.
+		return domain.Account{}, fmt.Errorf("la carga es de la cuenta %s, pero %s no tiene cuentas con nombre en copysse: "+
+			"impórtala en la principal con --account %s", src, p.Tool, domain.DefaultAccount)
+	}
+	// err ya sugiere crearla con copysse account add.
+	return domain.Account{}, fmt.Errorf("la carga es de la cuenta %s, que no existe en este equipo: indica el destino con "+
+		"--account (p. ej. --account %s): %w", src, domain.DefaultAccount, err)
+}

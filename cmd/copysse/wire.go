@@ -1,0 +1,61 @@
+package main
+
+import (
+	"context"
+
+	"copysse/internal/app"
+	"copysse/internal/compose"
+	"copysse/internal/domain"
+	"copysse/internal/infra/secret"
+	"copysse/internal/present"
+	"copysse/internal/tools"
+)
+
+// env es el grafo de dependencias de un comando. Lo construye
+// internal/compose (la raíz de composición compartida con la app de
+// escritorio); wire solo le pasa las entradas y salidas de la CLI.
+type env struct {
+	tools      *tools.Registry
+	sessions   *app.Sessions
+	resolver   *app.AccountResolver
+	accounts   *app.Accounts
+	shellSetup *app.ShellSetup
+	creds      *app.Credentials
+	overview   *app.AccountOverview
+	auth       *app.Auth
+	doctor     *app.Doctor
+	prompt     *secret.Prompt
+	shell      domain.Shell
+}
+
+// wireOpts ajusta el grafo a cada comando.
+type wireOpts struct {
+	tempDir string // carpeta donde se extraen los paquetes ("" = la temporal)
+	quiet   bool   // no imprimir los avisos del registro (TUI, doctor: los muestran ellos)
+}
+
+// wire construye el grafo con compose. Sin quiet, muestra una vez en errOut
+// los avisos del registro de cuentas (entradas omitidas).
+func (c *cli) wire(ctx context.Context, o wireOpts) (*env, error) {
+	g, err := compose.New(compose.Options{Version: Version, TempDir: o.tempDir,
+		Prompt: &secret.Prompt{In: c.promptIn, Out: c.promptOut}, Stdin: c.stdin, Stdout: c.out})
+	if err != nil {
+		return nil, err
+	}
+	if !o.quiet {
+		printLines(c.errOut, present.RegistryWarnings(g.RegistryWarnings(ctx)))
+	}
+	return &env{tools: g.Tools, sessions: g.Sessions, resolver: g.Resolver, accounts: g.Accounts,
+		shellSetup: g.ShellSetup, creds: g.Creds, overview: g.Overview, auth: g.Auth, doctor: g.Doctor,
+		prompt: g.Prompt, shell: g.Shell}, nil
+}
+
+// runDoctor ejecuta las comprobaciones y devuelve el informe (líneas
+// tipadas) y cuántas fallaron.
+func (e *env) runDoctor(ctx context.Context, rc string) (present.Lines, int, error) {
+	rep, err := e.doctor.Run(ctx, rc)
+	if err != nil {
+		return nil, 0, err
+	}
+	return present.Doctor(rep), rep.Failures(), nil
+}

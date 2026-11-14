@@ -1,0 +1,18 @@
+Exportar el token de la cuenta trabajo a t.copysse-auth (cifrado con age y frase de paso).
+
+Ojo: este archivo equivale a una contraseña.
+  • Nunca lo subas a git ni lo mandes por chat o correo.
+  • Pasa la frase de paso por otro canal (o díctala).
+  • Bórralo del USB en cuanto lo importes.
+----
+Enviar el token de la cuenta trabajo a pc (cuenta trabajo allí).
+Se ejecutará: ssh pc -- copysse auth receive
+El secreto viaja cifrado por ssh, por la entrada estándar: no aparece en la línea de comandos ni en archivos temporales.
+----
+Credenciales recibidas de la cuenta trabajo en ?[2Jhola?mal (creadas 2026-11-13 10:30).
+Destino: cuenta trabajo (/home/u/.claude-trabajo)
+----
+Listo: t.copysse-auth (permisos 600).
+En el otro equipo: copysse auth import t.copysse-auth --account trabajo
+Token instalado en la cuenta trabajo.
+  escrito: /tok (permisos 600)

@@ -1,0 +1,12 @@
+/dist/
+/copysse
+*.copysse
+*.token
+.credentials.json
+/desktop/build/bin/
+*.copysse-auth
+/internal/tools/copysse
+/desktop/frontend/node_modules/
+/desktop/frontend/dist/
+/desktop/frontend/wailsjs/
+/desktop/frontend/package.json.md5

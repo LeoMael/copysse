@@ -1,0 +1,123 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"copysse/internal/domain"
+)
+
+// AuthDeps son las dependencias de Auth. Todas son obligatorias salvo
+// Clock (nil = la hora del sistema) y Hostname (nil = sin nombre).
+type AuthDeps struct {
+	Tools      ToolSource
+	Accounts   AccountLookup
+	Vault      SecretVault
+	Transport  Transport
+	Modes      AuthModeRecorder // guarda el modo tras instalar (registro y funciones de shell)
+	Tokens     TokenStore       // Forget y avisos
+	TokenPaths TokenPather      // dónde está el token (para mostrarlo)
+	Files      FileRemover      // borra el archivo de un secreto ya importado (RemoveFile)
+	Clock      func() time.Time
+	// Hostname es el nombre de este equipo que se pone en las cargas
+	// (SourceHost); los adaptadores no lo rellenan.
+	Hostname func() string
+}
+
+// Auth agrupa los casos de uso de inicio de sesión: estado, exportar e
+// importar en archivo cifrado, y enviar/recibir por ssh. Se construye con
+// NewAuth.
+type Auth struct{ d AuthDeps }
+
+// NewAuth valida las dependencias y construye el servicio.
+func NewAuth(d AuthDeps) (*Auth, error) {
+	err := requireDeps("Auth", has("Tools", d.Tools != nil), has("Accounts", d.Accounts != nil),
+		has("Vault", d.Vault != nil), has("Transport", d.Transport != nil), has("Modes", d.Modes != nil),
+		has("Tokens", d.Tokens != nil), has("TokenPaths", d.TokenPaths != nil), has("Files", d.Files != nil))
+	if err != nil {
+		return nil, err
+	}
+	return &Auth{d: d}, nil
+}
+
+// AccountAuth es una fila del estado de autenticación.
+type AccountAuth struct {
+	Account domain.Account
+	Status  domain.AuthStatus
+	Err     error // no se pudo comprobar esta cuenta
+}
+
+// Status devuelve el estado de una cuenta o, con all, de todas las de la herramienta.
+func (a *Auth) Status(ctx context.Context, tg Target, all bool) ([]AccountAuth, error) {
+	if all && tg.Account != "" {
+		return nil, fmt.Errorf("usa una cuenta o todas, no ambas")
+	}
+	_, prov, err := port[AuthProvider](a.d.Tools, tg.Tool, "estado de autenticación")
+	if err != nil {
+		return nil, err
+	}
+	accs, err := a.statusAccounts(ctx, tg, all)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AccountAuth, 0, len(accs))
+	for _, acc := range accs {
+		st, err := prov.Status(ctx, acc)
+		if err != nil {
+			err = fmt.Errorf("estado de %s: %w", acc.Name, err)
+		}
+		out = append(out, AccountAuth{Account: acc, Status: st, Err: err})
+	}
+	return out, nil
+}
+
+func (a *Auth) statusAccounts(ctx context.Context, tg Target, all bool) ([]domain.Account, error) {
+	if all {
+		accs, err := a.d.Accounts.ListAccounts(ctx, tg.Tool)
+		if err != nil {
+			return nil, fmt.Errorf("cuentas de %s: %w", tg.Tool, err)
+		}
+		return accs, nil
+	}
+	acc, err := a.d.Accounts.Resolve(ctx, tg.Tool, tg.Account)
+	if err != nil {
+		return nil, fmt.Errorf("cuenta de %s: %w", tg.Tool, err)
+	}
+	return []domain.Account{acc}, nil
+}
+
+// LoginGuide devuelve los pasos para iniciar sesión a mano en la cuenta.
+func (a *Auth) LoginGuide(ctx context.Context, tg Target) (string, error) {
+	_, prov, err := port[LoginGuider](a.d.Tools, tg.Tool, "guía de inicio de sesión")
+	if err != nil {
+		return "", err
+	}
+	acc, err := a.resolve(ctx, tg.Tool, tg.Account)
+	if err != nil {
+		return "", err
+	}
+	return prov.LoginGuide(acc), nil
+}
+
+// RevokeGuide devuelve cómo cerrar la sesión de la cuenta y qué se puede
+// revocar (RevokeGuider de la herramienta).
+func (a *Auth) RevokeGuide(ctx context.Context, tg Target) (string, error) {
+	_, prov, err := port[RevokeGuider](a.d.Tools, tg.Tool, "guía para cerrar sesión y revocar")
+	if err != nil {
+		return "", err
+	}
+	acc, err := a.resolve(ctx, tg.Tool, tg.Account)
+	if err != nil {
+		return "", err
+	}
+	return prov.RevokeGuide(acc), nil
+}
+
+func (a *Auth) resolve(ctx context.Context, tool domain.ToolID, name string) (domain.Account, error) {
+	acc, err := a.d.Accounts.Resolve(ctx, tool, name)
+	if err != nil {
+		return domain.Account{}, fmt.Errorf("cuenta de %s: %w", tool, err)
+	}
+	return acc, nil
+}

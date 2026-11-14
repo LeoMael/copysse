@@ -1,0 +1,49 @@
+# shell.bash: generado por copysse, no editar.
+# Se regenera con `copysse shell-init` y con `copysse account add/remove/use`.
+# El token de copysse (si existe) se lee en cada llamada y solo va al entorno de su herramienta.
+# Sin token propio se quita el token heredado (sería el de otra cuenta);
+# env ejecuta la herramienta del PATH, nunca estas funciones (no hay recursión).
+# La principal (o la cuenta activa) no pasa su token si la variable de su carpeta apunta a otra cuenta.
+
+# cuenta default (claude)
+function claude {
+  local _tok='/h/.config/copysse/tokens/claude-default'
+  if [[ -n "${CLAUDE_CONFIG_DIR-}" && "${CLAUDE_CONFIG_DIR%/}" != '/h/.claude' ]]; then
+    printf '%s\n' 'copysse: CLAUDE_CONFIG_DIR apunta a otra cuenta; claude se abre sin el token de la cuenta principal.' >&2
+    command env -u CLAUDE_CODE_OAUTH_TOKEN claude "$@"
+  elif [[ -r "$_tok" && -s "$_tok" ]]; then
+    CLAUDE_CODE_OAUTH_TOKEN="$(<"$_tok")" command claude "$@"
+  else
+    command env -u CLAUDE_CODE_OAUTH_TOKEN claude "$@"
+  fi
+}
+
+# cuenta cuenta2 (claude)
+function claude2 {
+  local _tok='/h/.config/copysse/tokens/claude-cuenta2'
+  if [[ -r "$_tok" && -s "$_tok" ]]; then
+    CLAUDE_CONFIG_DIR='/h/.claude-cuenta2' CLAUDE_CODE_OAUTH_TOKEN="$(<"$_tok")" command claude "$@"
+  else
+    command env -u CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR='/h/.claude-cuenta2' claude "$@"
+  fi
+}
+
+# cuenta rara (claude)
+function claude-rara {
+  local _tok='/h/.config/copysse/tokens/claude-rara'
+  if [[ -r "$_tok" && -s "$_tok" ]]; then
+    CLAUDE_CONFIG_DIR='/h/con espacio/it'\''s' CLAUDE_CODE_OAUTH_TOKEN="$(<"$_tok")" command claude "$@"
+  else
+    command env -u CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR='/h/con espacio/it'\''s' claude "$@"
+  fi
+}
+
+# cuenta tipo (claude)
+function claude-tipo {
+  local _tok='/h/.config/copysse/tokens/claude-tipo'
+  if [[ -r "$_tok" && -s "$_tok" ]]; then
+    CLAUDE_CONFIG_DIR='/h/a’b' CLAUDE_CODE_OAUTH_TOKEN="$(<"$_tok")" command claude "$@"
+  else
+    command env -u CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR='/h/a’b' claude "$@"
+  fi
+}

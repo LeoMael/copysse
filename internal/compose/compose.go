@@ -1,0 +1,195 @@
+// Package compose es la raíz de composición de copysse: el único sitio que
+// construye el registro de herramientas, la infraestructura y los casos de
+// uso de internal/app. Lo usan la CLI (y su TUI) y la app de escritorio.
+//
+// El grafo no guarda ningún Confirmer (cada caso de uso lo recibe por
+// llamada, ARQUITECTURA.md §6.3), así que la misma construcción sirve a la
+// terminal y a la ventana. Lo único que cambia entre entradas es de dónde
+// salen las frases de paso y la carga de `auth receive` (Options) y, para la
+// app de escritorio, un Auth con otro SecretVault por operación (AuthWith).
+package compose
+
+import (
+	"context"
+	"io"
+	"os"
+	"os/exec"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+	"copysse/internal/infra/accountsrepo"
+	"copysse/internal/infra/bundle"
+	"copysse/internal/infra/installer"
+	"copysse/internal/infra/secret"
+	"copysse/internal/infra/secretwrite"
+	"copysse/internal/infra/shell"
+	"copysse/internal/infra/sys"
+	"copysse/internal/infra/transport"
+	"copysse/internal/tools"
+	"copysse/internal/tools/agy"
+	"copysse/internal/tools/claude"
+	"copysse/internal/tools/codex"
+	"copysse/internal/tools/opencode"
+)
+
+// Options ajusta el grafo a la entrada que lo usa. El valor cero sirve: usa
+// la entrada y la salida estándar del proceso.
+type Options struct {
+	// Version es la versión de copysse que se anota en los paquetes.
+	Version string
+	// TempDir es la carpeta donde se extraen los paquetes ("" = la temporal).
+	TempDir string
+	// Prompt pide las frases de paso del Vault por defecto (nil = stdin y stderr).
+	Prompt *secret.Prompt
+	// Stdin es de donde leen `auth receive` y `auth import -` (nil = os.Stdin).
+	Stdin io.Reader
+	// Stdout recibe la salida del ssh de `auth send` (nil = os.Stdout).
+	Stdout io.Writer
+	// CLIBeside ofrece en Doctor instalar en ~/.local/bin el `copysse` que
+	// está junto al ejecutable (la app de escritorio lo lleva al lado).
+	CLIBeside bool
+}
+
+// Graph son los casos de uso ya construidos y lo que comparten.
+type Graph struct {
+	Tools      *tools.Registry
+	Sessions   *app.Sessions
+	Resolver   *app.AccountResolver
+	Accounts   *app.Accounts
+	ShellSetup *app.ShellSetup
+	Creds      *app.Credentials
+	Overview   *app.AccountOverview
+	Auth       *app.Auth
+	Doctor     *app.Doctor
+	Prompt     *secret.Prompt
+	Shell      domain.Shell
+
+	repo     *accountsrepo.Repo
+	authDeps app.AuthDeps
+}
+
+// infra son los adaptadores de infraestructura compartidos por los casos de uso.
+type infra struct {
+	reg    *tools.Registry
+	repo   *accountsrepo.Repo
+	tokens secret.TokenStore
+	sh     *shell.Integration
+	fs     installer.Installer
+	homes  accountsrepo.Homes
+}
+
+// New construye el registro de herramientas, la infraestructura y los casos
+// de uso. No imprime nada: los avisos del registro de cuentas se piden con
+// RegistryWarnings.
+func New(o Options) (*Graph, error) {
+	in, err := newInfra()
+	if err != nil {
+		return nil, err
+	}
+	prompt := o.Prompt
+	if prompt == nil {
+		prompt = &secret.Prompt{}
+	}
+	g := &Graph{Tools: in.reg, Prompt: prompt, Shell: sys.CurrentShell(), repo: in.repo}
+	if err := g.wireAccounts(in); err != nil {
+		return nil, err
+	}
+	if err := g.wireUseCases(in, o); err != nil {
+		return nil, err
+	}
+	return g, nil
+}
+
+func newInfra() (*infra, error) {
+	in := &infra{tokens: secret.TokenStore{}}
+	reg, err := newRegistry(in.tokens)
+	if err != nil {
+		return nil, err
+	}
+	in.reg, in.repo = reg, &accountsrepo.Repo{Tools: reg}
+	in.sh = shell.NewIntegration(reg, in.tokens)
+	return in, nil
+}
+
+// wireAccounts construye los servicios de cuentas.
+func (g *Graph) wireAccounts(in *infra) (err error) {
+	if g.Resolver, err = app.NewAccountResolver(in.reg, in.repo); err != nil {
+		return err
+	}
+	g.Accounts, err = app.NewAccounts(app.AccountsDeps{Tools: in.reg, Resolver: g.Resolver, Repo: in.repo,
+		Shell: in.sh, Lister: in.sh, Homes: in.homes, Tokens: in.tokens, FS: in.fs})
+	if err != nil {
+		return err
+	}
+	if g.ShellSetup, err = app.NewShellSetup(in.repo, in.sh, in.sh, in.sh); err != nil {
+		return err
+	}
+	if g.Creds, err = app.NewCredentials(in.reg, g.Resolver); err != nil {
+		return err
+	}
+	g.Overview, err = app.NewAccountOverview(in.reg, g.Resolver, in.repo, in.homes)
+	return err
+}
+
+// wireUseCases construye Sessions, Auth y Doctor.
+func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
+	b := bundle.IO{Version: o.Version, TempDir: o.TempDir}
+	g.Sessions, err = app.NewSessions(app.SessionsDeps{Tools: in.reg, Accounts: g.Resolver, Bundles: b,
+		Output: b, Host: b, FS: in.fs})
+	if err != nil {
+		return err
+	}
+	g.authDeps = app.AuthDeps{Tools: in.reg, Accounts: g.Resolver, Modes: g.Accounts,
+		Tokens: in.tokens, TokenPaths: in.tokens, Files: sys.Files{}, Hostname: hostname,
+		Vault:     &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin},
+		Transport: transport.SSH{Stdin: o.Stdin, Stdout: o.Stdout}}
+	if g.Auth, err = app.NewAuth(g.authDeps); err != nil {
+		return err
+	}
+	g.Doctor, err = app.NewDoctor(app.DoctorDeps{Tools: in.reg, Accounts: g.Resolver, Repo: in.repo, Registry: in.repo,
+		TokenPaths: in.tokens, Lister: in.sh, Status: in.sh, RC: in.sh, Files: sys.FilePerms{},
+		LookPath: exec.LookPath, Getenv: os.Getenv, Perms: sys.Chmoder{}, CLI: cliSource(o), FS: in.fs})
+	return err
+}
+
+// cliSource es la CLI que Doctor puede instalar (nil = ninguna).
+func cliSource(o Options) app.CLISource {
+	if !o.CLIBeside {
+		return nil
+	}
+	return sys.CLIBeside{}
+}
+
+// AuthWith es un Auth igual que g.Auth pero con otro SecretVault (la app de
+// escritorio pasa uno con la frase de paso de una sola operación).
+func (g *Graph) AuthWith(v app.SecretVault) (*app.Auth, error) {
+	d := g.authDeps
+	d.Vault = v
+	return app.NewAuth(d)
+}
+
+// RegistryWarnings son los avisos de la carga del registro de cuentas
+// (entradas omitidas); un fallo al leerlo no es un aviso más.
+func (g *Graph) RegistryWarnings(ctx context.Context) []string {
+	ws, _ := g.repo.Warnings(ctx)
+	return ws
+}
+
+// Registry es el registro de herramientas sin el resto del grafo (los
+// adaptadores se crean sin E/S): sirve para textos de ayuda y para validar
+// -t/--tool antes de construir nada.
+func Registry() (*tools.Registry, error) { return newRegistry(secret.TokenStore{}) }
+
+// newRegistry registra los adaptadores de las herramientas. Claude y Codex
+// comparten el escritor de secretos (respaldo + 0600 + ACL).
+func newRegistry(tokens secret.TokenStore) (*tools.Registry, error) {
+	sw := secretwrite.Writer{Backup: sys.NewBackupDir, Hook: secret.RestrictNewFile}
+	cl := claude.New(claude.Options{Tokens: tokens, Secrets: sw})
+	return tools.New(cl, codex.New(sw), opencode.New(nil), agy.New())
+}
+
+// hostname es el nombre de este equipo para las cargas de secretos.
+func hostname() string {
+	h, _ := os.Hostname()
+	return h
+}

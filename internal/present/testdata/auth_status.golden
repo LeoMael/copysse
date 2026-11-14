@@ -1,0 +1,6 @@
+CUENTA   COMANDO         MODO   TOKEN  ESTADO      CARPETA
+default  claude          -      no     claude.ai   /home/u/.claude
+trabajo  claude-trabajo  token  sí     sin sesión  /home/u/.claude-trabajo
+rota     claude          -      no     ?           /r
+
+Aviso: no se pudo verificar rota: sin claude ?[2Jhola?mal

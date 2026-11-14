@@ -1,0 +1,111 @@
+# shell.ps1: generado por copysse, no editar.
+# Se regenera con `copysse shell-init` y con `copysse account add/remove/use`.
+# Se carga desde $PROFILE (copysse shell-init --install).
+# El token de copysse (si existe) se lee en cada llamada y solo va al entorno de su herramienta.
+# Sin token propio se quita el token heredado (sería el de otra cuenta).
+# La principal (o la cuenta activa) no pasa su token si la variable de su carpeta apunta a otra cuenta.
+# Se ejecuta la herramienta del PATH, nunca estas funciones (no hay recursión), y el
+# entorno anterior se restaura al terminar.
+
+# cuenta default (claude)
+function claude {
+  $copysseTokFile = '/h/.config/copysse/tokens/claude-default'
+  $copysseOldTok = $env:CLAUDE_CODE_OAUTH_TOKEN
+  try {
+    $copysseTok = ''
+    if ($env:CLAUDE_CONFIG_DIR -and $env:CLAUDE_CONFIG_DIR.TrimEnd([char[]]@('/', '\')) -ne '/h/.claude') {
+      [Console]::Error.WriteLine('copysse: CLAUDE_CONFIG_DIR apunta a otra cuenta; claude se abre sin el token de la cuenta principal.')
+    } elseif (Test-Path -LiteralPath $copysseTokFile -PathType Leaf) {
+      $copysseTok = [System.IO.File]::ReadAllText($copysseTokFile).Trim()
+    }
+    if ($copysseTok) {
+      $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseTok
+    } else {
+      Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
+    }
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
+    $copysseExe = $copysseBin.Source
+    & $copysseExe @args
+  } finally {
+    $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseOldTok
+  }
+}
+
+# cuenta cuenta2 (claude)
+function claude2 {
+  $copysseTokFile = '/h/.config/copysse/tokens/claude-cuenta2'
+  $copysseOldDir = $env:CLAUDE_CONFIG_DIR
+  $copysseOldTok = $env:CLAUDE_CODE_OAUTH_TOKEN
+  try {
+    $env:CLAUDE_CONFIG_DIR = '/h/.claude-cuenta2'
+    $copysseTok = ''
+    if (Test-Path -LiteralPath $copysseTokFile -PathType Leaf) {
+      $copysseTok = [System.IO.File]::ReadAllText($copysseTokFile).Trim()
+    }
+    if ($copysseTok) {
+      $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseTok
+    } else {
+      Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
+    }
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
+    $copysseExe = $copysseBin.Source
+    & $copysseExe @args
+  } finally {
+    $env:CLAUDE_CONFIG_DIR = $copysseOldDir
+    $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseOldTok
+  }
+}
+
+# cuenta rara (claude)
+function claude-rara {
+  $copysseTokFile = '/h/.config/copysse/tokens/claude-rara'
+  $copysseOldDir = $env:CLAUDE_CONFIG_DIR
+  $copysseOldTok = $env:CLAUDE_CODE_OAUTH_TOKEN
+  try {
+    $env:CLAUDE_CONFIG_DIR = '/h/con espacio/it''s'
+    $copysseTok = ''
+    if (Test-Path -LiteralPath $copysseTokFile -PathType Leaf) {
+      $copysseTok = [System.IO.File]::ReadAllText($copysseTokFile).Trim()
+    }
+    if ($copysseTok) {
+      $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseTok
+    } else {
+      Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
+    }
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
+    $copysseExe = $copysseBin.Source
+    & $copysseExe @args
+  } finally {
+    $env:CLAUDE_CONFIG_DIR = $copysseOldDir
+    $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseOldTok
+  }
+}
+
+# cuenta tipo (claude)
+function claude-tipo {
+  $copysseTokFile = '/h/.config/copysse/tokens/claude-tipo'
+  $copysseOldDir = $env:CLAUDE_CONFIG_DIR
+  $copysseOldTok = $env:CLAUDE_CODE_OAUTH_TOKEN
+  try {
+    $env:CLAUDE_CONFIG_DIR = '/h/a’’b'
+    $copysseTok = ''
+    if (Test-Path -LiteralPath $copysseTokFile -PathType Leaf) {
+      $copysseTok = [System.IO.File]::ReadAllText($copysseTokFile).Trim()
+    }
+    if ($copysseTok) {
+      $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseTok
+    } else {
+      Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
+    }
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
+    $copysseExe = $copysseBin.Source
+    & $copysseExe @args
+  } finally {
+    $env:CLAUDE_CONFIG_DIR = $copysseOldDir
+    $env:CLAUDE_CODE_OAUTH_TOKEN = $copysseOldTok
+  }
+}

@@ -1,0 +1,20 @@
+import type { Check } from "../bridge/types";
+
+// Presentación de las comprobaciones de Diagnóstico (agrupar y contar; las decisiones las toma el backend).
+
+export function isProblem(c: Check): boolean {
+  return c.level === "warn" || c.level === "error";
+}
+
+export function problemSummary(checks: Check[]): string {
+  const n = checks.filter(isProblem).length;
+  if (n === 0) return "Todo bien";
+  return n === 1 ? "1 aviso" : `${n} avisos`;
+}
+
+/** Agrupa por herramienta conservando el orden en que llegan ("" = copysse en general). */
+export function byTool(checks: Check[]): [string, Check[]][] {
+  const groups = new Map<string, Check[]>();
+  for (const c of checks) groups.set(c.tool, [...(groups.get(c.tool) ?? []), c]);
+  return [...groups.entries()];
+}

@@ -1,0 +1,121 @@
+# Contrato del puente Go ↔ frontend (app de escritorio)
+
+Normativo. Lo implementan `internal/desktop` (Go, métodos expuestos con Wails) y `desktop/frontend/src/bridge/` (TypeScript). Cualquier cambio a este contrato lo aprueba el arquitecto.
+
+## Tipos (JSON; el mismo nombre en Go y en TS)
+
+```ts
+type LineKind = "info" | "ok" | "warn" | "danger" | "error";
+interface Line { kind: LineKind; text: string }   // texto ya saneado: se pinta como texto, nunca como HTML
+
+interface Caps { sessions: boolean; export: boolean; import: boolean; auth: boolean; accounts: boolean; credentials: boolean }
+interface Tool { id: string; version: string; detected: boolean; caps: Caps }
+
+interface Account { tool: string; name: string; command: string; email: string; home: string;
+                    auth: string; sessions: number; main: boolean; active: boolean }
+
+interface Session { id: string; title: string; cwd: string; size: number; modTime: string /*RFC3339*/; running: boolean }
+interface SessionList { items: Session[]; warnings: Line[] }
+
+interface ExportReq { tool: string; account: string; ids: string[]; project: string;
+                      withMemory: boolean; withCheckpoints: boolean; out: string }
+interface ImportReq { path: string; tool: string; account: string; destCwd: string;
+                      withMemory: boolean; withCheckpoints: boolean; force: boolean; noRewrite: boolean; dryRun: boolean }
+interface AddAccountReq { tool: string; name: string; command: string; copy: string[] }
+```
+
+## Métodos síncronos (devuelven `Promise` en TS)
+
+| Método | Devuelve |
+|---|---|
+| `Tools()` | `Tool[]` |
+| `Accounts(tool: string /* "" = todas */)` | `Account[]` |
+| `Sessions(tool, account, project: string, all: boolean)` | `SessionList` |
+| `DefaultExportPath(tool, account, project)` | `string` |
+| `Doctor()` | `Line[]` |
+| `AuthStatus(tool, account)` | `Line[]` |
+| `ProvisionItems(tool)` | `{ all: string[]; defaults: string[] }` |
+| `PickFile(title, pattern)`, `PickDir(title)`, `SaveFile(title, defaultName)` | `string` (`""` si se cancela) |
+
+Los errores se rechazan con `{ message: string }`, en español y saneado.
+
+## Operaciones largas, con confirmaciones
+
+Cada una se arranca con `Start*` y devuelve un `opId: string`. El backend emite eventos de Wails:
+
+| Evento | Payload |
+|---|---|
+| `op:review` | `{ opId, lines: Line[] }`: el plan completo (present.Preview), antes de la primera pregunta |
+| `op:confirm` | `{ opId, confirmId, question: Line, danger: boolean }` |
+| `op:done` | `{ opId, lines: Line[], resume: string[] }` |
+| `op:error` | `{ opId, lines: Line[] }`: también los fallos parciales, con la carpeta de respaldo |
+
+El frontend responde con `Answer(opId, confirmId, yes: boolean)` y puede cancelar con `Cancel(opId)`. En la fase de instalación la cancelación se ignora.
+
+| Arranque | Notas |
+|---|---|
+| `StartExport(req: ExportReq)` | |
+| `StartImport(req: ImportReq)` | Si el destino viene del paquete, `op:confirm` llega **antes** de `op:review` (danger) |
+| `StartAddAccount(req: AddAccountReq)` | |
+| `StartRemoveAccount(tool, name, logout: boolean)` | |
+| `StartUseAccount(tool, name)` | |
+| `StartTokenInstall(tool, account, token: string)` | El token viaja una sola vez; el frontend borra el campo enseguida |
+| `StartAuthExport(tool, account, mode: "token" \| "creds", out, passphrase)` | La frase de paso se valida en el backend (12 caracteres como mínimo) |
+| `StartAuthImport(path, tool, account, passphrase)` | |
+
+## Reglas para el frontend
+
+- Una confirmación con `danger: true` necesita un botón rojo explícito más una casilla "Entiendo el riesgo". Enter y Escape nunca confirman.
+- Los tokens y las frases de paso van en un `<input type="password" autocomplete="off">`. No se guardan en el estado global ni en localStorage, y se borran al enviarlos.
+- Los textos de `Line` se pintan como texto (en React, `{text}`). Nunca `dangerouslySetInnerHTML`.
+
+## Decisiones del 2026-11-14 (huecos detectados al construir el frontend)
+
+1. **Arrastrar archivos:** el backend activa `options.DragAndDrop{EnableFileDrop: true}`. El frontend usa `OnFileDrop` del runtime y `--wails-drop-target: drop`.
+2. **Errores:** Wails rechaza las promesas con un **string**, en español y saneado. El frontend también acepta `{message}`.
+3. **Orden de eventos:** un evento `op:*` puede llegar **antes** de que `Start*` resuelva el `opId`. El frontend guarda los eventos por `opId` hasta conocerlo.
+4. **Evento final:** toda operación termina con **exactamente un** `op:done` o `op:error`, también al cancelar o al responder "No". `op:error` añade `canceled: boolean`.
+5. **Cadenas vacías:**
+   - `ImportReq.tool = ""`: la herramienta que diga el paquete.
+   - `account = ""` en cualquier método: la cuenta principal.
+   - `ExportReq.ids` vacío: error ("elige al menos una sesión").
+   - `out = ""` en `StartAuthExport`: el backend usa la ruta por defecto.
+6. **Inspeccionar antes de importar:** `InspectBundle(path) → BundleSummary { tool: string; sourceHost: string; sourceOS: string; createdAt: string; sessions: {id: string; title: string; size: number}[]; hasMemory: boolean; hasCheckpoints: boolean; lines: Line[] }`. Extrae y verifica el paquete en un temporal, lee el manifiesto y lo borra. No instala nada.
+7. **Ruta por defecto del archivo de credenciales:** `DefaultAuthExportPath(tool, account, mode) → string`.
+8. **Nombre y estado de cada herramienta:** `Tool` añade `name: string` (nombre para mostrar) y `experimental: boolean`. Los da el adaptador con el puerto opcional `app.Describer{DisplayName() string; Experimental() bool}`; si no lo implementa, se usa el id y `false`. Por ahora no hay eventos de progreso.
+9. **Portapapeles:** es un asunto del frontend (`ClipboardSetText` del runtime, o `navigator.clipboard`). No forma parte del contrato.
+10. **Ruta del binding:** paquete Go `desktop`, struct `API`, es decir, `window.go.desktop.API`.
+
+## Ampliación para el rediseño de UX (2026-11-14, ver docs/UX_DESKTOP.md)
+
+```ts
+interface Check { id: string; tool: string; account: string; level: "ok" | "info" | "warn" | "error";
+                  title: string; detail: string; fixId: string /* "" si no hay arreglo seguro */ }
+interface TokenSetup { command: string; intro: Line[]; hasToken: boolean }
+```
+
+| Método | Devuelve / Notas |
+|---|---|
+| `DoctorChecks()` | `Check[]` estructurado. Sustituye a `Doctor()` en la UI; `Doctor()` se mantiene por compatibilidad |
+| `StartFix(fixId)` | Operación con `op:confirm`. Arreglos seguros: permisos de las carpetas de cuenta (700) y de los archivos de secretos (600); "instalar comando de terminal" (copia el binario de la CLI a `~/.local/bin` si está junto a la app; si no, `fixId` vacío) |
+| `TokenSetupInfo(tool, account)` | `TokenSetup`: el comando que hay que ejecutar en una terminal (por ejemplo, `claude setup-token`), el texto de introducción del adaptador y si ya hay un token guardado |
+| `StartAuthSend(tool, account, host, remoteAccount, mode)` | Envío por SSH. Validación del host en app; payload por stdin |
+
+El aviso "no está en el PATH" llega con `level: "info"` cuando lo pide la app de escritorio (`DoctorChecks` sabe que no es la CLI).
+
+### Estado, modos, importación de credenciales y arreglos (2026-11-14)
+
+```ts
+interface Account { /* … */ loggedIn: boolean }          // de domain.AuthStatus: Verified && LoggedIn (sin error al consultarlo)
+interface Tool    { /* … */ authModes: ("token" | "creds")[] }
+interface Check   { /* … */ fixLabel: string }           // "" si fixId es ""
+```
+
+1. **`Account.loggedIn`:** sale de `domain.AuthStatus` (verificado por la herramienta y con sesión iniciada; una cuenta que no es la principal y no tiene carpeta, `false`). El frontend no deduce el estado del texto de `auth`, que queda solo como etiqueta para "Detalles".
+2. **`Tool.authModes`:** los modos que admite el adaptador, con el recomendado primero: `"token"` si implementa `app.TokenGenerator`, `"creds"` si implementa `app.AuthProvider`; `[]` si no gestiona el inicio de sesión. Hoy: Claude Code `["token", "creds"]`, Codex y OpenCode `["creds"]`, agy `[]`. El asistente A solo ofrece esos modos y solo llama a `TokenSetupInfo` si está `"token"` (sin él, `TokenSetupInfo` falla). Ya no se deduce nada de `TokenSetup.command` vacío.
+3. **`StartAuthImport(path, tool, account, passphrase)`:**
+   - `tool = ""`: la herramienta del archivo; si se indica y no coincide, error.
+   - `account = ""`: la cuenta del archivo si está registrada aquí y, si no, la principal (`app.Auth.ImportOrMain`; la CLI sigue fallando en ese caso). El resumen de `op:review` dice en qué cuenta se instala antes de confirmar. Un nombre de cuenta no válido en el archivo sigue siendo un error.
+   - Tras instalar llega un segundo `op:confirm` normal (`danger: false`), "¿Borrar <archivo> ahora?". "No" no es un fallo: la operación acaba en `op:done` con el recordatorio de borrarlo; "Sí" lo borra (si falla el borrado, la importación sigue hecha y se avisa).
+   - El asistente B envía `""` y `""` por defecto ("Según el archivo", recomendado) y, solo si el usuario elige "Elegir la cuenta", la herramienta y la cuenta seleccionadas. La pregunta de borrar la muestra el diálogo genérico de la operación.
+4. **`Check.fixLabel`:** el texto del botón del arreglo, puesto en `internal/desktop` según la clase de arreglo: `FixChmod` → "Corregir permisos", `FixInstallCLI` → "Instalar comando de terminal" (otra clase: "Arreglar"). El botón muestra `fixLabel`.

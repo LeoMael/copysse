@@ -1,0 +1,61 @@
+// Puente simulado en memoria: datos realistas, eventos con retardo, preguntas de peligro y un fallo parcial.
+// Pistas para probar a mano: un paquete cuyo nombre contenga "otro-equipo" trae el destino del paquete
+// (pregunta de peligro antes del plan); uno con "parcial" termina en fallo parcial con carpeta de respaldo.
+// Un .copysse-auth se lee por su nombre ("<herramienta>-<cuenta>-<token|creds>-…"), como si fuera la carga.
+import type { Bridge } from "../api";
+import { accountOpsFor } from "./bridgeAccounts";
+import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
+import { OpEmitter } from "./emitter";
+import { OpRunner, type Step } from "./runner";
+import { inspectBundle } from "./inspect";
+import { exportSteps, importSteps } from "./sessionOps";
+import { MockState } from "./state";
+
+export interface MockOptions {
+  /** Retardo entre eventos de una operación y de cada llamada (ms). */
+  delayMs?: number;
+}
+
+function droppedPaths(ev: DragEvent): string[] {
+  return Array.from(ev.dataTransfer?.files ?? []).map((f) => `${PICKS.saveDir}/${f.name}`);
+}
+
+export function createMockBridge(opts: MockOptions = {}): Bridge {
+  const delayMs = opts.delayMs ?? 400;
+  const st = new MockState();
+  const emitter = new OpEmitter();
+  const runner = new OpRunner(emitter, delayMs);
+  const later = <T>(fn: () => T): Promise<T> =>
+    new Promise((resolve, reject) => setTimeout(() => { try { resolve(structuredClone(fn())); } catch (e) { reject(e); } }, delayMs / 4));
+  const op = (steps: () => Step[]) => later(() => runner.start(steps()));
+
+  return {
+    Tools: () => later(() => st.tools),
+    Accounts: (tool) => later(() => st.accountsOf(tool)),
+    Sessions: (tool, account, project, all) => later(() => st.listSessions(tool, account, project, all)),
+    DefaultExportPath: (tool, account) =>
+      later(() => `/home/mael/copysse/${tool}-${st.resolveAccount(tool, account) || "sesiones"}-2026-11-14.copysse`),
+    DefaultAuthExportPath: (tool, account, mode) =>
+      later(() => `/home/mael/${tool}-${st.resolveAccount(tool, account) || "principal"}-${mode}-2026-11-14.copysse-auth`),
+    InspectBundle: (path) => later(() => inspectBundle(path)),
+    Doctor: () => later(() => DOCTOR_LINES),
+    ProvisionItems: (tool) => later(() => PROVISION[tool] ?? { all: [], defaults: [] }),
+    PickFile: (_title, pattern) => later(() => (pattern.includes("auth") ? PICKS.authFile : PICKS.file)),
+    PickDir: () => later(() => PICKS.dir),
+    SaveFile: (_title, defaultName) => later(() => `${PICKS.saveDir}/${defaultName}`),
+    StartExport: (req) => op(() => exportSteps(st, req)),
+    StartImport: (req) => op(() => importSteps(st, req)),
+    ...accountOpsFor(st, op),
+    Answer: (opId, confirmId, yes) => later(() => runner.answer(opId, confirmId, yes)),
+    Cancel: (opId) => later(() => runner.cancel(opId)),
+    onOpEvent: (handler) => emitter.on(handler),
+    onFileDrop: (handler) => {
+      const listener = (ev: DragEvent) => {
+        const paths = droppedPaths(ev);
+        if (paths.length) handler(paths);
+      };
+      window.addEventListener("drop", listener);
+      return () => window.removeEventListener("drop", listener);
+    },
+  };
+}

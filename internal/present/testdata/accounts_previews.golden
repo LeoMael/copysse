@@ -1,0 +1,41 @@
+Cuenta nueva: trabajo (claude)
+  carpeta: /home/u/.claude-trabajo (permisos 700)
+  comando: claude-trabajo
+  se copia de la cuenta default (/home/u/.claude):
+    • settings.json
+    • hooks
+    - CLAUDE.md (no existe en el origen: se omite)
+  nunca se copian credenciales, tokens, proyectos, sesiones ni historial
+----
+Quitar la cuenta trabajo de claude:
+  • se cierra la sesión de la herramienta en esa cuenta
+  • /home/u/.claude-trabajo se mueve a la carpeta de respaldos de copysse (no se borra)
+  • se borra el token guardado
+  • se quita del registro y la función claude-trabajo deja de existir
+Aviso: hay 1 sesión abierta con esta cuenta; ciérrala antes
+----
+
+Creada /home/u/.claude-trabajo
+Funciones de shell actualizadas: /s.sh, /s.ps1
+
+Siguientes pasos:
+  1. Una sola vez, para cargar las funciones en tu shell:
+       copysse shell-init --install   (y abre una terminal nueva)
+  2. Inicia sesión en la cuenta nueva con `claude-trabajo`.
+
+Esta cuenta no ve las sesiones ni la memoria de las otras. Para llevar una sesión:
+  copysse session export ... && copysse session import ARCHIVO --account trabajo
+----
+  sesión cerrada
+  /home/u/.claude-trabajo movida a /bk/x
+  token borrado
+
+En las terminales ya abiertas la función claude-trabajo sigue definida hasta que las cierres.
+----
+Para usar la cuenta trabajo: claude-trabajo
+  (la función aún no se carga en tu shell: copysse shell-init --install)
+O, solo en esta terminal:
+  export CLAUDE_CONFIG_DIR='/home/u/mi dir'
+Para usar la cuenta trabajo: claude-trabajo
+O, solo en esta terminal:
+  $env:CLAUDE_CONFIG_DIR = 'C:\Users\u\it''s'

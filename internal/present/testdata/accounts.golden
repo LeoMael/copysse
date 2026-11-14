@@ -1,0 +1,4 @@
+CUENTA     HERRAMIENTA  COMANDO         MODO   CARPETA
+default *  claude       claude          -      /home/u/.claude
+trabajo    claude       claude-trabajo  login  /home/u/.claude-trabajo
+(* = cuenta principal)

@@ -1,0 +1,70 @@
+package compose
+
+import (
+	"context"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"copysse/internal/domain"
+)
+
+func payload() domain.SecretPayload {
+	return domain.SecretPayload{Format: domain.SecretFormat, Tool: domain.ToolClaude, Mode: domain.AuthToken,
+		Account: "default", CreatedAt: time.Now().UTC(), SourceHost: "equipo", Data: "tok-xyz"}
+}
+
+// TestPassphraseVaultRoundTrip: lo que Seal cifra con una frase lo descifra
+// Unseal con la misma, y con otra no.
+func TestPassphraseVaultRoundTrip(t *testing.T) {
+	dst := filepath.Join(t.TempDir(), "x.copysse-auth")
+	v, err := NewPassphraseVault("una frase de paso larga")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := v.Seal(context.Background(), dst, payload()); err != nil {
+		t.Fatal(err)
+	}
+	got, err := v.Unseal(context.Background(), dst)
+	if err != nil || got.Data != "tok-xyz" {
+		t.Fatalf("Unseal: %v %v", got, err)
+	}
+	other, _ := NewPassphraseVault("otra frase de paso larga")
+	if _, err := other.Unseal(context.Background(), dst); err == nil {
+		t.Error("descifró con otra frase de paso")
+	}
+}
+
+func TestPassphraseVaultRejects(t *testing.T) {
+	if _, err := NewPassphraseVault("dos\nlíneas de frase"); err == nil {
+		t.Error("aceptó un salto de línea")
+	}
+	v, _ := NewPassphraseVault("corta")
+	if err := v.Seal(context.Background(), filepath.Join(t.TempDir(), "x"), payload()); err == nil {
+		t.Error("aceptó una frase de paso corta")
+	}
+	if _, err := v.Unseal(context.Background(), "-"); err == nil {
+		t.Error("aceptó leer de stdin")
+	}
+}
+
+// TestNewBuildsEverything: el grafo se construye sin E/S y AuthWith da otro
+// Auth con su propio vault.
+func TestNewBuildsEverything(t *testing.T) {
+	g, err := New(Options{Version: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g.Tools == nil || g.Sessions == nil || g.Resolver == nil || g.Accounts == nil || g.ShellSetup == nil ||
+		g.Creds == nil || g.Overview == nil || g.Auth == nil || g.Doctor == nil || g.Prompt == nil {
+		t.Fatalf("grafo incompleto: %+v", g)
+	}
+	v, _ := NewPassphraseVault("una frase de paso larga")
+	a, err := g.AuthWith(v)
+	if err != nil || a == nil || a == g.Auth {
+		t.Fatalf("AuthWith: %v %v", a, err)
+	}
+	if r, err := Registry(); err != nil || len(r.IDs()) != len(g.Tools.IDs()) {
+		t.Fatalf("Registry: %v", err)
+	}
+}

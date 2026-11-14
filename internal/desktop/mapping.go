@@ -1,0 +1,114 @@
+package desktop
+
+import (
+	"time"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+	"copysse/internal/infra/text"
+	"copysse/internal/present"
+)
+
+// kindNames traduce present.Kind al LineKind del contrato.
+var kindNames = map[present.Kind]string{
+	present.KindInfo:   "info",
+	present.KindOK:     "ok",
+	present.KindWarn:   "warn",
+	present.KindDanger: "danger",
+	present.KindError:  "error",
+}
+
+func kindName(k present.Kind) string {
+	if n, ok := kindNames[k]; ok {
+		return n
+	}
+	return "info"
+}
+
+// lines convierte líneas de present (ya saneadas). Nunca devuelve nil: el
+// frontend espera un array.
+func lines(ls present.Lines) []Line {
+	out := make([]Line, 0, len(ls))
+	for _, l := range ls {
+		out = append(out, Line{Kind: kindName(l.Kind), Text: l.Text})
+	}
+	return out
+}
+
+// titleWidth es el largo máximo (en caracteres) del título de una sesión.
+const titleWidth = 200
+
+// san sanea un dato que no pasó por present (títulos, rutas, equipos).
+func san(s string) string { return text.Sanitize(s) }
+
+// orEmpty garantiza un array JSON (no null).
+func orEmpty(ss []string) []string {
+	if ss == nil {
+		return []string{}
+	}
+	return ss
+}
+
+func capsOf(c domain.Capabilities) Caps {
+	return Caps{Sessions: c.Sessions, Export: c.Export, Import: c.Import, Auth: c.Auth,
+		Accounts: c.Accounts, Credentials: c.Credentials}
+}
+
+// authModesOf son los modos que admite el adaptador: "token" si sabe
+// generar un token (app.TokenGenerator) y "creds" si gestiona el inicio de
+// sesión (app.AuthProvider); token primero, que es el recomendado.
+func authModesOf(t app.Tool) []string {
+	modes := []string{}
+	if _, ok := app.As[app.AuthProvider](t); !ok {
+		return modes
+	}
+	if _, ok := app.As[app.TokenGenerator](t); ok {
+		modes = append(modes, string(domain.AuthToken))
+	}
+	return append(modes, string(domain.AuthCreds))
+}
+
+// accountOf es una fila de AccountOverview; la etiqueta del inicio de
+// sesión la escribe present.OverviewAuth, como en la tabla de la CLI, y
+// LoggedIn sale de domain.AuthStatus (solo si la herramienta lo verificó).
+func accountOf(r app.OverviewRow) Account {
+	a := r.Account
+	acc := Account{Tool: string(a.Tool), Name: san(a.Name), Command: san(a.Launcher()), Home: san(a.Home),
+		Auth: present.OverviewAuth(r), Sessions: r.Sessions, Main: a.IsMain(), Active: a.Active}
+	if r.Status != nil && r.StatusErr == nil {
+		acc.Email = san(r.Status.Email)
+		acc.LoggedIn = r.Status.Verified && r.Status.LoggedIn && (r.HomeExists || a.IsMain())
+	}
+	return acc
+}
+
+func sessionOf(s domain.Session) Session {
+	return Session{ID: san(s.ID), Title: present.SessionLabel(s, titleWidth), Cwd: san(s.Cwd), Size: s.Size,
+		ModTime: rfc3339(s.ModTime), Running: s.Running}
+}
+
+func rfc3339(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.Format(time.RFC3339)
+}
+
+// summaryOf es lo que muestra la pantalla de importar antes de empezar. Los
+// avisos (versión distinta o herramienta ausente, otro sistema) los
+// escribe present.
+func summaryOf(in *app.BundleInspection) BundleSummary {
+	m := in.Manifest
+	out := BundleSummary{Tool: san(string(m.Tool)), SourceHost: san(m.Source.Hostname), SourceOS: san(m.Source.OS),
+		CreatedAt: rfc3339(m.CreatedAt), Sessions: make([]BundleSession, 0, len(m.Sessions)),
+		HasMemory: m.WithMemory, HasCheckpoints: m.WithCheckpoints}
+	for _, s := range m.Sessions {
+		out.Sessions = append(out.Sessions, BundleSession{ID: san(s.ID), Title: present.SessionLabel(s, titleWidth), Size: s.Size})
+	}
+	ws := append([]domain.Warning(nil), in.Warnings...)
+	if w, ok := present.VersionWarning(m.Tool, m.ToolVersion, in.LocalVersion, in.LocalFound); ok && in.Known {
+		ws = append(ws, w)
+	}
+	out.Lines = lines(present.Warnings(ws))
+	return out
+}

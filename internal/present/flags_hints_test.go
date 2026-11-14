@@ -1,0 +1,74 @@
+package present
+
+import (
+	"strings"
+	"testing"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+)
+
+func TestCLIFlags(t *testing.T) {
+	for _, c := range []struct {
+		tool domain.ToolID
+		acc  string
+		want string
+	}{
+		{"", "", ""},
+		{domain.DefaultTool, domain.DefaultAccount, ""},
+		{domain.ToolCodex, "", " -t codex"},
+		{domain.DefaultTool, "w", " --account w"},
+		{domain.ToolCodex, "w", " -t codex --account w"},
+		{domain.ToolCodex, "a b", " -t codex --account 'a b'"},
+	} {
+		if got := CLIFlags(c.tool, c.acc); got != c.want {
+			t.Errorf("CLIFlags(%q, %q) = %q", c.tool, c.acc, got)
+		}
+	}
+}
+
+func TestDoctorLines(t *testing.T) {
+	r := &app.DoctorReport{Checks: []app.DoctorCheck{{Level: app.CheckOK, Msg: "a"}, {Level: app.CheckWarn, Msg: "b"},
+		{Level: app.CheckFail, Msg: "c\x1b[31m"}}}
+	got := Doctor(r)
+	if len(got) != 3 || got[0].Text != "✓ a" || got[1].Kind != KindWarn || got[2].Text != "✗ c"+san("\x1b[31m") {
+		t.Fatalf("%+v", got)
+	}
+	if Doctor(nil) != nil {
+		t.Error("nil")
+	}
+}
+
+func TestUseHintSwitch(t *testing.T) {
+	r := &app.UseResult{Account: domain.Account{Tool: domain.ToolCodex, Name: "w", Active: true}, Launcher: "codex-w",
+		Switched: true, ToolCmd: "codex", ShellReady: true, ShellFiles: []string{"/s.zsh"}}
+	s := joined(UseHint(r))
+	for _, w := range []string{"`codex` a secas abre ahora la cuenta w", "copysse account use default -t codex", "exec $SHELL", "/s.zsh"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("sin %q:\n%s", w, s)
+		}
+	}
+	r.Account = domain.Account{Tool: domain.ToolClaude, Name: domain.DefaultAccount, IsDefault: true}
+	if s = joined(UseHint(r)); !strings.Contains(s, "vuelve a abrir la cuenta principal") {
+		t.Errorf("default:\n%s", s)
+	}
+}
+
+func TestOverviewEmailAndActive(t *testing.T) {
+	rows := []app.OverviewRow{{Account: domain.Account{Tool: domain.ToolClaude, Name: "w", Command: "claude-w", Active: true},
+		HomeExists: true, Status: &domain.AuthStatus{Verified: true, LoggedIn: true, Method: "claude.ai", Email: "a@b.c"}, Sessions: 2}}
+	s := joined(AccountsOverview(rows))
+	for _, w := range []string{"EMAIL", "a@b.c", "claude-w, claude (activa)", "copysse account use"} {
+		if !strings.Contains(s, w) {
+			t.Errorf("sin %q:\n%s", w, s)
+		}
+	}
+}
+
+func joined(l Lines) string {
+	var b strings.Builder
+	for _, x := range l {
+		b.WriteString(x.Text + "\n")
+	}
+	return b.String()
+}

@@ -1,0 +1,178 @@
+package desktop
+
+// Tipos serializables del puente (docs/DESKTOP_BRIDGE.md): mismo nombre y
+// mismos campos JSON que en desktop/frontend/src/bridge/types.ts. Ninguno
+// lleva secretos: los tokens y las frases de paso entran como argumentos
+// sueltos de Start* y van directos al caso de uso.
+
+// Line es una línea ya saneada (present.Line) con su tipo.
+type Line struct {
+	Kind string `json:"kind"` // info | ok | warn | danger | error
+	Text string `json:"text"`
+}
+
+// Caps son las capacidades de una herramienta.
+type Caps struct {
+	Sessions    bool `json:"sessions"`
+	Export      bool `json:"export"`
+	Import      bool `json:"import"`
+	Auth        bool `json:"auth"`
+	Accounts    bool `json:"accounts"`
+	Credentials bool `json:"credentials"`
+}
+
+// Tool es una herramienta registrada.
+type Tool struct {
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Version      string `json:"version"`
+	Detected     bool   `json:"detected"`
+	Experimental bool   `json:"experimental"`
+	Caps         Caps   `json:"caps"`
+	// AuthModes son los modos de llevar el inicio de sesión ("token",
+	// "creds") que admite el adaptador; vacío si no admite ninguno.
+	AuthModes []string `json:"authModes"`
+}
+
+// Account es una fila de la vista de cuentas.
+type Account struct {
+	Tool     string `json:"tool"`
+	Name     string `json:"name"`
+	Command  string `json:"command"`
+	Email    string `json:"email"`
+	Home     string `json:"home"`
+	Auth     string `json:"auth"`     // etiqueta para mostrar (present.OverviewAuth)
+	LoggedIn bool   `json:"loggedIn"` // la herramienta confirma que hay sesión iniciada
+	Sessions int    `json:"sessions"` // -1 = no se pudo contar
+	Main     bool   `json:"main"`
+	Active   bool   `json:"active"`
+}
+
+// Session es una sesión del catálogo.
+type Session struct {
+	ID      string `json:"id"`
+	Title   string `json:"title"`
+	Cwd     string `json:"cwd"`
+	Size    int64  `json:"size"`
+	ModTime string `json:"modTime"` // RFC3339
+	Running bool   `json:"running"`
+}
+
+// SessionList es el resultado de Sessions.
+type SessionList struct {
+	Items    []Session `json:"items"`
+	Warnings []Line    `json:"warnings"`
+}
+
+// ExportReq es la petición de StartExport.
+type ExportReq struct {
+	Tool            string   `json:"tool"`
+	Account         string   `json:"account"`
+	IDs             []string `json:"ids"`
+	Project         string   `json:"project"`
+	WithMemory      bool     `json:"withMemory"`
+	WithCheckpoints bool     `json:"withCheckpoints"`
+	Out             string   `json:"out"`
+}
+
+// ImportReq es la petición de StartImport.
+type ImportReq struct {
+	Path            string `json:"path"`
+	Tool            string `json:"tool"`
+	Account         string `json:"account"`
+	DestCwd         string `json:"destCwd"`
+	WithMemory      bool   `json:"withMemory"`
+	WithCheckpoints bool   `json:"withCheckpoints"`
+	Force           bool   `json:"force"`
+	NoRewrite       bool   `json:"noRewrite"`
+	DryRun          bool   `json:"dryRun"`
+}
+
+// AddAccountReq es la petición de StartAddAccount.
+type AddAccountReq struct {
+	Tool    string   `json:"tool"`
+	Name    string   `json:"name"`
+	Command string   `json:"command"`
+	Copy    []string `json:"copy"`
+}
+
+// ProvisionItems son los elementos que se pueden copiar a una cuenta nueva.
+type ProvisionItems struct {
+	All      []string `json:"all"`
+	Defaults []string `json:"defaults"`
+}
+
+// BundleSession es una sesión dentro de un paquete.
+type BundleSession struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Size  int64  `json:"size"`
+}
+
+// BundleSummary es lo que trae un paquete (InspectBundle).
+type BundleSummary struct {
+	Tool           string          `json:"tool"`
+	SourceHost     string          `json:"sourceHost"`
+	SourceOS       string          `json:"sourceOS"`
+	CreatedAt      string          `json:"createdAt"` // RFC3339
+	Sessions       []BundleSession `json:"sessions"`
+	HasMemory      bool            `json:"hasMemory"`
+	HasCheckpoints bool            `json:"hasCheckpoints"`
+	Lines          []Line          `json:"lines"`
+}
+
+// Check es una comprobación del diagnóstico.
+type Check struct {
+	ID       string `json:"id"`
+	Tool     string `json:"tool"`
+	Account  string `json:"account"`
+	Level    string `json:"level"` // ok | info | warn | error
+	Title    string `json:"title"`
+	Detail   string `json:"detail"`
+	FixID    string `json:"fixId"`    // "" = no hay arreglo seguro
+	FixLabel string `json:"fixLabel"` // texto del botón ("" si no hay arreglo)
+}
+
+// TokenSetup es lo que hace falta para crear una llave de acceso (token).
+type TokenSetup struct {
+	Command  string `json:"command"` // orden para una terminal ("" si la herramienta no la da)
+	Intro    []Line `json:"intro"`
+	HasToken bool   `json:"hasToken"`
+}
+
+// Nombres de los eventos de las operaciones largas.
+const (
+	EventReview  = "op:review"
+	EventConfirm = "op:confirm"
+	EventDone    = "op:done"
+	EventError   = "op:error"
+)
+
+// ReviewEvent es el plan completo, antes de la primera pregunta.
+type ReviewEvent struct {
+	OpID  string `json:"opId"`
+	Lines []Line `json:"lines"`
+}
+
+// ConfirmEvent es una pregunta; se contesta con Answer(opId, confirmId, yes).
+type ConfirmEvent struct {
+	OpID      string `json:"opId"`
+	ConfirmID string `json:"confirmId"`
+	Question  Line   `json:"question"`
+	Danger    bool   `json:"danger"`
+}
+
+// DoneEvent es el final con éxito.
+type DoneEvent struct {
+	OpID   string   `json:"opId"`
+	Lines  []Line   `json:"lines"`
+	Resume []string `json:"resume"`
+}
+
+// ErrorEvent es el final con fallo o cancelación (también los fallos a
+// medias, con la carpeta de respaldo en Lines).
+type ErrorEvent struct {
+	OpID     string `json:"opId"`
+	Lines    []Line `json:"lines"`
+	Canceled bool   `json:"canceled"`
+}

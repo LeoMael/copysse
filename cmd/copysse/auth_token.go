@@ -1,0 +1,96 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+	"copysse/internal/present"
+)
+
+// tokenFlags lee -t/--tool y --account de auth token setup/install.
+func (c *cli) tokenFlags(name string, args []string) (*targetFlags, error) {
+	fs := c.newFlags(name)
+	tf := addTarget(fs, "cuenta (por defecto la principal)")
+	_, err := parse(fs, args)
+	return tf, err
+}
+
+func (c *cli) cmdAuthTokenSetup(ctx context.Context, args []string) error {
+	tf, err := c.tokenFlags("auth token setup", args)
+	if err != nil {
+		return err
+	}
+	tg, e, err := c.authTarget(ctx, tf)
+	if err != nil {
+		return err
+	}
+	ts, err := e.auth.TokenTarget(ctx, tg)
+	if err != nil {
+		return err
+	}
+	printLines(c.out, present.TokenSetupIntro(ts))
+	if !e.prompt.IsTerminal() {
+		return errors.New("auth token setup necesita una terminal interactiva; si ya tienes el token, usa copysse auth token install")
+	}
+	if err := e.auth.GenerateToken(ctx, tg); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.out)
+	token, err := e.prompt.ReadHidden("Pega aquí el token que mostró la herramienta (no se verá al escribir): ")
+	if err != nil {
+		return err
+	}
+	if err := c.installToken(ctx, e, tg, token); err != nil {
+		return err
+	}
+	fmt.Fprintln(c.out, "\nConsejo: el token quedó a la vista en la terminal; bórrala (clear) o cierra la pestaña.")
+	printLines(c.out, present.TokenNextSteps(ts.Account, false))
+	return nil
+}
+
+func (c *cli) cmdAuthTokenInstall(ctx context.Context, args []string) error {
+	tf, err := c.tokenFlags("auth token install", args)
+	if err != nil {
+		return err
+	}
+	tg, e, err := c.authTarget(ctx, tf)
+	if err != nil {
+		return err
+	}
+	// La cuenta se comprueba antes de pedir el token.
+	acc, err := e.resolver.Resolve(ctx, tg.Tool, tg.Account)
+	if err != nil {
+		return err
+	}
+	if e.prompt.IsTerminal() {
+		printLines(c.out, present.TokenInstallIntro(acc))
+	}
+	token, err := e.prompt.ReadHidden("Pega el token (no se verá al escribir): ")
+	if err != nil {
+		return err
+	}
+	if err := c.installToken(ctx, e, tg, token); err != nil {
+		return err
+	}
+	printLines(c.out, present.TokenNextSteps(acc, false))
+	return nil
+}
+
+// installToken guarda el token, muestra el resultado (también si la
+// herramienta lo rechaza: quedó guardado) y devuelve el error.
+func (c *cli) installToken(ctx context.Context, e *env, tg app.Target, token string) error {
+	res, err := e.auth.InstallToken(ctx, tg, token)
+	printLines(c.out, present.AuthInstallResult(res))
+	return err
+}
+
+// installNextSteps son los siguientes pasos tras recibir un secreto.
+func installNextSteps(res *app.AuthInstallResult) present.Lines {
+	if res == nil || res.Result == nil || res.Result.Mode != domain.AuthToken {
+		return nil
+	}
+	return present.TokenNextSteps(res.Preview.Account, true)
+}
