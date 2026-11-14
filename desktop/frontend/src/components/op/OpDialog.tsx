@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import type { Operation } from "../../hooks/useOperation";
 import { LineList } from "../LineList";
 import { Modal } from "../Modal";
+import { useBridge } from "../../bridge/context";
 import { ChoosePrompt } from "./ChoosePrompt";
 import { ConfirmPrompt } from "./ConfirmPrompt";
+import { InputPrompt } from "./InputPrompt";
+import { OpenLink } from "./OpenLink";
 import { OpResult } from "./OpResult";
 
 interface Props {
@@ -32,6 +35,7 @@ function Progress({ cancelling, onCancel }: { cancelling: boolean; onCancel: () 
 
 /** Diálogo modal de una operación larga: plan, preguntas, progreso y resultado. */
 export function OpDialog({ title, op, onClosed, inlineDone = false, errorHint }: Props) {
+  const bridge = useBridge();
   const { state } = op;
   if (state.phase === "idle" || (inlineDone && state.phase === "done")) return null;
   const finished = state.phase === "done" || state.phase === "error";
@@ -55,7 +59,9 @@ export function OpDialog({ title, op, onClosed, inlineDone = false, errorHint }:
       )}
       {state.question && <ConfirmPrompt key={state.question.confirmId} question={state.question} onAnswer={op.answer} />}
       {state.choice && <ChoosePrompt key={state.choice.chooseId} choice={state.choice} onChoose={op.choose} onCancel={op.cancel} />}
-      {!finished && !state.question && !state.choice && <Progress cancelling={state.cancelling} onCancel={op.cancel} />}
+      {!finished && state.openUrl && <OpenLink url={state.openUrl} onOpen={bridge.openURL} />}
+      {state.input && <InputPrompt key={state.input.inputId} input={state.input} onSubmit={op.input} />}
+      {!finished && !state.question && !state.choice && !state.input && <Progress cancelling={state.cancelling} onCancel={op.cancel} />}
       {finished && <OpResult state={state} onClose={close} />}
       {state.phase === "error" && !state.canceled && errorHint && <div className="note note-warn">{errorHint}</div>}
     </Modal>

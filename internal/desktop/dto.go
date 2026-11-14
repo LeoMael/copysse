@@ -175,6 +175,9 @@ type ErrorEvent struct {
 	OpID     string `json:"opId"`
 	Lines    []Line `json:"lines"`
 	Canceled bool   `json:"canceled"`
+	// Fallback: conviene pasar al método manual (app.ErrFallback, p. ej. la
+	// llave automática no apareció a tiempo).
+	Fallback bool `json:"fallback"`
 }
 
 // FileKind es lo que contiene un archivo (DetectFile): "conversations",

@@ -46,7 +46,22 @@ const (
 	// ChoiceAuthTarget: la cuenta de destino ya tiene un inicio de sesión.
 	ChoiceAuthTarget = "auth_target"
 
-	OptionNew     = "new"     // agregar como cuenta nueva
-	OptionReplace = "replace" // reemplazar la existente (con respaldo)
-	OptionCancel  = "cancel"  // no hacer nada
+	OptionNew = "new" // agregar como cuenta nueva
+	// OptionReplace es el prefijo de las opciones "reemplazar la cuenta X"
+	// (con respaldo): su ID es ReplaceOption(X), "replace:X".
+	OptionReplace = "replace"
+	OptionCancel  = "cancel" // no hacer nada
 )
+
+// ReplaceOption es el ID de la opción "reemplazar el inicio de sesión de la
+// cuenta account".
+func ReplaceOption(account string) string { return OptionReplace + ":" + account }
+
+// ReplacedAccount devuelve la cuenta de una opción ReplaceOption.
+func ReplacedAccount(optionID string) (string, bool) {
+	prefix := OptionReplace + ":"
+	if len(optionID) <= len(prefix) || optionID[:len(prefix)] != prefix {
+		return "", false
+	}
+	return optionID[len(prefix):], true
+}

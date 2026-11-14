@@ -8,6 +8,7 @@ import { Wizard } from "../../components/wizard/Wizard";
 import { useLoad } from "../../hooks/useLoad";
 import { useOperation, type Operation } from "../../hooks/useOperation";
 import { useToolAccount, type ToolAccount } from "../../hooks/useToolAccount";
+import { accountLabel } from "../../lib/accounts";
 import type { WizardProps } from "../types";
 import { AccountChoice } from "./AccountChoice";
 import { EMPTY_SEND, type SendForm } from "./sendForm";
@@ -23,12 +24,18 @@ interface Ctx {
   ta: ToolAccount;
   modes: AuthExportMode[];
   setup: TokenSetup | undefined;
+  reloadSetup: () => void;
   form: SendForm;
   patch: (p: Partial<SendForm>) => void;
   mode: AuthExportMode;
   out: string;
   tokenOp: Operation;
   sendOp: Operation;
+}
+
+function whoOf(ta: ToolAccount): string {
+  const acc = ta.accounts.find((a) => a.name === ta.account);
+  return acc ? accountLabel(acc) : ta.tool?.id ?? "";
 }
 
 function StepBody({ id, c, onHome }: { id: StepId; c: Ctx; onHome: () => void }) {
@@ -45,7 +52,7 @@ function StepBody({ id, c, onHome }: { id: StepId; c: Ctx; onHome: () => void })
     case "method":
       return <StepMethod modes={c.modes} setup={c.setup} mode={c.mode} onMode={(mode) => c.patch({ mode })} toolName={toolName} />;
     case "key":
-      return c.setup ? <StepKey setup={c.setup} tool={tool} account={c.ta.account} op={c.tokenOp} /> : null;
+      return c.setup ? <StepKey setup={c.setup} tool={tool} account={c.ta.account} who={whoOf(c.ta)} op={c.tokenOp} onSaved={c.reloadSetup} /> : null;
     case "transport":
       return <StepTransport form={c.form} patch={c.patch} out={c.out} target={{ tool, account: c.ta.account, mode: c.mode }}
         op={c.sendOp} hasKey={c.setup?.hasToken ?? false} />;
@@ -90,7 +97,7 @@ export function SendAccountWizard({ tool, account, onNavigate }: WizardProps) {
   const needKey = id === "account" || id === "method" ? mode === "token" && !!setup.data && !setup.data.hasToken : form.keyStep;
   const ids: StepId[] = ["account", "method", ...(needKey ? (["key"] as const) : []), "transport", "done"];
   const steps = { back: () => setStepId(ids[Math.max(ids.indexOf(id) - 1, 0)] ?? "account"), go: setStepId };
-  const ctx: Ctx = { ta, modes, setup: setup.data, form, patch, mode, out: form.out ?? defOut.data ?? "", tokenOp, sendOp };
+  const ctx: Ctx = { ta, modes, setup: setup.data, reloadSetup: setup.reload, form, patch, mode, out: form.out ?? defOut.data ?? "", tokenOp, sendOp };
   const next = () => {
     if (id === "method") patch({ keyStep: needKey });
     steps.go(id === "account" ? "method" : id === "method" && needKey ? "key" : "transport");

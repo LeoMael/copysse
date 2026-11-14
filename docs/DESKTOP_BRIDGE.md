@@ -141,7 +141,7 @@ En `app`: un puerto opcional `Chooser{ Choose(ctx, domain.Choice) (optionID stri
 | Método o evento | Notas |
 |---|---|
 | `StartTokenSetup(tool, account)` | Operación que ejecuta el generador de la herramienta en una PTY y guarda la llave. Termina con `op:done` ("Llave guardada") u `op:error` (con `fallback: true` si conviene pasar al método manual) |
-| evento `op:open_url` | `{ opId, url }`: URL `https://` validada. El frontend la abre con `BrowserOpenURL` y muestra el botón "Abrir enlace" |
+| evento `op:open_url` | `{ opId, url }`: URL `https://` validada. El frontend no la abre sola (la herramienta ya abre el navegador): la muestra con el botón "Abrir enlace", que llama a `BrowserOpenURL` |
 | evento `op:input` | `{ opId, inputId, prompt: Line, secret: boolean }`: la herramienta pide un dato (por ejemplo, el código del navegador) |
 | `Input(opId, inputId, value)` | Responde a `op:input`. Si `secret`, el valor viaja una sola vez y no se guarda |
 

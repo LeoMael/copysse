@@ -73,3 +73,33 @@ func inParens(s string) string {
 	}
 	return " (" + s + ")"
 }
+
+// TokenAutoIntro explica `auth token setup --auto` (EXPERIMENTAL) antes de
+// empezar.
+func TokenAutoIntro(ts *app.TokenSetup) Lines {
+	if ts == nil {
+		return nil
+	}
+	return info("Llave de acceso automática para la cuenta "+san(ts.Account.Name)+" ("+san(ts.Account.Home)+")",
+		"  EXPERIMENTAL: copysse ejecuta el generador de la herramienta sin mostrar su salida.",
+		"  1. Se abre el navegador (o copia el enlace que aparece): autoriza con tu cuenta.",
+		"  2. Si el navegador muestra un código, pégalo cuando copysse lo pida (no se verá al escribir).",
+		"  3. La llave se guarda directamente: nunca se muestra.",
+		"")
+}
+
+// TokenFlowURL es la URL que hay que abrir para autorizar. copysse no
+// abre el navegador (lo abre la herramienta): solo la muestra.
+func TokenFlowURL(u string) Lines {
+	return info("Si no se abrió el navegador solo, abre este enlace para autorizar:", "  "+san(u))
+}
+
+// TokenFlowProgress es un paso de la llave automática.
+func TokenFlowProgress(text string) Lines { return info("… " + san(text)) }
+
+// TokenAutoFallback propone el método manual cuando la llave automática no
+// funcionó.
+func TokenAutoFallback(acc domain.Account) Lines {
+	return Lines{{KindWarn, "La llave automática no funcionó. Prueba el método manual (abre la herramienta en esta terminal):"}}.
+		add(KindInfo, "  copysse auth token setup"+accountCLIFlags(acc))
+}

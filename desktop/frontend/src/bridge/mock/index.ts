@@ -3,7 +3,7 @@
 // (pregunta de peligro antes del plan); uno con "parcial" termina en fallo parcial con carpeta de respaldo.
 // Un .copysse-auth se lee por su nombre ("<herramienta>-<cuenta>-<token|creds>-…"), como si fuera la carga;
 // importarlo en una cuenta con sesión iniciada pregunta (op:choose) si agregarla como nueva o reemplazar.
-// DetectFile adivina el tipo por el nombre (ver detect.ts).
+// DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts.
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
@@ -13,10 +13,13 @@ import { OpRunner, type Step } from "./runner";
 import { inspectBundle } from "./inspect";
 import { exportSteps, importSteps } from "./sessionOps";
 import { MockState } from "./state";
+import { tokenSetupSteps, type TokenSetupMode } from "./tokenSetupOps";
 
 export interface MockOptions {
   /** Retardo entre eventos de una operación y de cada llamada (ms). */
   delayMs?: number;
+  /** Cómo termina StartTokenSetup (por omisión, "ok"). */
+  tokenSetup?: TokenSetupMode;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -50,6 +53,8 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     StartExport: (req) => op(() => exportSteps(st, req)),
     StartImport: (req) => op(() => importSteps(st, req)),
     ...accountOpsFor(st, op),
+    StartTokenSetup: (tool, account) => op(() => tokenSetupSteps(st, tool, account, opts.tokenSetup ?? "ok")),
+    Input: (opId, inputId, value) => later(() => runner.input(opId, inputId, value)),
     Answer: (opId, confirmId, yes) => later(() => runner.answer(opId, confirmId, yes)),
     Choose: (opId, chooseId, optionId) => later(() => runner.choose(opId, chooseId, optionId)),
     Cancel: (opId) => later(() => runner.cancel(opId)),
@@ -62,5 +67,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
       window.addEventListener("drop", listener);
       return () => window.removeEventListener("drop", listener);
     },
+    // En el simulado no se abre nada: la pantalla muestra igualmente el botón "Abrir enlace".
+    openURL: () => {},
   };
 }

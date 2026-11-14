@@ -44,6 +44,7 @@ type AuthService interface {
 	RemoveFile(ctx context.Context, path string, c app.Confirmer) (bool, error)
 	Send(ctx context.Context, tg app.Target, mode domain.AuthMode, r app.Remote, c app.Confirmer) (*app.AuthExportResult, error)
 	TokenTarget(ctx context.Context, tg app.Target) (*app.TokenSetup, error)
+	AutoToken(ctx context.Context, tg app.Target, ui app.TokenFlowUI) (*app.AuthInstallResult, error)
 }
 
 // DoctorService es app.Doctor.

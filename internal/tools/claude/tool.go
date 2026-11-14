@@ -33,6 +33,9 @@ type Tool struct {
 	// interactive ejecuta un programa en la terminal del usuario
 	// (Runner.RunInteractive; las pruebas lo cambian).
 	interactive func(ctx context.Context, c sys.Cmd) error
+	// autoTimeout limita GenerateTokenAuto (0 = tokenAutoTimeout; las
+	// pruebas lo acortan).
+	autoTimeout time.Duration
 	// goos y getenv describen el sistema donde se crea una cuenta
 	// (PlanProvision); "" y nil = runtime.GOOS y os.Getenv.
 	goos   string

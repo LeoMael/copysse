@@ -3,6 +3,7 @@ import type { ExportReq } from "../../bridge/types";
 import { useOperation } from "../../hooks/useOperation";
 import { createFakeBridge } from "../../test/fakeBridge";
 import { renderWithBridge } from "../../test/render";
+import { expectNowhere } from "../../test/secrets";
 import { OpDialog } from "./OpDialog";
 
 const req: ExportReq = { tool: "claude", account: "", ids: ["a"], project: "", withMemory: false, withCheckpoints: false, out: "/tmp/x.copysse" };
@@ -103,3 +104,45 @@ describe("OpDialog: confirmación de peligro", () => {
     expect(fake.listeners()).toBe(0);
   });
 });
+
+describe("OpDialog: enlace y dato pedido (op:open_url, op:input)", () => {
+  it("no abre la URL sola: la muestra con «Abrir enlace» (abre al pulsar) y envía el dato secreto vaciando el campo", async () => {
+    const fake = createFakeBridge();
+    const { user } = renderWithBridge(<Harness />, fake.bridge);
+    await user.click(screen.getByRole("button", { name: "empezar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Prueba" });
+    const url = "https://claude.ai/oauth/authorize?state=1";
+    act(() => fake.emit({ type: "op:open_url", payload: { opId: "op-1", url } }));
+    expect(fake.bridge.openURL).not.toHaveBeenCalled();
+    expect(within(dialog).getByText("Si no se abrió el navegador solo, pulsa Abrir enlace.")).toBeInTheDocument();
+    const link = within(dialog).getByRole("group", { name: "Enlace" });
+    expect(link).toHaveTextContent(url);
+    await user.click(within(link).getByRole("button", { name: "Abrir enlace" }));
+    expect(fake.bridge.openURL).toHaveBeenCalledExactlyOnceWith(url);
+    act(() => fake.emit({ type: "op:input", payload: { opId: "op-1", inputId: "i7", prompt: { kind: "info", text: "Código" }, secret: true } }));
+    expect(within(dialog).queryByText("Trabajando…")).toBeNull();
+    const field = within(dialog).getByLabelText("Código") as HTMLInputElement;
+    expect(field).toHaveAttribute("type", "password");
+    expect(field).toHaveFocus();
+    await user.type(field, "secreto-123{Enter}");
+    expect(fake.bridge.Input).toHaveBeenCalledWith("op-1", "i7", "secreto-123");
+    expect(within(dialog).queryByLabelText("Código")).toBeNull();
+    expect(within(dialog).getByText("Trabajando…")).toBeInTheDocument();
+    expectNowhere("secreto-123");
+  });
+
+  it("un dato no secreto usa un campo de texto; una URL que no es https:// no se ofrece", async () => {
+    const fake = createFakeBridge();
+    const { user } = renderWithBridge(<Harness />, fake.bridge);
+    await user.click(screen.getByRole("button", { name: "empezar" }));
+    const dialog = await screen.findByRole("dialog", { name: "Prueba" });
+    act(() => {
+      fake.emit({ type: "op:open_url", payload: { opId: "op-1", url: "javascript:alert(1)" } });
+      fake.emit({ type: "op:input", payload: { opId: "op-1", inputId: "i1", prompt: { kind: "info", text: "Nombre" }, secret: false } });
+    });
+    expect(within(dialog).queryByRole("button", { name: "Abrir enlace" })).toBeNull();
+    expect(fake.bridge.openURL).not.toHaveBeenCalled();
+    expect(within(dialog).getByLabelText("Nombre")).toHaveAttribute("type", "text");
+  });
+});
+

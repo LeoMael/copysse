@@ -19,8 +19,10 @@ func (c *cli) tokenFlags(name string, args []string) (*targetFlags, error) {
 }
 
 func (c *cli) cmdAuthTokenSetup(ctx context.Context, args []string) error {
-	tf, err := c.tokenFlags("auth token setup", args)
-	if err != nil {
+	fs := c.newFlags("auth token setup")
+	tf := addTarget(fs, "cuenta (por defecto la principal)")
+	auto := fs.Bool("auto", false, "EXPERIMENTAL: copysse ejecuta el generador sin mostrarlo y guarda la llave sin que la veas")
+	if _, err := parse(fs, args); err != nil {
 		return err
 	}
 	tg, e, err := c.authTarget(ctx, tf)
@@ -31,10 +33,13 @@ func (c *cli) cmdAuthTokenSetup(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	printLines(c.out, present.TokenSetupIntro(ts))
 	if !e.prompt.IsTerminal() {
 		return errors.New("auth token setup necesita una terminal interactiva; si ya tienes el token, usa copysse auth token install")
 	}
+	if *auto {
+		return c.autoTokenSetup(ctx, e, tg, ts)
+	}
+	printLines(c.out, present.TokenSetupIntro(ts))
 	if err := e.auth.GenerateToken(ctx, tg); err != nil {
 		return err
 	}

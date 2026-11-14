@@ -4,6 +4,7 @@
 import type { Bridge, BridgeMethods } from "./api";
 import { toBridgeError } from "./errors";
 import { OP_EVENT_NAMES, type OpEvent } from "./types";
+import { isHttpsUrl } from "../lib/url";
 
 type AnyFn = (...args: unknown[]) => Promise<unknown>;
 
@@ -14,8 +15,8 @@ const METHODS = {
   AuthStatus: true, ProvisionItems: true, PickFile: true, PickDir: true, SaveFile: true,
   StartExport: true, StartImport: true, StartAddAccount: true, StartRemoveAccount: true,
   StartUseAccount: true, StartTokenInstall: true, StartAuthExport: true, StartAuthImport: true,
-  StartAuthSend: true, StartFix: true,
-  Answer: true, Choose: true, Cancel: true,
+  StartAuthSend: true, StartFix: true, StartTokenSetup: true,
+  Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 
 function goApi(): Record<string, AnyFn> {
@@ -53,7 +54,13 @@ function onFileDrop(handler: (paths: string[]) => void): () => void {
   return () => runtime().OnFileDropOff();
 }
 
+/** Solo https:// (el backend ya la validó; aquí se vuelve a comprobar). Sin runtime, no hace nada. */
+function openURL(url: string): void {
+  if (!isHttpsUrl(url)) return;
+  window.runtime?.BrowserOpenURL?.(url);
+}
+
 export function createWailsBridge(): Bridge {
   const methods = Object.fromEntries(Object.keys(METHODS).map((n) => [n, bind(n)]));
-  return { ...(methods as unknown as BridgeMethods), onOpEvent, onFileDrop };
+  return { ...(methods as unknown as BridgeMethods), onOpEvent, onFileDrop, openURL };
 }

@@ -35,7 +35,10 @@ describe("Asistente B: traer mi cuenta", () => {
     const group = await within(dialog).findByRole("radiogroup", { name: /ya tiene una sesión iniciada/ });
     const add = within(group).getByRole("radio", { name: /Agregar como cuenta nueva.*Recomendado.*claude2/ });
     expect(add).toBeChecked();
-    expect(within(group).getByRole("radio", { name: /Reemplazar la de claude/ })).not.toBeChecked();
+    // Todas las cuentas de la herramienta (3) + nueva + cancelar.
+    expect(within(group).getAllByRole("radio")).toHaveLength(5);
+    expect(within(group).getByRole("radio", { name: /Reemplazar claude \(mael@example\.com\)/ })).not.toBeChecked();
+    expect(within(group).getByRole("radio", { name: /Reemplazar claude-clientes \(mael@clientes\.example\)/ })).not.toBeChecked();
     await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
     expect(choose).toHaveBeenCalledWith("op-1", "ch2", "new");
 
@@ -55,6 +58,7 @@ describe("Asistente B: traer mi cuenta", () => {
   it("eligiendo la cuenta y «Reemplazar»: la envía, borra el archivo y Probar ahora", async () => {
     const { user, bridge } = renderWithBridge(<ReceiveAccountWizard tool="claude" onNavigate={() => {}} />);
     const imp = vi.spyOn(bridge, "StartAuthImport");
+    const choose = vi.spyOn(bridge, "Choose");
     await user.click(screen.getByRole("button", { name: "Elegir archivo…" }));
     await screen.findByText(FILE_NAME);
     await user.click(screen.getByRole("button", { name: /Siguiente/ }));
@@ -65,8 +69,10 @@ describe("Asistente B: traer mi cuenta", () => {
     expect(imp).toHaveBeenCalledWith(FILE, "claude", "trabajo", PASS);
     const dialog = await screen.findByRole("dialog", { name: "Traer mi cuenta" });
     expect(await within(dialog).findByText("Cuenta de destino: trabajo")).toBeInTheDocument();
-    await user.click(await within(dialog).findByRole("radio", { name: /Reemplazar la de claude-trabajo/ }));
+    // Se indicó la cuenta: esa es la recomendada.
+    expect(await within(dialog).findByRole("radio", { name: /Reemplazar claude-trabajo.*Recomendado/ })).toBeChecked();
     await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
+    expect(choose).toHaveBeenCalledWith("op-1", "ch2", "replace:trabajo");
     await within(dialog).findByText(`¿Borrar ${FILE} ahora?`);
     await user.click(within(dialog).getByRole("button", { name: "Sí" }));
 

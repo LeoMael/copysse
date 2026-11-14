@@ -166,7 +166,8 @@ func TestAuthImportChoiceNoTTY(t *testing.T) {
 		t.Fatalf("se esperaba cancelar con la pista de -y: %v\n%s", err, out)
 	}
 	// --account la nombra: la recomendada es reemplazarla.
-	if !strings.Contains(out, "1) Agregar como cuenta nueva\n") || !strings.Contains(out, "2) Reemplazar la de `claude` (recomendada)") {
+	if !strings.Contains(out, "1) Reemplazar `claude` (recomendada)\n") || !strings.Contains(out, "2) Agregar como cuenta nueva (`claude2`)\n") ||
+		!strings.Contains(out, "3) Cancelar\n") {
 		t.Errorf("falta el menú numerado:\n%s", out)
 	}
 	if _, ok := getAccount(t, "2"); ok {

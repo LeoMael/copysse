@@ -124,7 +124,7 @@ Tipografía legible (16 px de base), mucho espacio, un color de acento, estados 
 1. **Crear la llave sin terminal** (asistente A, paso "Crear la llave").
    - El backend ejecuta `claude setup-token` en una pseudo-terminal: `go-pty`, con ConPTY en Windows.
    - El usuario solo ve tres cosas:
-     - "Abriendo el navegador…", con el botón "Abrir enlace" si el backend lo detecta;
+     - "Esperando al navegador…", con el enlace y el botón "Abrir enlace" si el backend lo detecta (copysse no abre el navegador solo, ver punto 3);
      - un campo para pegar el código del navegador si Claude lo pide;
      - "✓ Llave guardada".
    - **La llave nunca se muestra, nunca cruza el puente y nunca se guarda en un log.** Se instala directamente en el TokenStore. Las líneas de salida que contengan algo con forma de token no se reenvían.
@@ -135,4 +135,5 @@ Tipografía legible (16 px de base), mucho espacio, un color de acento, estados 
    - "Agregar como cuenta nueva (`claudeN+1`)";
    - "Cancelar".
 
-   Recomendada: la cuenta con el mismo email si se conoce; si se indicó una cuenta explícitamente, esa; si no, "nueva".
+   Recomendada, en este orden: la cuenta indicada explícitamente; si no, la que tenga el mismo email (si se conoce); si no, "nueva".
+3. **copysse nunca abre el navegador automáticamente.** Probablemente `claude setup-token` lo abre por su cuenta, y abrirlo también desde copysse daría dos pestañas. La app y la CLI muestran el enlace con "Abrir enlace" y el aviso "Si no se abrió el navegador solo…".

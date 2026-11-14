@@ -109,3 +109,18 @@ func TestSecretPayloadHidesData(t *testing.T) {
 		}
 	}
 }
+
+func TestReplaceOption(t *testing.T) {
+	id := ReplaceOption("trabajo")
+	if id != "replace:trabajo" {
+		t.Fatalf("ReplaceOption = %q", id)
+	}
+	if acc, ok := ReplacedAccount(id); !ok || acc != "trabajo" {
+		t.Errorf("ReplacedAccount(%q) = %q, %v", id, acc, ok)
+	}
+	for _, bad := range []string{"", "replace", "replace:", "new", "xreplace:a"} {
+		if _, ok := ReplacedAccount(bad); ok {
+			t.Errorf("ReplacedAccount(%q) aceptado", bad)
+		}
+	}
+}

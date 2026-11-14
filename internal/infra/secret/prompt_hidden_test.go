@@ -2,6 +2,7 @@ package secret
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"strings"
@@ -87,4 +88,33 @@ func TestReadHiddenTerminalOK(t *testing.T) {
 	if !*stopped {
 		t.Error("no se canceló la suscripción a señales")
 	}
+}
+
+// TestReadHiddenCtxCancel: si se cancela ctx (la herramienta ya no necesita
+// el dato), se restaura la terminal y vuelve el error de ctx.
+func TestReadHiddenCtxCancel(t *testing.T) {
+	ft := newFakeTerm()
+	notify, _, _ := fakeSignals()
+	p := &Prompt{In: os.Stdin, Out: &bytes.Buffer{}, term: ft, notify: notify}
+	ctx, cancel := context.WithCancel(context.Background())
+	res := make(chan error, 1)
+	go func() {
+		_, err := p.ReadHiddenCtx(ctx, "Código: ")
+		res <- err
+	}()
+	cancel()
+	select {
+	case err := <-res:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("err = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("ReadHiddenCtx no volvió al cancelar")
+	}
+	select {
+	case <-ft.restored:
+	default:
+		t.Fatal("no se restauró la terminal")
+	}
+	ft.line <- ""
 }

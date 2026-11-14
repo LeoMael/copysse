@@ -72,8 +72,11 @@ func TestAuthImportChoiceNew(t *testing.T) {
 		t.Fatalf("elecciones=%d preguntas=%v revisiones=%d", len(c.got), e.conf.Asked, len(e.conf.reviewed))
 	}
 	ch := c.got[0]
+	newOpt, _ := ch.Option(domain.OptionNew)
+	main, _ := ch.Option(domain.ReplaceOption("default"))
 	if rec, _ := ch.Recommended(); rec.ID != domain.OptionNew || !strings.Contains(ch.Text, "a@x") ||
-		!strings.Contains(ch.Options[0].Detail, "`claude2` (carpeta /home/u/.fake-2) con la configuración") || !strings.Contains(ch.Options[1].Label, "`claude`") {
+		!strings.Contains(newOpt.Detail, "`claude2` (carpeta /home/u/.fake-2) con la configuración") ||
+		newOpt.Label != "Agregar como cuenta nueva (`claude2`)" || main.Label != "Reemplazar `claude` (a@x)" {
 		t.Errorf("elección = %+v", ch)
 	}
 	if pv := e.conf.reviewed[0].(*AuthPreview); pv.Existing == nil || pv.Existing.Email != "a@x" {
@@ -100,11 +103,11 @@ func TestAuthImportChoiceNew(t *testing.T) {
 
 func TestAuthImportChoiceReplaceAndCancel(t *testing.T) {
 	e := newChoiceEnv(nil)
-	res, err := e.svc.Import(context.Background(), "x", Target{}, e.chooser(domain.OptionReplace))
+	res, err := e.svc.Import(context.Background(), "x", Target{}, e.chooser(domain.ReplaceOption("default")))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(e.tool.installTo) != 1 || e.tool.installTo[0].Name != "default" || res.Choice != domain.OptionReplace || res.NewAccount != nil {
+	if len(e.tool.installTo) != 1 || e.tool.installTo[0].Name != "default" || res.Choice != domain.ReplaceOption("default") || res.NewAccount != nil {
 		t.Errorf("reemplazar: instalado en %+v, %+v", e.tool.installTo, res)
 	}
 	if _, ok, _ := e.acc.repo.Get(context.Background(), domain.ToolClaude, "2"); ok {
@@ -114,8 +117,10 @@ func TestAuthImportChoiceReplaceAndCancel(t *testing.T) {
 	if _, err := e.svc.Import(context.Background(), "x", Target{}, e.chooser(domain.OptionCancel)); !errors.Is(err, ErrCanceled) {
 		t.Errorf("cancelar: %v", err)
 	}
-	if _, err := e.svc.Import(context.Background(), "x", Target{}, e.chooser("otra")); err == nil {
-		t.Error("opción desconocida sin error")
+	for _, bad := range []string{"otra", domain.OptionReplace, domain.ReplaceOption("no-existe")} {
+		if _, err := e.svc.Import(context.Background(), "x", Target{}, e.chooser(bad)); err == nil {
+			t.Errorf("opción %q sin error", bad)
+		}
 	}
 	c := e.chooser("")
 	c.err = context.Canceled
@@ -130,12 +135,12 @@ func TestAuthImportChoiceReplaceAndCancel(t *testing.T) {
 // Con el mismo email en los dos lados, lo recomendado es reemplazar.
 func TestAuthImportChoiceSameEmail(t *testing.T) {
 	e := newChoiceEnv(func(f *fullTool) Tool { return emailTool{fullTool: f, email: "A@x"} })
-	c := e.chooser(domain.OptionReplace)
+	c := e.chooser(domain.ReplaceOption("default"))
 	res, err := e.svc.Import(context.Background(), "x", Target{}, c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rec, _ := c.got[0].Recommended(); rec.ID != domain.OptionReplace || res.Preview.Payload.Email != "A@x" {
+	if rec, _ := c.got[0].Recommended(); rec.ID != domain.ReplaceOption("default") || res.Preview.Payload.Email != "A@x" {
 		t.Errorf("recomendada = %+v, email = %q", rec, res.Preview.Payload.Email)
 	}
 }
@@ -148,7 +153,7 @@ func TestAuthImportChoiceFallbacks(t *testing.T) {
 		t.Fatal(err)
 	}
 	if ids := e.conf.AskedIDs(); len(ids) != 1 || ids[0] != domain.ChoiceAuthTarget ||
-		!strings.Contains(e.conf.Asked[0].Text, "¿Agregar como cuenta nueva?") || e.tool.installTo[0].Name != "2" {
+		!strings.Contains(e.conf.Asked[0].Text, "¿Agregar como cuenta nueva (`claude2`)?") || e.tool.installTo[0].Name != "2" {
 		t.Errorf("preguntas = %+v, instalado en %+v", e.conf.Asked, e.tool.installTo)
 	}
 	e = newChoiceEnv(nil)
@@ -169,7 +174,7 @@ func TestAuthImportChoiceFallbacks(t *testing.T) {
 	e = newChoiceEnv(nil)
 	e.acc.tool.status = nil
 	e.acc.tokens.Has["default"] = true
-	c = e.chooser(domain.OptionReplace)
+	c = e.chooser(domain.ReplaceOption("default"))
 	if _, err := e.svc.Import(context.Background(), "x", Target{}, c); err != nil || len(c.got) != 1 {
 		t.Errorf("token guardado: elecciones=%d, %v", len(c.got), err)
 	}
@@ -181,7 +186,7 @@ func TestAuthReceiveChoice(t *testing.T) {
 	e := newChoiceEnv(nil)
 	e.tr.recv = validPayload("default")
 	res, err := e.svc.Receive(context.Background(), Target{Account: "default"})
-	if err != nil || res.Choice != domain.OptionReplace || e.tool.installTo[0].Name != "default" {
+	if err != nil || res.Choice != domain.ReplaceOption("default") || e.tool.installTo[0].Name != "default" {
 		t.Fatalf("con cuenta: %v %+v", err, res)
 	}
 	e = newChoiceEnv(nil)
@@ -212,7 +217,7 @@ func TestAuthImportChoiceExplicitAccount(t *testing.T) {
 			}
 			want := domain.OptionNew
 			if tg.Account != "" {
-				want = domain.OptionReplace
+				want = domain.ReplaceOption("default")
 			}
 			if rec, _ := c.got[0].Recommended(); rec.ID != want {
 				t.Errorf("orMain=%v %+v: recomendada = %s, se esperaba %s", orMain, tg, rec.ID, want)
@@ -254,4 +259,63 @@ func TestChooseNeedsOptions(t *testing.T) {
 	if id, err := choose(context.Background(), nil, ch); err != nil || id != "a" {
 		t.Errorf("sin Confirmer: %q %v", id, err)
 	}
+}
+
+// TestAuthImportChoiceManyAccounts: con 3 cuentas o más, la elección ofrece
+// reemplazar cada una (la principal primero, con su email si se sabe),
+// agregar la nueva y cancelar; lo recomendado es la cuenta nombrada, si no
+// la del mismo email y, si no, la nueva. Reemplazar otra instala en esa.
+func TestAuthImportChoiceManyAccounts(t *testing.T) {
+	e := newChoiceEnv(func(f *fullTool) Tool { return emailTool{fullTool: f, email: "Z@x"} })
+	e.acc.tool.status["zeta"] = domain.AuthStatus{Verified: true, LoggedIn: true, Email: "z@x"}
+	c := e.chooser(domain.ReplaceOption("alfa"))
+	res, err := e.svc.Import(context.Background(), "x", Target{}, c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch := c.got[0]
+	var ids []string
+	for _, o := range ch.Options {
+		ids = append(ids, o.ID)
+	}
+	if len(ids) != 5 || ids[0] != "replace:default" || ids[3] != domain.OptionNew || ids[4] != domain.OptionCancel ||
+		!slicesContains(ids, "replace:zeta") || !slicesContains(ids, "replace:alfa") {
+		t.Fatalf("opciones = %q", ids)
+	}
+	zeta, _ := ch.Option("replace:zeta")
+	alfa, _ := ch.Option("replace:alfa")
+	if rec, _ := ch.Recommended(); rec.ID != "replace:zeta" || zeta.Label != "Reemplazar `fake-zeta` (z@x)" ||
+		alfa.Label != "Reemplazar `fake-alfa`" {
+		t.Errorf("recomendada = %q; zeta = %q; alfa = %q", rec.ID, zeta.Label, alfa.Label)
+	}
+	if len(e.tool.installTo) != 1 || e.tool.installTo[0].Name != "alfa" || res.Preview.Account.Name != "alfa" ||
+		res.Choice != "replace:alfa" || res.NewAccount != nil {
+		t.Errorf("instalado en %+v, resultado %+v", e.tool.installTo, res)
+	}
+
+	// Nombrada (con sesión): esa es la recomendada, aunque otro email coincida.
+	e = newChoiceEnv(func(f *fullTool) Tool { return emailTool{fullTool: f, email: "z@x"} })
+	e.acc.tool.status["zeta"] = domain.AuthStatus{Verified: true, LoggedIn: true, Email: "z@x"}
+	e.acc.tool.status["alfa"] = domain.AuthStatus{Verified: true, LoggedIn: true, Email: "al@x"}
+	res, err = e.svc.Import(context.Background(), "x", Target{Account: "alfa"}, e.cf)
+	if err != nil || res.Choice != "replace:alfa" || e.tool.installTo[0].Name != "alfa" {
+		t.Fatalf("nombrada: %v %+v", err, res)
+	}
+
+	// Sin emails conocidos que coincidan: la nueva.
+	e = newChoiceEnv(nil)
+	c = e.chooser(domain.OptionCancel)
+	_, _ = e.svc.Import(context.Background(), "x", Target{}, c)
+	if rec, _ := c.got[0].Recommended(); rec.ID != domain.OptionNew || len(c.got[0].Options) != 5 {
+		t.Errorf("sin email: %+v", c.got[0])
+	}
+}
+
+func slicesContains(s []string, v string) bool {
+	for _, x := range s {
+		if x == v {
+			return true
+		}
+	}
+	return false
 }

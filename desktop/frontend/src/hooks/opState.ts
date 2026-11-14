@@ -15,6 +15,13 @@ export interface OpChoice {
   options: ChoiceOption[];
 }
 
+/** Dato pedido por la herramienta (op:input). El valor nunca entra en el estado. */
+export interface OpInput {
+  inputId: string;
+  prompt: Line;
+  secret: boolean;
+}
+
 export interface OpState {
   phase: OpPhase;
   opId: string | null;
@@ -22,11 +29,17 @@ export interface OpState {
   question: OpQuestion | null;
   /** Elección pendiente (op:choose). */
   choice: OpChoice | null;
+  /** Dato pendiente (op:input). */
+  input: OpInput | null;
+  /** Última URL que pidió abrir la operación (op:open_url). No se abre sola: solo con el botón "Abrir enlace". */
+  openUrl: string | null;
   result: Line[];
   resume: string[];
   cancelling: boolean;
   /** op:error con canceled: el usuario paró la operación (no es un fallo). */
   canceled: boolean;
+  /** op:error con fallback: conviene pasar al método manual. */
+  fallback: boolean;
 }
 
 export type OpAction =
@@ -35,13 +48,17 @@ export type OpAction =
   | { type: "event"; ev: OpEvent }
   | { type: "answered" }
   | { type: "chosen" }
+  | { type: "inputSent" }
   | { type: "cancelling" }
   | { type: "failed"; message: string }
   | { type: "reset" };
 
 export const initialOp: OpState = {
-  phase: "idle", opId: null, review: [], question: null, choice: null, result: [], resume: [], cancelling: false, canceled: false,
+  phase: "idle", opId: null, review: [], question: null, choice: null, input: null, openUrl: null,
+  result: [], resume: [], cancelling: false, canceled: false, fallback: false,
 };
+
+const ENDED = { question: null, choice: null, input: null } as const;
 
 function onEvent(s: OpState, ev: OpEvent): OpState {
   switch (ev.type) {
@@ -55,10 +72,18 @@ function onEvent(s: OpState, ev: OpEvent): OpState {
       const { chooseId, question, options } = ev.payload;
       return { ...s, choice: { chooseId, question, options: options ?? [] } };
     }
+    case "op:open_url":
+      return { ...s, openUrl: ev.payload.url };
+    case "op:input": {
+      const { inputId, prompt, secret } = ev.payload;
+      return { ...s, input: { inputId, prompt, secret: secret === true } };
+    }
     case "op:done":
-      return { ...s, phase: "done", question: null, choice: null, result: ev.payload.lines, resume: ev.payload.resume ?? [] };
-    case "op:error":
-      return { ...s, phase: "error", question: null, choice: null, result: ev.payload.lines, resume: [], canceled: ev.payload.canceled === true };
+      return { ...s, ...ENDED, phase: "done", result: ev.payload.lines, resume: ev.payload.resume ?? [] };
+    case "op:error": {
+      const { lines, canceled, fallback } = ev.payload;
+      return { ...s, ...ENDED, phase: "error", result: lines, resume: [], canceled: canceled === true, fallback: fallback === true };
+    }
   }
 }
 
@@ -74,10 +99,12 @@ export function opReducer(s: OpState, a: OpAction): OpState {
       return { ...s, question: null };
     case "chosen":
       return { ...s, choice: null };
+    case "inputSent":
+      return { ...s, input: null };
     case "cancelling":
-      return { ...s, cancelling: true, choice: null };
+      return { ...s, cancelling: true, choice: null, input: null };
     case "failed":
-      return { ...s, phase: "error", question: null, choice: null, result: [{ kind: "error", text: a.message }] };
+      return { ...s, ...ENDED, phase: "error", result: [{ kind: "error", text: a.message }] };
     case "reset":
       return initialOp;
   }

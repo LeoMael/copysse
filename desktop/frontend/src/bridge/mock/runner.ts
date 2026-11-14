@@ -9,17 +9,22 @@ export type Step =
   | { kind: "ask"; question: Line; then: (yes: boolean) => Step[] }
   /** Elección entre varias opciones (op:choose); sigue con los pasos de `then`. Cancelar la termina. */
   | { kind: "choose"; question: Line; options: ChoiceOption[]; then: (optionId: string) => Step[] }
+  /** La herramienta pide abrir una página (op:open_url). */
+  | { kind: "openUrl"; url: string }
+  /** La herramienta pide un dato (op:input); `then` lo comprueba y lo descarta: nunca se guarda. */
+  | { kind: "input"; prompt: Line; secret: boolean; then: (value: string) => Step[] }
   /** Desde aquí la cancelación se ignora (fase de instalación). */
   | { kind: "install" }
   | { kind: "effect"; run: () => void }
   | { kind: "done"; lines: Line[]; resume?: string[] }
-  | { kind: "error"; lines: Line[]; canceled?: boolean };
+  | { kind: "error"; lines: Line[]; canceled?: boolean; fallback?: boolean };
 
 interface OpRun {
   cancelled: boolean;
   installing: boolean;
   pending?: { confirmId: string; resolve: (yes: boolean) => void };
   choosing?: { chooseId: string; options: string[]; resolve: (optionId: string | null) => void };
+  inputting?: { inputId: string; resolve: (value: string | null) => void };
 }
 
 const CANCELLED: Line[] = [{ kind: "warn", text: "Operación cancelada: no se cambió nada." }];
@@ -55,12 +60,19 @@ export class OpRunner {
     c.resolve(optionId);
   }
 
+  input(opId: string, inputId: string, value: string): void {
+    const i = this.runs.get(opId)?.inputting;
+    if (!i || i.inputId !== inputId) throw { message: "No hay ningún dato pendiente con ese id." };
+    i.resolve(value);
+  }
+
   cancel(opId: string): void {
     const run = this.runs.get(opId);
     if (!run || run.installing) return;
     run.cancelled = true;
     run.pending?.resolve(false);
     run.choosing?.resolve(null);
+    run.inputting?.resolve(null);
   }
 
   private sleep(): Promise<void> {
@@ -81,18 +93,25 @@ export class OpRunner {
         const optionId = await this.pick(opId, run, step, `ch${++n}`);
         if (run.cancelled || optionId === null) return this.fail(opId, CANCELLED, true);
         queue.unshift(...step.then(optionId));
+      } else if (step.kind === "input") {
+        const value = await this.request(opId, run, step, `in${++n}`);
+        if (run.cancelled || value === null) return this.fail(opId, CANCELLED, true);
+        queue.unshift(...step.then(value));
       } else if (!(await this.playStep(opId, run, step, `c${++n}`))) return;
     }
   }
 
   /** Devuelve false si la operación terminó. */
-  private async playStep(opId: string, run: OpRun, step: Exclude<Step, { kind: "ask" | "choose" }>, confirmId: string): Promise<boolean> {
+  private async playStep(opId: string, run: OpRun, step: Exclude<Step, { kind: "ask" | "choose" | "input" }>, confirmId: string): Promise<boolean> {
     switch (step.kind) {
       case "review":
         this.emitter.emit({ type: "op:review", payload: { opId, lines: step.lines } });
         return true;
       case "confirm":
         return this.ask(opId, run, step, confirmId);
+      case "openUrl":
+        this.emitter.emit({ type: "op:open_url", payload: { opId, url: step.url } });
+        return true;
       case "install":
         run.installing = true;
         return true;
@@ -103,7 +122,7 @@ export class OpRunner {
         this.emitter.emit({ type: "op:done", payload: { opId, lines: step.lines, resume: step.resume ?? [] } });
         return false;
       case "error":
-        this.fail(opId, step.lines, step.canceled);
+        this.fail(opId, step.lines, step.canceled, step.fallback);
         return false;
     }
   }
@@ -126,6 +145,15 @@ export class OpRunner {
     return optionId;
   }
 
+  private async request(opId: string, run: OpRun, step: Extract<Step, { kind: "input" }>, inputId: string): Promise<string | null> {
+    const value = await new Promise<string | null>((resolve) => {
+      run.inputting = { inputId, resolve };
+      this.emitter.emit({ type: "op:input", payload: { opId, inputId, prompt: step.prompt, secret: step.secret } });
+    });
+    run.inputting = undefined;
+    return value;
+  }
+
   private async ask(opId: string, run: OpRun, step: Extract<Step, { kind: "confirm" }>, confirmId: string) {
     const yes = await this.prompt(opId, run, { confirmId, question: step.question, danger: step.danger });
     if (yes && !run.cancelled) return true;
@@ -133,7 +161,7 @@ export class OpRunner {
     return false;
   }
 
-  private fail(opId: string, lines: Line[], canceled = false): void {
-    this.emitter.emit({ type: "op:error", payload: { opId, lines, canceled } });
+  private fail(opId: string, lines: Line[], canceled = false, fallback = false): void {
+    this.emitter.emit({ type: "op:error", payload: { opId, lines, canceled, ...(fallback ? { fallback } : {}) } });
   }
 }

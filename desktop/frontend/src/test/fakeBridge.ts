@@ -17,6 +17,8 @@ export function createFakeBridge() {
     Answer: vi.fn(async () => {}),
     Choose: vi.fn(async () => {}),
     Cancel: vi.fn(async () => {}),
+    Input: vi.fn(async () => {}),
+    openURL: vi.fn(),
   };
   const emit = (ev: OpEvent) => handlers.forEach((h) => h(ev));
   return { bridge, emit, listeners: () => handlers.size };

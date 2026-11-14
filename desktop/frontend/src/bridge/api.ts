@@ -44,20 +44,29 @@ export interface BridgeMethods {
   StartAuthImport(path: string, tool: string, account: string, passphrase: string): Promise<string>;
   StartAuthSend(tool: string, account: string, host: string, remoteAccount: string, mode: AuthExportMode): Promise<string>;
   StartFix(fixId: string): Promise<string>;
+  /** Crea la llave sin terminal (PTY en el backend) y la guarda. La llave nunca cruza el puente. */
+  StartTokenSetup(tool: string, account: string): Promise<string>;
 
   Answer(opId: string, confirmId: string, yes: boolean): Promise<void>;
   /** Responde a op:choose. Cancelar la elección es Cancel(opId). */
   Choose(opId: string, chooseId: string, optionId: string): Promise<void>;
   Cancel(opId: string): Promise<void>;
+  /** Responde a op:input. Si era secreto, el valor viaja una sola vez y no se guarda. */
+  Input(opId: string, inputId: string, value: string): Promise<void>;
 }
 
 /** Puente completo: métodos + suscripción a eventos del runtime. */
 export interface Bridge extends BridgeMethods {
-  /** Se suscribe a op:review/op:confirm/op:choose/op:done/op:error. Devuelve la función para desuscribirse. */
+  /** Se suscribe a todos los OP_EVENT_NAMES. Devuelve la función para desuscribirse. */
   onOpEvent(handler: (ev: OpEvent) => void): () => void;
   /**
    * Archivos soltados sobre la ventana (rutas absolutas). No es un método del contrato:
    * en Wails sale del runtime (OnFileDrop); en el simulado, del drop de HTML5.
    */
   onFileDrop(handler: (paths: string[]) => void): () => void;
+  /**
+   * Abre una URL https:// en el navegador del sistema. No es un método del contrato: en Wails es
+   * runtime.BrowserOpenURL (si está disponible); en el simulado no hace nada.
+   */
+  openURL(url: string): void;
 }

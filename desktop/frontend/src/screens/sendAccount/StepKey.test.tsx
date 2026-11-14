@@ -1,0 +1,88 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import { createMockBridge } from "../../bridge/mock";
+import { renderWithBridge } from "../../test/render";
+import { expectNowhere } from "../../test/secrets";
+import { SendAccountWizard } from "./SendAccountWizard";
+
+const CODE = "codigo-navegador-SECRETO-98765";
+const URL = "https://claude.ai/oauth/authorize?code=true&client_id=copysse-simulado&state=abc123";
+type User = ReturnType<typeof renderWithBridge>["user"];
+
+async function toKeyStep(user: User) {
+  await screen.findByRole("radio", { name: /mael@example\.com/ });
+  await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+  await screen.findByRole("heading", { name: /Paso 2 de 5/ });
+  await user.click(screen.getByRole("button", { name: /Siguiente/ }));
+  expect(await screen.findByRole("heading", { name: /Paso 3 de 5.*Crear la llave/ })).toBeInTheDocument();
+}
+
+describe("Asistente A, paso «Crear la llave»: método automático", () => {
+  it("no abre el navegador solo (solo con «Abrir enlace»), pide el código (secreto, una vez, campo vaciado) y guarda la llave", async () => {
+    const r = renderWithBridge(<SendAccountWizard tool="claude" onNavigate={() => {}} />);
+    const { user, bridge } = r;
+    const start = vi.spyOn(bridge, "StartTokenSetup");
+    const input = vi.spyOn(bridge, "Input");
+    const open = vi.spyOn(bridge, "openURL");
+    await toKeyStep(user);
+    const auto = screen.getByRole("region", { name: "Método automático" });
+    expect(within(auto).getByText("experimental")).toBeInTheDocument();
+    await user.click(within(auto).getByRole("button", { name: "Crear la llave automáticamente" }));
+    expect(start).toHaveBeenCalledWith("claude", "personal");
+
+    // op:open_url: no se abre nada (claude setup-token ya abre el navegador); queda la URL con el botón.
+    const link = await screen.findByRole("group", { name: "Enlace" });
+    expect(open).not.toHaveBeenCalled();
+    expect(link).toHaveTextContent(URL);
+    expect(within(auto).getByText("Si no se abrió el navegador solo, pulsa Abrir enlace.")).toBeInTheDocument();
+    await user.click(within(link).getByRole("button", { name: "Abrir enlace" }));
+    expect(open).toHaveBeenCalledExactlyOnceWith(URL);
+
+    // op:input secreto: campo de contraseña con la etiqueta del prompt.
+    const field = (await screen.findByLabelText("Pega el código que muestra el navegador")) as HTMLInputElement;
+    expect(field).toHaveAttribute("type", "password");
+    await user.type(field, CODE);
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(input).toHaveBeenCalledWith("op-1", expect.any(String), CODE);
+    expect(field.value).toBe("");
+
+    expect(await screen.findByText("✓ Llave guardada. Sigue con el paso siguiente.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Siguiente/ })).toBeEnabled());
+    expect((await bridge.TokenSetupInfo("claude", "personal")).hasToken).toBe(true);
+    expectNowhere(CODE);
+  });
+
+  it("si falla con fallback, muestra el método manual desplegado y explicado", async () => {
+    const bridge = createMockBridge({ delayMs: 0, tokenSetup: "fallback" });
+    const { user } = renderWithBridge(<SendAccountWizard tool="claude" onNavigate={() => {}} />, bridge);
+    const install = vi.spyOn(bridge, "StartTokenInstall");
+    await toKeyStep(user);
+    await user.click(screen.getByRole("button", { name: "Crear la llave automáticamente" }));
+    const manual = await screen.findByRole("form", { name: "Crear la llave a mano" });
+    expect(manual).toHaveTextContent(/No se pudo crear la llave automáticamente\. Hazlo a mano/);
+    expect(within(manual).getByRole("group", { name: "Comando" })).toHaveTextContent("claude setup-token");
+    const key = within(manual).getByLabelText("Pega la llave") as HTMLInputElement;
+    await user.type(key, "sk-ant-oat01-MANUAL-123456");
+    await user.click(within(manual).getByRole("button", { name: "Guardar llave" }));
+    expect(install).toHaveBeenCalledWith("claude", "personal", "sk-ant-oat01-MANUAL-123456");
+    expect(key.value).toBe("");
+    // Se puede volver al automático.
+    expect(screen.getByRole("button", { name: "Probar el método automático" })).toBeInTheDocument();
+  });
+
+  it("«Prefiero hacerlo a mano» está siempre disponible; en marcha cancela el automático", async () => {
+    const { user, bridge } = renderWithBridge(<SendAccountWizard tool="claude" onNavigate={() => {}} />);
+    const cancel = vi.spyOn(bridge, "Cancel");
+    await toKeyStep(user);
+    await user.click(screen.getByRole("button", { name: "Crear la llave automáticamente" }));
+    const auto = screen.getByRole("region", { name: "Método automático" });
+    expect(await within(auto).findByRole("status")).toHaveTextContent("Esperando al navegador… aprueba el acceso con la cuenta mael@example.com.");
+    await screen.findByLabelText("Pega el código que muestra el navegador");
+    await user.click(screen.getByRole("button", { name: "Prefiero hacerlo a mano" }));
+    expect(cancel).toHaveBeenCalledWith("op-1");
+    expect(screen.getByRole("form", { name: "Crear la llave a mano" })).not.toHaveTextContent(/No se pudo/);
+    expect(screen.queryByLabelText("Pega el código que muestra el navegador")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Probar el método automático" }));
+    expect(screen.getByRole("button", { name: "Crear la llave automáticamente" })).toBeInTheDocument();
+  });
+});

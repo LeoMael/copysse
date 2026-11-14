@@ -31,6 +31,8 @@ describe("Asistente A: llevar mi cuenta", () => {
     await next(user);
 
     expect(await step(/Paso 3 de 5.*Crear la llave/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Crear la llave automáticamente" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Prefiero hacerlo a mano" }));
     expect(screen.getByRole("group", { name: "Comando" })).toHaveTextContent("claude setup-token");
     expect(screen.getByRole("button", { name: /Siguiente/ })).toBeDisabled();
     const key = screen.getByLabelText("Pega la llave") as HTMLInputElement;

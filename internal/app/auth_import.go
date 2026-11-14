@@ -15,7 +15,8 @@ type AuthInstallResult struct {
 	ShellFiles []string           // funciones de shell regeneradas al guardar el modo
 	Status     *domain.AuthStatus // estado tras instalar (nil si no se pudo comprobar)
 	// Choice es la opción elegida cuando la cuenta de destino ya tenía
-	// sesión (domain.OptionNew u OptionReplace); "" si no hubo elección.
+	// sesión (domain.OptionNew o domain.ReplaceOption(cuenta), y entonces
+	// Preview.Account es esa cuenta); "" si no hubo elección.
 	Choice string
 	// NewAccount es la cuenta creada para la opción "new" (nil si no).
 	NewAccount *AddAccountResult

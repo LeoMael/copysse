@@ -155,6 +155,14 @@ type fakeAuth struct {
 	imp       func(context.Context, app.Confirmer) (*app.AuthInstallResult, error) // nil = ErrUnsupported
 	removeErr error
 	removed   []string
+	auto      func(context.Context, app.TokenFlowUI) (*app.AuthInstallResult, error) // nil = ErrUnsupported
+}
+
+func (f *fakeAuth) AutoToken(ctx context.Context, _ app.Target, ui app.TokenFlowUI) (*app.AuthInstallResult, error) {
+	if f.auto == nil {
+		return nil, app.ErrUnsupported
+	}
+	return f.auto(ctx, ui)
 }
 
 func (f *fakeAuth) Status(context.Context, app.Target, bool) ([]app.AccountAuth, error) {

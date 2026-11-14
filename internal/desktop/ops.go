@@ -23,6 +23,7 @@ type op struct {
 	mu      sync.Mutex
 	pending map[string]chan bool
 	choices map[string]pendingChoice // elecciones de op:choose (ops_choose.go)
+	inputs  map[string]chan string   // datos pedidos con op:input (ops_token.go)
 	nextQ   int
 }
 
@@ -91,7 +92,8 @@ func (o *op) finish(res outcome, err error) {
 	if canceled(err) {
 		last = present.Line{Kind: present.KindWarn, Text: userMessage(err)}
 	}
-	o.events.Emit(EventError, ErrorEvent{OpID: o.id, Lines: lines(append(res.lines, last)), Canceled: canceled(err)})
+	o.events.Emit(EventError, ErrorEvent{OpID: o.id, Lines: lines(append(res.lines, last)), Canceled: canceled(err),
+		Fallback: errors.Is(err, app.ErrFallback)})
 }
 
 // Review emite el plan; no espera respuesta (la decisión llega con la

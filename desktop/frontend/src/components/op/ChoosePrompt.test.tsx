@@ -91,4 +91,39 @@ describe("OpDialog: elección (op:choose)", () => {
     await user.click(screen.getByRole("button", { name: "Continuar" }));
     expect(fake.bridge.Choose).toHaveBeenCalledWith("op-1", "ch1", "b");
   });
+
+  it("con muchas opciones (3 cuentas + nueva + cancelar): lista desplazable, etiqueta y correo, ids opacos y teclado", async () => {
+    const fake = createFakeBridge();
+    const { user } = renderWithBridge(<Harness />, fake.bridge);
+    await user.click(screen.getByRole("button", { name: "empezar" }));
+    const dialog = await screen.findByRole("dialog");
+    const acc = (name: string, cmd: string, email: string, recommended = false) =>
+      ({ id: `replace:${name}`, label: `Reemplazar ${cmd} (${email})`, detail: "Antes se guarda una copia.", recommended });
+    act(() => fake.emit({ type: "op:choose", payload: { opId: "op-1", chooseId: "ch9", question: { kind: "warn", text: "¿Dónde la instalo?" },
+      options: [
+        acc("personal", "claude", "mael@example.com"),
+        acc("trabajo", "claude-trabajo", "mael@empresa.example", true),
+        acc("clientes", "claude-clientes", "mael@clientes.example"),
+        { id: "new", label: "Agregar como cuenta nueva (claude2)", detail: "Se crea claude2.", recommended: false },
+        { id: "cancel", label: "Cancelar", detail: "No se cambia nada.", recommended: false },
+      ] } }));
+    const group = within(dialog).getByRole("radiogroup", { name: /Dónde la instalo/ });
+    expect(group).toHaveClass("choices-scroll");
+    const radios = within(group).getAllByRole("radio");
+    expect(radios).toHaveLength(5);
+    const rec = within(group).getByRole("radio", { name: /Reemplazar claude-trabajo \(mael@empresa\.example\).*Recomendado/ });
+    expect(rec).toBeChecked();
+    expect(rec).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(within(group).getByRole("radio", { name: /claude-clientes \(mael@clientes\.example\)/ })).toBeChecked();
+    await user.keyboard("{ArrowDown}");
+    expect(within(group).getByRole("radio", { name: /Agregar como cuenta nueva \(claude2\)/ })).toBeChecked();
+    await user.keyboard("{Enter}");
+    expect(fake.bridge.Choose).not.toHaveBeenCalled();
+    await user.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}");
+    expect(within(group).getByRole("radio", { name: /Reemplazar claude \(mael@example\.com\)/ })).toBeChecked();
+    await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
+    // El id se devuelve tal cual: nunca se interpreta.
+    expect(fake.bridge.Choose).toHaveBeenCalledWith("op-1", "ch9", "replace:personal");
+  });
 });

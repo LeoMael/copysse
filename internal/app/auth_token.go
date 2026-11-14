@@ -25,7 +25,12 @@ func (a *Auth) InstallToken(ctx context.Context, tg Target, token string) (*Auth
 	if err != nil {
 		return nil, err
 	}
-	p := domain.SecretPayload{Format: domain.SecretFormat, Tool: tg.Tool, Mode: domain.AuthToken, Account: acc.Name,
+	return a.installTokenIn(ctx, prov, tg.Tool, acc, token)
+}
+
+// installTokenIn instala token en acc (InstallToken y AutoToken).
+func (a *Auth) installTokenIn(ctx context.Context, prov AuthProvider, tool domain.ToolID, acc domain.Account, token string) (*AuthInstallResult, error) {
+	p := domain.SecretPayload{Format: domain.SecretFormat, Tool: tool, Mode: domain.AuthToken, Account: acc.Name,
 		CreatedAt: clockNow(a.d.Clock).UTC().Truncate(time.Second), Data: token}
 	if err := p.Validate(); err != nil {
 		return nil, err

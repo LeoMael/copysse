@@ -4,6 +4,7 @@ interface WailsRuntime {
   OnFileDrop(cb: (x: number, y: number, paths: string[]) => void, useDropTarget: boolean): void;
   OnFileDropOff(): void;
   ClipboardSetText?(text: string): Promise<boolean>;
+  BrowserOpenURL?(url: string): void;
 }
 
 interface Window {

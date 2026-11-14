@@ -67,31 +67,47 @@ function deleteAsk(path: string, installed: Line[]): Step {
     : { kind: "warn", text: `Recuerda borrar ${path} del medio donde lo trajiste.` }] }] };
 }
 
-/** La cuenta de destino ya tiene sesión: agregar como cuenta nueva (siguiente número) o reemplazar. */
-function chooseSteps(st: MockState, tool: string, target: Account, path: string, what: string, sameEmail: boolean): Step[] {
+const CANCEL_STEP: Step = { kind: "error", lines: [{ kind: "warn", text: "Operación cancelada: no se cambió nada." }], canceled: true };
+
+function replaceOption(a: Account, recommended: boolean) {
+  return { id: `replace:${a.name}`, label: `Reemplazar ${a.command}${a.email ? ` (${a.email})` : ""}`, recommended,
+    detail: a.loggedIn ? "Se sustituye su inicio de sesión. Antes se guarda una copia de respaldo." : "No tiene sesión iniciada: se instala ahí." };
+}
+
+/**
+ * La cuenta de destino ya tiene sesión: reemplazar una de las cuentas de la herramienta, agregar una nueva
+ * (siguiente número) o cancelar. Recomendada, como en el backend: la cuenta indicada explícitamente; si no,
+ * una con el mismo correo que la carga; si no, "nueva".
+ */
+function chooseSteps(st: MockState, tool: string, target: Account, explicit: boolean, path: string, what: string, sameEmail: boolean): Step[] {
   const next = suggestAccount(tool, st.accounts);
+  const mine = st.accounts.filter((a) => a.tool === tool);
+  const incoming = sameEmail ? target.email.toLowerCase() : "";
+  const same = incoming ? mine.find((a) => a.email.toLowerCase() === incoming) : undefined;
+  const rec = explicit ? `replace:${target.name}` : same ? `replace:${same.name}` : "new";
   const who = target.email ? ` (${target.email})` : "";
   return [{
     kind: "choose",
     question: { kind: "warn", text: `La cuenta que se abre con ${target.command} ya tiene una sesión iniciada${who}. ¿Qué quieres hacer?` },
     options: [
-      { id: "new", label: "Agregar como cuenta nueva", recommended: !sameEmail,
-        detail: `Se crea la cuenta ${next.command} con la configuración por defecto y se instala ahí. La que ya tienes no se toca.` },
-      { id: "replace", label: `Reemplazar la de ${target.command}`, recommended: sameEmail,
-        detail: "Se sustituye el inicio de sesión actual. Antes se guarda una copia de respaldo." },
+      ...mine.map((a) => replaceOption(a, rec === `replace:${a.name}`)),
+      { id: "new", label: `Agregar como cuenta nueva (${next.command})`, recommended: rec === "new",
+        detail: `Se crea la cuenta ${next.command} con la configuración por defecto y se instala ahí. Las que ya tienes no se tocan.` },
       { id: "cancel", label: "Cancelar", recommended: false, detail: "No se cambia nada." },
     ],
     then: (id) => {
-      if (id === "cancel") return [{ kind: "error", lines: [{ kind: "warn", text: "Operación cancelada: no se cambió nada." }], canceled: true }];
-      if (id === "replace") {
+      const chosen = mine.find((a) => id === `replace:${a.name}`);
+      if (chosen) {
         return [
           { kind: "install" },
+          { kind: "effect", run: () => { chosen.loggedIn = true; } },
           deleteAsk(path, [
-            { kind: "ok", text: `${what} en la cuenta ${target.name}.` },
-            info(`Copia de respaldo de la anterior en /home/mael/.local/state/copysse/respaldo/${target.name}`),
+            { kind: "ok", text: `${what} en la cuenta ${chosen.name}.` },
+            info(`Copia de respaldo de la anterior en /home/mael/.local/state/copysse/respaldo/${chosen.name}`),
           ]),
         ];
       }
+      if (id !== "new") return [CANCEL_STEP];
       return [
         { kind: "install" },
         { kind: "effect", run: () => st.accounts.push({ tool, name: next.name, command: next.command, email: "", home: `/home/mael/.${tool}-${next.name}`,
@@ -107,8 +123,8 @@ function chooseSteps(st: MockState, tool: string, target: Account, path: string,
 
 /**
  * Como el backend: tool "" = la del archivo; account "" = la del archivo si existe aquí y, si no, la
- * principal. Si la cuenta de destino ya tiene sesión, se elige (op:choose) entre agregarla como cuenta
- * nueva o reemplazar. Tras instalar se ofrece borrar el archivo con una pregunta normal: "No" no es un fallo.
+ * principal. Si la cuenta de destino ya tiene sesión, se elige (op:choose) entre reemplazar cualquiera de
+ * las cuentas de la herramienta, agregarla como cuenta nueva o cancelar. Tras instalar se ofrece borrar el archivo con una pregunta normal: "No" no es un fallo.
  */
 export function authImportSteps(st: MockState, tool: string, account: string, path: string, passphrase: string): Step[] {
   if (detectFile(path).kind !== "account") throw { message: "Este archivo no contiene una cuenta de copysse." };
@@ -121,7 +137,7 @@ export function authImportSteps(st: MockState, tool: string, account: string, pa
   const what = p.mode === "token" ? "Token instalado" : "Credenciales instaladas";
   const review: Step = { kind: "review", lines: [info(`Archivo: ${path}`), info(`Herramienta: ${p.tool}`), info(`Cuenta de destino: ${name}`)] };
   const target = st.findAccount(p.tool, name);
-  if (target?.loggedIn) return [review, ...chooseSteps(st, p.tool, target, path, what, p.sameEmail)];
+  if (target?.loggedIn) return [review, ...chooseSteps(st, p.tool, target, account !== "", path, what, p.sameEmail)];
   return [
     review,
     { kind: "confirm", question: { kind: "warn", text: "¿Instalar?" }, danger: p.mode === "creds" },

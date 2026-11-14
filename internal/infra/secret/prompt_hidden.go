@@ -1,6 +1,7 @@
 package secret
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/signal"
@@ -56,8 +57,9 @@ func (p *Prompt) signals() (<-chan os.Signal, func()) {
 // restaura el estado que tenía la terminal (term.ReadPassword quita el eco y
 // solo lo devuelve al terminar la lectura, que no termina: sin esto la shell
 // del usuario se quedaría sin eco) y devuelve ErrInterrupted. La lectura
-// pendiente queda abandonada; la CLI termina enseguida.
-func (p *Prompt) readPassword(fd int) ([]byte, error) {
+// pendiente queda abandonada; la CLI termina enseguida. Lo mismo si se
+// cancela ctx, pero devolviendo el error de ctx.
+func (p *Prompt) readPassword(ctx context.Context, fd int) ([]byte, error) {
 	t := p.terminal()
 	st, err := t.GetState(fd)
 	if err != nil {
@@ -82,5 +84,10 @@ func (p *Prompt) readPassword(fd int) ([]byte, error) {
 			return nil, errors.Join(ErrInterrupted, err)
 		}
 		return nil, ErrInterrupted
+	case <-ctx.Done():
+		if err := t.Restore(fd, st); err != nil {
+			return nil, errors.Join(ctx.Err(), err)
+		}
+		return nil, ctx.Err()
 	}
 }

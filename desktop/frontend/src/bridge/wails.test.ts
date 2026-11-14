@@ -52,6 +52,29 @@ describe("puente Wails", () => {
     expect(api.Choose).toHaveBeenCalledWith("op-1", "ch1", "new");
   });
 
+  it("expone StartTokenSetup e Input", async () => {
+    const api = { StartTokenSetup: vi.fn(async () => "op-7"), Input: vi.fn(async () => {}) };
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge();
+    await expect(b.StartTokenSetup("claude", "trabajo")).resolves.toBe("op-7");
+    await b.Input("op-7", "in1", "codigo");
+    expect(api.StartTokenSetup).toHaveBeenCalledWith("claude", "trabajo");
+    expect(api.Input).toHaveBeenCalledWith("op-7", "in1", "codigo");
+  });
+
+  it("openURL usa runtime.BrowserOpenURL solo con https:// y sin runtime no falla", () => {
+    const BrowserOpenURL = vi.fn();
+    window.runtime = { EventsOn: vi.fn(), OnFileDrop: vi.fn(), OnFileDropOff: vi.fn(), BrowserOpenURL };
+    const b = createWailsBridge();
+    b.openURL("https://claude.ai/oauth/authorize?x=1");
+    b.openURL("javascript:alert(1)");
+    b.openURL("http://claude.ai");
+    expect(BrowserOpenURL).toHaveBeenCalledTimes(1);
+    expect(BrowserOpenURL).toHaveBeenCalledWith("https://claude.ai/oauth/authorize?x=1");
+    delete window.runtime;
+    expect(() => b.openURL("https://claude.ai")).not.toThrow();
+  });
+
   it("normaliza los rechazos a { message }", async () => {
     window.go = { desktop: { API: { Tools: () => Promise.reject("falló el puente") } } };
     await expect(createWailsBridge().Tools()).rejects.toEqual({ message: "falló el puente" });
@@ -59,7 +82,7 @@ describe("puente Wails", () => {
     await expect(createWailsBridge().Doctor()).rejects.toHaveProperty("message");
   });
 
-  it("se suscribe a los cinco eventos de operación y se desuscribe", () => {
+  it("se suscribe a los siete eventos de operación y se desuscribe", () => {
     const offs: ReturnType<typeof vi.fn>[] = [];
     const handlers = new Map<string, (p: unknown) => void>();
     window.runtime = {
@@ -69,7 +92,7 @@ describe("puente Wails", () => {
     };
     const got: unknown[] = [];
     const off = createWailsBridge().onOpEvent((ev) => got.push(ev));
-    expect([...handlers.keys()]).toEqual(["op:review", "op:confirm", "op:choose", "op:done", "op:error"]);
+    expect([...handlers.keys()]).toEqual(["op:review", "op:confirm", "op:choose", "op:open_url", "op:input", "op:done", "op:error"]);
     handlers.get("op:done")!({ opId: "1", lines: [], resume: [] });
     expect(got).toEqual([{ type: "op:done", payload: { opId: "1", lines: [], resume: [] } }]);
     off();

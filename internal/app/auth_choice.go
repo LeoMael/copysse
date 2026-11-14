@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"copysse/internal/domain"
@@ -17,10 +18,11 @@ type installDecision struct {
 }
 
 // decide muestra la carga a c y decide: si la cuenta de destino ya tiene
-// sesión y se puede crear otra, una elección (nueva, reemplazar, cancelar);
-// si no, el sí/no de siempre. explicit dice si el usuario nombró la cuenta
-// de destino (cambia la recomendada). Sin c (Receive) no se pregunta nada:
-// si hay elección, se toma la recomendada.
+// sesión y se puede crear otra, una elección (reemplazar cualquiera de las
+// cuentas de la herramienta, agregar una nueva o cancelar); si no, el
+// sí/no de siempre. explicit dice si el usuario nombró la cuenta de destino
+// (cambia la recomendada). Sin c (Receive) no se pregunta nada: si hay
+// elección, se toma la recomendada.
 func (a *Auth) decide(ctx context.Context, t Tool, prov AuthProvider, pv *AuthPreview, explicit bool, c Confirmer) (installDecision, error) {
 	pv.Existing = a.existingLogin(ctx, t, prov, pv.Account)
 	if c != nil {
@@ -28,26 +30,31 @@ func (a *Auth) decide(ctx context.Context, t Tool, prov AuthProvider, pv *AuthPr
 			return installDecision{}, err
 		}
 	}
-	ch, next := a.targetChoice(ctx, pv, explicit)
-	if ch == nil {
+	tc := a.targetChoice(ctx, prov, pv, explicit)
+	if tc == nil {
 		if c == nil {
 			return installDecision{}, nil
 		}
 		q := domain.Confirmation{ID: domain.ConfirmInstallAuth, Text: "¿Instalar?", Danger: pv.Payload.Mode == domain.AuthCreds}
 		return installDecision{}, confirmAll(ctx, c, q)
 	}
-	id, err := choose(ctx, c, *ch)
+	id, err := choose(ctx, c, tc.choice)
 	if err != nil {
 		return installDecision{}, err
 	}
-	switch id {
-	case domain.OptionNew:
-		pv.NewAccount, pv.Account = next.pv, next.pv.Account
-		return installDecision{choice: id, add: &next.req}, nil
-	case domain.OptionReplace:
-		return installDecision{choice: id}, nil
+	if id == domain.OptionNew {
+		pv.NewAccount, pv.Account = tc.next.pv, tc.next.pv.Account
+		return installDecision{choice: id, add: &tc.next.req}, nil
 	}
-	return installDecision{}, fmt.Errorf("%w (%s)", ErrCanceled, ch.ID)
+	if name, ok := domain.ReplacedAccount(id); ok {
+		for _, rt := range tc.targets {
+			if rt.acc.Name == name {
+				pv.Account = rt.acc
+				return installDecision{choice: id}, nil
+			}
+		}
+	}
+	return installDecision{}, fmt.Errorf("%w (%s)", ErrCanceled, tc.choice.ID)
 }
 
 // existingLogin dice si la cuenta ya tiene un inicio de sesión: la
@@ -89,50 +96,132 @@ type newAccountPlan struct {
 	pv  *AccountPreview
 }
 
-// targetChoice es la elección entre agregar, reemplazar o cancelar cuando
-// la cuenta de destino ya tiene sesión y se puede crear otra (hay Creator y
-// la herramienta admite cuentas); nil si no hay nada que elegir. Devuelve
-// también la cuenta nueva planificada: copia la configuración por defecto
-// de la principal y, si no se puede (p. ej. la principal no tiene
-// carpeta), ninguna.
-func (a *Auth) targetChoice(ctx context.Context, pv *AuthPreview, explicit bool) (*domain.Choice, *newAccountPlan) {
+// replaceTarget es una cuenta de la herramienta cuyo inicio de sesión se
+// puede reemplazar, con su email si se sabe.
+type replaceTarget struct {
+	acc   domain.Account
+	email string
+}
+
+// targetChoiceInfo es la elección y lo que hace falta para aplicarla.
+type targetChoiceInfo struct {
+	choice  domain.Choice
+	next    *newAccountPlan
+	targets []replaceTarget
+}
+
+// targetChoice es la elección entre reemplazar alguna de las cuentas de la
+// herramienta, agregar una nueva o cancelar, cuando la cuenta de destino ya
+// tiene sesión y se puede crear otra (hay Creator y la herramienta admite
+// cuentas); nil si no hay nada que elegir.
+func (a *Auth) targetChoice(ctx context.Context, prov AuthProvider, pv *AuthPreview, explicit bool) *targetChoiceInfo {
 	if pv.Existing == nil || a.d.Creator == nil {
-		return nil, nil
+		return nil
 	}
-	for _, req := range []AddAccountRequest{{Tool: pv.Account.Tool, CopyDefaults: true}, {Tool: pv.Account.Tool}} {
+	next := a.planNewAccount(ctx, pv.Account.Tool)
+	if next == nil {
+		return nil
+	}
+	targets := a.replaceTargets(ctx, prov, pv.Account, pv.Existing.Email)
+	named := ""
+	if explicit {
+		named = pv.Account.Name
+	}
+	ch := authTargetChoice(pv.Account, pv.Existing.Email, targets, pv.Payload.Email, next.pv.Account,
+		next.pv.Provision != nil, named)
+	return &targetChoiceInfo{choice: ch, next: next, targets: targets}
+}
+
+// planNewAccount planifica la cuenta nueva: copia la configuración por
+// defecto de la principal y, si no se puede (p. ej. la principal no tiene
+// carpeta), ninguna. nil si no se puede crear.
+func (a *Auth) planNewAccount(ctx context.Context, tool domain.ToolID) *newAccountPlan {
+	for _, req := range []AddAccountRequest{{Tool: tool, CopyDefaults: true}, {Tool: tool}} {
 		newPV, err := a.d.Creator.PlanAdd(ctx, req)
 		if err != nil || newPV == nil {
 			continue
 		}
-		next := newPV.Account
-		req.Name, req.Command = next.Name, next.Command
-		ch := authTargetChoice(pv.Account, pv.Existing.Email, pv.Payload.Email, next, newPV.Provision != nil, explicit)
-		return &ch, &newAccountPlan{req: req, pv: newPV}
+		req.Name, req.Command = newPV.Account.Name, newPV.Account.Command
+		return &newAccountPlan{req: req, pv: newPV}
 	}
-	return nil, nil
+	return nil
 }
 
-// authTargetChoice arma la pregunta. Reemplazar es lo recomendado si el
-// usuario nombró la cuenta de destino (explicit, como en auth receive) o si
-// se sabe que ambos emails son el mismo; si no, agregar la cuenta nueva.
-func authTargetChoice(acc domain.Account, current, incoming string, next domain.Account, copies, explicit bool) domain.Choice {
-	replace := explicit || current != "" && incoming != "" && strings.EqualFold(current, incoming)
-	who := ""
-	if current != "" {
-		who = " (" + current + ")"
+// replaceTargets son las cuentas de la herramienta (la principal primero,
+// luego en el orden del registro; la de destino, siempre), con el email de
+// cada una si la herramienta lo dice. current es el de la cuenta de destino.
+func (a *Auth) replaceTargets(ctx context.Context, prov AuthProvider, target domain.Account, current string) []replaceTarget {
+	accs, err := a.d.Accounts.ListAccounts(ctx, target.Tool)
+	if err != nil {
+		accs = nil
+	}
+	if !slices.ContainsFunc(accs, func(x domain.Account) bool { return x.Name == target.Name }) {
+		accs = append(accs, target)
+	}
+	slices.SortStableFunc(accs, func(x, y domain.Account) int { return boolOrder(y.IsMain(), x.IsMain()) })
+	out := make([]replaceTarget, 0, len(accs))
+	for _, acc := range accs {
+		rt := replaceTarget{acc: target, email: current}
+		if acc.Name != target.Name {
+			rt.acc = acc
+			rt.email = ""
+			if st, err := prov.Status(ctx, acc); err == nil && st.Verified && st.LoggedIn {
+				rt.email = st.Email
+			}
+		}
+		out = append(out, rt)
+	}
+	return out
+}
+
+// boolOrder ordena false antes que true.
+func boolOrder(x, y bool) int {
+	switch {
+	case x == y:
+		return 0
+	case x:
+		return 1
+	}
+	return -1
+}
+
+// recommendedTarget es la opción recomendada: la cuenta que el usuario
+// nombró (named, como en auth receive); si no, una cuya email conocida
+// coincide con la de la carga; si no, agregar la cuenta nueva.
+func recommendedTarget(targets []replaceTarget, incoming, named string) string {
+	if named != "" {
+		return domain.ReplaceOption(named)
+	}
+	for _, rt := range targets {
+		if incoming != "" && rt.email != "" && strings.EqualFold(rt.email, incoming) {
+			return domain.ReplaceOption(rt.acc.Name)
+		}
+	}
+	return domain.OptionNew
+}
+
+// authTargetChoice arma la pregunta: reemplazar cada cuenta (la principal
+// primero), agregar la cuenta nueva next o cancelar.
+func authTargetChoice(acc domain.Account, current string, targets []replaceTarget, incoming string, next domain.Account,
+	copies bool, named string) domain.Choice {
+	rec := recommendedTarget(targets, incoming, named)
+	opts := make([]domain.ChoiceOption, 0, len(targets)+2)
+	for _, rt := range targets {
+		id := domain.ReplaceOption(rt.acc.Name)
+		opts = append(opts, domain.ChoiceOption{ID: id, Recommended: id == rec,
+			Label:  fmt.Sprintf("Reemplazar `%s`%s", rt.acc.Launcher(), inParens(rt.email)),
+			Detail: fmt.Sprintf("Instala el inicio de sesión en `%s`; el que tenga ahora queda en un respaldo.", rt.acc.Launcher())})
 	}
 	with := ""
 	if copies {
 		with = " con la configuración de la principal"
 	}
-	return domain.Choice{ID: domain.ChoiceAuthTarget,
-		Text: fmt.Sprintf("La cuenta `%s`%s ya tiene un inicio de sesión. ¿Qué hago con el que traes?", acc.Launcher(), who),
-		Options: []domain.ChoiceOption{
-			{ID: domain.OptionNew, Label: "Agregar como cuenta nueva", Recommended: !replace,
-				Detail: fmt.Sprintf("Crea la cuenta `%s` (carpeta %s)%s e instala ahí el inicio de sesión. "+
-					"La de `%s` no cambia.", next.Launcher(), next.Home, with, acc.Launcher())},
-			{ID: domain.OptionReplace, Label: fmt.Sprintf("Reemplazar la de `%s`", acc.Launcher()), Recommended: replace,
-				Detail: "Sustituye el inicio de sesión actual" + who + "; el anterior queda en un respaldo."},
-			{ID: domain.OptionCancel, Label: "Cancelar", Detail: "No se instala nada."},
-		}}
+	opts = append(opts,
+		domain.ChoiceOption{ID: domain.OptionNew, Recommended: rec == domain.OptionNew,
+			Label: fmt.Sprintf("Agregar como cuenta nueva (`%s`)", next.Launcher()),
+			Detail: fmt.Sprintf("Crea la cuenta `%s` (carpeta %s)%s e instala ahí el inicio de sesión. "+
+				"Las demás no cambian.", next.Launcher(), next.Home, with)},
+		domain.ChoiceOption{ID: domain.OptionCancel, Label: "Cancelar", Detail: "No se instala nada."})
+	return domain.Choice{ID: domain.ChoiceAuthTarget, Options: opts,
+		Text: fmt.Sprintf("La cuenta `%s`%s ya tiene un inicio de sesión. ¿Dónde instalo el que traes?", acc.Launcher(), inParens(current))}
 }

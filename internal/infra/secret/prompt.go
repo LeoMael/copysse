@@ -2,6 +2,7 @@ package secret
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -54,10 +55,18 @@ func (p *Prompt) IsTerminal() bool {
 // lados). Si la entrada no es una terminal, lee una línea de ella. Con
 // Ctrl+C restaura la terminal y devuelve ErrInterrupted.
 func (p *Prompt) ReadHidden(prompt string) (string, error) {
+	return p.ReadHiddenCtx(context.Background(), prompt)
+}
+
+// ReadHiddenCtx es ReadHidden, pero en una terminal deja de esperar si se
+// cancela ctx: restaura la terminal y devuelve el error de ctx (la lectura
+// pendiente queda abandonada; quien llama termina enseguida). Sin terminal,
+// ctx no corta la lectura.
+func (p *Prompt) ReadHiddenCtx(ctx context.Context, prompt string) (string, error) {
 	in := p.in()
 	if p.IsTerminal() {
 		fmt.Fprint(p.out(), prompt)
-		b, err := p.readPassword(int(in.Fd()))
+		b, err := p.readPassword(ctx, int(in.Fd()))
 		fmt.Fprintln(p.out())
 		if err != nil {
 			return "", err

@@ -12,6 +12,8 @@ export interface Operation {
   answer: (yes: boolean) => void;
   /** Responde a la elección pendiente (op:choose). Para no elegir nada, `cancel`. */
   choose: (optionId: string) => void;
+  /** Responde al dato pendiente (op:input). El valor no se guarda: quien llama ya vació su campo. */
+  input: (value: string) => void;
   cancel: () => void;
   reset: () => void;
 }
@@ -19,6 +21,8 @@ export interface Operation {
 export function useOperation(): Operation {
   const bridge = useBridge();
   const [state, dispatch] = useReducer(opReducer, initialOp);
+  // op:open_url no abre nada: la herramienta (claude setup-token) ya abre el navegador y abrirlo también
+  // aquí daría dos pestañas. La URL queda en el estado para el botón "Abrir enlace".
   const [sub] = useState(() => new OpSubscription(bridge, (ev) => dispatch({ type: "event", ev })));
   useEffect(() => () => sub.stop(), [sub]);
 
@@ -35,7 +39,7 @@ export function useOperation(): Operation {
     }
   }, [bridge, sub]);
 
-  const { opId, question, choice } = state;
+  const { opId, question, choice, input: pending } = state;
   const answer = useCallback((yes: boolean) => {
     if (!opId || !question) return;
     dispatch({ type: "answered" });
@@ -48,6 +52,12 @@ export function useOperation(): Operation {
     bridge.Choose(opId, choice.chooseId, optionId).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
   }, [bridge, opId, choice]);
 
+  const input = useCallback((value: string) => {
+    if (!opId || !pending) return;
+    dispatch({ type: "inputSent" });
+    bridge.Input(opId, pending.inputId, value).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
+  }, [bridge, opId, pending]);
+
   const cancel = useCallback(() => {
     if (!opId) return;
     dispatch({ type: "cancelling" });
@@ -59,5 +69,5 @@ export function useOperation(): Operation {
     dispatch({ type: "reset" });
   }, [sub]);
 
-  return { state, run, answer, choose, cancel, reset };
+  return { state, run, answer, choose, input, cancel, reset };
 }

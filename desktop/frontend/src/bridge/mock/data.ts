@@ -21,6 +21,7 @@ export function initialAccounts(): Account[] {
   return [
     account("claude", "personal", { email: "mael@example.com", home: "/home/mael/.claude", auth: "OAuth (Pro)", loggedIn: true, main: true, active: true }),
     account("claude", "trabajo", { command: "claude-trabajo", email: "mael@empresa.example", home: "/home/mael/.claude-trabajo", auth: "token", loggedIn: true }),
+    account("claude", "clientes", { command: "claude-clientes", email: "mael@clientes.example", home: "/home/mael/.claude-clientes", auth: "OAuth (Max)", loggedIn: true }),
     account("codex", "principal", { email: "mael@example.com", home: "/home/mael/.codex", auth: "ChatGPT", loggedIn: true, main: true, active: true }),
   ];
 }
