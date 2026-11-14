@@ -109,6 +109,10 @@ type AccountRepo interface {
 	// comando a secas); "" o DefaultAccount la quita. List y Get marcan la
 	// activa con Account.Active.
 	SetActive(ctx context.Context, tool domain.ToolID, name string) error
+	// SetEmail guarda el último email conocido de la cuenta ("" lo borra; la
+	// principal se registra si hacía falta). List y Get lo devuelven en
+	// Account.Email.
+	SetEmail(ctx context.Context, tool domain.ToolID, name, email string) error
 }
 
 // ShellIntegration genera las funciones de shell de las cuentas.

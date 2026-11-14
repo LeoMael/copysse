@@ -48,8 +48,11 @@ func (a *Accounts) Remove(ctx context.Context, req RemoveAccountRequest, c Confi
 	if err := a.removeData(ctx, pv, res); err != nil {
 		return res, err
 	}
-	paths, err := regenerate(ctx, a.d.Repo, a.d.Shell)
+	paths, rep, err := regenerate(ctx, a.d.Repo, a.d.Shell, a.d.act())
 	res.ShellFiles = paths
+	if rep != nil {
+		res.Warnings = append(res.Warnings, rep.Warnings...)
+	}
 	if err != nil {
 		return res, fmt.Errorf("cuenta quitada, pero: %w", err)
 	}

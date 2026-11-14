@@ -26,10 +26,34 @@ func (t *Tool) Status(ctx context.Context, acc domain.Account) (domain.AuthStatu
 		return st, err
 	}
 	st.Verified, st.LoggedIn, st.Method, st.Detail = true, ok, res.AuthMethod, DescribeMethod(res.AuthMethod)
-	if ok {
-		st.Email = res.Email
+	st.ViaToken = token != ""
+	if !ok {
+		return st, nil
+	}
+	st.Email = res.Email
+	if st.Email != "" {
+		st.EmailSource = domain.EmailFromStatus
+	} else if token != "" {
+		st.Email = redact(t.storedLoginEmail(ctx, configDirFor(acc)), token)
+		if st.Email != "" {
+			st.EmailSource = domain.EmailFromStored
+		}
 	}
 	return st, nil
+}
+
+// storedLoginEmail es el email del inicio de sesión de claude.ai guardado en
+// la carpeta de la cuenta, para cuando la cuenta usa un token (que no lo
+// dice): `claude auth status --json` otra vez, en la misma carpeta y sin el
+// token (authCmd también quita las variables ANTHROPIC_*). No depende de
+// storedClaudeAiLogin (Claude no siempre lo da con el token). Solo consulta
+// el estado; "" si allí no hay una sesión de claude.ai o no se pudo comprobar.
+func (t *Tool) storedLoginEmail(ctx context.Context, configDir string) string {
+	res, ok, err := t.verifyStatus(ctx, configDir, "")
+	if err != nil || !ok || res.AuthMethod != MethodClaudeAI {
+		return ""
+	}
+	return res.Email
 }
 
 // statusWarnings avisa de las variables del entorno que cambian qué sesión

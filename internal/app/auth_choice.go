@@ -24,6 +24,23 @@ type installDecision struct {
 // (cambia la recomendada). Sin c (Receive) no se pregunta nada: si hay
 // elección, se toma la recomendada.
 func (a *Auth) decide(ctx context.Context, t Tool, prov AuthProvider, pv *AuthPreview, explicit bool, c Confirmer) (installDecision, error) {
+	pv.Warnings = append(pv.Warnings, a.targetNotes(ctx, pv.Account, pv.Payload.Mode)...)
+	d, err := a.decideTarget(ctx, t, prov, pv, explicit, c)
+	if err != nil || d.add != nil {
+		return d, err
+	}
+	if ch := a.storedTokenChoice(ctx, pv.Account, pv.Payload.Mode); ch != nil {
+		id, err := choose(ctx, c, *ch)
+		if err != nil {
+			return d, err
+		}
+		pv.ForgetToken = id == domain.OptionForget
+	}
+	return d, nil
+}
+
+// decideTarget es la parte de decide que elige la cuenta de destino.
+func (a *Auth) decideTarget(ctx context.Context, t Tool, prov AuthProvider, pv *AuthPreview, explicit bool, c Confirmer) (installDecision, error) {
 	pv.Existing = a.existingLogin(ctx, t, prov, pv.Account)
 	if c != nil {
 		if err := review(ctx, c, pv); err != nil {
@@ -61,7 +78,7 @@ func (a *Auth) decide(ctx context.Context, t Tool, prov AuthProvider, pv *AuthPr
 // herramienta dice que hay sesión, copysse guarda un token para ella o
 // existen sus archivos de credenciales. nil = no tiene (o no se sabe).
 func (a *Auth) existingLogin(ctx context.Context, t Tool, prov AuthProvider, acc domain.Account) *ExistingLogin {
-	st, err := prov.Status(ctx, acc)
+	st, err := a.status(ctx, prov, acc)
 	if err == nil && st.Verified && st.LoggedIn {
 		return &ExistingLogin{Email: st.Email}
 	}
@@ -165,13 +182,21 @@ func (a *Auth) replaceTargets(ctx context.Context, prov AuthProvider, target dom
 		if acc.Name != target.Name {
 			rt.acc = acc
 			rt.email = ""
-			if st, err := prov.Status(ctx, acc); err == nil && st.Verified && st.LoggedIn {
+			if st, err := a.status(ctx, prov, acc); err == nil && st.Verified && st.LoggedIn {
 				rt.email = st.Email
 			}
 		}
 		out = append(out, rt)
 	}
 	return out
+}
+
+// capitalize pone en mayúscula la primera letra ("la cuenta…" → "La cuenta…").
+func capitalize(s string) string {
+	if strings.HasPrefix(s, "la ") {
+		return "L" + s[1:]
+	}
+	return "La cuenta " + s
 }
 
 // boolOrder ordena false antes que true.
@@ -200,17 +225,40 @@ func recommendedTarget(targets []replaceTarget, incoming, named string) string {
 	return domain.OptionNew
 }
 
+// activeLauncher es el comando de la cuenta activa si no es la principal
+// ("" si la herramienta a secas abre la principal).
+func activeLauncher(targets []replaceTarget) string {
+	for _, rt := range targets {
+		if rt.acc.Active && !rt.acc.IsMain() {
+			return rt.acc.Launcher()
+		}
+	}
+	return ""
+}
+
+// replaceLabel es la opción "reemplazar" de acc. Si otra cuenta está
+// activa, la principal no se llama por su comando (que abre la activa).
+func replaceLabel(acc domain.Account, active string) (label, detail string) {
+	detail = fmt.Sprintf("Instala el inicio de sesión en `%s`; el que tenga ahora queda en un respaldo.", acc.Launcher())
+	if acc.IsMain() && active != "" {
+		return "Reemplazar la cuenta principal", fmt.Sprintf("Instala el inicio de sesión en la cuenta principal (con "+
+			"respaldo). Ojo: `%s` abre ahora `%s`, no la principal.", acc.Tool, active)
+	}
+	return fmt.Sprintf("Reemplazar `%s`", acc.Launcher()), detail
+}
+
 // authTargetChoice arma la pregunta: reemplazar cada cuenta (la principal
 // primero), agregar la cuenta nueva next o cancelar.
 func authTargetChoice(acc domain.Account, current string, targets []replaceTarget, incoming string, next domain.Account,
 	copies bool, named string) domain.Choice {
 	rec := recommendedTarget(targets, incoming, named)
 	opts := make([]domain.ChoiceOption, 0, len(targets)+2)
+	active := activeLauncher(targets)
 	for _, rt := range targets {
 		id := domain.ReplaceOption(rt.acc.Name)
+		label, detail := replaceLabel(rt.acc, active)
 		opts = append(opts, domain.ChoiceOption{ID: id, Recommended: id == rec,
-			Label:  fmt.Sprintf("Reemplazar `%s`%s", rt.acc.Launcher(), inParens(rt.email)),
-			Detail: fmt.Sprintf("Instala el inicio de sesión en `%s`; el que tenga ahora queda en un respaldo.", rt.acc.Launcher())})
+			Label: label + inParens(rt.email), Detail: detail})
 	}
 	with := ""
 	if copies {
@@ -222,6 +270,8 @@ func authTargetChoice(acc domain.Account, current string, targets []replaceTarge
 			Detail: fmt.Sprintf("Crea la cuenta `%s` (carpeta %s)%s e instala ahí el inicio de sesión. "+
 				"Las demás no cambian.", next.Launcher(), next.Home, with)},
 		domain.ChoiceOption{ID: domain.OptionCancel, Label: "Cancelar", Detail: "No se instala nada."})
+	name, _ := replaceLabel(acc, active)
+	name = strings.TrimPrefix(name, "Reemplazar ")
 	return domain.Choice{ID: domain.ChoiceAuthTarget, Options: opts,
-		Text: fmt.Sprintf("La cuenta `%s`%s ya tiene un inicio de sesión. ¿Dónde instalo el que traes?", acc.Launcher(), inParens(current))}
+		Text: fmt.Sprintf("%s%s ya tiene un inicio de sesión. ¿Dónde instalo el que traes?", capitalize(name), inParens(current))}
 }

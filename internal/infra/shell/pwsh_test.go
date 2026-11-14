@@ -51,12 +51,16 @@ func TestRenderPS(t *testing.T) {
 		!strings.Contains(body, "CLAUDE_CODE_OAUTH_TOKEN = $copysseOldTok") {
 		t.Errorf("función claude:\n%s", body)
 	}
-	// Con CLAUDE_CONFIG_DIR en el entorno, la principal sí la fija.
+	// El archivo generado no depende del entorno de quien lo genera (la app
+	// de escritorio y la terminal escriben lo mismo): con CLAUDE_CONFIG_DIR
+	// definida, la principal tampoco la fija.
 	t.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(home, ".claude"))
-	// Como la fija, el token siempre es el suyo: no hace falta comprobarla.
-	if body := psFunction(t, in, accs, "claude"); !strings.Contains(body, "$env:CLAUDE_CONFIG_DIR = $copysseOldDir") ||
-		strings.Contains(body, "[Console]::Error.WriteLine") {
-		t.Errorf("función claude con CLAUDE_CONFIG_DIR:\n%s", body)
+	if again := psFunction(t, in, accs, "claude"); again != body {
+		t.Errorf("la función depende del entorno al generar:\n%s\n---\n%s", body, again)
+	}
+	// En Windows solo se ejecutan .exe, .cmd, .bat y .com (no el script sh de npm).
+	if !strings.Contains(body, "Where-Object { $env:OS -ne 'Windows_NT' -or @('.exe', '.cmd', '.bat', '.com') -contains $_.Extension }") {
+		t.Errorf("falta el filtro de extensiones:\n%s", body)
 	}
 }
 
@@ -118,7 +122,8 @@ func TestPowerShellProfile(t *testing.T) {
 	}
 }
 
-// En Windows: Documentos\PowerShell, o WindowsPowerShell si solo hay 5.1.
+// En Windows: Documentos\PowerShell\profile.ps1 (CurrentUserAllHosts), o
+// el de WindowsPowerShell si solo hay 5.1.
 func TestPowerShellProfileWindows(t *testing.T) {
 	home := sandbox(t)
 	if runtime.GOOS == "windows" {
@@ -127,18 +132,20 @@ func TestPowerShellProfileWindows(t *testing.T) {
 	t.Setenv("SHELL", "/usr/bin/bash")
 	docs := filepath.Join(home, "Documents")
 	all := func(f string) (string, error) { return "/x/" + f, nil }
-	if rc, err := defaultRC("windows", all); err != nil || rc != filepath.Join(docs, "PowerShell", "Microsoft.PowerShell_profile.ps1") {
+	if rc, err := defaultRC("windows", all); err != nil || rc != filepath.Join(docs, "PowerShell", "profile.ps1") {
 		t.Fatalf("DefaultRC en Windows: %s %v", rc, err)
 	}
-	only51 := func(f string) (string, error) {
-		if f == "powershell" {
-			return "/x/powershell", nil
-		}
-		return "", errors.New("no")
-	}
-	if rc, _ := defaultRC("windows", only51); rc != filepath.Join(docs, "WindowsPowerShell", "Microsoft.PowerShell_profile.ps1") {
+	if rc, _ := defaultRC("windows", only51); rc != filepath.Join(docs, "WindowsPowerShell", "profile.ps1") {
 		t.Fatalf("solo Windows PowerShell 5.1: %s", rc)
 	}
+}
+
+// only51 es un PATH de Windows con solo Windows PowerShell 5.1.
+func only51(f string) (string, error) {
+	if f == "powershell" {
+		return "/x/powershell", nil
+	}
+	return "", errors.New("no")
 }
 
 func TestInstallPS(t *testing.T) {

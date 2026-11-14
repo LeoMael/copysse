@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -307,6 +308,13 @@ type tokenTool struct{ authTool }
 func (tokenTool) GenerateToken(context.Context, domain.Account) error { return nil }
 func (tokenTool) TokenSetupIntro(domain.Account) string               { return "" }
 
+// orderedTool recomienda creds para la principal (Claude en Windows).
+type orderedTool struct{ tokenTool }
+
+func (orderedTool) PreferredAuthModes(domain.Account) []domain.AuthMode {
+	return []domain.AuthMode{domain.AuthCreds, domain.AuthToken}
+}
+
 func TestAuthModesOf(t *testing.T) {
 	cases := map[string]struct {
 		tool app.Tool
@@ -315,10 +323,39 @@ func TestAuthModesOf(t *testing.T) {
 		"ninguno":     {fakeTool{id: "agy"}, "[]"},
 		"creds":       {authTool{fakeTool{id: "codex"}}, `["creds"]`},
 		"token+creds": {tokenTool{authTool{fakeTool{id: "claude"}}}, `["token","creds"]`},
+		"ordenados":   {orderedTool{tokenTool{authTool{fakeTool{id: "claude"}}}}, `["creds","token"]`},
 	}
 	for name, c := range cases {
 		if got := jsonOf(t, authModesOf(c.tool)); got != c.want {
 			t.Errorf("%s: %s, se esperaba %s", name, got, c.want)
 		}
+	}
+}
+
+// El email y su origen pasan al DTO; sin email no hay origen.
+func TestAccountEmailSource(t *testing.T) {
+	main := domain.Account{Tool: "claude", Name: domain.DefaultAccount, IsDefault: true}
+	st := func(email string, src domain.EmailSource) *domain.AuthStatus {
+		return &domain.AuthStatus{Verified: true, LoggedIn: true, ViaToken: true, Email: email, EmailSource: src}
+	}
+	cases := []struct {
+		name        string
+		row         app.OverviewRow
+		email, from string
+	}{
+		{"estado", app.OverviewRow{Account: main, HomeExists: true, Status: st("a@b.c", domain.EmailFromStatus)}, "a@b.c", "status"},
+		{"guardada", app.OverviewRow{Account: main, HomeExists: true, Status: st("a@b.c", domain.EmailFromStored)}, "a@b.c", "stored"},
+		{"recordado", app.OverviewRow{Account: main, HomeExists: true, Status: st("a@b.c", domain.EmailFromRemembered)}, "a@b.c", "remembered"},
+		{"sin email", app.OverviewRow{Account: main, HomeExists: true, Status: st("", domain.EmailFromStored)}, "", ""},
+		{"error", app.OverviewRow{Account: main, Status: st("a@b.c", domain.EmailFromStatus), StatusErr: fs.ErrNotExist}, "", ""},
+	}
+	for _, c := range cases {
+		if got := accountOf(c.row); got.Email != c.email || got.EmailSource != c.from {
+			t.Errorf("%s: email=%q emailSource=%q", c.name, got.Email, got.EmailSource)
+		}
+	}
+	b, err := json.Marshal(accountOf(cases[1].row))
+	if err != nil || !strings.Contains(string(b), `"emailSource":"stored"`) {
+		t.Errorf("JSON = %s %v", b, err)
 	}
 }

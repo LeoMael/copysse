@@ -1,5 +1,5 @@
 import type { Account } from "../../bridge/types";
-import { accountLabel } from "../../lib/accounts";
+import { accountLabel, emailViaToken, VIA_TOKEN_HINT } from "../../lib/accounts";
 
 interface Props {
   account: Account;
@@ -17,6 +17,7 @@ export function AccountCard({ account: a, toolName, onUse, onSend, onRemove }: P
     <li className="account-card">
       <div className="account-head">
         <h3>{title}</h3>
+        {emailViaToken(a) && <span className="hint" title="Esta cuenta entra con una llave de acceso, que no dice el correo.">{VIA_TOKEN_HINT}</span>}
         {a.main && <span className="badge badge-muted">principal</span>}
       </div>
       <p className="muted">{a.email ? <>Comando <code>{a.command}</code></> : "Sin correo conocido"} · {toolName}</p>

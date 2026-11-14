@@ -23,7 +23,7 @@ function claude {
     } else {
       Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
     }
-    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or @('.exe', '.cmd', '.bat', '.com') -contains $_.Extension } | Select-Object -First 1
     if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
     $copysseExe = $copysseBin.Source
     & $copysseExe @args
@@ -48,7 +48,7 @@ function claude2 {
     } else {
       Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
     }
-    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or @('.exe', '.cmd', '.bat', '.com') -contains $_.Extension } | Select-Object -First 1
     if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
     $copysseExe = $copysseBin.Source
     & $copysseExe @args
@@ -74,7 +74,7 @@ function claude-rara {
     } else {
       Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
     }
-    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or @('.exe', '.cmd', '.bat', '.com') -contains $_.Extension } | Select-Object -First 1
     if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
     $copysseExe = $copysseBin.Source
     & $copysseExe @args
@@ -100,7 +100,7 @@ function claude-tipo {
     } else {
       Remove-Item -LiteralPath Env:CLAUDE_CODE_OAUTH_TOKEN -ErrorAction SilentlyContinue
     }
-    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    $copysseBin = Get-Command -Name claude -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $env:OS -ne 'Windows_NT' -or @('.exe', '.cmd', '.bat', '.com') -contains $_.Extension } | Select-Object -First 1
     if (-not $copysseBin) { throw 'copysse: no encontré claude en el PATH' }
     $copysseExe = $copysseBin.Source
     & $copysseExe @args

@@ -11,8 +11,9 @@ interface Line { kind: LineKind; text: string }   // texto ya saneado: se pinta 
 interface Caps { sessions: boolean; export: boolean; import: boolean; auth: boolean; accounts: boolean; credentials: boolean }
 interface Tool { id: string; version: string; detected: boolean; caps: Caps }
 
-interface Account { tool: string; name: string; command: string; email: string; home: string;
-                    auth: string; sessions: number; main: boolean; active: boolean }
+interface Account { tool: string; name: string; command: string; email: string;
+                    emailSource: "status" | "stored" | "remembered" | ""; // "stored"/"remembered": "vía llave de acceso"
+                    home: string; auth: string; sessions: number; main: boolean; active: boolean }
 
 interface Session { id: string; title: string; cwd: string; size: number; modTime: string /*RFC3339*/; running: boolean }
 interface SessionList { items: Session[]; warnings: Line[] }

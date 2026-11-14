@@ -66,7 +66,7 @@ func (a *Accounts) switchActive(ctx context.Context, t Tool, res *UseResult) err
 		return fmt.Errorf("guardar la cuenta activa: %w", err)
 	}
 	res.Switched, res.Account.Active = true, name != ""
-	paths, err := regenerate(ctx, a.d.Repo, a.d.Shell)
+	paths, _, err := regenerate(ctx, a.d.Repo, a.d.Shell, a.d.act())
 	res.ShellFiles = paths
 	if err != nil {
 		return fmt.Errorf("cuenta activa guardada, pero: %w", err)

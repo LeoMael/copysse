@@ -14,6 +14,8 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -21,6 +23,7 @@ import (
 	"copysse/internal/infra/bundle"
 	"copysse/internal/infra/filekind"
 	"copysse/internal/infra/installer"
+	"copysse/internal/infra/launcher"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/secretwrite"
 	"copysse/internal/infra/shell"
@@ -78,13 +81,18 @@ type infra struct {
 	sh     *shell.Integration
 	fs     installer.Installer
 	homes  accountsrepo.Homes
+	// Comandos de terminal (ARQUITECTURA.md §6.7): lanzadores de las
+	// cuentas, PATH del usuario y, en Windows, directiva de PowerShell.
+	launchers *launcher.Installer
+	path      app.UserPath
+	policy    app.ExecPolicy
 }
 
 // New construye el registro de herramientas, la infraestructura y los casos
 // de uso. No imprime nada: los avisos del registro de cuentas se piden con
 // RegistryWarnings.
 func New(o Options) (*Graph, error) {
-	in, err := newInfra()
+	in, err := newInfra(o)
 	if err != nil {
 		return nil, err
 	}
@@ -102,15 +110,57 @@ func New(o Options) (*Graph, error) {
 	return g, nil
 }
 
-func newInfra() (*infra, error) {
-	in := &infra{tokens: secret.TokenStore{}}
+func newInfra(o Options) (*infra, error) {
+	in := &infra{tokens: secret.TokenStore{}, path: sys.UserPath{}}
 	reg, err := newRegistry(in.tokens)
 	if err != nil {
 		return nil, err
 	}
 	in.reg, in.repo = reg, &accountsrepo.Repo{Tools: reg}
 	in.sh = shell.NewIntegration(reg, in.tokens)
+	in.launchers = &launcher.Installer{Functions: in.sh, Target: launcherTarget(o)}
+	in.sh.OwnLauncher = in.launchers.IsLauncher
+	if runtime.GOOS == "windows" {
+		pol := shell.ExecPolicy{}
+		in.policy, in.sh.Policy = pol, pol
+	}
 	return in, nil
+}
+
+// launcherTarget es el copysse al que apuntan los lanzadores: el instalado
+// en la carpeta de comandos si existe; si no, esta CLI o, en la app de
+// escritorio, la CLI que va a su lado ("" si no hay ninguna).
+func launcherTarget(o Options) func() (string, error) {
+	return func() (string, error) {
+		name := "copysse"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		if bin, err := sys.UserBinDir(); err == nil {
+			if p := filepath.Join(bin, name); regularFile(p) {
+				return p, nil
+			}
+		}
+		self, err := os.Executable()
+		if err != nil {
+			return "", err
+		}
+		if !o.CLIBeside {
+			return self, nil
+		}
+		if real, err := filepath.EvalSymlinks(self); err == nil {
+			self = real
+		}
+		if p := filepath.Join(filepath.Dir(self), name); regularFile(p) {
+			return p, nil
+		}
+		return "", nil
+	}
+}
+
+func regularFile(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.Mode().IsRegular()
 }
 
 // wireAccounts construye los servicios de cuentas.
@@ -119,13 +169,14 @@ func (g *Graph) wireAccounts(in *infra) (err error) {
 		return err
 	}
 	g.Accounts, err = app.NewAccounts(app.AccountsDeps{Tools: in.reg, Resolver: g.Resolver, Repo: in.repo,
-		Shell: in.sh, Lister: in.sh, Homes: in.homes, Tokens: in.tokens, FS: in.fs})
+		Shell: in.sh, Lister: in.sh, Homes: in.homes, Tokens: in.tokens, FS: in.fs, Launchers: in.launchers, Path: in.path})
 	if err != nil {
 		return err
 	}
 	if g.ShellSetup, err = app.NewShellSetup(in.repo, in.sh, in.sh, in.sh); err != nil {
 		return err
 	}
+	g.ShellSetup.WithActivation(in.launchers, in.path)
 	if g.Creds, err = app.NewCredentials(in.reg, g.Resolver); err != nil {
 		return err
 	}
@@ -142,10 +193,11 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 		return err
 	}
 	g.authDeps = app.AuthDeps{Tools: in.reg, Accounts: g.Resolver, Modes: g.Accounts,
-		Tokens: in.tokens, TokenPaths: in.tokens, Files: sys.Files{}, Exists: sys.Files{}, Creator: g.Accounts,
+		Tokens: in.tokens, TokenPaths: in.tokens, Files: sys.Files{}, Exists: sys.Files{}, Creator: g.Accounts, Emails: in.repo,
 		Hostname:  hostname,
 		Vault:     &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin},
-		Transport: transport.SSH{Stdin: o.Stdin, Stdout: o.Stdout}}
+		Transport: transport.SSH{Stdin: o.Stdin, Stdout: o.Stdout},
+		Shell:     in.sh, Launchers: in.launchers, Path: in.path}
 	if g.Auth, err = app.NewAuth(g.authDeps); err != nil {
 		return err
 	}
@@ -154,7 +206,8 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 	}
 	g.Doctor, err = app.NewDoctor(app.DoctorDeps{Tools: in.reg, Accounts: g.Resolver, Repo: in.repo, Registry: in.repo,
 		TokenPaths: in.tokens, Lister: in.sh, Status: in.sh, RC: in.sh, Files: sys.FilePerms{},
-		LookPath: exec.LookPath, Getenv: os.Getenv, Perms: sys.Chmoder{}, CLI: cliSource(o), FS: in.fs})
+		LookPath: exec.LookPath, Getenv: os.Getenv, Perms: sys.Chmoder{}, CLI: cliSource(o), FS: in.fs,
+		Launchers: in.launchers, Path: in.path, Policy: in.policy})
 	return err
 }
 

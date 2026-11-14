@@ -110,9 +110,15 @@ func writePSTokenSet(b *strings.Builder, f Function) {
 	b.WriteString("    }\n")
 }
 
+// psExeFilter, en Windows, deja solo los ejecutables que Windows sabe
+// lanzar (.exe, .cmd, .bat, .com): Get-Command también devuelve, como
+// Application, archivos sin extensión (el script sh que instala npm junto a
+// claude.cmd) que no se pueden ejecutar. Fuera de Windows no filtra.
+const psExeFilter = "Where-Object { $env:OS -ne 'Windows_NT' -or @('.exe', '.cmd', '.bat', '.com') -contains $_.Extension }"
+
 // writePSRun busca el ejecutable real en el PATH y lo ejecuta.
 func writePSRun(b *strings.Builder, f Function) {
-	fmt.Fprintf(b, "    $copysseBin = Get-Command -Name %s -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1\n", f.Bin)
+	fmt.Fprintf(b, "    $copysseBin = Get-Command -Name %s -CommandType Application -ErrorAction SilentlyContinue | %s | Select-Object -First 1\n", f.Bin, psExeFilter)
 	fmt.Fprintf(b, "    if (-not $copysseBin) { throw 'copysse: no encontré %s en el PATH' }\n", f.Bin)
 	b.WriteString("    $copysseExe = $copysseBin.Source\n")
 	b.WriteString("    & $copysseExe @args\n")

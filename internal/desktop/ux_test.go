@@ -110,6 +110,11 @@ func TestDoctorChecksAndFix(t *testing.T) {
 	if cs[2].FixLabel != "Corregir permisos" || cs[0].FixLabel != "" || fixLabel(app.FixInstallCLI) != "Instalar comando de terminal" {
 		t.Errorf("fixLabel: %+v", cs)
 	}
+	if fixLabelOf(app.DoctorFix{Kind: app.FixInstallLaunchers, Label: "Activar comandos claude2"}) != "Activar comandos claude2" ||
+		fixLabelOf(app.DoctorFix{Kind: app.FixUserPath}) != "Añadir al PATH" ||
+		fixLabelOf(app.DoctorFix{Kind: app.FixExecPolicy}) != "Permitir scripts de PowerShell" {
+		t.Error("etiquetas de los arreglos de los comandos de terminal")
+	}
 	if cs[2].FixID != fix.ID || cs[2].Tool != "claude" || cs[2].Account != "w" || cs[0].FixID != "" ||
 		strings.Contains(cs[1].Detail, "\x1b") || cs[1].ID == cs[2].ID {
 		t.Errorf("checks: %+v", cs)

@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"slices"
 	"time"
 
 	"copysse/internal/app"
@@ -56,7 +57,9 @@ func capsOf(c domain.Capabilities) Caps {
 
 // authModesOf son los modos que admite el adaptador: "token" si sabe
 // generar un token (app.TokenGenerator) y "creds" si gestiona el inicio de
-// sesión (app.AuthProvider); token primero, que es el recomendado.
+// sesión (app.AuthProvider). El primero es el recomendado: el que diga el
+// adaptador para la cuenta principal (app.AuthModesOrderer; p. ej. creds en
+// Windows) o, si no dice nada, token.
 func authModesOf(t app.Tool) []string {
 	modes := []string{}
 	if _, ok := app.As[app.AuthProvider](t); !ok {
@@ -65,7 +68,24 @@ func authModesOf(t app.Tool) []string {
 	if _, ok := app.As[app.TokenGenerator](t); ok {
 		modes = append(modes, string(domain.AuthToken))
 	}
-	return append(modes, string(domain.AuthCreds))
+	modes = append(modes, string(domain.AuthCreds))
+	o, ok := app.As[app.AuthModesOrderer](t)
+	if !ok {
+		return modes
+	}
+	main := domain.Account{Tool: t.ID(), Name: domain.DefaultAccount, IsDefault: true}
+	ordered := []string{}
+	for _, m := range o.PreferredAuthModes(main) {
+		if slices.Contains(modes, string(m)) && !slices.Contains(ordered, string(m)) {
+			ordered = append(ordered, string(m))
+		}
+	}
+	for _, m := range modes {
+		if !slices.Contains(ordered, m) {
+			ordered = append(ordered, m)
+		}
+	}
+	return ordered
 }
 
 // accountOf es una fila de AccountOverview; la etiqueta del inicio de
@@ -77,6 +97,9 @@ func accountOf(r app.OverviewRow) Account {
 		Auth: present.OverviewAuth(r), Sessions: r.Sessions, Main: a.IsMain(), Active: a.Active}
 	if r.Status != nil && r.StatusErr == nil {
 		acc.Email = san(r.Status.Email)
+		if acc.Email != "" {
+			acc.EmailSource = string(r.Status.EmailSource)
+		}
 		acc.LoggedIn = r.Status.Verified && r.Status.LoggedIn && (r.HomeExists || a.IsMain())
 	}
 	return acc

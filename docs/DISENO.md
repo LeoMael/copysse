@@ -261,3 +261,4 @@ Límites **locales** de duración de credenciales. No revocan nada en el servido
    - copysse borra la llave y avisa.
 3. **Aviso antes de la caducidad anual** de la llave, en Diagnóstico y en `auth status` ("caduca en N días").
 4. **"Olvidar en este equipo"** (`auth forget`) accesible desde la app de escritorio.
+- `auth token install` no acepta `-y` como el resto de comandos (coherencia de opciones; anotado el 2026-11-14).

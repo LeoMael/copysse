@@ -62,9 +62,51 @@ func TestToolTexts(t *testing.T) {
 		strings.Contains(intro, "/h") || strings.HasPrefix(intro, " ") {
 		t.Errorf("TokenSetupIntro = %q", intro)
 	}
+	tool.goos = "linux"
 	modes := tool.AuthModes()
-	if !strings.HasPrefix(modes, "  token ") || !strings.Contains(modes, "\n  creds ") {
+	if !strings.HasPrefix(modes, "  token  recomendado") || !strings.Contains(modes, "\n  creds ") {
 		t.Errorf("AuthModes = %q", modes)
+	}
+	main := domain.Account{Name: domain.DefaultAccount, IsDefault: true}
+	if got := tool.PreferredAuthModes(main); got[0] != domain.AuthToken {
+		t.Errorf("Linux: %v", got)
+	}
+	// En Windows la principal recomienda creds: el `claude` normal (CMD, IDE)
+	// no recibe la llave. Las cuentas extra, token (sus lanzadores la leen).
+	tool.goos = "windows"
+	if modes := tool.AuthModes(); !strings.HasPrefix(modes, "  creds  recomendado en Windows") || !strings.Contains(modes, "\n  token ") {
+		t.Errorf("AuthModes en Windows = %q", modes)
+	}
+	if got := tool.PreferredAuthModes(main); got[0] != domain.AuthCreds {
+		t.Errorf("Windows principal: %v", got)
+	}
+	if got := tool.PreferredAuthModes(domain.Account{Name: "w"}); got[0] != domain.AuthToken {
+		t.Errorf("Windows extra: %v", got)
+	}
+}
+
+// BareStatus es el estado sin el token de copysse (el del `claude` a secas)
+// y RunningSessions cuenta las sesiones vivas de la carpeta.
+func TestBareStatusAndRunning(t *testing.T) {
+	base := isolate(t)
+	fakeClaude(t)
+	tool := newTestTool(t, nil)
+	w := domain.Account{Tool: domain.ToolClaude, Name: "w", Home: filepath.Join(base, "home", ".claude-w")}
+	write(t, filepath.Join(w.Home, CredentialsFile), sampleCreds)
+	st, err := tool.BareStatus(context.Background(), w)
+	if err != nil || !st.Verified || !st.LoggedIn || st.Email != "ana@example.com" || st.ViaToken {
+		t.Fatalf("BareStatus = %+v %v", st, err)
+	}
+	if n := tool.RunningSessions(w); n != 0 {
+		t.Errorf("RunningSessions sin sesiones = %d", n)
+	}
+	write(t, filepath.Join(w.Home, "sessions", fmt.Sprintf("%d.json", os.Getpid())),
+		fmt.Sprintf(`{"pid":%d,"sessionId":"s1"}`, os.Getpid()))
+	if n := tool.RunningSessions(w); n != 1 {
+		t.Errorf("RunningSessions = %d", n)
+	}
+	if n := tool.RunningSessions(domain.Account{}); n != 0 {
+		t.Errorf("sin carpeta = %d", n)
 	}
 }
 

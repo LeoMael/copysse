@@ -59,6 +59,9 @@ var (
 	_ app.AuthModesDescriber = (*Tool)(nil)
 	_ app.Describer          = (*Tool)(nil)
 	_ app.TokenCommander     = (*Tool)(nil)
+	_ app.BareStatuser       = (*Tool)(nil)
+	_ app.SessionsRunning    = (*Tool)(nil)
+	_ app.AuthModesOrderer   = (*Tool)(nil)
 )
 
 // New crea el adaptador.

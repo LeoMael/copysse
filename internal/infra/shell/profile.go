@@ -62,11 +62,42 @@ func defaultRC(goos string, lookPath func(string) (string, error)) (string, erro
 	return "", fmt.Errorf("shell %s no soportado todavía (solo zsh, bash y PowerShell); indica el archivo con --rc", sh)
 }
 
-// PowerShellProfile es el $PROFILE de PowerShell (CurrentUserCurrentHost):
-//   - Windows: <Documentos>\PowerShell\Microsoft.PowerShell_profile.ps1, con la
-//     carpeta Documentos real (puede estar redirigida a OneDrive). Si solo está
-//     Windows PowerShell 5.1 (powershell.exe, sin pwsh), se usa
-//     <Documentos>\WindowsPowerShell\... que es el que lee esa versión.
+// Perfiles de PowerShell del usuario: CurrentUserAllHosts (lo carga
+// cualquier programa de esa edición: consola, Windows Terminal, VS Code) y
+// CurrentUserCurrentHost (solo la consola; el que usaban versiones
+// anteriores de copysse).
+const (
+	psAllHosts    = "profile.ps1"
+	psCurrentHost = "Microsoft.PowerShell_profile.ps1"
+)
+
+// psEdition es una edición de PowerShell en Windows y la carpeta de su perfil.
+type psEdition struct {
+	dir     string // <Documentos>\PowerShell (pwsh 7) o <Documentos>\WindowsPowerShell (5.1)
+	present bool   // su ejecutable está en el PATH
+}
+
+// windowsEditions son las dos ediciones de PowerShell de Windows, pwsh 7
+// primero, con la carpeta Documentos real (puede estar en OneDrive).
+func windowsEditions(lookPath func(string) (string, error)) ([]psEdition, error) {
+	docs, err := sys.DocumentsDir()
+	if err != nil {
+		return nil, err
+	}
+	_, e7 := lookPath("pwsh")
+	_, e5 := lookPath("powershell")
+	return []psEdition{
+		{dir: filepath.Join(docs, "PowerShell"), present: e7 == nil},
+		{dir: filepath.Join(docs, "WindowsPowerShell"), present: e5 == nil},
+	}, nil
+}
+
+// PowerShellProfile es el perfil de PowerShell que se muestra como archivo
+// de arranque:
+//   - Windows: <Documentos>\PowerShell\profile.ps1 (CurrentUserAllHosts de
+//     pwsh 7) o, si solo está Windows PowerShell 5.1, el de
+//     <Documentos>\WindowsPowerShell. La instalación escribe en los dos
+//     (Integration.PlanRC).
 //   - Linux y macOS (pwsh): $XDG_CONFIG_HOME/powershell/... o
 //     ~/.config/powershell/Microsoft.PowerShell_profile.ps1.
 func PowerShellProfile() (string, error) {
@@ -76,26 +107,23 @@ func PowerShellProfile() (string, error) {
 // powerShellProfile es PowerShellProfile con el sistema y la búsqueda en el
 // PATH inyectados.
 func powerShellProfile(goos string, lookPath func(string) (string, error)) (string, error) {
-	const name = "Microsoft.PowerShell_profile.ps1"
 	if goos == "windows" {
-		docs, err := sys.DocumentsDir()
+		eds, err := windowsEditions(lookPath)
 		if err != nil {
 			return "", err
 		}
-		dir := "PowerShell"
-		if _, err := lookPath("pwsh"); err != nil {
-			if _, err := lookPath("powershell"); err == nil {
-				dir = "WindowsPowerShell"
-			}
+		ed := eds[0]
+		if !eds[0].present && eds[1].present {
+			ed = eds[1]
 		}
-		return filepath.Join(docs, dir, name), nil
+		return filepath.Join(ed.dir, psAllHosts), nil
 	}
 	if d := os.Getenv("XDG_CONFIG_HOME"); d != "" && filepath.IsAbs(d) {
-		return filepath.Join(d, "powershell", name), nil
+		return filepath.Join(d, "powershell", psCurrentHost), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".config", "powershell", name), nil
+	return filepath.Join(home, ".config", "powershell", psCurrentHost), nil
 }

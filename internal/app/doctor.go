@@ -57,7 +57,7 @@ func (r *DoctorReport) Failures() int {
 }
 
 // DoctorDeps son las dependencias de Doctor. Son obligatorias salvo
-// Required, LookPath y Getenv.
+// Required, LookPath, Getenv, Perms, CLI, FS, Launchers, Path y Policy.
 type DoctorDeps struct {
 	Tools      ToolSource
 	Accounts   AccountLookup
@@ -78,6 +78,13 @@ type DoctorDeps struct {
 	// FS lo instala con respaldo; con cualquiera de los dos nil, no se ofrece.
 	CLI CLISource
 	FS  Installer
+	// Launchers revisa (y Fix crea) los lanzadores de las cuentas; Path, si
+	// su carpeta está en el PATH (y en Windows lo añade); Policy, la
+	// directiva de ejecución de PowerShell (solo en Windows). nil = no se
+	// revisa.
+	Launchers LauncherInstaller
+	Path      UserPath
+	Policy    ExecPolicy
 }
 
 // DoctorRequest ajusta una revisión.
@@ -141,6 +148,7 @@ func (d *Doctor) RunFor(ctx context.Context, req DoctorRequest) (*DoctorReport, 
 	}
 	c.checkTokenDir(listed)
 	c.checkShell(all)
+	c.checkLaunchers(all)
 	finish(c.r, c.DoctorDeps)
 	return c.r, nil
 }

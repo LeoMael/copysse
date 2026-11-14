@@ -22,7 +22,7 @@ export function addAccountSteps(st: MockState, req: AddAccountReq): Step[] {
       info(req.copy.length ? `Se copia de la principal: ${req.copy.join(", ")}` : "No se copia nada de la principal."),
     ] },
     { kind: "confirm", question: info("¿Crear la cuenta?"), danger: false },
-    { kind: "effect", run: () => st.accounts.push({ tool: req.tool, name: req.name, command, email: "", home, auth: "sin sesión", loggedIn: false, sessions: 0, main: false, active: false }) },
+    { kind: "effect", run: () => st.accounts.push({ tool: req.tool, name: req.name, command, email: "", emailSource: "", home, auth: "sin sesión", loggedIn: false, sessions: 0, main: false, active: false }) },
     { kind: "done", lines: [{ kind: "ok", text: `Cuenta creada. Inicia sesión con: ${command}` }] },
   ];
 }

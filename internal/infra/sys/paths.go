@@ -96,3 +96,14 @@ func configDirFor(goos string) (string, error) {
 		return filepath.Join(home, ".config", "copysse"), nil
 	}
 }
+
+// UserBinDir es la carpeta de comandos del usuario donde copysse deja la
+// CLI y los lanzadores de las cuentas (no la crea): ~/.local/bin en Unix y
+// %USERPROFILE%\.local\bin en Windows (os.UserHomeDir usa USERPROFILE).
+func UserBinDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".local", "bin"), nil
+}

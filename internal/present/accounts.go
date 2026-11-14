@@ -96,10 +96,13 @@ func AddAccountResult(r *app.AddAccountResult) Lines {
 	if len(r.ShellFiles) > 0 {
 		out = out.add(KindInfo, "Funciones de shell actualizadas: "+sanJoin(r.ShellFiles))
 	}
-	out = out.add(KindInfo, "",
-		"Siguientes pasos:",
-		"  1. Una sola vez, para cargar las funciones en tu shell:",
-		"       copysse shell-init --install   (y abre una terminal nueva)")
+	out = out.add(KindInfo, "", "Siguientes pasos:")
+	if r.Access != nil {
+		out = append(out, accessLine(r.Access, "  1. "))
+	} else {
+		out = out.add(KindInfo, "  1. Una sola vez, para cargar las funciones en tu shell:",
+			"       copysse shell-init --install   (y abre una terminal nueva)")
+	}
 	out = append(out, loginStep(r.LoginGuide, a)...)
 	return out.add(KindInfo, "",
 		"Esta cuenta no ve las sesiones ni la memoria de las otras. Para llevar una sesión:",

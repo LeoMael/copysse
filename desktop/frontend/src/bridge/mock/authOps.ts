@@ -110,7 +110,7 @@ function chooseSteps(st: MockState, tool: string, target: Account, explicit: boo
       if (id !== "new") return [CANCEL_STEP];
       return [
         { kind: "install" },
-        { kind: "effect", run: () => st.accounts.push({ tool, name: next.name, command: next.command, email: "", home: `/home/mael/.${tool}-${next.name}`,
+        { kind: "effect", run: () => st.accounts.push({ tool, name: next.name, command: next.command, email: "", emailSource: "", home: `/home/mael/.${tool}-${next.name}`,
           auth: "token", loggedIn: true, sessions: 0, main: false, active: false }) },
         deleteAsk(path, [
           { kind: "ok", text: `${what} en la cuenta nueva ${next.name}.` },

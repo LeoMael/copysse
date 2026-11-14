@@ -51,6 +51,12 @@ const (
 	// (con respaldo): su ID es ReplaceOption(X), "replace:X".
 	OptionReplace = "replace"
 	OptionCancel  = "cancel" // no hacer nada
+
+	// ChoiceStoredToken: se importan credenciales en una cuenta que además
+	// tiene una llave (token) guardada, que tendría prioridad sobre ellas.
+	ChoiceStoredToken = "stored_token"
+	OptionForget      = "forget" // olvidar la llave (con respaldo)
+	OptionKeep        = "keep"   // mantenerla
 )
 
 // ReplaceOption es el ID de la opción "reemplazar el inicio de sesión de la

@@ -6,6 +6,14 @@ export function accountLabel(a: Pick<Account, "email" | "command" | "name">): st
   return a.email || a.command || a.name;
 }
 
+/** Pista junto al correo cuando no lo dio la llave de acceso con la que entra la cuenta. */
+export const VIA_TOKEN_HINT = "vía llave de acceso";
+
+/** El correo no sale de la sesión en uso (una llave de acceso), sino de la guardada o del último conocido. */
+export function emailViaToken(a: Pick<Account, "email" | "emailSource">): boolean {
+  return a.email !== "" && (a.emailSource === "stored" || a.emailSource === "remembered");
+}
+
 /**
  * Comando que tendrá una cuenta nueva si no se escribe uno: las numeradas se abren con
  * `<herramienta><n>` (claude2) y las de nombre propio con `<herramienta>-<nombre>`.

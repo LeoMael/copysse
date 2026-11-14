@@ -68,7 +68,7 @@ func TestListAccountsUsesDefaultHome(t *testing.T) {
 
 func TestAddRejectsCommands(t *testing.T) {
 	ctx := context.Background()
-	for _, cmd := range []string{"fake-alfa", "agy", "claude", "copysse", "1mal"} {
+	for _, cmd := range []string{"fake-alfa", "agy", "claude", "copysse", "copysse-x", "copysse_y", "1mal"} {
 		e := newAccountsEnv()
 		if _, err := e.svc.Add(ctx, AddAccountRequest{Tool: domain.ToolClaude, Name: "nueva", Command: cmd}, e.cf); err == nil {
 			t.Errorf("comando %q aceptado", cmd)

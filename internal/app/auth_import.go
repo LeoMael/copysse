@@ -20,6 +20,16 @@ type AuthInstallResult struct {
 	Choice string
 	// NewAccount es la cuenta creada para la opción "new" (nil si no).
 	NewAccount *AddAccountResult
+	// Bare es el estado de la cuenta sin la llave de copysse, cuando el
+	// comando normal no la usará (llave en la principal sin funciones de
+	// shell cargadas); nil si no aplica.
+	Bare *domain.AuthStatus
+	// Access dice si el comando de la cuenta extra ya funciona desde
+	// cualquier terminal (nil = no aplica).
+	Access *CommandAccess
+	// TokenBackup es la copia de la llave olvidada al instalar credenciales
+	// ("" si no se olvidó ninguna).
+	TokenBackup string
 }
 
 // Import descifra src ("-" = stdin), muestra la carga a c, confirma con c y
@@ -129,7 +139,8 @@ func (a *Auth) installDecided(ctx context.Context, prov AuthProvider, pv *AuthPr
 
 // apply instala la carga, guarda el modo y comprueba el estado. Si el
 // adaptador instaló pero la herramienta rechaza el secreto, el modo se
-// guarda igual (el secreto quedó instalado) y se devuelve el error.
+// guarda igual (el secreto quedó instalado) y se devuelve el error. El
+// email recordado de la cuenta se borra salvo que la verificación dé uno.
 func (a *Auth) apply(ctx context.Context, prov AuthProvider, pv *AuthPreview, p domain.SecretPayload) (*AuthInstallResult, error) {
 	acc := pv.Account
 	r, ierr := prov.Import(ctx, acc, p)
@@ -137,6 +148,7 @@ func (a *Auth) apply(ctx context.Context, prov AuthProvider, pv *AuthPreview, p 
 		return nil, fmt.Errorf("instalar el secreto en %s: %w", acc.Name, ierr)
 	}
 	out := &AuthInstallResult{Preview: pv, Result: r}
+	defer a.forgetOldEmail(ctx, pv.Account, out)
 	paths, err := a.d.Modes.RecordAuthMode(ctx, acc, p.Mode)
 	out.ShellFiles = paths
 	if err != nil {
@@ -146,11 +158,27 @@ func (a *Auth) apply(ctx context.Context, prov AuthProvider, pv *AuthPreview, p 
 	if ierr != nil {
 		return out, ierr
 	}
+	if pv.ForgetToken {
+		if err := a.forgetStoredToken(ctx, out, acc); err != nil {
+			r.Warnings = append(r.Warnings, domain.Warning{Code: domain.WarnGeneric, Text: err.Error()})
+		}
+	}
 	r.Warnings = append(r.Warnings, a.tokenShadowsCreds(ctx, acc, p.Mode)...)
-	if st, err := prov.Status(ctx, acc); err == nil {
+	acc.Email = "" // el secreto nuevo puede ser de otra cuenta: el recordado no vale
+	if st, err := a.status(ctx, prov, acc); err == nil {
 		out.Status = &st
 	}
+	a.effective(ctx, out, acc, p.Mode)
 	return out, nil
+}
+
+// forgetOldEmail borra el email recordado de acc tras instalar un secreto si
+// la verificación no dio ninguno (si lo dio, status ya lo guardó).
+func (a *Auth) forgetOldEmail(ctx context.Context, acc domain.Account, out *AuthInstallResult) {
+	if st := out.Status; st != nil && st.Email != "" && st.EmailSource != domain.EmailFromRemembered {
+		return
+	}
+	emailMemory{tools: a.d.Tools, rec: a.d.Emails}.forget(ctx, acc)
 }
 
 // tokenShadowsCreds avisa si se instalaron credenciales en una cuenta que

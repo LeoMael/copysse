@@ -139,17 +139,19 @@ func splitDefault(t Tool, reg []domain.Account) (domain.Account, []domain.Accoun
 	return def, rest
 }
 
-// regenerate reescribe las funciones de shell con todas las cuentas registradas.
-func regenerate(ctx context.Context, repo AccountRepo, sh ShellIntegration) ([]string, error) {
+// regenerate reescribe las funciones de shell con todas las cuentas
+// registradas y pone al día los lanzadores (act; un fallo de estos es un
+// aviso del informe, no un error).
+func regenerate(ctx context.Context, repo AccountRepo, sh ShellIntegration, act activation) ([]string, *LauncherReport, error) {
 	all, err := repo.List(ctx, "")
 	if err != nil {
-		return nil, fmt.Errorf("leer el registro de cuentas: %w", err)
+		return nil, nil, fmt.Errorf("leer el registro de cuentas: %w", err)
 	}
 	paths, err := sh.Regenerate(ctx, all)
 	if err != nil {
-		return nil, fmt.Errorf("regenerar las funciones de shell: %w", err)
+		return nil, nil, fmt.Errorf("regenerar las funciones de shell: %w", err)
 	}
-	return paths, nil
+	return paths, act.sync(ctx, all), nil
 }
 
 // multiLayout devuelve el layout de una herramienta con cuentas múltiples.

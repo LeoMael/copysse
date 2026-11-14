@@ -9,8 +9,8 @@ import (
 )
 
 // AuthDeps son las dependencias de Auth. Todas son obligatorias salvo
-// Clock (nil = la hora del sistema), Hostname (nil = sin nombre), Creator
-// y Exists.
+// Clock (nil = la hora del sistema), Hostname (nil = sin nombre), Creator,
+// Exists, Emails, Shell, Launchers, Path y GOOS.
 type AuthDeps struct {
 	Tools      ToolSource
 	Accounts   AccountLookup
@@ -26,10 +26,21 @@ type AuthDeps struct {
 	// Exists, opcional, dice si los archivos de credenciales (SecretFiler)
 	// de la cuenta de destino existen, para saber si ya tiene sesión.
 	Exists OutputChecker
+	// Emails, opcional, recuerda el último email de cada cuenta (el
+	// registro de cuentas) y lo da cuando el estado no lo dice (nil = no).
+	Emails EmailRecorder
 	Clock  func() time.Time
 	// Hostname es el nombre de este equipo que se pone en las cargas
 	// (SourceHost); los adaptadores no lo rellenan.
 	Hostname func() string
+	// Shell, Launchers y Path, opcionales, dicen qué abrirá de verdad el
+	// comando del usuario tras instalar (funciones de shell cargadas,
+	// lanzadores y PATH); nil = no se comprueba.
+	Shell     ShellIntegration
+	Launchers LauncherInstaller
+	Path      UserPath
+	// GOOS es el sistema para el que se avisa ("" = el actual).
+	GOOS string
 }
 
 // Auth agrupa los casos de uso de inicio de sesión: estado, exportar e
@@ -70,13 +81,18 @@ func (a *Auth) Status(ctx context.Context, tg Target, all bool) ([]AccountAuth, 
 	}
 	out := make([]AccountAuth, 0, len(accs))
 	for _, acc := range accs {
-		st, err := prov.Status(ctx, acc)
+		st, err := a.status(ctx, prov, acc)
 		if err != nil {
 			err = fmt.Errorf("estado de %s: %w", acc.Name, err)
 		}
 		out = append(out, AccountAuth{Account: acc, Status: st, Err: err})
 	}
 	return out, nil
+}
+
+// status es el estado de acc con el email completado y recordado (emailMemory).
+func (a *Auth) status(ctx context.Context, prov AuthProvider, acc domain.Account) (domain.AuthStatus, error) {
+	return emailMemory{tools: a.d.Tools, rec: a.d.Emails}.status(ctx, prov, acc)
 }
 
 func (a *Auth) statusAccounts(ctx context.Context, tg Target, all bool) ([]domain.Account, error) {

@@ -183,10 +183,19 @@ func AuthInstallResult(r *app.AuthInstallResult) Lines {
 	if len(r.ShellFiles) > 0 {
 		out = out.add(KindInfo, "Funciones de shell actualizadas: "+sanJoin(r.ShellFiles))
 	}
+	if r.TokenBackup != "" {
+		out = out.add(KindOK, "Llave guardada olvidada (copia en "+san(r.TokenBackup)+"): la cuenta usará las credenciales.")
+	}
 	out = append(out, Warnings(uniqueWarnings(r.Result.Warnings))...)
 	if st := r.Status; st != nil && st.Verified && st.LoggedIn {
-		out = out.add(KindOK, "Verificado: la sesión funciona ("+san(firstNonEmpty(st.Detail, st.Method))+").")
+		how := "Verificado: la sesión funciona ("
+		if r.Bare != nil {
+			how = "Verificado con la llave (solo desde una terminal con copysse activado): la sesión funciona ("
+		}
+		out = out.add(KindOK, how+san(firstNonEmpty(st.Detail, st.Method))+").")
 	}
+	out = append(out, bareLines(r)...)
+	out = append(out, accessLines(r)...)
 	return append(out, useNewAccount(r)...)
 }
 

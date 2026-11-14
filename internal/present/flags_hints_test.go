@@ -72,3 +72,38 @@ func joined(l Lines) string {
 	}
 	return b.String()
 }
+
+// El email que no sale del token lleva "(vía llave de acceso)"; el del
+// propio estado, no.
+func TestOverviewEmailViaToken(t *testing.T) {
+	row := func(email string, src domain.EmailSource) app.OverviewRow {
+		return app.OverviewRow{Account: domain.Account{Tool: domain.ToolClaude, Name: domain.DefaultAccount, IsDefault: true},
+			HomeExists: true, Sessions: 1, Status: &domain.AuthStatus{Verified: true, LoggedIn: true, Method: "oauth_token",
+				ViaToken: src != domain.EmailFromStatus, Email: email, EmailSource: src}}
+	}
+	for _, c := range []struct {
+		name  string
+		row   app.OverviewRow
+		want  string
+		label bool
+	}{
+		{"guardada", row("ana@x.es", domain.EmailFromStored), "ana@x.es (vía llave de acceso)", true},
+		{"recordado", row("ana@x.es", domain.EmailFromRemembered), "ana@x.es (vía llave de acceso)", true},
+		{"estado", row("ana@x.es", domain.EmailFromStatus), "ana@x.es", false},
+		{"sin email", row("", domain.EmailNone), "", false},
+	} {
+		s := joined(AccountsOverview([]app.OverviewRow{c.row}))
+		if c.want != "" && !strings.Contains(s, c.want) {
+			t.Errorf("%s: sin %q:\n%s", c.name, c.want, s)
+		}
+		if got := strings.Contains(s, ViaTokenHint); got != c.label {
+			t.Errorf("%s: pista = %v:\n%s", c.name, got, s)
+		}
+		if got := EmailLabel(*c.row.Status); got != c.want {
+			t.Errorf("%s: EmailLabel = %q, quería %q", c.name, got, c.want)
+		}
+	}
+	if got := EmailLabel(domain.AuthStatus{Email: "a\x1b[31m@b.c", EmailSource: domain.EmailFromStatus}); strings.Contains(got, "\x1b") {
+		t.Errorf("EmailLabel sin sanear: %q", got)
+	}
+}

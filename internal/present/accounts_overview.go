@@ -6,6 +6,7 @@ import (
 	"text/tabwriter"
 
 	"copysse/internal/app"
+	"copysse/internal/domain"
 )
 
 // AccountsOverview dibuja `account list`: cuentas de una o de todas las
@@ -42,7 +43,30 @@ func overviewEmail(r app.OverviewRow) string {
 	if r.Status == nil || r.StatusErr != nil {
 		return "-"
 	}
-	return Dash(r.Status.Email)
+	return Dash(EmailLabel(*r.Status))
+}
+
+// ViaTokenHint es lo que se añade al email de una cuenta que inicia sesión
+// con el token de copysse cuando el email no sale de ese token.
+const ViaTokenHint = "(vía llave de acceso)"
+
+// EmailLabel es el email de un estado para mostrarlo (saneado; "" si no
+// hay): con ViaTokenHint detrás si sale de la sesión guardada o del último
+// conocido y no del token que usa la cuenta.
+func EmailLabel(st domain.AuthStatus) string {
+	if st.Email == "" {
+		return ""
+	}
+	if EmailViaToken(st) {
+		return san(st.Email) + " " + ViaTokenHint
+	}
+	return san(st.Email)
+}
+
+// EmailViaToken indica que el email de st no lo dio el token con el que la
+// cuenta inicia sesión, sino la sesión guardada o el registro de cuentas.
+func EmailViaToken(st domain.AuthStatus) bool {
+	return st.Email != "" && (st.EmailSource == domain.EmailFromStored || st.EmailSource == domain.EmailFromRemembered)
 }
 
 // OverviewAuth es la etiqueta de inicio de sesión de una fila del resumen de

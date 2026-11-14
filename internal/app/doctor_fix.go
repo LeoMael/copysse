@@ -35,6 +35,14 @@ type FixKind int
 const (
 	FixChmod      FixKind = iota // permisos de Path a Mode
 	FixInstallCLI                // copiar Src a Path (con respaldo si existe)
+	// FixInstallLaunchers crea los lanzadores de las cuentas en Path.
+	FixInstallLaunchers
+	// FixUserPath añade Path al PATH del usuario (Windows).
+	FixUserPath
+	// FixExecPolicy permite los scripts locales en PowerShell (Windows).
+	FixExecPolicy
+	// FixInstallRC escribe la línea de copysse en el archivo de arranque Path.
+	FixInstallRC
 )
 
 // FixInstallCLIID es el ID del arreglo que instala la CLI en el PATH.
@@ -52,12 +60,15 @@ type DoctorFix struct {
 	Mode fs.FileMode
 	Src  string
 	Text string // la pregunta: qué se va a hacer
+	// Label es el texto del botón ("" = el de su clase).
+	Label string
 }
 
 // FixResult es el resultado de Doctor.Fix.
 type FixResult struct {
 	Fix       DoctorFix
-	BackupDir string // respaldo de lo reemplazado (FixInstallCLI)
+	BackupDir string   // respaldo de lo reemplazado (FixInstallCLI, FixUserPath, FixInstallRC)
+	Written   []string // archivos escritos (FixInstallLaunchers, FixInstallRC)
 }
 
 // ErrNoFix: el arreglo pedido ya no aparece en una revisión nueva.
@@ -99,7 +110,13 @@ var kindDetails = map[string]string{
 	"account.token":  "El token guardado debería poder leerlo solo tu usuario.",
 	"tokens.dir":     "La carpeta donde copysse guarda los tokens debería ser solo tuya.",
 	"env.override":   "Esa variable se impone al inicio de sesión de todas las cuentas de la herramienta.",
-	"shell.rc":       "Solo afecta a las funciones de terminal de las cuentas extra.",
+	KindRC: "Hace falta para que, en esa terminal, `claude` use la llave de la cuenta principal o la cuenta " +
+		"activa (copysse account use). Los comandos de las cuentas extra (claude2…) no dependen de esto.",
+	KindLaunchers: "Sin ellos, comandos como `claude2` solo existen en una terminal que cargue las funciones de " +
+		"copysse; CMD, Git Bash y los IDE no los ven.",
+	KindUserPath: "Las terminales buscan los comandos en las carpetas del PATH. Después de añadirla, abre una terminal nueva.",
+	KindPolicy: "Con esta directiva, PowerShell no carga tu perfil: `claude` no recibe la llave de la cuenta " +
+		"principal ni abre la cuenta activa.",
 }
 
 // finish completa las explicaciones y quita los arreglos que no se pueden
@@ -148,9 +165,16 @@ func findFix(rep *DoctorReport, id string) (DoctorFix, bool) {
 
 func (d *Doctor) apply(ctx context.Context, fix DoctorFix) (*FixResult, error) {
 	res := &FixResult{Fix: fix}
-	if fix.Kind == FixChmod {
+	switch fix.Kind {
+	case FixChmod:
 		if err := d.d.Perms.Chmod(fix.Path, fix.Mode); err != nil {
 			return nil, fmt.Errorf("cambiar los permisos de %s: %w", fix.Path, err)
+		}
+		return res, nil
+	case FixInstallCLI:
+	default:
+		if err := d.applyActivation(ctx, fix, res); err != nil {
+			return res, fmt.Errorf("arreglar: %w", err)
 		}
 		return res, nil
 	}

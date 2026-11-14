@@ -67,8 +67,17 @@ func (a *AccountOverview) Overview(ctx context.Context, tool domain.ToolID) ([]O
 		}(&rows[i], owners[i], acc)
 	}
 	wg.Wait()
+	// El registro se escribe después, de una en una (no en paralelo).
+	mem := a.emails()
+	for _, r := range rows {
+		if r.Status != nil && r.StatusErr == nil {
+			mem.remember(ctx, r.Account, *r.Status)
+		}
+	}
 	return rows, nil
 }
+
+func (a *AccountOverview) emails() emailMemory { return emailMemory{tools: a.tools, rec: a.repo} }
 
 // overviewTools elige las herramientas que se listan.
 func (a *AccountOverview) overviewTools(ctx context.Context, tool domain.ToolID) ([]Tool, error) {
@@ -121,10 +130,12 @@ func (a *AccountOverview) overview(ctx context.Context, t Tool, acc domain.Accou
 	}
 	if prov, ok := As[AuthProvider](t); ok {
 		st, err := prov.Status(ctx, acc)
-		row.Status = &st
 		if err != nil {
 			row.StatusErr = fmt.Errorf("estado de %s: %w", acc.Name, err)
+		} else {
+			a.emails().complete(acc, &st)
 		}
+		row.Status = &st
 	}
 	if cat, ok := As[SessionCatalog](t); ok {
 		if list, _, err := cat.ListSessions(ctx, acc, SessionQuery{All: true}); err == nil {

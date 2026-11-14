@@ -36,16 +36,21 @@ type Tool struct {
 
 // Account es una fila de la vista de cuentas.
 type Account struct {
-	Tool     string `json:"tool"`
-	Name     string `json:"name"`
-	Command  string `json:"command"`
-	Email    string `json:"email"`
-	Home     string `json:"home"`
-	Auth     string `json:"auth"`     // etiqueta para mostrar (present.OverviewAuth)
-	LoggedIn bool   `json:"loggedIn"` // la herramienta confirma que hay sesión iniciada
-	Sessions int    `json:"sessions"` // -1 = no se pudo contar
-	Main     bool   `json:"main"`
-	Active   bool   `json:"active"`
+	Tool    string `json:"tool"`
+	Name    string `json:"name"`
+	Command string `json:"command"`
+	Email   string `json:"email"`
+	// EmailSource es de dónde sale el email: "status" (la sesión que usa la
+	// cuenta), "stored" (la sesión de claude.ai guardada, cuando la cuenta
+	// usa un token) o "remembered" (el último conocido); "" sin email. Con
+	// "stored" y "remembered" la UI añade "vía llave de acceso".
+	EmailSource string `json:"emailSource"`
+	Home        string `json:"home"`
+	Auth        string `json:"auth"`     // etiqueta para mostrar (present.OverviewAuth)
+	LoggedIn    bool   `json:"loggedIn"` // la herramienta confirma que hay sesión iniciada
+	Sessions    int    `json:"sessions"` // -1 = no se pudo contar
+	Main        bool   `json:"main"`
+	Active      bool   `json:"active"`
 }
 
 // Session es una sesión del catálogo.

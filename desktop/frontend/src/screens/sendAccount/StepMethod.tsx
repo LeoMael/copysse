@@ -31,12 +31,13 @@ export function StepMethod({ modes, setup, mode, onMode, toolName }: Props) {
     <div className="stack">
       <LineList lines={setup.intro} />
       <div className="choices" role="radiogroup" aria-label="Método">
-        <ChoiceCard name="mode" value="token" checked={mode === "token"} onSelect={pick} title="Llave de acceso (token)" recommended>
+        {/* El recomendado es el primero de Tool.authModes (en Windows, creds para la principal). */}
+        <ChoiceCard name="mode" value="token" checked={mode === "token"} onSelect={pick} title="Llave de acceso (token)" recommended={modes[0] === "token"}>
           Dura 1 año y es la forma oficial.
           {setup.hasToken && <span className="text-ok"> ✓ Ya tienes una llave guardada.</span>}
         </ChoiceCard>
         {modes.includes("creds") && (
-          <ChoiceCard name="mode" value="creds" checked={mode === "creds"} onSelect={pick} title="Copiar mi sesión actual" tone="warn">
+          <ChoiceCard name="mode" value="creds" checked={mode === "creds"} onSelect={pick} title="Copiar mi sesión actual" tone="warn" recommended={modes[0] === "creds"}>
             Rápido, pero no es oficial y puede desconectar la sesión del otro equipo.
           </ChoiceCard>
         )}

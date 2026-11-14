@@ -14,10 +14,14 @@ func RCPreview(pv *app.RCPreview) Lines {
 		return nil
 	}
 	p := pv.Plan
-	if p.Present {
-		return info("Se reemplazará la línea de copysse en "+san(p.RC)+" por:", "  "+san(p.Line))
+	files := san(p.RC)
+	if len(p.Files) > 1 {
+		files = sanJoin(p.Files)
 	}
-	return info("Se añadirá al final de "+san(p.RC)+":", "  "+san(p.Line))
+	if p.Present && len(p.Files) <= 1 {
+		return info("Se reemplazará la línea de copysse en "+files+" por:", "  "+san(p.Line))
+	}
+	return info("Se añadirá al final de "+files+":", "  "+san(p.Line))
 }
 
 // ShellInit dibuja las funciones regeneradas y el estado del archivo de
@@ -36,6 +40,8 @@ func ShellInit(r *app.ShellInitResult) Lines {
 	for _, w := range r.Warnings {
 		out = out.add(KindWarn, "    ! "+san(w.Text))
 	}
+	out = append(out, launcherLines(r.Launchers)...)
+	out = append(out, pathLines(r)...)
 	return append(out, rcLines(r)...)
 }
 
@@ -64,8 +70,12 @@ func RCInstalled(p *app.RCPlan, res *app.RCResult) Lines {
 		return nil
 	}
 	var out Lines
-	if res.Backup != "" {
-		out = out.add(KindInfo, "Respaldo: "+san(res.Backup))
+	backups := res.Backups
+	if len(backups) == 0 && res.Backup != "" {
+		backups = []string{res.Backup}
+	}
+	for _, b := range backups {
+		out = out.add(KindInfo, "Respaldo: "+san(b))
 	}
 	q := text.QuoteShAlways(p.RC)
 	if p.Shell == pwsh {

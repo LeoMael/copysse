@@ -2,7 +2,6 @@ package shell
 
 import (
 	"fmt"
-	"os"
 	"regexp"
 	"sort"
 	"strings"
@@ -32,13 +31,12 @@ func (f Function) isDefault() bool { return isDefaultAccount(f.Account) }
 // carpeta (la principal hereda la que haya en el entorno).
 func (f Function) setsHomeSh() bool { return !f.isDefault() && f.HomeVar != "" }
 
-// setsHomePS: en PowerShell la principal fija su carpeta si la variable ya
-// estaba definida al generar (como EnvSetsConfigDir en versiones anteriores).
+// setsHomePS: en PowerShell, como en zsh/bash, solo las cuentas que no son
+// la principal fijan la carpeta. No depende del entorno del proceso que
+// genera el archivo (la app de escritorio y la terminal generarían archivos
+// distintos).
 func (f Function) setsHomePS() bool {
-	if f.HomeVar == "" || f.Home == "" {
-		return false
-	}
-	return !f.isDefault() || os.Getenv(f.HomeVar) != ""
+	return !f.isDefault() && f.HomeVar != "" && f.Home != ""
 }
 
 // guardsForeignHome indica si la función debe comprobar, al llamarse, que la

@@ -91,6 +91,9 @@ type AuthPreview struct {
 	// NewAccount es la cuenta que se crea para instalar ahí la carga (se
 	// eligió "agregar como cuenta nueva"); Account pasa a ser esa.
 	NewAccount *AccountPreview
+	// ForgetToken: al instalar las credenciales se olvida (con respaldo) la
+	// llave guardada de la cuenta, que tendría prioridad sobre ellas.
+	ForgetToken bool
 }
 
 // AccountAction es la operación de cuentas que se previsualiza.

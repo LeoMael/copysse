@@ -1,4 +1,4 @@
-import { accountLabel, defaultCommand, suggestAccount } from "./accounts";
+import { accountLabel, defaultCommand, emailViaToken, suggestAccount } from "./accounts";
 
 const acc = (tool: string, name: string, command: string) => ({ tool, name, command });
 
@@ -19,5 +19,12 @@ describe("nombres de cuenta", () => {
   it("se muestran por el correo y, si no se conoce, por el comando", () => {
     expect(accountLabel({ email: "ana@x.es", command: "claude2", name: "2" })).toBe("ana@x.es");
     expect(accountLabel({ email: "", command: "claude2", name: "2" })).toBe("claude2");
+  });
+
+  it("«vía llave de acceso» solo si el correo no lo dio la sesión en uso", () => {
+    expect(emailViaToken({ email: "ana@x.es", emailSource: "stored" })).toBe(true);
+    expect(emailViaToken({ email: "ana@x.es", emailSource: "remembered" })).toBe(true);
+    expect(emailViaToken({ email: "ana@x.es", emailSource: "status" })).toBe(false);
+    expect(emailViaToken({ email: "", emailSource: "stored" })).toBe(false);
   });
 });

@@ -31,7 +31,7 @@ func (c *doctorRun) checkShell(all []domain.Account) {
 		}
 	}
 	c.checkUpToDate(all, names)
-	c.checkRC()
+	c.checkRC(c.checkPolicy())
 }
 
 func (c *doctorRun) checkUpToDate(all []domain.Account, names []string) {
@@ -46,27 +46,40 @@ func (c *doctorRun) checkUpToDate(all []domain.Account, names []string) {
 	}
 }
 
-func (c *doctorRun) checkRC() {
+// checkRC revisa la línea del archivo de arranque. Si la directiva de
+// PowerShell impide cargar el perfil (blocked), tener la línea no basta.
+func (c *doctorRun) checkRC(blocked bool) {
 	rcPort := c.RC
 	rc := c.req.RC
 	if rc == "" {
 		var err error
 		if rc, err = rcPort.DefaultRC(); err != nil {
-			c.r.add(CheckWarn, "%v", err).on("shell.rc", "", "")
+			c.r.add(CheckWarn, "%v", err).on(KindRC, "", "")
 			return
 		}
 	}
 	p, err := rcPort.PlanRC(c.ctx, rc)
 	switch {
 	case err != nil:
-		c.r.add(CheckWarn, "no pude leer %s: %v", rc, err).on("shell.rc", "", "")
+		c.r.add(CheckWarn, "no pude leer %s: %v", rc, err).on(KindRC, "", "")
+	case p.Current && blocked:
+		c.r.add(CheckWarn, "%s tiene la línea de copysse, pero PowerShell no ejecuta el perfil (mira la directiva de ejecución)",
+			rcNames(p)).on(KindRC, "", "")
 	case p.Current:
-		c.r.add(CheckOK, "%s carga las funciones de copysse", rc).on("shell.rc", "", "")
+		c.r.add(CheckOK, "%s carga las funciones de copysse", rcNames(p)).on(KindRC, "", "")
 	case p.Present:
-		c.r.add(CheckWarn, "%s tiene una línea de copysse antigua: ejecuta `copysse shell-init --install`", rc).
-			on("shell.rc", "", "")
+		c.r.add(CheckWarn, "%s tiene una línea de copysse antigua: ejecuta `copysse shell-init --install`", rcNames(p)).
+			on(KindRC, "", "").installRC(rc, p)
 	default:
-		c.r.add(CheckWarn, "%s no carga las funciones de copysse: ejecuta `copysse shell-init --install`", rc).
-			on("shell.rc", "", "")
+		c.r.add(CheckWarn, "%s no carga las funciones de copysse: ejecuta `copysse shell-init --install`", rcNames(p)).
+			on(KindRC, "", "").installRC(rc, p)
 	}
+}
+
+// rcNames son los archivos de arranque del plan, separados por comas.
+func rcNames(p *RCPlan) string {
+	if len(p.Files) == 0 {
+		return p.RC
+	}
+	return strings.Join(p.Files, ", ")
 }

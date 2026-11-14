@@ -133,3 +133,32 @@ func TestOnlyCurrentUser(t *testing.T) {
 		t.Error("debería fallar si no existe")
 	}
 }
+
+// ForgetToken respalda el token (0600) y lo borra; sin token, ErrNoToken.
+func TestForgetToken(t *testing.T) {
+	home := isolate(t)
+	ctx := context.Background()
+	s := TokenStore{}
+	if _, err := s.ForgetToken(ctx, domain.ToolClaude, "w"); !errors.Is(err, ErrNoToken) {
+		t.Fatalf("sin token: %v", err)
+	}
+	if err := s.SetToken(ctx, domain.ToolClaude, "w", "sk-ant-oat01-viejo"); err != nil {
+		t.Fatal(err)
+	}
+	bk, err := s.ForgetToken(ctx, domain.ToolClaude, "w")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := s.HasToken(ctx, domain.ToolClaude, "w"); ok {
+		t.Error("el token sigue guardado")
+	}
+	if b, err := os.ReadFile(bk); err != nil || string(b) != "sk-ant-oat01-viejo\n" {
+		t.Errorf("respaldo %s: %q %v", bk, b, err)
+	}
+	if rel, err := filepath.Rel(home, bk); err != nil || filepath.IsAbs(rel) || rel[:2] == ".." {
+		t.Errorf("respaldo fuera del sandbox: %s", bk)
+	}
+	if fi, _ := os.Stat(bk); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
+		t.Errorf("permisos del respaldo: %o", fi.Mode().Perm())
+	}
+}

@@ -44,6 +44,19 @@ func useNewAccount(r *app.AuthInstallResult) Lines {
 		return nil
 	}
 	cmd := san(r.NewAccount.Preview.Account.Launcher())
-	return Lines{{KindOK, fmt.Sprintf("Usa `%s` para abrir esta cuenta.", cmd)},
-		{KindInfo, fmt.Sprintf("Si tu terminal aún no conoce `%s`: copysse shell-init --install y abre una terminal nueva.", cmd)}}
+	out := Lines{{KindOK, fmt.Sprintf("Usa `%s` para abrir esta cuenta.", cmd)}}
+	if r.Access != nil {
+		return append(out, accessLine(r.Access, ""))
+	}
+	return out.add(KindInfo, fmt.Sprintf("Si tu terminal aún no conoce `%s`: copysse shell-init --install y abre una terminal nueva.", cmd))
+}
+
+// accessLines dice, tras instalar en una cuenta extra que ya existía, si su
+// comando funciona desde cualquier terminal (la cuenta nueva lo dice en
+// useNewAccount).
+func accessLines(r *app.AuthInstallResult) Lines {
+	if r.Access == nil || r.NewAccount != nil {
+		return nil
+	}
+	return Lines{accessLine(r.Access, "")}
 }

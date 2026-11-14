@@ -17,6 +17,12 @@ describe("Mis cuentas", () => {
     expect(await card("mael@empresa.example")).toHaveTextContent("Comando claude-trabajo");
   });
 
+  it("el correo que no da la llave de acceso lleva la pista «vía llave de acceso»", async () => {
+    render();
+    expect(within(await card("mael@empresa.example")).getByText("vía llave de acceso")).toBeInTheDocument();
+    expect(within(await card("mael@example.com")).queryByText("vía llave de acceso")).toBeNull();
+  });
+
   it("usar por defecto cambia la cuenta activa", async () => {
     const { user } = render();
     await user.click(await screen.findByRole("button", { name: "Usar mael@empresa.example por defecto" }));

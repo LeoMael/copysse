@@ -34,6 +34,11 @@ func (c *cli) cmdShellInit(ctx context.Context, args []string) error {
 		return conf.canceled(err)
 	}
 	printLines(c.out, present.RCInstalled(res.Plan, applied))
+	added, err := e.shellSetup.InstallPath(ctx, res.PathPlan, conf)
+	if err != nil {
+		return conf.canceled(err)
+	}
+	printLines(c.out, present.PathInstalled(res.PathPlan, added))
 	return nil
 }
 

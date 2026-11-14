@@ -137,3 +137,17 @@ Tipografía legible (16 px de base), mucho espacio, un color de acento, estados 
 
    Recomendada, en este orden: la cuenta indicada explícitamente; si no, la que tenga el mismo email (si se conoce); si no, "nueva".
 3. **copysse nunca abre el navegador automáticamente.** Probablemente `claude setup-token` lo abre por su cuenta, y abrirlo también desde copysse daría dos pestañas. La app y la CLI muestran el enlace con "Abrir enlace" y el aviso "Si no se abrió el navegador solo…".
+
+## Cambios del 2026-11-14 (cuarta ronda: usuario de Windows)
+
+**Problema observado:** con los datos traídos de Linux, `claude2` no existía en la terminal y reemplazar el inicio de sesión de una cuenta no tenía efecto visible.
+
+1. **Comandos de las cuentas en cualquier terminal.** Cada cuenta extra tiene un lanzador (`claude2.exe` en `%USERPROFILE%\.local\bin`; `~/.local/bin/claude2` en Linux y macOS) que funciona en CMD, PowerShell, Git Bash y los IDE. Se crea solo al añadir, importar o quitar cuentas.
+2. **Diagnóstico** ofrece, cada uno con su botón y confirmación: «Activar comandos claude2…» (crear los lanzadores que falten), «Añadir al PATH» (solo Windows; en Linux/macOS, la línea para el `~/.bashrc`), «Permitir scripts de PowerShell» (directiva Restricted) y «Activar en PowerShell» (la línea en el perfil de las dos ediciones). El perfil ya no sale como correcto si PowerShell no lo ejecuta.
+3. **Tras "Añadir cuenta" y tras importar una cuenta**, el resultado dice si su comando ya funciona en una terminal nueva o qué botón de Diagnóstico pulsar.
+4. **Reemplazar con honestidad.** Al importar:
+   - credenciales en una cuenta que tiene llave guardada: se pregunta si olvidar la llave (recomendado; queda respaldo), que si no taparía las credenciales;
+   - una llave en la cuenta principal en Windows: aviso de que el `claude` normal no la usará (solo `claude` desde PowerShell con copysse activado) y se dice qué usa ese `claude` sin la llave; en Windows, "Llevar mi cuenta" recomienda "Copiar mi sesión actual" para la principal;
+   - si otra cuenta está activa, la opción no se llama "Reemplazar `claude`" sino "Reemplazar la cuenta principal", con el aviso;
+   - si hay sesiones abiertas en esa cuenta, se avisa de cerrarlas.
+

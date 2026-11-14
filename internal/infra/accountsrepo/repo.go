@@ -153,11 +153,8 @@ func (r *Repo) Save(ctx context.Context, a domain.Account) error {
 		return err
 	}
 	e := fromAccount(a)
-	if err := checkEntry(&e); err != nil {
-		return fmt.Errorf("cuenta no válida: %w", err)
-	}
-	if r.Tools != nil && !r.known(e.Tool) {
-		return fmt.Errorf("cuenta no válida: herramienta desconocida %q", e.Tool)
+	if err := r.checkNew(&e); err != nil {
+		return err
 	}
 	reg, p, err := r.load()
 	if err != nil {
@@ -206,6 +203,54 @@ func (r *Repo) SetActive(ctx context.Context, tool domain.ToolID, name string) e
 	return reg.save(p)
 }
 
+// SetEmail guarda el último email conocido de la cuenta ("" lo borra). La
+// principal se registra si hacía falta; cualquier otra tiene que estar
+// registrada. Un email que no parece una dirección es un error y no se
+// guarda nada.
+func (r *Repo) SetEmail(ctx context.Context, tool domain.ToolID, name, email string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if name == "" {
+		name = domain.DefaultAccount
+	}
+	clean := domain.PlausibleEmail(email)
+	if clean == "" && email != "" {
+		return fmt.Errorf("email no válido para la cuenta %s de %s", name, tool)
+	}
+	reg, p, err := r.load()
+	if err != nil {
+		return err
+	}
+	i := reg.find(string(tool), name)
+	switch {
+	case i >= 0 && reg.valid[i].Email == clean, i < 0 && clean == "":
+		return nil
+	case i >= 0:
+		reg.valid[i].Email = clean
+	case name != domain.DefaultAccount:
+		return fmt.Errorf("la cuenta %s de %s no está registrada", name, tool)
+	default:
+		e := entry{Tool: string(tool), Name: name, Email: clean}
+		if err := r.checkNew(&e); err != nil {
+			return err
+		}
+		reg.upsert(e, r.now())
+	}
+	return reg.save(p)
+}
+
+// checkNew valida una entrada que se va a añadir.
+func (r *Repo) checkNew(e *entry) error {
+	if err := checkEntry(e); err != nil {
+		return fmt.Errorf("cuenta no válida: %w", err)
+	}
+	if r.Tools != nil && !r.known(e.Tool) {
+		return fmt.Errorf("cuenta no válida: herramienta desconocida %q", e.Tool)
+	}
+	return nil
+}
+
 // known indica si la herramienta está en el registro de adaptadores.
 func (r *Repo) known(tool string) bool {
 	_, ok := r.Tools.Get(domain.ToolID(tool))
@@ -222,7 +267,7 @@ func (r *Repo) now() time.Time {
 
 func toAccount(e entry) domain.Account {
 	a := domain.Account{Tool: domain.ToolID(e.Tool), Name: e.Name, Home: e.ConfigDir, Command: e.Command,
-		AuthMode: domain.AuthMode(e.AuthMode), IsDefault: e.isDefault()}
+		AuthMode: domain.AuthMode(e.AuthMode), IsDefault: e.isDefault(), Email: e.Email}
 	if a.IsDefault {
 		a.Home, a.Command = "", e.Tool
 	}
@@ -230,7 +275,8 @@ func toAccount(e entry) domain.Account {
 }
 
 func fromAccount(a domain.Account) entry {
-	e := entry{Tool: string(a.Tool), Name: a.Name, ConfigDir: a.Home, Command: a.Command, AuthMode: string(a.AuthMode)}
+	e := entry{Tool: string(a.Tool), Name: a.Name, ConfigDir: a.Home, Command: a.Command, AuthMode: string(a.AuthMode),
+		Email: domain.PlausibleEmail(a.Email)}
 	if e.Name == "" {
 		e.Name = domain.DefaultAccount
 	}

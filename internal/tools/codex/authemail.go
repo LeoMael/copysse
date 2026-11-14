@@ -12,9 +12,6 @@ import (
 
 var _ app.PayloadEmailer = (*Tool)(nil)
 
-// maxEmail es la longitud máxima de una dirección de correo (RFC 5321).
-const maxEmail = 254
-
 // PayloadEmail es el email del id_token de una carga de credenciales de
 // Codex. Solo decodifica el JWT de la propia carga (sin red y sin validar
 // la firma: sirve para recomendar una opción, no para autenticar).
@@ -62,15 +59,5 @@ func idTokenEmail(data []byte) string {
 	if json.Unmarshal(raw, &c) != nil {
 		return ""
 	}
-	return plausibleEmail(c.Email)
-}
-
-// plausibleEmail devuelve e si parece una dirección (una @, sin espacios ni
-// caracteres de control, no demasiado larga); si no, "".
-func plausibleEmail(e string) string {
-	if len(e) > maxEmail || strings.Count(e, "@") != 1 || strings.HasPrefix(e, "@") || strings.HasSuffix(e, "@") ||
-		strings.ContainsFunc(e, func(r rune) bool { return r <= ' ' || r == 0x7f }) {
-		return ""
-	}
-	return e
+	return domain.PlausibleEmail(c.Email)
 }

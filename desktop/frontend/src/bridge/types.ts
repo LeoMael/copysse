@@ -35,6 +35,7 @@ export interface Account {
   name: string;
   command: string;
   email: string;
+  emailSource: "status" | "stored" | "remembered" | ""; // origen del correo; "stored"/"remembered" = vía llave de acceso
   home: string;
   /** Etiqueta para mostrar (solo en "Detalles"); el estado es `loggedIn`. */
   auth: string;

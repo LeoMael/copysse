@@ -5,7 +5,7 @@ import (
 )
 
 // AccountsDeps son las dependencias de Accounts. Todas son obligatorias
-// salvo Clock (nil = la hora del sistema).
+// salvo Clock (nil = la hora del sistema), Launchers y Path.
 type AccountsDeps struct {
 	Tools    ToolSource
 	Resolver AccountLookup // la cuenta de origen de --from
@@ -16,7 +16,15 @@ type AccountsDeps struct {
 	Tokens   TokenStore
 	FS       Installer
 	Clock    func() time.Time
+	// Launchers, opcional, mantiene los lanzadores de las cuentas en la
+	// carpeta de comandos del usuario (nil = solo funciones de shell).
+	Launchers LauncherInstaller
+	// Path, opcional, dice si esa carpeta está en el PATH.
+	Path UserPath
 }
+
+// act son los lanzadores y el PATH de las dependencias.
+func (d AccountsDeps) act() activation { return activation{launchers: d.Launchers, path: d.Path} }
 
 // Accounts agrupa los casos de uso que cambian el registro de cuentas:
 // crear, quitar, elegir la activa y guardar el modo de inicio de sesión

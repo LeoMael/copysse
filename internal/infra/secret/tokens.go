@@ -145,3 +145,27 @@ func (s TokenStore) DeleteToken(_ context.Context, tool domain.ToolID, account s
 	}
 	return err
 }
+
+var _ app.TokenForgetter = TokenStore{}
+
+// ForgetToken respalda el token guardado (archivo 0600 en una carpeta de
+// respaldo nueva) y lo borra; devuelve la ruta del respaldo. Si no se puede
+// respaldar, no lo borra. Devuelve ErrNoToken si no había.
+func (s TokenStore) ForgetToken(ctx context.Context, tool domain.ToolID, account string) (string, error) {
+	p, err := s.Path(tool, account)
+	if err != nil {
+		return "", err
+	}
+	old, err := s.Token(ctx, tool, account)
+	if err != nil {
+		return "", err
+	}
+	backup, err := BackupNew(filepath.Base(p)+".token", []byte(old+"\n"))
+	if err != nil {
+		return "", fmt.Errorf("no se pudo respaldar el token (no lo borro): %w", err)
+	}
+	if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return backup, err
+	}
+	return backup, nil
+}

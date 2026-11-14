@@ -23,6 +23,15 @@ type Integration struct {
 	Tools  app.ToolSource  // herramientas registradas (binario, EnvVar y TokenEnvVar)
 	Tokens app.TokenPather // obligatorio: ruta del archivo de token de cada cuenta
 	RC     string          // archivo de arranque; "" = DefaultRC()
+	// OwnLauncher, opcional, dice si un ejecutable es un lanzador de copysse
+	// (no cuenta como programa tapado por una función).
+	OwnLauncher func(path string) bool
+	// Policy, opcional (Windows), es la directiva de ejecución de PowerShell:
+	// si impide el perfil, Installed es false aunque esté la línea.
+	Policy app.ExecPolicy
+
+	goos     string                       // "" = runtime.GOOS (pruebas)
+	lookPath func(string) (string, error) // nil = exec.LookPath (pruebas)
 }
 
 var (
@@ -120,14 +129,19 @@ func (i *Integration) UpToDate(_ context.Context, accs []domain.Account) (bool, 
 }
 
 // Installed indica si el archivo de arranque (i.RC o DefaultRC) ya carga las
-// funciones con la línea actual. Si no se sabe qué shell usa el usuario
+// funciones con la línea actual. En Windows, sin i.RC, tienen que cargarlas
+// todas las ediciones de PowerShell presentes y la directiva de ejecución
+// (Policy) permitir el perfil. Si no se sabe qué shell usa el usuario
 // ($SHELL vacío o no soportado) responde false sin error.
-func (i *Integration) Installed(_ context.Context) (bool, error) {
+func (i *Integration) Installed(ctx context.Context) (bool, error) {
 	rc := i.RC
 	if rc == "" {
 		var err error
-		if rc, err = DefaultRC(); err != nil {
+		if rc, err = defaultRC(i.os(), i.look()); err != nil {
 			return false, nil
+		}
+		if eds := i.psProfiles(rc); eds != nil {
+			return i.installedEditions(ctx, eds)
 		}
 	}
 	_, current, err := RCStatus(rc)

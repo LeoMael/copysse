@@ -35,7 +35,7 @@ func (a *API) DoctorChecks() ([]Check, error) {
 			ch.Level = "info"
 		}
 		if c.Fix != nil {
-			ch.FixID, ch.FixLabel = c.Fix.ID, fixLabel(c.Fix.Kind)
+			ch.FixID, ch.FixLabel = c.Fix.ID, fixLabelOf(*c.Fix)
 		}
 		out = append(out, ch)
 	}
@@ -43,7 +43,18 @@ func (a *API) DoctorChecks() ([]Check, error) {
 }
 
 // fixLabels es el texto del botón de cada clase de arreglo.
-var fixLabels = map[app.FixKind]string{app.FixChmod: "Corregir permisos", app.FixInstallCLI: "Instalar comando de terminal"}
+var fixLabels = map[app.FixKind]string{app.FixChmod: "Corregir permisos", app.FixInstallCLI: "Instalar comando de terminal",
+	app.FixInstallLaunchers: app.LaunchersFixLabel(nil), app.FixUserPath: app.UserPathFixLabel,
+	app.FixExecPolicy: "Permitir scripts de PowerShell", app.FixInstallRC: "Activar en la terminal"}
+
+// fixLabelOf es el texto del botón de un arreglo: el suyo (p. ej. "Activar
+// comandos claude2") o el de su clase.
+func fixLabelOf(f app.DoctorFix) string {
+	if f.Label != "" {
+		return f.Label
+	}
+	return fixLabel(f.Kind)
+}
 
 func fixLabel(k app.FixKind) string {
 	if l, ok := fixLabels[k]; ok {

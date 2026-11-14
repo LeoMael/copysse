@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"copysse/internal/domain"
 	"copysse/internal/fsplan"
@@ -32,6 +33,10 @@ type AddAccountResult struct {
 	// Discarded es adonde se movió la carpeta nueva al deshacer un fallo
 	// de la copia ("" si se borró o no hubo fallo).
 	Discarded string
+	// Launchers es el estado de los lanzadores tras crearla y Access, si su
+	// comando ya funciona desde cualquier terminal (nil = no aplica).
+	Launchers *LauncherReport
+	Access    *CommandAccess
 }
 
 // Add crea la carpeta de la cuenta, copia la configuración pedida, la
@@ -62,8 +67,9 @@ func (a *Accounts) Add(ctx context.Context, req AddAccountRequest, c Confirmer) 
 		return res, fmt.Errorf("guardar el registro de cuentas: %w", err)
 	}
 	res.LoginGuide = a.loginGuide(pv.Account)
-	paths, err := regenerate(ctx, a.d.Repo, a.d.Shell)
-	res.ShellFiles = paths
+	paths, rep, err := regenerate(ctx, a.d.Repo, a.d.Shell, a.d.act())
+	res.ShellFiles, res.Launchers = paths, rep
+	res.Access = a.d.act().access(rep, pv.Account.Command)
 	if err != nil {
 		return res, fmt.Errorf("cuenta creada, pero: %w", err)
 	}
@@ -178,7 +184,9 @@ func (a *Accounts) checkCommand(ctx context.Context, cmd string) error {
 	if err := domain.ValidCommandName(cmd); err != nil {
 		return err
 	}
-	if cmd == reservedCommand {
+	// copysse-* y copysse_* también: el lanzador de la cuenta se llamaría
+	// como la propia CLI (multi-call, infra/launcher).
+	if cmd == reservedCommand || strings.HasPrefix(cmd, reservedCommand+"-") || strings.HasPrefix(cmd, reservedCommand+"_") {
 		return fmt.Errorf("el comando %s está reservado: elige otro con --command", cmd)
 	}
 	for _, t := range a.d.Tools.All() {

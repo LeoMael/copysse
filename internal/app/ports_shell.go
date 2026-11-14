@@ -42,12 +42,16 @@ type RCPlan struct {
 	Shell   string // zsh, bash o pwsh
 	Present bool   // ya hay una línea de copysse (se reemplaza)
 	Current bool   // ya está la línea actual: no hay nada que hacer
-	State   any
+	// Files son todos los archivos que se escriben (RC el primero): en
+	// Windows, el perfil de cada edición de PowerShell. Vacío = solo RC.
+	Files []string
+	State any
 }
 
 // RCResult resume la escritura de un archivo de arranque.
 type RCResult struct {
-	Backup  string // copia del archivo anterior; "" si no existía
+	Backup  string   // copia del archivo anterior; "" si no existía
+	Backups []string // todas las copias, si se escribió más de un archivo
 	Changed bool
 }
 

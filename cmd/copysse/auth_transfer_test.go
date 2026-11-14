@@ -102,8 +102,21 @@ func TestAuthExportImportCreds(t *testing.T) {
 	if _, ok := getAccount(t, "2"); ok {
 		t.Error("reemplazar creó una cuenta nueva")
 	}
-	if strings.Count(out, "tiene además un token guardado") != 1 {
-		t.Errorf("falta el aviso del token que tapa las credenciales:\n%s", out)
+	// La llave guardada tendría prioridad sobre las credenciales: con -y se
+	// elige la recomendada, olvidarla (con respaldo), y ya no hay aviso.
+	if !strings.Contains(out, "Olvidar la llave") || !strings.Contains(out, "Llave guardada olvidada") ||
+		strings.Contains(out, "tiene además un token guardado") {
+		t.Errorf("la llave guardada no se olvidó:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(home2, ".config", "copysse", "tokens", "claude-work")); !os.IsNotExist(err) {
+		t.Errorf("el token sigue guardado: %v", err)
+	}
+	tokBackups, _ := filepath.Glob(filepath.Join(home2, ".local", "state", "copysse", "backups", "*", "claude-work.token"))
+	if len(tokBackups) != 1 {
+		t.Fatalf("respaldo de la llave: %v", tokBackups)
+	}
+	if b, _ := os.ReadFile(tokBackups[0]); !strings.Contains(string(b), "sk-ant-oat01-otro") {
+		t.Error("el respaldo no tiene la llave anterior")
 	}
 }
 

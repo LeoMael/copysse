@@ -39,6 +39,9 @@ type Account struct {
 	// Active indica que es la cuenta activa de su herramienta: el comando de
 	// la herramienta a secas (p. ej. "claude") la abre (copysse account use).
 	Active bool
+	// Email es el último email que dio el estado de la cuenta (registro de
+	// cuentas; "" = no se sabe). Nunca es un secreto.
+	Email string
 }
 
 // Launcher es el comando con el que se abre la herramienta en esta cuenta.
@@ -61,6 +64,11 @@ type AuthStatus struct {
 	LoggedIn bool   // solo tiene sentido si Verified
 	Method   string // método que informa la herramienta (claude.ai, token, api key…)
 	Email    string // cuenta con la que inició sesión, si la herramienta lo dice (nunca un secreto)
+	// EmailSource dice de dónde sale Email ("" si no hay email).
+	EmailSource EmailSource
+	// ViaToken indica que la sesión comprobada es la del token que guarda
+	// copysse (la que usa la función de shell de la cuenta).
+	ViaToken bool
 	HasToken bool   // copysse guarda un token para la cuenta
 	Detail   string // texto adicional de la herramienta (no confiable)
 	// Warnings son avisos del entorno (p. ej. variables que pisan la sesión).

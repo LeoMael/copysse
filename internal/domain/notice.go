@@ -29,6 +29,9 @@ const (
 	// WarnNotIncluded: se pidió algo (p. ej. --with-memory) que el plan no
 	// incluye (la herramienta no lo admite o no hay nada que copiar).
 	WarnNotIncluded = "not_included"
+	// WarnLaunchPath: el comando con el que el usuario abre la cuenta no
+	// usará (o todavía no puede usar) lo que se acaba de instalar.
+	WarnLaunchPath = "launch_path"
 )
 
 // Confirmation es una pregunta que hay que contestar antes de seguir.

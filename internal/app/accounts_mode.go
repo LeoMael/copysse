@@ -29,7 +29,7 @@ func (a *Accounts) RecordAuthMode(ctx context.Context, acc domain.Account, mode 
 	if err := a.d.Repo.Save(ctx, acc); err != nil {
 		return nil, fmt.Errorf("no se pudo guardar el registro de cuentas: %w", err)
 	}
-	paths, err := regenerate(ctx, a.d.Repo, a.d.Shell)
+	paths, _, err := regenerate(ctx, a.d.Repo, a.d.Shell, a.d.act())
 	if err != nil {
 		return paths, fmt.Errorf("no se pudieron regenerar las funciones de shell: %w", err)
 	}

@@ -18,6 +18,8 @@ func FixResult(r *app.FixResult) Lines {
 	case app.FixInstallCLI:
 		out = out.add(KindOK, "Listo: el comando copysse está en "+san(r.Fix.Path)+".").
 			add(KindInfo, "Si la terminal no lo encuentra, añade esa carpeta al PATH y abre una terminal nueva.")
+	default:
+		out = fixActivationResult(r)
 	}
 	if r.BackupDir != "" {
 		out = out.add(KindInfo, "Respaldo de lo reemplazado: "+san(r.BackupDir))

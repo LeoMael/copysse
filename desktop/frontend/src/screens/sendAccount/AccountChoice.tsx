@@ -1,7 +1,7 @@
 import type { Account } from "../../bridge/types";
 import { ChoiceCard } from "../../components/ChoiceCard";
 import { EmptyState } from "../../components/EmptyState";
-import { accountLabel } from "../../lib/accounts";
+import { accountLabel, emailViaToken, VIA_TOKEN_HINT } from "../../lib/accounts";
 
 export function accountStatus(a: Account): string {
   return a.loggedIn ? "Sesión iniciada" : "Sin iniciar";
@@ -25,6 +25,7 @@ export function AccountChoice({ accounts, value, onChange, toolName }: Props) {
         <ChoiceCard key={a.name} name="account" value={a.name} checked={a.name === value} onSelect={onChange}
           title={a.main ? `${accountLabel(a)} (principal)` : accountLabel(a)}>
           {a.email ? `Se abre con ${a.command}` : "Sin correo conocido"} · {accountStatus(a)}
+          {emailViaToken(a) && <> · <span className="hint">{VIA_TOKEN_HINT}</span></>}
         </ChoiceCard>
       ))}
     </div>

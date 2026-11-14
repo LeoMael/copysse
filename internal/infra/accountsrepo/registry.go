@@ -22,6 +22,8 @@ type entry struct {
 	Command   string    `json:"command"`
 	AuthMode  string    `json:"auth_mode"`
 	CreatedAt time.Time `json:"created_at"`
+	// Email es el último email conocido de la cuenta (nunca un secreto).
+	Email string `json:"email,omitempty"`
 }
 
 func (e entry) isDefault() bool { return e.Name == domain.DefaultAccount }
@@ -74,6 +76,10 @@ func loadRegistry(path string) (*registry, error) {
 		seen[key] = true
 		if e.isDefault() {
 			e.ConfigDir = "" // nunca se usa la del registro
+		}
+		if e.Email != "" && domain.PlausibleEmail(e.Email) != e.Email {
+			r.warnings = append(r.warnings, fmt.Sprintf("%s: la cuenta %s de %s tiene un email no válido; se ignora", path, e.Name, e.Tool))
+			e.Email = ""
 		}
 		r.valid = append(r.valid, e)
 	}
@@ -148,12 +154,16 @@ func (r *registry) find(tool, name string) int {
 	return -1
 }
 
-// upsert añade o reemplaza e conservando la fecha de creación anterior.
+// upsert añade o reemplaza e conservando la fecha de creación anterior y,
+// si e no trae email, el último conocido.
 func (r *registry) upsert(e entry, now time.Time) {
 	if i := r.find(e.Tool, e.Name); i >= 0 {
 		e.CreatedAt = r.valid[i].CreatedAt
 		if e.CreatedAt.IsZero() {
 			e.CreatedAt = now
+		}
+		if e.Email == "" {
+			e.Email = r.valid[i].Email
 		}
 		r.valid[i] = e
 		return

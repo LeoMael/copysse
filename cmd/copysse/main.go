@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 
+	"copysse/internal/infra/launcher"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/text"
 )
@@ -68,6 +69,12 @@ cambiar entre versiones.
 `
 
 func main() {
+	// Multi-call: si se llamó como el lanzador de una cuenta (claude2,
+	// claude2.exe) o como `copysse launch CMD -- ARGS`, abre la herramienta
+	// (internal/infra/launcher).
+	if code, ok := launcher.Main(os.Args); ok {
+		os.Exit(code)
+	}
 	os.Exit(newCLI(os.Stdout, os.Stderr).main(os.Args[1:]))
 }
 
