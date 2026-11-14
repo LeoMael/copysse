@@ -85,3 +85,25 @@ func cut(s string) string {
 	}
 	return text.Sanitize(s)
 }
+
+var _ app.PolicyLocker = ExecPolicy{}
+
+// policyScopes son los ámbitos de directiva de grupo, por prioridad.
+var policyScopes = []string{"MachinePolicy", "UserPolicy"}
+
+// PolicyLock dice si una directiva de grupo fija una directiva que impide
+// cargar el perfil (app.PolicyLocker): esas no se pueden cambiar con
+// -Scope CurrentUser.
+func (e ExecPolicy) PolicyLock(ctx context.Context) (scope, value string, err error) {
+	s, err := e.run(ctx, `"{0} {1}" -f (Get-ExecutionPolicy -Scope MachinePolicy), (Get-ExecutionPolicy -Scope UserPolicy)`)
+	if err != nil {
+		return "", "", err
+	}
+	f := strings.Fields(s)
+	for i, sc := range policyScopes {
+		if i < len(f) && f[i] != "Undefined" && app.PolicyBlocksProfile(f[i]) {
+			return sc, text.Sanitize(f[i]), nil
+		}
+	}
+	return "", "", nil
+}

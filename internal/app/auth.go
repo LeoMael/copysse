@@ -10,7 +10,7 @@ import (
 
 // AuthDeps son las dependencias de Auth. Todas son obligatorias salvo
 // Clock (nil = la hora del sistema), Hostname (nil = sin nombre), Creator,
-// Exists, Emails, Shell, Launchers, Path y GOOS.
+// Exists, Emails, Shell, Launchers, Path, GOOS, UserEnv y FS.
 type AuthDeps struct {
 	Tools      ToolSource
 	Accounts   AccountLookup
@@ -41,6 +41,12 @@ type AuthDeps struct {
 	Path      UserPath
 	// GOOS es el sistema para el que se avisa ("" = el actual).
 	GOOS string
+	// UserEnv, opcional, guarda la llave de la principal en el entorno
+	// persistente del usuario (Windows: "Usar la llave en todo Windows").
+	UserEnv UserEnv
+	// FS, opcional, crea los archivos iniciales de la principal tras
+	// instalarle una llave (AccountSeeder).
+	FS Installer
 }
 
 // Auth agrupa los casos de uso de inicio de sesión: estado, exportar e

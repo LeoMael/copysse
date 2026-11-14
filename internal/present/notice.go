@@ -8,7 +8,11 @@ import (
 func Warnings(ws []domain.Warning) Lines {
 	out := make(Lines, 0, len(ws))
 	for _, w := range ws {
-		out = append(out, Line{Kind: KindWarn, Text: "Aviso: " + san(w.Text)})
+		k := KindWarn
+		if w.Code == domain.WarnCredsShared {
+			k = KindDanger // llevar credenciales puede dejar sin sesión a un equipo
+		}
+		out = append(out, Line{Kind: k, Text: "Aviso: " + san(w.Text)})
 	}
 	return out
 }

@@ -49,6 +49,11 @@ func addLines(pv *app.AccountPreview) Lines {
 		"  comando: "+san(a.Launcher()),
 	)
 	p := pv.Provision
+	if p != nil {
+		for _, n := range p.Seeded {
+			out = out.add(KindInfo, "  se crea: "+san(n))
+		}
+	}
 	if p == nil || len(p.Items)+len(p.Missing) == 0 {
 		return out.add(KindInfo, "  no se copia nada de otra cuenta", neverCopied)
 	}

@@ -151,3 +151,19 @@ Tipografía legible (16 px de base), mucho espacio, un color de acento, estados 
    - si otra cuenta está activa, la opción no se llama "Reemplazar `claude`" sino "Reemplazar la cuenta principal", con el aviso;
    - si hay sesiones abiertas en esa cuenta, se avisa de cerrarlas.
 
+
+## Rediseño visual y de flujo (2026-11-14). Sustituye lo anterior donde lo contradiga
+
+**Motivo:** el usuario la vio "poco profesional, con demasiados pasos y lenta", y "mover la sesión" desconectó el equipo de origen.
+
+- **Una pantalla por tarea y un solo botón.** Los asistentes de varios pasos desaparecen; las preguntas del backend (`op:confirm`/`op:choose`) solo salen cuando hacen falta.
+- **"Llevar mi cuenta"** pregunta "¿Vas a seguir usando Claude en este equipo?":
+  - **sí** → "Iniciar sesión en el otro equipo" (recomendado) o "Llave de acceso";
+  - **no** → "Mover mi sesión" (credenciales), avisando de que el equipo de origen se cerrará cuando el otro la renueve.
+  - "Copiar mi sesión" ya no existe como nombre.
+- **Sistema de diseño:** Tailwind v4 + primitivas de Radix al estilo shadcn/ui, Inter incluida en la app y tokens en `src/styles/globals.css`. Letra base de **14 px**, que reemplaza los 16 px anteriores. Modo oscuro por `prefers-color-scheme`.
+- **Rendimiento:**
+  - caché de lecturas que muestra lo guardado y refresca en segundo plano, y que se invalida tras cada operación;
+  - esqueletos de carga;
+  - listas largas virtualizadas.
+- **Capturas de referencia:** `npm run screenshots`.

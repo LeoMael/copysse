@@ -24,6 +24,9 @@ type Options struct {
 	Secrets secretwrite.Writer
 	// Runner ejecuta claude y security (el valor cero sirve).
 	Runner sys.Runner
+	// StatusTTL guarda durante ese tiempo lo que dicen `claude auth status`
+	// y `claude --version` (0 = sin caché; ver status_cache.go).
+	StatusTTL time.Duration
 }
 
 // Tool es el adaptador de Claude Code.
@@ -40,6 +43,9 @@ type Tool struct {
 	// (PlanProvision); "" y nil = runtime.GOOS y os.Getenv.
 	goos   string
 	getenv func(string) string
+	cache  *statusCache // nil = sin caché
+	// homeDir es la carpeta personal (nil = os.UserHomeDir).
+	homeDir func() (string, error)
 }
 
 var (
@@ -74,7 +80,7 @@ func New(o Options) *Tool {
 	}
 	kc := defaultKeychain()
 	kc.runner = o.Runner
-	return &Tool{opt: o, kc: kc, interactive: o.Runner.RunInteractive}
+	return &Tool{opt: o, kc: kc, interactive: o.Runner.RunInteractive, cache: newStatusCache(o.StatusTTL)}
 }
 
 // ID devuelve domain.ToolClaude.
@@ -83,8 +89,11 @@ func (t *Tool) ID() domain.ToolID { return domain.ToolClaude }
 // Layout describe las carpetas de cuenta de Claude Code.
 func (t *Tool) Layout() app.AccountLayout { return layout{} }
 
-// Detect ejecuta `claude --version` y devuelve la primera palabra.
-func (t *Tool) Detect(ctx context.Context) (string, bool) {
+// Detect ejecuta `claude --version` y devuelve la primera palabra (con la
+// caché de StatusTTL).
+func (t *Tool) Detect(ctx context.Context) (string, bool) { return t.cachedVersion(ctx) }
+
+func (t *Tool) detect(ctx context.Context) (string, bool) {
 	out, err := t.opt.Runner.Run(ctx, sys.Cmd{Bin: t.opt.Bin, Args: []string{"--version"}, Timeout: 20 * time.Second})
 	if err != nil || out.ExitCode != 0 {
 		return "", false

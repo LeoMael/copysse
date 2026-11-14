@@ -1,41 +1,68 @@
-import { useState } from "react";
-import { Sidebar } from "./components/Sidebar";
+import { useEffect, useRef, useState } from "react";
+import { useBridge } from "./bridge/context";
+import { Sidebar } from "./components/shell/Sidebar";
+import { TopBar } from "./components/shell/TopBar";
+import { useTools } from "./hooks/queries";
+import { resolveTool } from "./hooks/useToolAccount";
 import { AccountsScreen } from "./screens/accounts/AccountsScreen";
 import { DoctorScreen } from "./screens/doctor/DoctorScreen";
 import { HomeScreen } from "./screens/home/HomeScreen";
 import { ImportFileScreen } from "./screens/importFile/ImportFileScreen";
-import { ReceiveAccountWizard } from "./screens/receiveAccount/ReceiveAccountWizard";
-import { ReceiveChatsWizard } from "./screens/receiveChats/ReceiveChatsWizard";
-import { SendAccountWizard } from "./screens/sendAccount/SendAccountWizard";
-import { SendChatsWizard } from "./screens/sendChats/SendChatsWizard";
+import { ReceiveAccountScreen } from "./screens/receiveAccount/ReceiveAccountScreen";
+import { ReceiveChatsScreen } from "./screens/receiveChats/ReceiveChatsScreen";
+import { SendAccountScreen } from "./screens/sendAccount/SendAccountScreen";
+import { SendChatsScreen } from "./screens/sendChats/SendChatsScreen";
+import { SetupScreen } from "./screens/setup/SetupScreen";
 import type { NavTarget, WizardProps } from "./screens/types";
 
-function Screen({ nav, tool, setTool, onNavigate }: { nav: NavTarget; tool: string; setTool: (t: string) => void; onNavigate: WizardProps["onNavigate"] }) {
-  const props: WizardProps = { tool: nav.tool ?? tool, account: nav.account, path: nav.path, onNavigate };
+function Screen({ nav, props }: { nav: NavTarget; props: WizardProps }) {
   switch (nav.screen) {
-    case "home": return <HomeScreen tool={tool} onTool={setTool} onNavigate={onNavigate} />;
+    case "home": return <HomeScreen {...props} />;
     case "importFile": return <ImportFileScreen {...props} />;
-    case "sendAccount": return <SendAccountWizard {...props} />;
-    case "receiveAccount": return <ReceiveAccountWizard {...props} />;
-    case "sendChats": return <SendChatsWizard {...props} />;
-    case "receiveChats": return <ReceiveChatsWizard {...props} />;
+    case "sendAccount": return <SendAccountScreen {...props} />;
+    case "receiveAccount": return <ReceiveAccountScreen {...props} />;
+    case "sendChats": return <SendChatsScreen {...props} />;
+    case "receiveChats": return <ReceiveChatsScreen {...props} />;
     case "accounts": return <AccountsScreen {...props} />;
-    case "doctor": return <DoctorScreen />;
+    case "doctor": return <DoctorScreen {...props} />;
+    case "setup": return <SetupScreen {...props} />;
   }
+}
+
+/** La primera vez en este equipo se abre "Preparar este equipo" (si el usuario aún no se ha movido). */
+function useFirstRun(open: () => void) {
+  const bridge = useBridge();
+  const openRef = useRef(open);
+  useEffect(() => { openRef.current = open; });
+  useEffect(() => {
+    let alive = true;
+    bridge.FirstRun().then((first) => alive && first && openRef.current(), () => {});
+    return () => { alive = false; };
+  }, [bridge]);
 }
 
 export function App() {
   const [nav, setNav] = useState<{ to: NavTarget; n: number }>({ to: { screen: "home" }, n: 0 });
-  // Herramienta elegida en Inicio ("" = la primera disponible, Claude Code en la práctica).
-  const [tool, setTool] = useState("");
-  const onNavigate = (to: NavTarget) => setNav((cur) => ({ to, n: cur.n + 1 }));
+  // Herramienta de la barra superior ("" = la primera detectada, Claude Code en la práctica).
+  const [toolSel, setToolSel] = useState("");
+  const tools = useTools().data;
+  const current = tools ? resolveTool(tools, toolSel) : undefined;
+  const onNavigate = (to: NavTarget) => {
+    if (to.tool) setToolSel(to.tool);
+    setNav((cur) => ({ to, n: cur.n + 1 }));
+  };
+  useFirstRun(() => setNav((cur) => (cur.n === 0 ? { to: { screen: "setup" }, n: 1 } : cur)));
+  const props: WizardProps = { tool: current?.id ?? toolSel, account: nav.to.account, path: nav.to.path, onNavigate };
 
   return (
-    <div className="app">
+    <div className="flex h-full overflow-hidden bg-background">
       <Sidebar current={nav.to.screen} onGo={(screen) => onNavigate({ screen })} />
-      <main className="main">
-        <Screen key={nav.n} nav={nav.to} tool={tool} setTool={setTool} onNavigate={onNavigate} />
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar screen={nav.to.screen} tools={tools} current={current} onTool={setToolSel} />
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <Screen key={nav.n} nav={nav.to} props={props} />
+        </main>
+      </div>
     </div>
   );
 }

@@ -62,6 +62,9 @@ func (a *API) start(run runner) string {
 	go func() {
 		defer a.wg.Done()
 		res, err := run(ctx, o)
+		// Cualquier operación puede cambiar cuentas o credenciales: el
+		// estado guardado (caché de la herramienta) ya no vale.
+		app.InvalidateStatus(a.d.Tools)
 		a.forget(o)
 		o.finish(res, err)
 	}()

@@ -31,7 +31,19 @@ func AuthStatusTable(rows []app.AccountAuth) Lines {
 	if ws := statusWarnings(rows); len(ws) > 0 {
 		out = append(out.add(KindInfo, ""), Warnings(ws)...)
 	}
-	return out
+	return append(out, formatOnlyNote(rows)...)
+}
+
+// formatOnlyNote avisa de que las cuentas con llave solo se comprobaron por
+// su forma (sin el servidor) y de cómo comprobarlas de verdad.
+func formatOnlyNote(rows []app.AccountAuth) Lines {
+	for _, r := range rows {
+		if r.Err == nil && r.Status.FormatOnly {
+			return info("", "Cuentas con llave de acceso: se acepta el formato; no se comprobó contra el servidor.",
+				"Para comprobarlo de verdad (gasta un poco de tu cuota): añade --live.")
+		}
+	}
+	return nil
 }
 
 // statusWarnings junta los avisos de entorno de todas las filas, sin repetir.
@@ -188,15 +200,46 @@ func AuthInstallResult(r *app.AuthInstallResult) Lines {
 	}
 	out = append(out, Warnings(uniqueWarnings(r.Result.Warnings))...)
 	if st := r.Status; st != nil && st.Verified && st.LoggedIn {
-		how := "Verificado: la sesión funciona ("
-		if r.Bare != nil {
-			how = "Verificado con la llave (solo desde una terminal con copysse activado): la sesión funciona ("
-		}
-		out = out.add(KindOK, how+san(firstNonEmpty(st.Detail, st.Method))+").")
+		out = append(out, verifiedLines(r, st)...)
 	}
 	out = append(out, bareLines(r)...)
+	out = append(out, userEnvLines(r)...)
 	out = append(out, accessLines(r)...)
 	return append(out, useNewAccount(r)...)
+}
+
+// verifiedLines dicen qué se comprobó tras instalar. Si la herramienta solo
+// miró la forma de la llave (FormatOnly), nunca dicen "verificado".
+func verifiedLines(r *app.AuthInstallResult, st *domain.AuthStatus) Lines {
+	what := san(firstNonEmpty(st.Detail, st.Method))
+	if st.FormatOnly {
+		where := ""
+		if r.Bare != nil {
+			where = " (solo desde una terminal con copysse activado)"
+		}
+		return Lines{{KindOK, FormatOnlyText(r.ToolName) + where + " (" + what + ")."},
+			LiveHint(r.Preview.Account)}
+	}
+	how := "Verificado: la sesión funciona ("
+	if r.Bare != nil {
+		how = "Verificado con la llave (solo desde una terminal con copysse activado): la sesión funciona ("
+	}
+	return Lines{{KindOK, how + what + ")."}}
+}
+
+// FormatOnlyText es lo que se puede decir de una sesión que la herramienta
+// solo comprobó por su forma.
+func FormatOnlyText(toolName string) string {
+	if toolName == "" {
+		toolName = "La herramienta"
+	}
+	return san(toolName) + " acepta el formato; no se comprobó contra el servidor"
+}
+
+// LiveHint dice cómo comprobar la sesión de verdad.
+func LiveHint(acc domain.Account) Line {
+	return Line{KindInfo, "Para comprobarla de verdad (gasta un poco de tu cuota): copysse auth status --live" +
+		accountCLIFlags(acc)}
 }
 
 func yesNo(b bool) string {

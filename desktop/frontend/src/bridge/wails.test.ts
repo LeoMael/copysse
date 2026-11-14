@@ -52,6 +52,25 @@ describe("puente Wails", () => {
     expect(api.Choose).toHaveBeenCalledWith("op-1", "ch1", "new");
   });
 
+  it("expone iniciar sesión, varias cuentas, la comprobación real y preparar el equipo", async () => {
+    const api = {
+      StartAccountLogin: vi.fn(async () => "op-1"), StartAddAccounts: vi.fn(async () => "op-2"), StartLiveCheck: vi.fn(async () => "op-3"),
+      SetupPlan: vi.fn(async () => []), StartSetup: vi.fn(async () => "op-4"), FirstRun: vi.fn(async () => true),
+    };
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge();
+    await b.StartAccountLogin("claude", "2");
+    await b.StartAddAccounts("claude", 3);
+    await b.StartLiveCheck("claude", "trabajo");
+    await b.SetupPlan();
+    await b.StartSetup(["shell-functions"]);
+    await expect(b.FirstRun()).resolves.toBe(true);
+    expect(api.StartAccountLogin).toHaveBeenCalledWith("claude", "2");
+    expect(api.StartAddAccounts).toHaveBeenCalledWith("claude", 3);
+    expect(api.StartLiveCheck).toHaveBeenCalledWith("claude", "trabajo");
+    expect(api.StartSetup).toHaveBeenCalledWith(["shell-functions"]);
+  });
+
   it("expone StartTokenSetup e Input", async () => {
     const api = { StartTokenSetup: vi.fn(async () => "op-7"), Input: vi.fn(async () => {}) };
     window.go = { desktop: { API: api } };

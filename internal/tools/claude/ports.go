@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"path/filepath"
 	"runtime"
-	"strings"
 
 	"copysse/internal/domain"
 	"copysse/internal/infra/sys"
@@ -46,25 +45,26 @@ func (t *Tool) TokenSetupIntro(domain.Account) string {
 		"  cuando te lo pida copysse. No lo pegues en ningún otro sitio.\n"
 }
 
-// AuthModes (app.AuthModesDescriber) explica los modos token y creds de
-// Claude Code para la ayuda de `copysse auth`. En Windows, para la cuenta
-// principal, va primero creds: el `claude` normal (CMD, Git Bash, los IDE)
-// no recibe la llave, que solo pasan las funciones de PowerShell.
+// AuthModes (app.AuthModesDescriber) explica cómo llevar una cuenta de
+// Claude Code a otro equipo, de mejor a peor, para la ayuda de `copysse
+// auth`: iniciar sesión allí, la llave de acceso (token) o, solo para
+// mudarse, mover la sesión (creds).
 func (t *Tool) AuthModes() string { return authModesText(t.system()) }
 
 func authModesText(goos string) string {
-	token := "  token  oficial: token de `claude setup-token` (plan Pro, Max, Ultra, Team o\n" +
-		"         Enterprise). Dura un año y solo sirve para el modelo: no funcionan Remote\n" +
-		"         Control ni los conectores de claude.ai (los MCP locales sí).\n"
-	creds := "  creds  NO oficial: copia .credentials.json (Linux/Windows). El refreshToken queda\n" +
-		"         compartido entre los dos equipos y uno de ellos puede perder la sesión.\n"
+	out := "  Lo mejor, si el otro equipo tiene navegador: inicia sesión allí con\n" +
+		"         copysse account login [NOMBRE]   (sesión propia de ese equipo).\n" +
+		"  token  Llave de acceso (recomendado para seguir usando los dos equipos): token de\n" +
+		"         `claude setup-token` (plan Pro, Max, Ultra, Team o Enterprise). Dura un año,\n" +
+		"         no se renueva y no desconecta a nadie. Solo sirve para el modelo: no\n" +
+		"         funcionan Remote Control ni los conectores de claude.ai (los MCP locales sí).\n" +
+		"  creds  Mover mi sesión (NO oficial; solo para mudarte): lleva .credentials.json.\n" +
+		"         Cuando el otro equipo renueve la sesión, ESTE dejará de funcionar.\n"
 	if goos == "windows" {
-		return "  creds  recomendado en Windows para la cuenta principal: el `claude` normal (CMD,\n" +
-			"         Git Bash, los IDE) usa las credenciales; la llave (token) solo la recibe\n" +
-			"         `claude` desde PowerShell con copysse activado. " + creds[9:] +
-			token + "         Recomendado para las cuentas extra (claude2…), que la leen siempre.\n"
+		out += "  En Windows, la llave de la cuenta principal solo la recibe `claude` desde\n" +
+			"  PowerShell con copysse activado; las cuentas extra (claude2…) la leen siempre.\n"
 	}
-	return strings.Replace(token, "oficial:", "recomendado y oficial:", 1) + creds
+	return out
 }
 
 // system es el sistema para el que se describen los modos (t.goos o el actual).
@@ -75,13 +75,11 @@ func (t *Tool) system() string {
 	return runtime.GOOS
 }
 
-// PreferredAuthModes (app.AuthModesOrderer) es el orden recomendado de los
-// modos para exportar: en Windows la principal recomienda creds (el
-// `claude` normal no recibe la llave); en el resto, token.
-func (t *Tool) PreferredAuthModes(acc domain.Account) []domain.AuthMode {
-	if t.system() == "windows" && acc.IsMain() {
-		return []domain.AuthMode{domain.AuthCreds, domain.AuthToken}
-	}
+// PreferredAuthModes (app.AuthModesOrderer) es el orden recomendado para
+// llevar la cuenta: la llave de acceso (no desconecta a nadie) y, al final,
+// mover la sesión (el equipo de origen deja de funcionar cuando el otro la
+// renueva). Igual en todos los sistemas.
+func (t *Tool) PreferredAuthModes(domain.Account) []domain.AuthMode {
 	return []domain.AuthMode{domain.AuthToken, domain.AuthCreds}
 }
 

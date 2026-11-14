@@ -13,11 +13,13 @@ import (
 
 func (c *cli) cmdAccount(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("falta la acción: add, list, remove, use o creds")
+		return errors.New("falta la acción: add, login, list, remove, use o creds")
 	}
 	switch args[0] {
 	case "add":
 		return c.cmdAccountAdd(ctx, args[1:])
+	case "login":
+		return c.cmdAccountLogin(ctx, args[1:])
 	case "list", "ls":
 		return c.cmdAccountList(ctx, args[1:])
 	case "remove", "rm":
@@ -49,36 +51,39 @@ func parseCopy(s string, req *app.AddAccountRequest) {
 	}
 }
 
-func (c *cli) addFlags(args []string) (app.AddAccountRequest, bool, error) {
+// addFlags lee las opciones de account add; count es --count (0 = una
+// cuenta).
+func (c *cli) addFlags(args []string) (req app.AddAccountRequest, yes bool, count int, err error) {
 	fs := c.newFlags("account add")
+	n := fs.Int("count", 0, "crear las N cuentas siguientes de la numeración (con la configuración por defecto)")
 	tf := addTarget(fs, "")
-	req := app.AddAccountRequest{}
 	fs.StringVar(&req.Command, "command", "", "nombre de la función de shell (por defecto <herramienta>-NOMBRE; sin NOMBRE, <herramienta>N)")
 	copyList := fs.String("copy", "", copyHelp())
 	fs.StringVar(&req.From, "from", domain.DefaultAccount, "cuenta de la que copiar la configuración")
-	yes := addYes(fs)
+	y := addYes(fs)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return req, false, err
+		return req, false, 0, err
 	}
-	switch len(pos) {
-	case 0: // la siguiente de la numeración (2, 3…: claude2, claude3…)
-	case 1:
+	switch {
+	case len(pos) > 1:
+		return req, false, 0, errors.New("indica como mucho un nombre de cuenta: copysse account add [NOMBRE]")
+	case *n != 0 && (len(pos) > 0 || req.Command != ""):
+		return req, false, 0, errors.New("--count crea cuentas numeradas: no admite NOMBRE ni --command")
+	case len(pos) == 1:
 		req.Name = pos[0]
-	default:
-		return req, false, errors.New("indica como mucho un nombre de cuenta: copysse account add [NOMBRE]")
 	}
 	parseCopy(*copyList, &req)
 	tg, err := tf.target()
 	req.Tool = tg.Tool
-	return req, *yes, err
+	return req, *y, *n, err
 }
 
 // cmdAccountAdd crea una cuenta. Ctrl-C en la confirmación cancela sin
 // crear nada; una vez confirmada, la app termina la copia (o la deshace) y
 // nunca deja carpetas de staging ni una cuenta a medias.
 func (c *cli) cmdAccountAdd(ctx context.Context, args []string) error {
-	req, yes, err := c.addFlags(args)
+	req, yes, count, err := c.addFlags(args)
 	if err != nil {
 		return err
 	}
@@ -87,6 +92,9 @@ func (c *cli) cmdAccountAdd(ctx context.Context, args []string) error {
 		return err
 	}
 	conf := c.confirmer(yes)
+	if count != 0 {
+		return c.addMany(ctx, e, req.Tool, count, conf)
+	}
 	res, err := e.accounts.Add(ctx, req, conf)
 	if err != nil {
 		printLines(c.out, present.AddAccountFailure(res))

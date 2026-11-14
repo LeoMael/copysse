@@ -7,14 +7,18 @@ import (
 	"copysse/internal/domain"
 )
 
-// credsShared avisa de que copiar credenciales comparte el refresh token.
-const credsShared = "copiar credenciales NO es un mecanismo oficial: el refreshToken queda compartido entre " +
-	"los dos equipos y, al renovarse en uno, el otro puede perder la sesión. El token (modo token) es la vía recomendada"
+// credsShared avisa de que llevar las credenciales MUEVE la sesión: el
+// refreshToken es de un solo uso, y cuando el otro equipo la renueve
+// (pasa solo, en horas), Anthropic invalida la de este equipo.
+const credsShared = "esto MUEVE tu sesión al otro equipo (no la comparte; NO es un mecanismo oficial): cuando el " +
+	"otro equipo la renueve, este equipo dejará de funcionar y tendrás que iniciar sesión aquí de nuevo. Úsalo solo " +
+	"para mudarte. Para seguir usando los dos equipos: inicia sesión en el otro (copysse account login) o usa la " +
+	"llave de acceso (modo token: dura un año, no se renueva y no desconecta a nadie)"
 
 // credsSharedImport es el mismo aviso visto desde el equipo de destino.
-const credsSharedImport = "estas credenciales son una copia (NO es un mecanismo oficial): el refreshToken queda " +
-	"compartido con el equipo de origen y, al renovarse en uno, el otro puede perder la sesión. " +
-	"El token (modo token) es la vía recomendada"
+const credsSharedImport = "esta sesión se ha movido desde otro equipo (NO es un mecanismo oficial): cuando este " +
+	"equipo la renueve, el de origen dejará de funcionar. Si quieres usar los dos, inicia sesión allí de nuevo o " +
+	"usa la llave de acceso (modo token)"
 
 // exportCreds lee las credenciales de la cuenta y devuelve solo
 // {"claudeAiOauth": …}: nada más sale del equipo.
@@ -34,6 +38,7 @@ func (t *Tool) exportCreds(ctx context.Context, acc domain.Account) (string, []d
 // (archivo o Llavero), con respaldo de lo anterior, y verifica la sesión.
 func (t *Tool) importCreds(ctx context.Context, acc domain.Account, data string) (*app.AuthImportResult, error) {
 	w, err := t.writeCredentials(ctx, acc.Home, []byte(data))
+	t.InvalidateStatus()
 	res := &app.AuthImportResult{Mode: domain.AuthCreds, Backup: w.Backup, Warnings: w.Warnings}
 	if err != nil {
 		return res, err

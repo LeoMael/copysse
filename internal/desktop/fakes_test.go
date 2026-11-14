@@ -115,7 +115,23 @@ func (f *fakeSessions) Inspect(_ context.Context, p string) (*app.BundleInspecti
 	return f.inspect(p)
 }
 
-type fakeAccounts struct{}
+type fakeAccounts struct {
+	addMany func(context.Context, int, app.Confirmer) (*app.AddManyResult, error) // nil = ErrUnsupported
+	login   func(context.Context, app.TokenFlowUI) (*app.LoginResult, error)      // nil = ErrUnsupported
+}
+
+func (f fakeAccounts) AddMany(ctx context.Context, _ domain.ToolID, n int, c app.Confirmer) (*app.AddManyResult, error) {
+	if f.addMany == nil {
+		return nil, app.ErrUnsupported
+	}
+	return f.addMany(ctx, n, c)
+}
+func (f fakeAccounts) Login(ctx context.Context, _ app.Target, ui app.TokenFlowUI) (*app.LoginResult, error) {
+	if f.login == nil {
+		return nil, app.ErrUnsupported
+	}
+	return f.login(ctx, ui)
+}
 
 func (fakeAccounts) Add(context.Context, app.AddAccountRequest, app.Confirmer) (*app.AddAccountResult, error) {
 	return nil, app.ErrUnsupported
@@ -156,6 +172,18 @@ type fakeAuth struct {
 	removeErr error
 	removed   []string
 	auto      func(context.Context, app.TokenFlowUI) (*app.AuthInstallResult, error) // nil = ErrUnsupported
+	live      *app.LiveCheck                                                         // nil = ErrUnsupported
+}
+
+func (f *fakeAuth) TokenUserEnv(context.Context, app.Target, app.Confirmer) (*app.UserEnvResult, error) {
+	return nil, app.ErrUnsupported
+}
+
+func (f *fakeAuth) ProbeLive(context.Context, app.Target) (*app.LiveCheck, error) {
+	if f.live == nil {
+		return nil, app.ErrUnsupported
+	}
+	return f.live, nil
 }
 
 func (f *fakeAuth) AutoToken(ctx context.Context, _ app.Target, ui app.TokenFlowUI) (*app.AuthInstallResult, error) {
@@ -208,6 +236,29 @@ func (f *fakeFiles) DetectFile(context.Context, string) (*app.FileDetection, err
 
 type fakeDoctor struct{}
 
+// fakeSetup es app.Setup con un plan fijo; Apply confirma una vez.
+type fakeSetup struct {
+	first bool
+	items []app.SetupItem
+	got   []string
+}
+
+func (f *fakeSetup) FirstRun() (bool, error) { return f.first, nil }
+func (f *fakeSetup) Plan(context.Context) ([]app.SetupItem, error) {
+	return f.items, nil
+}
+func (f *fakeSetup) Apply(ctx context.Context, ids []string, c app.Confirmer) (*app.SetupResult, error) {
+	f.got = ids
+	ok, err := c.Confirm(ctx, domain.Confirmation{ID: app.ConfirmFix, Text: "¿Hacer estos cambios?"})
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, app.ErrCanceled
+	}
+	return &app.SetupResult{Marked: true}, nil
+}
+
 func (fakeDoctor) Run(context.Context, string) (*app.DoctorReport, error) {
 	return &app.DoctorReport{}, nil
 }
@@ -219,14 +270,17 @@ type harness struct {
 	sess  *fakeSessions
 	auth  *fakeAuth
 	files *fakeFiles
+	accts *fakeAccounts
+	setup *fakeSetup
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}, files: &fakeFiles{}}
+	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}, files: &fakeFiles{},
+		accts: &fakeAccounts{}, setup: &fakeSetup{}}
 	d := Deps{Tools: fakeTools{tools: []app.Tool{fakeTool{id: "claude"}, fakeTool{id: "agy", exp: true}}},
-		Sessions: h.sess, Accounts: fakeAccounts{}, Overview: fakeOverview{}, Resolver: fakeResolver{},
-		Auth: h.auth, Doctor: fakeDoctor{}, Files: h.files, Events: h.ev, Dialogs: fakeDialogs{path: "/elegido"},
+		Sessions: h.sess, Accounts: h.accts, Overview: fakeOverview{}, Resolver: fakeResolver{},
+		Auth: h.auth, Doctor: fakeDoctor{}, Setup: h.setup, Files: h.files, Events: h.ev, Dialogs: fakeDialogs{path: "/elegido"},
 		AuthWith: func(pass string) (AuthService, error) {
 			h.auth.gotPass = pass
 			return h.auth, nil

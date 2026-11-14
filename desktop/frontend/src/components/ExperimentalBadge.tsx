@@ -1,7 +1,11 @@
+import { FlaskConical } from "lucide-react";
+import { Badge } from "./ui/badge";
+
 export function ExperimentalBadge({ title = "Herramienta experimental: el formato puede cambiar" }: { title?: string }) {
   return (
-    <span className="badge badge-warn" title={title}>
+    <Badge tone="warn" title={title}>
+      <FlaskConical aria-hidden="true" />
       experimental
-    </span>
+    </Badge>
   );
 }

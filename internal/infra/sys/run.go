@@ -86,8 +86,7 @@ func (r Runner) Run(ctx context.Context, c Cmd) (Output, error) {
 	timeout := r.timeout(c)
 	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(rctx, c.Bin, c.Args...)
-	cmd.Dir, cmd.Env, cmd.Stdin, cmd.WaitDelay = c.Dir, r.env(c), c.Stdin, waitDelay
+	cmd := r.command(rctx, c)
 	stdout := &capBuffer{max: r.maxOutput(c), onOver: cancel}
 	stderr := &capBuffer{max: maxStderr}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
@@ -116,6 +115,15 @@ func (r Runner) Run(ctx context.Context, c Cmd) (Output, error) {
 		return out, nil
 	}
 	return out, startError(name, err)
+}
+
+// command es el exec.Cmd no interactivo de c (Run): sin ventana de
+// consola en Windows (HideConsole).
+func (r Runner) command(ctx context.Context, c Cmd) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, c.Bin, c.Args...)
+	cmd.Dir, cmd.Env, cmd.Stdin, cmd.WaitDelay = c.Dir, r.env(c), c.Stdin, waitDelay
+	HideConsole(cmd)
+	return cmd
 }
 
 // RunInteractive ejecuta c con la terminal del usuario (stdin, stdout y

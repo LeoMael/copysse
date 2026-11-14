@@ -117,9 +117,13 @@ func (a *API) StartTokenInstall(tool, account, token string) (string, error) {
 		return "", errors.New("pega el token")
 	}
 	tg := target(tool, account)
-	return a.start(func(ctx context.Context, _ app.Confirmer) (outcome, error) {
+	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Auth.InstallToken(ctx, tg, token)
-		return outcome{lines: present.AuthInstallResult(res)}, err
+		ls := present.AuthInstallResult(res)
+		if err == nil {
+			ls = append(ls, a.offerUserEnv(ctx, tg, res, c)...)
+		}
+		return outcome{lines: ls}, err
 	}), nil
 }
 

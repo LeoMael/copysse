@@ -1,6 +1,6 @@
-import { X } from "lucide-react";
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import type { LineKind } from "../../bridge/types";
+import { ToastItem, ToastProviderRoot, ToastViewport } from "../ui/toast";
 
 interface Toast {
   id: number;
@@ -11,7 +11,6 @@ interface Toast {
 type Push = (kind: LineKind, text: string) => void;
 
 const ToastContext = createContext<Push>(() => {});
-const TTL_MS = 5000;
 let seq = 0;
 
 export function useToasts(): Push {
@@ -21,26 +20,14 @@ export function useToasts(): Push {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const dismiss = useCallback((id: number) => setToasts((ts) => ts.filter((t) => t.id !== id)), []);
-  const push = useCallback<Push>((kind, text) => {
-    const id = ++seq;
-    setToasts((ts) => [...ts, { id, kind, text }]);
-    setTimeout(() => dismiss(id), TTL_MS);
-  }, [dismiss]);
-  const value = useMemo(() => push, [push]);
-
+  const push = useCallback<Push>((kind, text) => setToasts((ts) => [...ts, { id: ++seq, kind, text }]), []);
   return (
-    <ToastContext.Provider value={value}>
-      {children}
-      <div className="toasts" role="status" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className={`toast toast-${t.kind}`}>
-            <span>{t.text}</span>
-            <button type="button" className="icon-btn" aria-label="Cerrar aviso" onClick={() => dismiss(t.id)}>
-              <X size={14} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-      </div>
+    <ToastContext.Provider value={push}>
+      <ToastProviderRoot swipeDirection="right" label="Avisos">
+        {children}
+        {toasts.map((t) => <ToastItem key={t.id} kind={t.kind} text={t.text} onClose={() => dismiss(t.id)} />)}
+        <ToastViewport />
+      </ToastProviderRoot>
     </ToastContext.Provider>
   );
 }

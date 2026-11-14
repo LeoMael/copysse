@@ -1,4 +1,8 @@
 import { useId, type ReactNode, type Ref } from "react";
+import { cn } from "../lib/cn";
+import { Checkbox } from "./ui/checkbox";
+import { Hint, Input, Label } from "./ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 
 interface TextProps {
   label: string;
@@ -7,42 +11,46 @@ interface TextProps {
   placeholder?: string;
   disabled?: boolean;
   type?: "text" | "search";
+  hint?: ReactNode;
+  /** Etiqueta solo para lectores de pantalla (p. ej., un buscador con icono). */
+  hideLabel?: boolean;
+  className?: string;
   children?: ReactNode;
 }
 
-export function TextField({ label, value, onChange, placeholder, disabled, type = "text", children }: TextProps) {
+export function TextField({ label, value, onChange, placeholder, disabled, type = "text", hint, hideLabel, className, children }: TextProps) {
   const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <div className="field-row">
-        <input id={id} type={type} value={value} placeholder={placeholder} disabled={disabled} spellCheck={false}
-          onChange={(e) => onChange(e.target.value)} />
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <Label htmlFor={id} className={hideLabel ? "sr-only" : undefined}>{label}</Label>
+      <div className="flex gap-2">
+        <Input id={id} type={type} value={value} placeholder={placeholder} disabled={disabled} spellCheck={false}
+          aria-describedby={hint ? `${id}-h` : undefined} onChange={(e) => onChange(e.target.value)} />
         {children}
       </div>
+      {hint && <Hint id={`${id}-h`}>{hint}</Hint>}
     </div>
   );
 }
 
 interface CheckProps {
-  label: string;
+  label: ReactNode;
   checked: boolean;
   onChange: (v: boolean) => void;
-  hint?: string;
+  hint?: ReactNode;
   disabled?: boolean;
 }
 
 export function CheckField({ label, checked, onChange, hint, disabled }: CheckProps) {
   const id = useId();
-  const hintId = `${id}-hint`;
   return (
-    <div className="check-field">
-      <label className="check" htmlFor={id}>
-        <input id={id} type="checkbox" checked={checked} disabled={disabled} aria-describedby={hint ? hintId : undefined}
-          onChange={(e) => onChange(e.target.checked)} />
-        {label}
-      </label>
-      {hint && <p id={hintId} className="hint">{hint}</p>}
+    <div className="flex items-start gap-2.5">
+      <Checkbox id={id} checked={checked} disabled={disabled} className="mt-0.5" aria-describedby={hint ? `${id}-h` : undefined}
+        onCheckedChange={(v) => onChange(v === true)} />
+      <div className="flex flex-col">
+        <label htmlFor={id} className={cn("text-sm font-medium leading-5", disabled && "text-muted-foreground")}>{label}</label>
+        {hint && <Hint id={`${id}-h`}>{hint}</Hint>}
+      </div>
     </div>
   );
 }
@@ -50,7 +58,9 @@ export function CheckField({ label, checked, onChange, hint, disabled }: CheckPr
 interface PasswordProps {
   label: string;
   inputRef: Ref<HTMLInputElement>;
-  hint?: string;
+  hint?: ReactNode;
+  placeholder?: string;
+  autoFocus?: boolean;
   /** Recibe solo la LONGITUD (para el medidor); el valor nunca sale del DOM. */
   onLength?: (n: number) => void;
 }
@@ -59,39 +69,47 @@ interface PasswordProps {
  * Campo de secreto NO controlado: el valor vive solo en el DOM, nunca en el estado de React.
  * Quien lo usa lo lee al enviar y lo borra enseguida (ver lib/secret.ts).
  */
-export function PasswordField({ label, inputRef, hint, onLength }: PasswordProps) {
+export function PasswordField({ label, inputRef, hint, placeholder, autoFocus, onLength }: PasswordProps) {
   const id = useId();
-  const hintId = `${id}-hint`;
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} ref={inputRef} type="password" autoComplete="off" spellCheck={false} defaultValue=""
-        aria-describedby={hint ? hintId : undefined} onInput={(e) => onLength?.(e.currentTarget.value.length)} />
-      {hint && <p id={hintId} className="hint">{hint}</p>}
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} ref={inputRef} type="password" autoComplete="off" spellCheck={false} defaultValue="" placeholder={placeholder}
+        autoFocus={autoFocus} aria-describedby={hint ? `${id}-h` : undefined} onInput={(e) => onLength?.(e.currentTarget.value.length)} />
+      {hint && <Hint id={`${id}-h`}>{hint}</Hint>}
     </div>
   );
+}
+
+export interface Option {
+  value: string;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
 }
 
 interface SelectProps {
   label: string;
   value: string;
   onChange: (v: string) => void;
-  options: { value: string; label: string; disabled?: boolean }[];
+  options: Option[];
   disabled?: boolean;
+  hideLabel?: boolean;
+  className?: string;
 }
 
-export function SelectField({ label, value, onChange, options, disabled }: SelectProps) {
+/** Desplegable accesible (Radix Select). Los valores vacíos no se admiten: usa un id como "__default". */
+export function SelectField({ label, value, onChange, options, disabled, hideLabel, className }: SelectProps) {
   const id = useId();
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value} disabled={o.disabled}>
-            {o.label}
-          </option>
-        ))}
-      </select>
+    <div className={cn("flex flex-col gap-1.5", className)}>
+      <Label id={`${id}-l`} className={hideLabel ? "sr-only" : undefined}>{label}</Label>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
+        <SelectTrigger aria-labelledby={`${id}-l`}><SelectValue /></SelectTrigger>
+        <SelectContent>
+          {options.map((o) => <SelectItem key={o.value} value={o.value} disabled={o.disabled} hint={o.hint}>{o.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

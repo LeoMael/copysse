@@ -27,6 +27,9 @@ func (t *Tool) Status(ctx context.Context, acc domain.Account) (domain.AuthStatu
 	}
 	st.Verified, st.LoggedIn, st.Method, st.Detail = true, ok, res.AuthMethod, DescribeMethod(res.AuthMethod)
 	st.ViaToken = token != ""
+	// Con la llave por entorno, `claude auth status` no habla con el
+	// servidor: dice que hay sesión con cualquier valor.
+	st.FormatOnly = ok && st.ViaToken && res.AuthMethod == MethodOAuthToken
 	if !ok {
 		return st, nil
 	}
@@ -92,6 +95,7 @@ func (t *Tool) accountToken(ctx context.Context, acc domain.Account) (bool, stri
 // Logout ejecuta `claude auth logout` en la carpeta de la cuenta (sin
 // heredar tokens ni claves de otra cuenta).
 func (t *Tool) Logout(ctx context.Context, acc domain.Account) error {
+	defer t.InvalidateStatus()
 	c := t.authCmd(configDirFor(acc), "", t.opt.VerifyTimeout, "auth", "logout")
 	c.Dir = os.TempDir()
 	out, err := t.opt.Runner.Run(ctx, c)

@@ -26,7 +26,9 @@ Uso:
   copysse auth send HOST [--mode token|creds] [--account A] [--remote-account B]
                          [--remote-bin copysse] [-y]
                                              por ssh; el secreto viaja por stdin, nunca en argv
-  copysse auth status [--account A | --all]
+  copysse auth status [--account A | --all] [--live]
+                                             --live: además, lo comprueba de verdad contra el servidor
+                                             (envía un mensaje corto: gasta un poco de tu cuota)
   copysse auth forget [--account A] [-y]     borra el token guardado
   copysse auth revoke-help [--account A]     cómo cerrar sesión y qué no se puede revocar
 
@@ -78,6 +80,7 @@ func (c *cli) cmdAuthStatus(ctx context.Context, args []string) error {
 	fs := c.newFlags("auth status")
 	tf := addTarget(fs, "cuenta (por defecto la principal)")
 	all := fs.Bool("all", false, "todas las cuentas de la herramienta")
+	live := fs.Bool("live", false, "comprobar también contra el servidor (gasta un poco de tu cuota)")
 	if _, err := parse(fs, args); err != nil {
 		return err
 	}
@@ -97,7 +100,30 @@ func (c *cli) cmdAuthStatus(ctx context.Context, args []string) error {
 		return err
 	}
 	printLines(c.out, present.AuthStatusTable(rows))
+	if *live {
+		return c.liveCheck(ctx, e, rows)
+	}
 	return nil
+}
+
+// liveCheck comprueba contra el servidor cada cuenta de rows (solo con
+// --live: gasta un poco de cuota).
+func (c *cli) liveCheck(ctx context.Context, e *env, rows []app.AccountAuth) error {
+	var errs []error
+	for _, r := range rows {
+		fmt.Fprintln(c.out)
+		printLines(c.out, present.LiveCheckIntro(r.Account))
+		res, err := e.auth.ProbeLive(ctx, app.Target{Tool: r.Account.Tool, Account: r.Account.Name})
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		printLines(c.out, present.LiveCheck(res))
+		if res.Probe.Outcome != app.LiveOK {
+			errs = append(errs, fmt.Errorf("la sesión de %s no se pudo confirmar", r.Account.Name))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (c *cli) cmdAuthForget(ctx context.Context, args []string) error {

@@ -49,6 +49,9 @@ func (c *doctorRun) checkLaunchers(all []domain.Account) {
 		return
 	}
 	if rep == nil || len(rep.Commands) == 0 {
+		if rep != nil && c.req.Setup {
+			c.checkUserPath(rep)
+		}
 		return
 	}
 	for _, w := range rep.Warnings {
@@ -75,19 +78,23 @@ func (c *doctorRun) checkUserPath(rep *LauncherReport) {
 		return
 	}
 	on, err := c.Path.Contains(rep.BinDir)
+	cmds := strings.Join(rep.Commands, ", ")
+	if cmds == "" {
+		cmds = "los comandos que instale copysse"
+	}
 	switch {
 	case err != nil:
 		c.r.add(CheckWarn, "no pude leer el PATH: %v", err).on(KindUserPath, "", "")
 	case on:
 		c.r.add(CheckOK, "%s está en el PATH", rep.BinDir).on(KindUserPath, "", "")
 	case c.Path.CanAdd():
-		ch := c.r.add(CheckWarn, "%s no está en el PATH: las terminales no encontrarán %s", rep.BinDir,
-			strings.Join(rep.Commands, ", ")).on(KindUserPath, "", "")
+		ch := c.r.add(CheckWarn, "%s no está en el PATH: las terminales no encontrarán %s", rep.BinDir, cmds).
+			on(KindUserPath, "", "")
 		ch.Fix = &DoctorFix{ID: FixUserPathID, Kind: FixUserPath, Path: rep.BinDir, Label: UserPathFixLabel,
 			Text: pathQuestion(rep.BinDir)}
 	default:
-		ch := c.r.add(CheckWarn, "%s no está en el PATH: las terminales no encontrarán %s", rep.BinDir,
-			strings.Join(rep.Commands, ", ")).on(KindUserPath, "", "")
+		ch := c.r.add(CheckWarn, "%s no está en el PATH: las terminales no encontrarán %s", rep.BinDir, cmds).
+			on(KindUserPath, "", "")
 		ch.Detail = "Para arreglarlo, " + c.Path.Hint(rep.BinDir) + "."
 	}
 }
@@ -106,6 +113,10 @@ func (c *doctorRun) checkPolicy() bool {
 	case PolicyBlocksProfile(p):
 		ch := c.r.add(CheckWarn, "PowerShell no ejecuta scripts (directiva %s): no carga las funciones de copysse", p).
 			on(KindPolicy, "", "")
+		if ch.Blocked = c.policyLock(); ch.Blocked != "" {
+			ch.Detail = ch.Blocked
+			return true
+		}
 		ch.Fix = &DoctorFix{ID: FixExecPolicyID, Kind: FixExecPolicy, Label: "Permitir scripts de PowerShell",
 			Text: "¿Permitir los scripts locales en PowerShell para tu usuario? Se ejecuta " +
 				"`Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (los scripts descargados siguen necesitando firma)."}
@@ -113,6 +124,23 @@ func (c *doctorRun) checkPolicy() bool {
 	}
 	c.r.add(CheckOK, "directiva de ejecución de PowerShell: %s", p).on(KindPolicy, "", "")
 	return false
+}
+
+// policyLock explica, si una directiva de grupo (MachinePolicy o
+// UserPolicy) fija la directiva de ejecución y tu usuario no la puede
+// cambiar, que hace falta un administrador ("" si no hay ninguna o no se
+// sabe). La directiva de LocalMachine no bloquea: CurrentUser la anula.
+func (c *doctorRun) policyLock() string {
+	pl, ok := c.Policy.(PolicyLocker)
+	if !ok {
+		return ""
+	}
+	scope, value, err := pl.PolicyLock(c.ctx)
+	if err != nil || scope == "" {
+		return ""
+	}
+	return fmt.Sprintf("La directiva la fija una directiva de grupo del equipo (%s = %s), que tu usuario no puede "+
+		"cambiar: hace falta que un administrador la cambie. copysse no lo intenta.", scope, value)
 }
 
 // installRC ofrece escribir la línea de copysse en el archivo de arranque.

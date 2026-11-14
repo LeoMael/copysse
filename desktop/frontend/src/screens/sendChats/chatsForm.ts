@@ -1,5 +1,5 @@
 export interface ChatsForm {
-  all: boolean;
+  /** Carpeta del proyecto por la que se filtra ("" = todos). */
   project: string;
   query: string;
   withMemory: boolean;
@@ -8,4 +8,4 @@ export interface ChatsForm {
   out: string | null;
 }
 
-export const EMPTY_CHATS: ChatsForm = { all: true, project: "", query: "", withMemory: false, withCheckpoints: false, out: null };
+export const EMPTY_CHATS: ChatsForm = { project: "", query: "", withMemory: false, withCheckpoints: false, out: null };

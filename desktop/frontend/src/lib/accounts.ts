@@ -36,3 +36,25 @@ export function suggestAccount(tool: string, accounts: Pick<Account, "tool" | "n
     if (!names.has(name) && !commands.has(command)) return { name, command };
   }
 }
+
+export type AccountStatus = { label: string; tone: "ok" | "warn" | "muted" };
+
+/**
+ * Estado para mostrar. Con una llave de la que solo se comprobó la forma (formatOnly) no se dice
+ * "Sesión iniciada": una llave caducada o revocada tiene la misma forma (StartLiveCheck lo comprueba).
+ */
+export function accountStatus(a: Pick<Account, "loggedIn" | "formatOnly">): AccountStatus {
+  if (!a.loggedIn) return { label: "Sin iniciar", tone: "warn" };
+  if (a.formatOnly) return { label: "Llave guardada (sin comprobar)", tone: "muted" };
+  return { label: "Sesión iniciada", tone: "ok" };
+}
+
+/**
+ * Nombres que tendrán `count` cuentas nuevas numeradas seguidas (claude2, claude3…), saltando los que ya
+ * están en uso. Solo es la vista previa: los nombres de verdad los dice el backend al crearlas.
+ */
+export function previewAccounts(tool: string, accounts: Pick<Account, "tool" | "name" | "command">[], count: number) {
+  const out: { name: string; command: string }[] = [];
+  for (let i = 0; i < count; i++) out.push(suggestAccount(tool, [...accounts, ...out.map((p) => ({ tool, ...p }))]));
+  return out;
+}

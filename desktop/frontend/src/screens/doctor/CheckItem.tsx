@@ -1,6 +1,7 @@
 import { Wrench } from "lucide-react";
 import type { Check } from "../../bridge/types";
 import { LevelIcon } from "../../components/LineList";
+import { Button } from "../../components/ui/button";
 
 interface Props {
   check: Check;
@@ -17,17 +18,17 @@ function fixText(c: Check): string {
 /** Una comprobación: icono de nivel (el nivel solo lo leen los lectores de pantalla), título y explicación. */
 export function CheckItem({ check: c, where, onFix, busy }: Props) {
   return (
-    <li className={`check-item check-${c.level}`}>
-      <LevelIcon kind={c.level} size={20} />
-      <div className="check-body">
-        <p className="check-title">{c.title}</p>
-        {c.detail && <p className="check-detail">{c.detail}</p>}
-        {where && <p className="hint">{where}</p>}
+    <li className="flex items-start gap-3 px-4 py-3.5">
+      <LevelIcon kind={c.level} className="mt-0.5 size-4.5" />
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <p className="text-sm font-medium leading-5">{c.title}</p>
+        {c.detail && <p className="text-[13px] leading-5 text-muted-foreground">{c.detail}</p>}
+        {where && <p className="text-xs text-muted-foreground/80">{where}</p>}
       </div>
       {c.fixId && (
-        <button type="button" className="btn btn-small" disabled={busy} onClick={() => onFix(c.fixId)} aria-label={`${fixText(c)}: ${c.title}`}>
-          <Wrench size={14} aria-hidden="true" /> {fixText(c)}
-        </button>
+        <Button size="sm" disabled={busy} onClick={() => onFix(c.fixId)} aria-label={`${fixText(c)}: ${c.title}`}>
+          <Wrench aria-hidden="true" /> {fixText(c)}
+        </Button>
       )}
     </li>
   );

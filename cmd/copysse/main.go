@@ -39,6 +39,8 @@ Uso:
   copysse account add    [NOMBRE] [--command HERRAMIENTA-NOMBRE] [--from CUENTA] [-t HERRAMIENTA] [-y]
                          [--copy ELEMENTO,...|none]   (mira copysse account add -h)
                          sin NOMBRE: la siguiente numerada (cuenta 2 = HERRAMIENTA2, 3 = HERRAMIENTA3…)
+  copysse account add    --count N [-t HERRAMIENTA] [-y]   las N siguientes numeradas, con una sola confirmación
+  copysse account login  [NOMBRE] [-t HERRAMIENTA]  inicia sesión en la cuenta (abre el navegador; sin llave)
   copysse account list   [-t HERRAMIENTA]           sin -t: las cuentas de todas las herramientas
   copysse account remove NOMBRE [--logout] [-t HERRAMIENTA] [-y]
   copysse account use    [NOMBRE] [-t HERRAMIENTA]  el comando de la herramienta a secas abre NOMBRE
@@ -49,6 +51,7 @@ Uso:
   copysse auth ...       inicio de sesión sin web (mira "copysse auth help")
 
   copysse doctor         revisa herramientas, cuentas, permisos, tokens y el shell
+  copysse setup          [-y]  prepara el equipo (PATH, comandos, PowerShell…) con una sola confirmación
   copysse ui             [--account NOMBRE] [--project DIR | --all] [-t HERRAMIENTA]
                          interfaz de terminal
   copysse version
@@ -89,6 +92,7 @@ var commands = map[string]command{
 	"shell-init": (*cli).cmdShellInit,
 	"auth":       (*cli).cmdAuth,
 	"doctor":     (*cli).cmdDoctor,
+	"setup":      (*cli).cmdSetup,
 	"ui":         (*cli).cmdUI,
 }
 

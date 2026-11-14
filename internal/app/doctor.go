@@ -33,6 +33,10 @@ type DoctorCheck struct {
 	Account string
 	Detail  string
 	Fix     *DoctorFix
+	// Blocked explica por qué no se puede arreglar sin un administrador
+	// (p. ej. una directiva de grupo); "" = no está bloqueada. copysse
+	// nunca lo intenta.
+	Blocked string
 }
 
 // DoctorReport es el resultado de Doctor.Run.
@@ -57,7 +61,8 @@ func (r *DoctorReport) Failures() int {
 }
 
 // DoctorDeps son las dependencias de Doctor. Son obligatorias salvo
-// Required, LookPath, Getenv, Perms, CLI, FS, Launchers, Path y Policy.
+// Required, LookPath, Getenv, Perms, CLI, FS, Launchers, Path, Policy,
+// Tokens, Modes y UserEnv.
 type DoctorDeps struct {
 	Tools      ToolSource
 	Accounts   AccountLookup
@@ -85,6 +90,15 @@ type DoctorDeps struct {
 	Launchers LauncherInstaller
 	Path      UserPath
 	Policy    ExecPolicy
+	// Tokens, opcional, deja revisar la forma de las llaves guardadas
+	// (token.shape, con TokenValidator) y olvidarlas con respaldo (Fix, si
+	// implementa TokenForgetter); Modes guarda entonces el modo de la
+	// cuenta. nil = no se revisa.
+	Tokens TokenStore
+	Modes  AuthModeRecorder
+	// UserEnv, opcional, deja revisar (token.userenv) y arreglar la llave
+	// de la principal en el entorno del usuario (Windows).
+	UserEnv UserEnv
 }
 
 // DoctorRequest ajusta una revisión.
@@ -95,6 +109,10 @@ type DoctorRequest struct {
 	// Desktop: quien pregunta es la app de escritorio, que no necesita la
 	// CLI en el PATH (ese aviso baja a CheckInfo).
 	Desktop bool
+	// Setup: es la preparación del equipo (Setup.Plan), que revisa también
+	// lo que hará falta antes de que haya cuentas extra (PATH de la
+	// carpeta de comandos, directiva de PowerShell y perfil).
+	Setup bool
 }
 
 // Doctor revisa la instalación: herramientas, copysse en el PATH, variables
@@ -226,10 +244,25 @@ func (c *doctorRun) checkEnv() {
 		if !ok || tv.TokenEnvVar() == "" || c.getenv(tv.TokenEnvVar()) == "" {
 			continue
 		}
+		if c.isMainToken(t, c.getenv(tv.TokenEnvVar())) {
+			c.r.add(CheckOK, "%s es la llave de la cuenta principal (en todo Windows)", tv.TokenEnvVar()).
+				on("env.token", t.ID(), "")
+			continue
+		}
 		c.r.add(CheckWarn, "%s está definida en tu entorno: la usa el `%s` de la cuenta principal cuando no está en "+
 			"modo token; las funciones de copysse la quitan (o la reemplazan por el token de la cuenta)", tv.TokenEnvVar(), t.ID()).
 			on("env.token", t.ID(), "")
 	}
+}
+
+// isMainToken: v es la llave guardada de la principal de t y se usa en
+// todo el sistema (UserEnv).
+func (c *doctorRun) isMainToken(t Tool, v string) bool {
+	if _, ok := userEnvVar(c.UserEnv, t, domain.Account{Tool: t.ID(), Name: domain.DefaultAccount}); !ok || c.Tokens == nil {
+		return false
+	}
+	tok, err := c.Tokens.Token(c.ctx, t.ID(), domain.DefaultAccount)
+	return err == nil && tok != "" && sameSecret(tok, v)
 }
 
 // checkRegistry muestra los avisos del registro y, si la variable que elige

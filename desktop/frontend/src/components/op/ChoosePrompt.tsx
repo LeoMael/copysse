@@ -1,7 +1,9 @@
 import { useId, useState } from "react";
 import type { OpChoice } from "../../hooks/opState";
-import { ChoiceCard } from "../ChoiceCard";
 import { LineList } from "../LineList";
+import { Button } from "../ui/button";
+import { DialogFooter } from "../ui/dialog";
+import { RadioCard, RadioGroup } from "../ui/radio-group";
 
 interface Props {
   choice: OpChoice;
@@ -18,24 +20,22 @@ export function ChoosePrompt({ choice, onChoose, onCancel }: Props) {
   const recommended = choice.options.find((o) => o.recommended)?.id ?? "";
   const [selected, setSelected] = useState(recommended);
   const questionId = useId();
-  const group = useId();
   const focusId = recommended || choice.options[0]?.id;
-
   return (
-    <section className="confirm" aria-label="Elección">
+    <section className="flex flex-col gap-4" aria-label="Elección">
       <div id={questionId}><LineList lines={[choice.question]} /></div>
-      <div className="choices choices-scroll" role="radiogroup" aria-labelledby={questionId}>
+      <RadioGroup value={selected} onValueChange={setSelected} aria-labelledby={questionId} data-scroll="choices"
+        className="choices-scroll -mx-1 max-h-[min(52vh,420px)] overflow-y-auto px-1 py-0.5">
         {choice.options.map((o) => (
-          <ChoiceCard key={o.id} name={group} value={o.id} checked={selected === o.id} onSelect={setSelected}
-            title={o.label} recommended={o.recommended} autoFocus={o.id === focusId}>
+          <RadioCard key={o.id} value={o.id} title={o.label} recommended={o.recommended} autoFocus={o.id === focusId}>
             {o.detail || undefined}
-          </ChoiceCard>
+          </RadioCard>
         ))}
-      </div>
-      <div className="actions">
-        <button type="button" className="btn" onClick={onCancel}>Cancelar</button>
-        <button type="button" className="btn btn-primary" disabled={!selected} onClick={() => onChoose(selected)}>Continuar</button>
-      </div>
+      </RadioGroup>
+      <DialogFooter>
+        <Button onClick={onCancel}>Cancelar</Button>
+        <Button variant="primary" disabled={!selected} onClick={() => onChoose(selected)}>Continuar</Button>
+      </DialogFooter>
     </section>
   );
 }

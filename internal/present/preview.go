@@ -18,6 +18,10 @@ func PreviewWith(p app.Preview, o PlanOptions) Lines {
 		return AccountPreview(v)
 	case *app.RCPreview:
 		return RCPreview(v)
+	case *app.AddManyPreview:
+		return AddManyPlan(v)
+	case *app.SetupPreview:
+		return SetupPlan(v.Items)
 	}
 	return nil
 }

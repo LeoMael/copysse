@@ -14,6 +14,7 @@ import type {
   SessionList,
   Tool,
 } from "./types";
+import type { SetupItem } from "./setupTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
 export interface BridgeMethods {
@@ -33,6 +34,10 @@ export interface BridgeMethods {
   PickFile(title: string, pattern: string): Promise<string>;
   PickDir(title: string): Promise<string>;
   SaveFile(title: string, defaultName: string): Promise<string>;
+  /** Todo lo que puede hacer falta preparar en este equipo (se muestra y se elige al principio). */
+  SetupPlan(): Promise<SetupItem[]>;
+  /** true la primera vez que se abre la app en este equipo (se muestra "Preparar este equipo"). */
+  FirstRun(): Promise<boolean>;
 
   StartExport(req: ExportReq): Promise<string>;
   StartImport(req: ImportReq): Promise<string>;
@@ -46,6 +51,17 @@ export interface BridgeMethods {
   StartFix(fixId: string): Promise<string>;
   /** Crea la llave sin terminal (PTY en el backend) y la guarda. La llave nunca cruza el puente. */
   StartTokenSetup(tool: string, account: string): Promise<string>;
+  /**
+   * Inicia sesión en una cuenta sin terminal: op:open_url (el enlace se muestra, nunca se abre solo),
+   * op:input si hace falta un código, op:done / op:error (con fallback = hacerlo en una terminal).
+   */
+  StartAccountLogin(tool: string, account: string): Promise<string>;
+  /** Crea `count` cuentas numeradas seguidas (claude2, claude3…); las líneas del resultado dicen cuáles. */
+  StartAddAccounts(tool: string, count: number): Promise<string>;
+  /** Comprobación real con el servicio (gasta un poco de la cuota): no solo el estado local. */
+  StartLiveCheck(tool: string, account: string): Promise<string>;
+  /** Prepara los elementos elegidos de SetupPlan con una sola confirmación al principio. */
+  StartSetup(ids: string[]): Promise<string>;
 
   Answer(opId: string, confirmId: string, yes: boolean): Promise<void>;
   /** Responde a op:choose. Cancelar la elección es Cancel(opId). */

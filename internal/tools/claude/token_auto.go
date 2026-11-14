@@ -97,6 +97,10 @@ type autoSession struct {
 	ctx    context.Context
 	cancel context.CancelFunc
 
+	// login: es `claude auth login` (no se espera ninguna llave; termina
+	// cuando termina el programa).
+	login bool
+
 	mu          sync.Mutex
 	flow        *tokenFlow
 	token       string
@@ -109,6 +113,9 @@ type autoSession struct {
 func (s *autoSession) handle(chunk string, in io.Writer) error {
 	s.mu.Lock()
 	a := s.flow.feed(chunk, false)
+	if s.login {
+		a.token = ""
+	}
 	if a.token != "" {
 		s.token = a.token
 		if s.cancelInput != nil {

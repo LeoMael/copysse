@@ -217,6 +217,9 @@ type ProvisionPlan struct {
 	Items    []string // lo que se copia, en el orden mostrado
 	Missing  []string // pedido pero ausente en el origen
 	Warnings []domain.Warning
+	// Seeded explica los archivos iniciales de la cuenta nueva
+	// (AccountSeeder), que también van en Install.
+	Seeded []string
 }
 
 // AuthImportResult resume la instalación de un secreto.

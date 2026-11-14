@@ -11,14 +11,19 @@ import (
 )
 
 // InstallToken guarda en la cuenta un token de larga duración pegado por el
-// usuario (sin confirmar: lo pidió él), guarda el modo y lo verifica.
+// usuario (sin confirmar: lo pidió él), guarda el modo y lo verifica. Si la
+// herramienta conoce la forma de su llave (TokenValidator), la saca del
+// texto pegado y rechaza uno sin exactamente una llave válida.
 func (a *Auth) InstallToken(ctx context.Context, tg Target, token string) (*AuthInstallResult, error) {
 	token = strings.TrimSpace(token)
 	if token == "" {
 		return nil, errors.New("no se recibió ningún token")
 	}
-	_, prov, err := port[AuthProvider](a.d.Tools, tg.Tool, "instalar un token")
+	t, prov, err := port[AuthProvider](a.d.Tools, tg.Tool, "instalar un token")
 	if err != nil {
+		return nil, err
+	}
+	if token, err = extractToken(t, token); err != nil {
 		return nil, err
 	}
 	acc, err := a.resolve(ctx, tg.Tool, tg.Account)
@@ -34,6 +39,11 @@ func (a *Auth) installTokenIn(ctx context.Context, prov AuthProvider, tool domai
 		CreatedAt: clockNow(a.d.Clock).UTC().Truncate(time.Second), Data: token}
 	if err := p.Validate(); err != nil {
 		return nil, err
+	}
+	if t, err := lookupTool(a.d.Tools, tool); err == nil {
+		if err := checkPayloadToken(t, p); err != nil {
+			return nil, err
+		}
 	}
 	pv := &AuthPreview{Action: AuthInstallToken, Account: acc, Payload: payloadInfo(p)}
 	return a.apply(ctx, prov, pv, p)
@@ -93,6 +103,9 @@ type ForgetResult struct {
 	Account    domain.Account
 	TokenPath  string // dónde estaba el token ("" si el almacén no lo dice)
 	ShellFiles []string
+	// UserEnvBackup es la copia de la variable de la llave que se quitó del
+	// entorno del usuario (Windows; "" si no había).
+	UserEnvBackup string
 }
 
 // Forget borra, tras confirmarlo con c, el token guardado de la cuenta. Si
@@ -117,6 +130,11 @@ func (a *Auth) Forget(ctx context.Context, tg Target, c Confirmer) (*ForgetResul
 	}
 	if err := a.d.Tokens.DeleteToken(ctx, acc.Tool, acc.Name); err != nil {
 		return nil, fmt.Errorf("borrar el token de %s: %w", acc.Name, err)
+	}
+	if t, err := lookupTool(a.d.Tools, acc.Tool); err == nil {
+		if res.UserEnvBackup, err = a.forgetUserEnv(t, acc); err != nil {
+			return res, fmt.Errorf("token borrado, pero no se pudo quitar la variable del usuario: %w", err)
+		}
 	}
 	if acc.AuthMode == domain.AuthToken {
 		res.ShellFiles, err = a.d.Modes.RecordAuthMode(ctx, acc, domain.AuthLogin)

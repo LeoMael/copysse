@@ -1,6 +1,8 @@
 import { useId, useRef } from "react";
 import type { OpInput } from "../../hooks/opState";
 import { takeSecret } from "../../lib/secret";
+import { Button } from "../ui/button";
+import { Hint, Input, Label } from "../ui/input";
 
 interface Props {
   input: OpInput;
@@ -20,16 +22,14 @@ export function InputPrompt({ input, onSubmit }: Props) {
     onSubmit(value);
   };
   return (
-    <form className="confirm" aria-label="Dato pedido" onSubmit={(e) => { e.preventDefault(); send(); }}>
-      <div className="field">
-        <label htmlFor={id}>{input.prompt.text}</label>
-        <input id={id} ref={ref} type={input.secret ? "password" : "text"} autoComplete="off" spellCheck={false} defaultValue=""
+    <form className="flex flex-col gap-1.5" aria-label="Dato pedido" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); send(); }}>
+      <Label htmlFor={id}>{input.prompt.text}</Label>
+      <div className="flex gap-2">
+        <Input id={id} ref={ref} type={input.secret ? "password" : "text"} autoComplete="off" spellCheck={false} defaultValue=""
           autoFocus data-autofocus aria-describedby={input.secret ? `${id}-hint` : undefined} />
-        {input.secret && <p id={`${id}-hint`} className="hint">Se envía una vez y el campo se vacía: no se guarda en ningún sitio.</p>}
+        <Button type="submit" variant="primary">Enviar</Button>
       </div>
-      <div className="actions actions-start">
-        <button type="submit" className="btn btn-primary">Enviar</button>
-      </div>
+      {input.secret && <Hint id={`${id}-hint`}>Se envía una vez y el campo se vacía: no se guarda en ningún sitio.</Hint>}
     </form>
   );
 }

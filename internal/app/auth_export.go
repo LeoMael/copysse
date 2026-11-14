@@ -75,7 +75,7 @@ func (a *Auth) payload(ctx context.Context, tg Target, mode domain.AuthMode) (do
 	if mode != domain.AuthToken && mode != domain.AuthCreds {
 		return domain.Account{}, none, nil, fmt.Errorf("modo %q no válido: usa token o creds", mode)
 	}
-	_, prov, err := port[AuthProvider](a.d.Tools, tg.Tool, "exportar el inicio de sesión")
+	t, prov, err := port[AuthProvider](a.d.Tools, tg.Tool, "exportar el inicio de sesión")
 	if err != nil {
 		return domain.Account{}, none, nil, err
 	}
@@ -90,6 +90,9 @@ func (a *Auth) payload(ctx context.Context, tg Target, mode domain.AuthMode) (do
 	a.fillHeader(&p, acc, mode)
 	if err := p.Validate(); err != nil {
 		return domain.Account{}, none, nil, fmt.Errorf("carga de %s: %w", acc.Name, err)
+	}
+	if err := checkPayloadToken(t, p); err != nil {
+		return domain.Account{}, none, nil, fmt.Errorf("%w: no la exporto ni la envío", err)
 	}
 	return acc, p, ws, nil
 }

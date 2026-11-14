@@ -30,6 +30,14 @@ type AuthInstallResult struct {
 	// TokenBackup es la copia de la llave olvidada al instalar credenciales
 	// ("" si no se olvidó ninguna).
 	TokenBackup string
+	// ToolName es el nombre para mostrar de la herramienta (Describe).
+	ToolName string
+	// UserEnvOffer: conviene ofrecer "Usar la llave en todo Windows"
+	// (Auth.TokenUserEnv) y UserEnv es lo que se hizo si se aceptó.
+	UserEnvOffer bool
+	UserEnv      *UserEnvResult
+	// Seeded son los archivos iniciales creados en la principal.
+	Seeded []string
 }
 
 // Import descifra src ("-" = stdin), muestra la carga a c, confirma con c y
@@ -97,6 +105,9 @@ func (a *Auth) install(ctx context.Context, p domain.SecretPayload, tg Target, o
 	if err != nil {
 		return nil, err
 	}
+	if err := checkPayloadToken(t, p); err != nil {
+		return nil, fmt.Errorf("%w: no la instalo", err)
+	}
 	acc, err := a.payloadAccount(ctx, t, p, tg.Account, o.orMain)
 	if err != nil {
 		return nil, err
@@ -112,7 +123,11 @@ func (a *Auth) install(ctx context.Context, p domain.SecretPayload, tg Target, o
 	if err := ctx.Err(); err != nil {
 		return nil, fmt.Errorf("instalar el inicio de sesión: %w", err)
 	}
-	return a.installDecided(context.WithoutCancel(ctx), prov, pv, p, d)
+	out, err := a.installDecided(context.WithoutCancel(ctx), prov, pv, p, d)
+	if err == nil {
+		a.offerUserEnv(context.WithoutCancel(ctx), out, c)
+	}
+	return out, err
 }
 
 // installDecided es la fase que escribe, ya sin cancelación: crea la
@@ -147,7 +162,7 @@ func (a *Auth) apply(ctx context.Context, prov AuthProvider, pv *AuthPreview, p 
 	if r == nil {
 		return nil, fmt.Errorf("instalar el secreto en %s: %w", acc.Name, ierr)
 	}
-	out := &AuthInstallResult{Preview: pv, Result: r}
+	out := &AuthInstallResult{Preview: pv, Result: r, ToolName: toolName(a.d.Tools, acc.Tool)}
 	defer a.forgetOldEmail(ctx, pv.Account, out)
 	paths, err := a.d.Modes.RecordAuthMode(ctx, acc, p.Mode)
 	out.ShellFiles = paths
@@ -169,6 +184,10 @@ func (a *Auth) apply(ctx context.Context, prov AuthProvider, pv *AuthPreview, p 
 		out.Status = &st
 	}
 	a.effective(ctx, out, acc, p.Mode)
+	if t, err := lookupTool(a.d.Tools, acc.Tool); err == nil && p.Mode == domain.AuthToken {
+		a.seedMain(ctx, t, acc, out)
+		a.markUserEnvOffer(t, acc, p.Data, out)
+	}
 	return out, nil
 }
 

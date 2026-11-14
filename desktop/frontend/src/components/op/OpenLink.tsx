@@ -1,6 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { isHttpsUrl } from "../../lib/url";
-import { CopyButton } from "../CopyButton";
+import { CommandBox } from "../CommandBox";
+import { Button } from "../ui/button";
 
 /**
  * Enlace que pidió abrir la operación (op:open_url). copysse nunca lo abre solo (la herramienta ya abre el
@@ -9,17 +10,11 @@ import { CopyButton } from "../CopyButton";
 export function OpenLink({ url, onOpen }: { url: string; onOpen: (url: string) => void }) {
   if (!isHttpsUrl(url)) return null;
   return (
-    <div className="stack open-link">
-      <p>Si no se abrió el navegador solo, pulsa Abrir enlace.</p>
-      <div className="command-box" role="group" aria-label="Enlace">
-        <code className="url-text">{url}</code>
-        <span className="actions">
-          <button type="button" className="btn btn-small" onClick={() => onOpen(url)}>
-            <ExternalLink size={14} aria-hidden="true" /> Abrir enlace
-          </button>
-          <CopyButton text={url} />
-        </span>
-      </div>
+    <div className="flex flex-col gap-2">
+      <p className="text-[13px] text-muted-foreground">Si no se abrió el navegador solo, pulsa Abrir enlace.</p>
+      <CommandBox command={url} label="Enlace" extra={
+        <Button size="sm" onClick={() => onOpen(url)}><ExternalLink aria-hidden="true" /> Abrir enlace</Button>
+      } />
     </div>
   );
 }

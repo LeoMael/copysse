@@ -10,10 +10,6 @@ import (
 	"copysse/internal/domain"
 )
 
-// TokenPrefix es el comienzo habitual de los tokens de `claude setup-token`.
-// No está documentado: solo se usa para avisar, nunca para rechazar.
-const TokenPrefix = "sk-ant-oat"
-
 var errNoTokenStore = fmt.Errorf("%w: el adaptador de Claude no tiene almacén de tokens", app.ErrMisconfig)
 
 // exportToken devuelve el token guardado de la cuenta.
@@ -34,16 +30,20 @@ func (t *Tool) exportToken(ctx context.Context, acc domain.Account) (string, []d
 		return "", nil, err
 	}
 	tok = strings.TrimSpace(tok)
-	return tok, tokenShapeWarning(tok), nil
+	if err := t.ValidToken(tok); err != nil {
+		return "", nil, fmt.Errorf("la llave guardada de la cuenta %s %w: no la exporto. Créala de nuevo con "+
+			"copysse auth token setup%s o inicia sesión con copysse account login%s", accountName(acc), err,
+			accountFlag(acc), loginArg(acc))
+	}
+	return tok, nil, nil
 }
 
-// tokenShapeWarning avisa si el token no tiene el prefijo habitual.
-func tokenShapeWarning(tok string) []domain.Warning {
-	if strings.HasPrefix(tok, TokenPrefix) {
-		return nil
+// loginArg es el nombre de la cuenta para `copysse account login` ("" = la principal).
+func loginArg(acc domain.Account) string {
+	if acc.IsMain() {
+		return ""
 	}
-	return []domain.Warning{{Code: domain.WarnGeneric, Text: fmt.Sprintf(
-		"el token no empieza por %q como suele ocurrir (el formato no está documentado; se guarda igual)", TokenPrefix)}}
+	return " " + acc.Name
 }
 
 // importToken guarda el token (respaldando otro distinto que hubiera) y lo
@@ -56,7 +56,11 @@ func (t *Tool) importToken(ctx context.Context, acc domain.Account, token string
 	if token == "" {
 		return nil, errors.New("no se recibió ningún token")
 	}
-	res := &app.AuthImportResult{Mode: domain.AuthToken, Warnings: tokenShapeWarning(token)}
+	t.InvalidateStatus() // la verificación de después no usa lo de antes
+	if err := t.ValidToken(token); err != nil {
+		return nil, fmt.Errorf("la llave recibida %w: no la instalo", err)
+	}
+	res := &app.AuthImportResult{Mode: domain.AuthToken}
 	backup, err := t.backupOldToken(ctx, acc, token)
 	if err != nil {
 		return nil, err

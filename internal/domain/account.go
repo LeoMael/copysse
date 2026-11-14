@@ -69,8 +69,13 @@ type AuthStatus struct {
 	// ViaToken indica que la sesión comprobada es la del token que guarda
 	// copysse (la que usa la función de shell de la cuenta).
 	ViaToken bool
-	HasToken bool   // copysse guarda un token para la cuenta
-	Detail   string // texto adicional de la herramienta (no confiable)
+	// FormatOnly: la herramienta solo comprobó que el secreto tiene una
+	// forma aceptable, sin preguntar al servidor (p. ej. Claude con
+	// CLAUDE_CODE_OAUTH_TOKEN dice que hay sesión con cualquier valor). La
+	// comprobación real es aparte (app.Auth.ProbeLive).
+	FormatOnly bool
+	HasToken   bool   // copysse guarda un token para la cuenta
+	Detail     string // texto adicional de la herramienta (no confiable)
 	// Warnings son avisos del entorno (p. ej. variables que pisan la sesión).
 	Warnings []Warning
 }

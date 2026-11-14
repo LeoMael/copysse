@@ -1,6 +1,7 @@
 import { Copy } from "lucide-react";
 import { copyText } from "../lib/clipboard";
 import { useToasts } from "./toasts/ToastProvider";
+import { Button } from "./ui/button";
 
 export function CopyButton({ text, label = "Copiar" }: { text: string; label?: string }) {
   const toast = useToasts();
@@ -10,8 +11,8 @@ export function CopyButton({ text, label = "Copiar" }: { text: string; label?: s
       () => toast("error", "No se pudo copiar al portapapeles."),
     );
   return (
-    <button type="button" className="btn btn-small" onClick={onClick}>
-      <Copy size={14} aria-hidden="true" /> {label}
-    </button>
+    <Button size="sm" variant="secondary" onClick={onClick}>
+      <Copy aria-hidden="true" /> {label}
+    </Button>
   );
 }

@@ -28,6 +28,8 @@ type AccountsService interface {
 	Add(ctx context.Context, req app.AddAccountRequest, c app.Confirmer) (*app.AddAccountResult, error)
 	Remove(ctx context.Context, req app.RemoveAccountRequest, c app.Confirmer) (*app.RemoveAccountResult, error)
 	Use(ctx context.Context, tg app.Target, sh domain.Shell, switchTo bool) (*app.UseResult, error)
+	AddMany(ctx context.Context, tool domain.ToolID, n int, c app.Confirmer) (*app.AddManyResult, error)
+	Login(ctx context.Context, tg app.Target, ui app.TokenFlowUI) (*app.LoginResult, error)
 }
 
 // OverviewService es app.AccountOverview.
@@ -45,6 +47,15 @@ type AuthService interface {
 	Send(ctx context.Context, tg app.Target, mode domain.AuthMode, r app.Remote, c app.Confirmer) (*app.AuthExportResult, error)
 	TokenTarget(ctx context.Context, tg app.Target) (*app.TokenSetup, error)
 	AutoToken(ctx context.Context, tg app.Target, ui app.TokenFlowUI) (*app.AuthInstallResult, error)
+	ProbeLive(ctx context.Context, tg app.Target) (*app.LiveCheck, error)
+	TokenUserEnv(ctx context.Context, tg app.Target, c app.Confirmer) (*app.UserEnvResult, error)
+}
+
+// SetupService es app.Setup.
+type SetupService interface {
+	FirstRun() (bool, error)
+	Plan(ctx context.Context) ([]app.SetupItem, error)
+	Apply(ctx context.Context, ids []string, c app.Confirmer) (*app.SetupResult, error)
 }
 
 // DoctorService es app.Doctor.
@@ -84,6 +95,7 @@ type Deps struct {
 	// para una sola operación; el puente no la guarda.
 	AuthWith func(passphrase string) (AuthService, error)
 	Doctor   DoctorService
+	Setup    SetupService
 	Files    FilesService
 	Shell    domain.Shell
 	Events   Events
@@ -94,7 +106,7 @@ type Deps struct {
 }
 
 func (d *Deps) check() error {
-	required := []any{d.Tools, d.Sessions, d.Accounts, d.Overview, d.Resolver, d.Auth, d.Doctor, d.Files, d.Events, d.Dialogs}
+	required := []any{d.Tools, d.Sessions, d.Accounts, d.Overview, d.Resolver, d.Auth, d.Doctor, d.Setup, d.Files, d.Events, d.Dialogs}
 	for _, v := range required {
 		if v == nil {
 			return errors.New("desktop: faltan dependencias del puente")
@@ -118,7 +130,7 @@ func (d *Deps) check() error {
 // FromGraph son las dependencias reales, del grafo de internal/compose.
 func FromGraph(g *compose.Graph, ev Events, dl Dialogs) Deps {
 	return Deps{Tools: g.Tools, Sessions: g.Sessions, Accounts: g.Accounts, Overview: g.Overview,
-		Resolver: g.Resolver, Auth: g.Auth, Doctor: g.Doctor, Files: g.Files, Shell: g.Shell, Events: ev, Dialogs: dl,
+		Resolver: g.Resolver, Auth: g.Auth, Doctor: g.Doctor, Setup: g.Setup, Files: g.Files, Shell: g.Shell, Events: ev, Dialogs: dl,
 		AuthWith: func(pass string) (AuthService, error) {
 			v, err := compose.NewPassphraseVault(pass)
 			if err != nil {

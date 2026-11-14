@@ -24,6 +24,7 @@ type env struct {
 	overview   *app.AccountOverview
 	auth       *app.Auth
 	doctor     *app.Doctor
+	setup      *app.Setup
 	prompt     *secret.Prompt
 	shell      domain.Shell
 }
@@ -46,7 +47,7 @@ func (c *cli) wire(ctx context.Context, o wireOpts) (*env, error) {
 		printLines(c.errOut, present.RegistryWarnings(g.RegistryWarnings(ctx)))
 	}
 	return &env{tools: g.Tools, sessions: g.Sessions, resolver: g.Resolver, accounts: g.Accounts,
-		shellSetup: g.ShellSetup, creds: g.Creds, overview: g.Overview, auth: g.Auth, doctor: g.Doctor,
+		shellSetup: g.ShellSetup, creds: g.Creds, overview: g.Overview, auth: g.Auth, doctor: g.Doctor, setup: g.Setup,
 		prompt: g.Prompt, shell: g.Shell}, nil
 }
 

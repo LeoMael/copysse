@@ -59,3 +59,13 @@ func port[T any](src ToolSource, id domain.ToolID, what string) (Tool, T, error)
 	}
 	return t, p, nil
 }
+
+// toolName es el nombre para mostrar de la herramienta id (Describe; el
+// id si no está registrada).
+func toolName(src ToolSource, id domain.ToolID) string {
+	if t, err := lookupTool(src, id); err == nil {
+		name, _ := Describe(t)
+		return name
+	}
+	return string(id)
+}

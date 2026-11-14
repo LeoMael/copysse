@@ -36,7 +36,7 @@ if [ "$FAKE_CLAUDE_MODE" = crash ]; then
   echo "boom $CLAUDE_CODE_OAUTH_TOKEN" >&2
   exit 3
 fi
-if [ "$CLAUDE_CODE_OAUTH_TOKEN" = good-token ]; then
+if [ "$CLAUDE_CODE_OAUTH_TOKEN" = good-token ] || [ "$CLAUDE_CODE_OAUTH_TOKEN" = "` + fakeTok + `" ]; then
   printf '{"loggedIn":true,"authMethod":"oauth_token"}\n'
   exit 0
 fi
@@ -155,26 +155,41 @@ func TestTokenExportImport(t *testing.T) {
 	if _, _, err := tool.Export(ctx, w, domain.AuthToken); err == nil || !strings.Contains(err.Error(), "--account w") {
 		t.Fatalf("sin token: %v", err)
 	}
+	// Una llave sin la forma correcta no se instala (ni se toca nada).
 	p := domain.SecretPayload{Format: domain.SecretFormat, Tool: domain.ToolClaude, Mode: domain.AuthToken, Account: "w", Data: "good-token"}
+	if res, err := tool.Import(ctx, w, p); err == nil || res != nil || !strings.Contains(err.Error(), "no la instalo") {
+		t.Fatalf("llave mal formada: %+v %v", res, err)
+	}
+	if has, _ := tokens.HasToken(ctx, domain.ToolClaude, "w"); has {
+		t.Fatal("se guardó una llave mal formada")
+	}
+	p.Data = fakeTok
 	res, err := tool.Import(ctx, w, p)
-	if err != nil || res.Mode != domain.AuthToken || res.Backup != "" || len(res.Warnings) != 1 {
+	if err != nil || res.Mode != domain.AuthToken || res.Backup != "" || len(res.Warnings) != 0 {
 		t.Fatalf("importar: %+v %v", res, err)
 	}
 	got, warns, err := tool.Export(ctx, w, domain.AuthToken)
-	if err != nil || len(warns) != 1 || got.Data != "good-token" || got.Account != "w" || got.SourceHost != "" || got.Validate() != nil {
+	if err != nil || len(warns) != 0 || got.Data != fakeTok || got.Account != "w" || got.SourceHost != "" || got.Validate() != nil {
 		t.Fatalf("exportar: %v %v", got, err)
 	}
-	// Otro token: se respalda el anterior (0600) y Claude lo rechaza → error.
-	p.Data = "sk-ant-oat-malo"
+	// Otra llave bien formada: se respalda la anterior (0600) y Claude la
+	// rechaza → error.
+	p.Data = "sk-ant-oat01-" + strings.Repeat("Z", 90)
 	res, err = tool.Import(ctx, w, p)
 	if err == nil || !strings.Contains(err.Error(), "no acepta el token") || res == nil || res.Backup == "" {
 		t.Fatalf("token rechazado: %+v %v", res, err)
 	}
-	if b := read(t, res.Backup); b != "good-token\n" {
+	if b := read(t, res.Backup); b != fakeTok+"\n" {
 		t.Errorf("respaldo del token = %q", b)
 	}
 	if fi, _ := os.Stat(res.Backup); fi.Mode().Perm() != 0o600 {
 		t.Errorf("permisos del respaldo: %o", fi.Mode().Perm())
+	}
+	// Una llave guardada mal formada (de antes) no se exporta.
+	_ = tokens.SetToken(ctx, domain.ToolClaude, "w", "347 caracteres de otra cosa\nsegunda línea")
+	if _, _, err := tool.Export(ctx, w, domain.AuthToken); err == nil || !strings.Contains(err.Error(), "no la exporto") ||
+		strings.Contains(err.Error(), "otra cosa") {
+		t.Fatalf("exportar llave mal formada: %v", err)
 	}
 }
 

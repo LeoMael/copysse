@@ -84,6 +84,14 @@ type ExecPolicy interface {
 	AllowLocalScripts(ctx context.Context) error
 }
 
+// PolicyLocker es opcional en ExecPolicy: si una directiva de grupo
+// (MachinePolicy o UserPolicy) fija una directiva que impide cargar el
+// perfil, su ámbito y valor (scope "" = ninguna). Esas no se pueden cambiar
+// sin administrador.
+type PolicyLocker interface {
+	PolicyLock(ctx context.Context) (scope, value string, err error)
+}
+
 // PolicyBlocksProfile indica si la directiva impide cargar un perfil local
 // sin firmar (profile.ps1).
 func PolicyBlocksProfile(policy string) bool {
@@ -119,4 +127,18 @@ type TokenForgetter interface {
 // normal no recibe la llave).
 type AuthModesOrderer interface {
 	PreferredAuthModes(acc domain.Account) []domain.AuthMode
+}
+
+// UserEnv son las variables de entorno persistentes del usuario (en
+// Windows, HKCU\Environment; lo implementa infra/sys). Solo se usa para la
+// llave de la cuenta principal en Windows ("Usar la llave en todo
+// Windows"), siempre tras confirmarlo. Fuera de Windows Supported es false.
+type UserEnv interface {
+	Supported() bool
+	Lookup(name string) (value string, ok bool, err error)
+	// Set escribe la variable (REG_SZ) tras respaldar el valor anterior
+	// (backup "" si no había) y avisa al sistema.
+	Set(name, value string) (backup string, err error)
+	// Unset la borra tras respaldarla (backup "" si no existía).
+	Unset(name string) (backup string, err error)
 }

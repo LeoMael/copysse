@@ -13,6 +13,8 @@ import (
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+
+	"copysse/internal/infra/sys"
 )
 
 // currentUser es el usuario al que se da acceso: su SID (en la forma "*SID"
@@ -53,7 +55,9 @@ func restrictACL(path string, dir bool) error {
 	if err != nil {
 		return err
 	}
-	out, err := exec.Command(icaclsExe(), icaclsArgs(path, who, dir)...).CombinedOutput()
+	cmd := exec.Command(icaclsExe(), icaclsArgs(path, who, dir)...)
+	sys.HideConsole(cmd) // sin ventana de consola en la app de escritorio
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("no pude restringir los permisos de %s con icacls: %v: %s", path, err, strings.TrimSpace(string(out)))
 	}

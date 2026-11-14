@@ -34,7 +34,7 @@ describe("OpDialog: confirmación de peligro", () => {
   it("un op:error sin canceled es un fallo (rojo)", async () => {
     const { fake } = await startWithQuestion(false);
     act(() => fake.emit({ type: "op:error", payload: { opId: "op-1", lines: [{ kind: "error", text: "falló" }], canceled: false } }));
-    expect(screen.getByRole("heading", { name: "No se completó" })).toHaveClass("text-error");
+    expect(screen.getByRole("heading", { name: "No se completó" })).toHaveAttribute("data-outcome", "failed");
   });
 
   it("es un diálogo modal accesible con el plan y la pregunta", async () => {
@@ -47,7 +47,7 @@ describe("OpDialog: confirmación de peligro", () => {
   it("exige marcar 'Entiendo el riesgo' antes del botón rojo", async () => {
     const { user, fake } = await startWithQuestion(true);
     const yes = screen.getByRole("button", { name: "Sí, continuar" });
-    expect(yes).toHaveClass("btn-danger");
+    expect(yes).toHaveAttribute("data-variant", "danger");
     expect(yes).toBeDisabled();
     await user.click(screen.getByRole("checkbox", { name: "Entiendo el riesgo" }));
     expect(yes).toBeEnabled();
@@ -97,7 +97,7 @@ describe("OpDialog: confirmación de peligro", () => {
     expect(fake.bridge.Cancel).toHaveBeenCalledWith("op-1");
     expect(screen.getByText("Cancelando…")).toBeInTheDocument();
     act(() => fake.emit({ type: "op:error", payload: { opId: "op-1", lines: [{ kind: "warn", text: "Cancelada." }], canceled: true } }));
-    expect(screen.getByRole("heading", { name: "Cancelado" })).toHaveClass("text-muted");
+    expect(screen.getByRole("heading", { name: "Cancelado" })).toHaveAttribute("data-outcome", "canceled");
     expect(screen.queryByText("No se completó")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cerrar" }));
     expect(screen.queryByRole("dialog")).toBeNull();

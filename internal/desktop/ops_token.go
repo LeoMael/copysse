@@ -57,8 +57,26 @@ func (a *API) StartTokenSetup(tool, account string) (string, error) {
 			return outcome{}, fmt.Errorf("%w: la operación no es un TokenFlowUI", app.ErrMisconfig)
 		}
 		res, err := a.d.Auth.AutoToken(ctx, tg, ui)
-		return outcome{lines: present.AuthInstallResult(res)}, err
+		ls := present.AuthInstallResult(res)
+		if err == nil {
+			ls = append(ls, a.offerUserEnv(ctx, tg, res, c)...)
+		}
+		return outcome{lines: ls}, err
 	}), nil
+}
+
+// offerUserEnv pregunta con op:confirm (peligro) si usar la llave de la
+// principal en todo Windows, cuando la app lo ofrece. Un "no" no es un
+// fallo.
+func (a *API) offerUserEnv(ctx context.Context, tg app.Target, res *app.AuthInstallResult, c app.Confirmer) present.Lines {
+	if res == nil || !res.UserEnvOffer {
+		return nil
+	}
+	r, err := a.d.Auth.TokenUserEnv(ctx, tg, c)
+	if err != nil {
+		return nil
+	}
+	return present.UserEnvResult(r)
 }
 
 // OpenURL emite op:open_url si u es una URL https con host.

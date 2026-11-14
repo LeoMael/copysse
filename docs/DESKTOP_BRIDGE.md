@@ -147,3 +147,27 @@ En `app`: un puerto opcional `Chooser{ Choose(ctx, domain.Choice) (optionID stri
 | `Input(opId, inputId, value)` | Responde a `op:input`. Si `secret`, el valor viaja una sola vez y no se guarda |
 
 En `app`: puerto opcional `TokenAutoGenerator{ GenerateTokenAuto(ctx, acc, TokenFlowUI) (token string, err error) }`, implementado por el adaptador de Claude. `TokenFlowUI{OpenURL(url) error; Input(ctx, prompt, secret) (string, error)}`. El caso de uso `Auth.AutoToken` instala el token en el TokenStore y **nunca lo devuelve** a quien lo llama.
+
+## Ampliación: sesión sin llave, comprobación real, varias cuentas y preparación del equipo (2026-11-14)
+
+```ts
+interface Account   { /* … */ formatOnly: boolean }  // sesión por llave que la herramienta solo comprobó por su forma (no contra el servidor)
+interface SetupItem { id: string; title: string; detail: string; needed: boolean;
+                      needsAdmin: boolean /* siempre false */; blocked: string /* "" = se puede hacer; si no, por qué no (no se intenta) */ }
+```
+
+| Método | Devuelve / Notas |
+|---|---|
+| `StartAccountLogin(tool, account)` | Inicia la sesión normal de la herramienta en la cuenta sin llave (`claude auth login` en una PTY con `CLAUDE_CONFIG_DIR` de la cuenta; la principal sin ella salvo que esté definida). Mismos eventos que `StartTokenSetup`: `op:open_url` (el frontend no abre el navegador solo), `op:input` (código, `secret: true`), `Input`. `op:done` con "Sesión iniciada…" o `op:error` con `fallback: true` (iniciar sesión a mano: `claude2` y `/login`). Rechaza la promesa si la herramienta no sabe hacerlo |
+| `StartLiveCheck(tool, account)` | Comprobación **real** contra el servidor (Claude: `claude -p ok --max-turns 1 --no-session-persistence --output-format json`, 60 s, respuesta descartada). Gasta un poco de cuota: solo con un botón explícito ("Comprobar de verdad"). `op:done` si funciona; `op:error` si el servidor la rechaza o no se pudo confirmar (las líneas dicen cuál) |
+| `StartAddAccounts(tool, count)` | Crea las `count` (1–20) cuentas siguientes de la numeración (`claude2`, `claude3`…) con la configuración por defecto de la principal (o sin ella si no se puede copiar), con **un** `op:review` y **un** `op:confirm`. Si alguna falla, sigue con las demás y termina en `op:error` con el detalle de cada una. El inicio de sesión de cada cuenta lo orquesta el frontend después (`StartAccountLogin` o `StartAuthImport`) |
+| `FirstRun()` | `boolean`: la preparación del equipo nunca se completó (marca `setup-done` en la carpeta de configuración de copysse) |
+| `SetupPlan()` | `SetupItem[]`: todo lo que el equipo necesita, sin cambiar nada: `install-cli`, `exec-policy` (Windows), `install-rc`, `install-launchers`, `user-path`, `token-userenv` (Windows, llave de la principal). Lo que no aplica no aparece |
+| `StartSetup(ids: string[])` | Hace los pasos `ids` (`[]` = todos los que faltan y se pueden hacer) con **un solo** `op:review` + `op:confirm` al principio y ninguna pregunta más; nada pide administrador (lo bloqueado no se intenta). Si todo va bien guarda la marca de `FirstRun` |
+
+Notas:
+- `StartTokenInstall` y `StartTokenSetup` sacan la llave del texto pegado (exactamente una; si no, `op:error` con un mensaje claro) y nunca guardan, exportan ni envían una llave con forma no válida. En la principal en Windows, tras instalar llega un `op:confirm` de peligro "¿Usar la llave de la cuenta principal en todo Windows?"; "No" no es un fallo.
+- Tras instalar una llave, `op:done` dice "Claude Code acepta el formato; no se comprobó contra el servidor": nunca "Verificado". La comprobación real es `StartLiveCheck`.
+- `Tool.authModes` es `["token", "creds"]` en todos los sistemas: "Llave de acceso" (no desconecta a nadie) primero y "Mover mi sesión" (creds: el equipo de origen deja de funcionar cuando el otro la renueva) al final, solo para mudarse. Lo mejor, si el otro equipo tiene navegador, es iniciar sesión allí (`StartAccountLogin`).
+- Diagnóstico gana `token.shape` (llave guardada sin forma de llave; arreglo "Olvidar llave no válida", con copia 600) y `token.userenv` (Windows: "Usar la llave en todo Windows" o "Quitar la variable"); la comparación es por sha256, nunca se muestra la llave.
+- El backend guarda 30 s lo que dicen `claude auth status` y `claude --version`, y lo olvida tras **cualquier** operación (`op:done`/`op:error`). La directiva de PowerShell se consulta una vez por arranque (y de nuevo tras cambiarla). En Windows ningún subproceso abre una ventana de consola.

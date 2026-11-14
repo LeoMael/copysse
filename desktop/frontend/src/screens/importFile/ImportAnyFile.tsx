@@ -18,14 +18,13 @@ type Status =
   | { kind: "error"; path: string; message: string };
 
 /**
- * "Importar archivo": suelta cualquier archivo de copysse; DetectFile dice qué contiene y se abre el
- * asistente adecuado (D para conversaciones, B para una cuenta) con el archivo ya elegido.
+ * Zona de Inicio: suelta cualquier archivo de copysse; DetectFile dice qué contiene y se abre la pantalla
+ * adecuada (conversaciones o cuenta) con el archivo ya elegido.
  */
 export function ImportAnyFile({ tool, onNavigate, big }: Props) {
   const bridge = useBridge();
   const [status, setStatus] = useState<Status>({ kind: "idle", path: "" });
   const seq = useRef(0);
-
   const onPath = (path: string) => {
     const n = ++seq.current;
     setStatus({ kind: "checking", path });
@@ -38,12 +37,11 @@ export function ImportAnyFile({ tool, onNavigate, big }: Props) {
       (e: unknown) => n === seq.current && setStatus({ kind: "error", path, message: errorMessage(e) }),
     );
   };
-
   return (
-    <div className="stack">
+    <div className="flex flex-col gap-3">
       <FileDrop path={status.path} onPath={onPath} pickTitle="Importar archivo de copysse" big={big}
-        prompt={<>Suelta aquí cualquier archivo de copysse</>} />
-      <p className="hint">Conversaciones o una cuenta: copysse mira qué contiene y te lleva al asistente adecuado.</p>
+        prompt="Suelta aquí cualquier archivo de copysse"
+        hint="Conversaciones o una cuenta: copysse mira qué contiene y sigue desde ahí." />
       {status.kind === "checking" && <CheckingFile />}
       {status.kind === "unknown" && <UnknownFileNote detail={status.detail} />}
       {status.kind === "error" && <UnknownFileNote detail={[]} error={status.message} />}

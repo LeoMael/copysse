@@ -70,8 +70,8 @@ func TestAuthExportImportCreds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if !strings.Contains(out, "refreshToken") || strings.Count(out, "vía recomendada") != 1 {
-		t.Errorf("el aviso del refreshToken debe salir una vez:\n%s", out)
+	if strings.Count(out, "MUEVE tu sesión") != 1 || !strings.Contains(out, "dejará de funcionar") {
+		t.Errorf("el aviso de mover la sesión debe salir una vez:\n%s", out)
 	}
 
 	home2, _ := authEnv(t)

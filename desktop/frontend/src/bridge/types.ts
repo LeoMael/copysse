@@ -7,7 +7,6 @@ export interface Line {
   kind: LineKind;
   text: string;
 }
-
 export type AuthExportMode = "token" | "creds";
 
 export interface Caps {
@@ -41,6 +40,7 @@ export interface Account {
   auth: string;
   /** La herramienta confirma que hay sesión iniciada (de domain.AuthStatus). */
   loggedIn: boolean;
+  formatOnly: boolean; // sesión de una llave: solo se comprobó su forma, no contra el servidor (StartLiveCheck sí)
   sessions: number;
   main: boolean;
   active: boolean;

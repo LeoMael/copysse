@@ -203,5 +203,10 @@ func (a *Auth) forgetStoredToken(ctx context.Context, out *AuthInstallResult, ac
 		return fmt.Errorf("olvidar la llave guardada de %s: %w", acc.Name, err)
 	}
 	out.TokenBackup = bk
+	if t, err := lookupTool(a.d.Tools, acc.Tool); err == nil {
+		if _, err := a.forgetUserEnv(t, acc); err != nil {
+			return fmt.Errorf("quitar la llave del entorno del usuario: %w", err)
+		}
+	}
 	return nil
 }

@@ -4,7 +4,7 @@ import { DoctorScreen } from "./DoctorScreen";
 
 describe("Diagnóstico", () => {
   it("avisos arriba con explicación, OK plegados y sin etiquetas de nivel visibles", async () => {
-    renderWithBridge(<DoctorScreen />);
+    renderWithBridge(<DoctorScreen tool="" onNavigate={() => {}} />);
     expect(await screen.findByText("3 avisos que revisar.")).toBeInTheDocument();
     const attention = screen.getByRole("region", { name: "Requiere atención" });
     expect(within(attention).getByText(/Otros usuarios pueden leer la carpeta/)).toBeInTheDocument();
@@ -15,14 +15,13 @@ describe("Diagnóstico", () => {
     const optional = screen.getByRole("region", { name: "Opcional" });
     expect(within(optional).getByText(/Si quieres usar copysse desde la terminal/)).toBeInTheDocument();
     const ok = screen.getByRole("region", { name: "Comprobaciones correctas" });
-    const claude = within(ok).getByText(/Claude Code: 3 comprobaciones correctas/).closest("details")!;
-    expect(claude).not.toHaveAttribute("open");
+    expect(within(ok).getByRole("button", { name: /Claude Code: 3 comprobaciones correctas/ })).toHaveAttribute("aria-expanded", "false");
     const text = document.body.textContent ?? "";
     for (const word of ["Correcto:", "Aviso:", "Error:", "Información:"]) expect(text).not.toContain(word);
   });
 
   it("Arreglar: confirma, arregla y vuelve a comprobar", async () => {
-    const { user, bridge } = renderWithBridge(<DoctorScreen />);
+    const { user, bridge } = renderWithBridge(<DoctorScreen tool="" onNavigate={() => {}} />);
     const fix = vi.spyOn(bridge, "StartFix");
     const button = await screen.findByRole("button", { name: /Corregir permisos: Otros usuarios pueden leer/ });
     expect(button).toHaveTextContent("Corregir permisos");
@@ -38,7 +37,7 @@ describe("Diagnóstico", () => {
   });
 
   it("instalar el comando de terminal muestra todas las líneas del resultado (p. ej., lo del PATH)", async () => {
-    const { user } = renderWithBridge(<DoctorScreen />);
+    const { user } = renderWithBridge(<DoctorScreen tool="" onNavigate={() => {}} />);
     await user.click(await screen.findByRole("button", { name: /^Instalar comando de terminal: El comando de terminal/ }));
     const dialog = await screen.findByRole("dialog", { name: "Arreglar" });
     await user.click(await within(dialog).findByRole("button", { name: "Sí" }));

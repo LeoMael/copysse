@@ -1,14 +1,30 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { QueryCache } from "../lib/queryCache";
 import type { Bridge } from "./api";
 
-const BridgeContext = createContext<Bridge | null>(null);
+interface Ctx {
+  bridge: Bridge;
+  cache: QueryCache;
+}
 
+const BridgeContext = createContext<Ctx | null>(null);
+
+/** El puente y su caché de lecturas (una por puente: los tests empiezan siempre en limpio). */
 export function BridgeProvider({ bridge, children }: { bridge: Bridge; children: ReactNode }) {
-  return <BridgeContext.Provider value={bridge}>{children}</BridgeContext.Provider>;
+  const [cache] = useState(() => new QueryCache());
+  return <BridgeContext.Provider value={{ bridge, cache }}>{children}</BridgeContext.Provider>;
+}
+
+function useCtx(): Ctx {
+  const c = useContext(BridgeContext);
+  if (!c) throw new Error("useBridge fuera de BridgeProvider");
+  return c;
 }
 
 export function useBridge(): Bridge {
-  const b = useContext(BridgeContext);
-  if (!b) throw new Error("useBridge fuera de BridgeProvider");
-  return b;
+  return useCtx().bridge;
+}
+
+export function useQueryCache(): QueryCache {
+  return useCtx().cache;
 }

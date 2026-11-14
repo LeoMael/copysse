@@ -23,6 +23,7 @@ func (c *cli) autoTokenSetup(ctx context.Context, e *env, tg app.Target, ts *app
 	if err != nil {
 		return err
 	}
+	c.offerUserEnv(ctx, e, tg, res)
 	printLines(c.out, present.TokenNextSteps(ts.Account, false))
 	return nil
 }

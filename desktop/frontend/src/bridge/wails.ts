@@ -13,9 +13,11 @@ const METHODS = {
   Tools: true, Accounts: true, Sessions: true, DefaultExportPath: true, DefaultAuthExportPath: true,
   InspectBundle: true, DetectFile: true, Doctor: true, DoctorChecks: true, TokenSetupInfo: true,
   AuthStatus: true, ProvisionItems: true, PickFile: true, PickDir: true, SaveFile: true,
+  SetupPlan: true, FirstRun: true,
   StartExport: true, StartImport: true, StartAddAccount: true, StartRemoveAccount: true,
   StartUseAccount: true, StartTokenInstall: true, StartAuthExport: true, StartAuthImport: true,
   StartAuthSend: true, StartFix: true, StartTokenSetup: true,
+  StartAccountLogin: true, StartAddAccounts: true, StartLiveCheck: true, StartSetup: true,
   Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 

@@ -3,7 +3,8 @@
 // (pregunta de peligro antes del plan); uno con "parcial" termina en fallo parcial con carpeta de respaldo.
 // Un .copysse-auth se lee por su nombre ("<herramienta>-<cuenta>-<token|creds>-…"), como si fuera la carga;
 // importarlo en una cuenta con sesión iniciada pregunta (op:choose) si agregarla como nueva o reemplazar.
-// DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts.
+// DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts. Iniciar sesión,
+// crear varias cuentas y la comprobación real: ver loginOps.ts (la llave de «trabajo» la rechaza el servicio).
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
@@ -13,6 +14,8 @@ import { OpRunner, type Step } from "./runner";
 import { inspectBundle } from "./inspect";
 import { exportSteps, importSteps } from "./sessionOps";
 import { MockState } from "./state";
+import { accountLoginSteps, addAccountsSteps, liveCheckSteps } from "./loginOps";
+import { setupSteps } from "./setupOps";
 import { tokenSetupSteps, type TokenSetupMode } from "./tokenSetupOps";
 
 export interface MockOptions {
@@ -20,6 +23,8 @@ export interface MockOptions {
   delayMs?: number;
   /** Cómo termina StartTokenSetup (por omisión, "ok"). */
   tokenSetup?: TokenSetupMode;
+  /** FirstRun() devuelve true (se abre "Preparar este equipo" al arrancar). */
+  firstRun?: boolean;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -29,6 +34,7 @@ function droppedPaths(ev: DragEvent): string[] {
 export function createMockBridge(opts: MockOptions = {}): Bridge {
   const delayMs = opts.delayMs ?? 400;
   const st = new MockState();
+  st.firstRun = opts.firstRun ?? false;
   const emitter = new OpEmitter();
   const runner = new OpRunner(emitter, delayMs);
   const later = <T>(fn: () => T): Promise<T> =>
@@ -53,6 +59,12 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     StartExport: (req) => op(() => exportSteps(st, req)),
     StartImport: (req) => op(() => importSteps(st, req)),
     ...accountOpsFor(st, op),
+    SetupPlan: () => later(() => st.setup),
+    FirstRun: () => later(() => st.firstRun),
+    StartSetup: (ids) => op(() => setupSteps(st, ids)),
+    StartAccountLogin: (tool, account) => op(() => accountLoginSteps(st, tool, account)),
+    StartAddAccounts: (tool, count) => op(() => addAccountsSteps(st, tool, count)),
+    StartLiveCheck: (tool, account) => op(() => liveCheckSteps(st, tool, account)),
     StartTokenSetup: (tool, account) => op(() => tokenSetupSteps(st, tool, account, opts.tokenSetup ?? "ok")),
     Input: (opId, inputId, value) => later(() => runner.input(opId, inputId, value)),
     Answer: (opId, confirmId, yes) => later(() => runner.answer(opId, confirmId, yes)),

@@ -1,18 +1,17 @@
 export interface ImportForm {
-  path: string;
   /** "" = la misma carpeta que en el otro equipo (la que dice el paquete). */
   destCwd: string;
-  otherFolder: boolean;
+  /** "" = la que diga el paquete / la principal. */
   tool: string;
   account: string;
-  withMemory: boolean;
-  withCheckpoints: boolean;
+  /** null = lo que traiga el paquete (si lo trae, se aplica). */
+  withMemory: boolean | null;
+  withCheckpoints: boolean | null;
   force: boolean;
   noRewrite: boolean;
   dryRun: boolean;
 }
 
 export const EMPTY_IMPORT: ImportForm = {
-  path: "", destCwd: "", otherFolder: false, tool: "", account: "",
-  withMemory: false, withCheckpoints: false, force: false, noRewrite: false, dryRun: false,
+  destCwd: "", tool: "", account: "", withMemory: null, withCheckpoints: null, force: false, noRewrite: false, dryRun: false,
 };

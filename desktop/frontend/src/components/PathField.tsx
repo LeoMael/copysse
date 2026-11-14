@@ -1,7 +1,9 @@
 import { FolderOpen } from "lucide-react";
-import { useToasts } from "./toasts/ToastProvider";
+import type { ReactNode } from "react";
 import { errorMessage } from "../bridge/errors";
 import { TextField } from "./fields";
+import { useToasts } from "./toasts/ToastProvider";
+import { Button } from "./ui/button";
 
 interface Props {
   label: string;
@@ -12,20 +14,17 @@ interface Props {
   pickLabel?: string;
   placeholder?: string;
   disabled?: boolean;
+  hint?: ReactNode;
 }
 
-export function PathField({ label, value, onChange, onPick, pickLabel = "Elegir…", placeholder, disabled }: Props) {
+export function PathField({ label, value, onChange, onPick, pickLabel = "Elegir…", placeholder, disabled, hint }: Props) {
   const toast = useToasts();
-  const pick = () =>
-    onPick().then(
-      (p) => p && onChange(p),
-      (e: unknown) => toast("error", errorMessage(e)),
-    );
+  const pick = () => onPick().then((p) => p && onChange(p), (e: unknown) => toast("error", errorMessage(e)));
   return (
-    <TextField label={label} value={value} onChange={onChange} placeholder={placeholder} disabled={disabled}>
-      <button type="button" className="btn" onClick={pick} disabled={disabled} aria-label={`${pickLabel} (${label})`}>
-        <FolderOpen size={16} aria-hidden="true" /> {pickLabel}
-      </button>
+    <TextField label={label} value={value} onChange={onChange} placeholder={placeholder} disabled={disabled} hint={hint}>
+      <Button onClick={pick} disabled={disabled} aria-label={`${pickLabel} (${label})`}>
+        <FolderOpen aria-hidden="true" /> {pickLabel}
+      </Button>
     </TextField>
   );
 }

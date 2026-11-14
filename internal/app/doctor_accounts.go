@@ -51,6 +51,8 @@ func (c *doctorRun) checkAccount(t Tool, a domain.Account) {
 	}
 	c.checkSecretFiles(t, l, a)
 	c.checkToken(l, a)
+	c.checkTokenShape(t, l, a)
+	c.checkTokenUserEnv(t, a)
 	c.checkRunning(t, l, a)
 }
 

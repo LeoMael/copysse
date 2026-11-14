@@ -62,6 +62,9 @@ type DoctorFix struct {
 	Text string // la pregunta: qué se va a hacer
 	// Label es el texto del botón ("" = el de su clase).
 	Label string
+	// Tool y Account son la cuenta del arreglo (FixForgetToken).
+	Tool    domain.ToolID
+	Account string
 }
 
 // FixResult es el resultado de Doctor.Fix.
@@ -108,8 +111,12 @@ var kindDetails = map[string]string{
 	"account.perms":  "Otras personas de este equipo podrían leer o cambiar los datos de la cuenta.",
 	"account.secret": "El archivo de credenciales debería poder leerlo solo tu usuario.",
 	"account.token":  "El token guardado debería poder leerlo solo tu usuario.",
-	"tokens.dir":     "La carpeta donde copysse guarda los tokens debería ser solo tuya.",
-	"env.override":   "Esa variable se impone al inicio de sesión de todas las cuentas de la herramienta.",
+	KindTokenUserEnv: "En Windows, CMD, Git Bash, los IDE y `claude` a secas solo ven la llave si está en las " +
+		"variables de tu usuario. Cualquier programa de tu usuario puede leerla.",
+	KindTokenShape: "Lo guardado no es una llave de verdad (por ejemplo, se pegó otro texto). La herramienta " +
+		"parecerá tener sesión, pero pedirá iniciarla al abrirla. Olvídala e inicia sesión de nuevo o crea otra llave.",
+	"tokens.dir":   "La carpeta donde copysse guarda los tokens debería ser solo tuya.",
+	"env.override": "Esa variable se impone al inicio de sesión de todas las cuentas de la herramienta.",
 	KindRC: "Hace falta para que, en esa terminal, `claude` use la llave de la cuenta principal o la cuenta " +
 		"activa (copysse account use). Los comandos de las cuentas extra (claude2…) no dependen de esto.",
 	KindLaunchers: "Sin ellos, comandos como `claude2` solo existen en una terminal que cargue las funciones de " +
@@ -172,6 +179,11 @@ func (d *Doctor) apply(ctx context.Context, fix DoctorFix) (*FixResult, error) {
 		}
 		return res, nil
 	case FixInstallCLI:
+	case FixForgetToken, FixTokenUserEnv, FixTokenUserEnvUnset:
+		if err := d.applyAccountFix(ctx, fix, res); err != nil {
+			return res, fmt.Errorf("arreglar: %w", err)
+		}
+		return res, nil
 	default:
 		if err := d.applyActivation(ctx, fix, res); err != nil {
 			return res, fmt.Errorf("arreglar: %w", err)

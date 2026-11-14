@@ -45,7 +45,9 @@ func (a *API) DoctorChecks() ([]Check, error) {
 // fixLabels es el texto del botón de cada clase de arreglo.
 var fixLabels = map[app.FixKind]string{app.FixChmod: "Corregir permisos", app.FixInstallCLI: "Instalar comando de terminal",
 	app.FixInstallLaunchers: app.LaunchersFixLabel(nil), app.FixUserPath: app.UserPathFixLabel,
-	app.FixExecPolicy: "Permitir scripts de PowerShell", app.FixInstallRC: "Activar en la terminal"}
+	app.FixExecPolicy: "Permitir scripts de PowerShell", app.FixInstallRC: "Activar en la terminal",
+	app.FixForgetToken: app.ForgetTokenFixLabel, app.FixTokenUserEnv: app.UserEnvFixLabel,
+	app.FixTokenUserEnvUnset: "Quitar la variable"}
 
 // fixLabelOf es el texto del botón de un arreglo: el suyo (p. ej. "Activar
 // comandos claude2") o el de su clase.

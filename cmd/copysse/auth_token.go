@@ -89,7 +89,23 @@ func (c *cli) cmdAuthTokenInstall(ctx context.Context, args []string) error {
 func (c *cli) installToken(ctx context.Context, e *env, tg app.Target, token string) error {
 	res, err := e.auth.InstallToken(ctx, tg, token)
 	printLines(c.out, present.AuthInstallResult(res))
+	if err == nil {
+		c.offerUserEnv(ctx, e, tg, res)
+	}
 	return err
+}
+
+// offerUserEnv pregunta, en una terminal y si conviene (la principal en
+// Windows), si usar la llave en todo el sistema. Un "no" no es un fallo.
+func (c *cli) offerUserEnv(ctx context.Context, e *env, tg app.Target, res *app.AuthInstallResult) {
+	if res == nil || !res.UserEnvOffer || !e.prompt.IsTerminal() {
+		return
+	}
+	r, err := e.auth.TokenUserEnv(ctx, tg, c.confirmer(false))
+	if err != nil {
+		return
+	}
+	printLines(c.out, present.UserEnvResult(r))
 }
 
 // installNextSteps son los siguientes pasos tras recibir un secreto.

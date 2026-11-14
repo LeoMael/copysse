@@ -78,6 +78,8 @@ func (r Runner) RunPTY(ctx context.Context, c Cmd, h PTYHandler) error {
 		run.max = DefaultPTYMaxOutput
 	}
 	defer run.tree.close()
+	// Sin HideConsole: en Windows ConPTY ya corre sin ventana (conhost sin
+	// interfaz) y CREATE_NO_WINDOW le quitaría la pseudoterminal al programa.
 	cmd := p.CommandContext(rctx, path, c.Args...)
 	cmd.Dir, cmd.Env = c.Dir, r.env(c)
 	cmd.Cancel = run.tree.kill

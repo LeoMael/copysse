@@ -14,8 +14,6 @@ import (
 // ejemplo.
 
 var (
-	// tokenRe es la forma de los tokens de larga duración de Claude.
-	tokenRe = regexp.MustCompile(`sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,}`)
 	// secretRe es más amplia: lo que se oculta de cualquier texto que salga
 	// de la herramienta antes de mostrarlo (un prompt).
 	secretRe = regexp.MustCompile(`sk-ant-[A-Za-z0-9_-]{6,}`)

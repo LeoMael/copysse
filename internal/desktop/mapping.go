@@ -101,6 +101,7 @@ func accountOf(r app.OverviewRow) Account {
 			acc.EmailSource = string(r.Status.EmailSource)
 		}
 		acc.LoggedIn = r.Status.Verified && r.Status.LoggedIn && (r.HomeExists || a.IsMain())
+		acc.FormatOnly = acc.LoggedIn && r.Status.FormatOnly
 	}
 	return acc
 }

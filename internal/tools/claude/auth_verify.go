@@ -56,12 +56,12 @@ func (t *Tool) verify(ctx context.Context, configDir, token string) (method stri
 	return st.AuthMethod, ok, err
 }
 
-// verifyStatus ejecuta `claude auth status --json` con
+// runStatus ejecuta `claude auth status --json` con
 // CLAUDE_CONFIG_DIR=configDir (si está vacío no se fija) y, si token no está
 // vacío, CLAUDE_CODE_OAUTH_TOKEN=token por entorno, nunca por argv (ver
 // authCmd). Devuelve lo que dice Claude y ok=true si hay sesión (código 0).
 // Un código 1 es "sin sesión" (ok=false, sin error).
-func (t *Tool) verifyStatus(ctx context.Context, configDir, token string) (statusJSON, bool, error) {
+func (t *Tool) runStatus(ctx context.Context, configDir, token string) (statusJSON, bool, error) {
 	out, err := t.opt.Runner.Run(ctx, t.authCmd(configDir, token, t.opt.VerifyTimeout, "auth", "status", "--json"))
 	if err != nil {
 		return statusJSON{}, false, runError("auth status", err)

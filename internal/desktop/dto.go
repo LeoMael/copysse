@@ -48,9 +48,12 @@ type Account struct {
 	Home        string `json:"home"`
 	Auth        string `json:"auth"`     // etiqueta para mostrar (present.OverviewAuth)
 	LoggedIn    bool   `json:"loggedIn"` // la herramienta confirma que hay sesión iniciada
-	Sessions    int    `json:"sessions"` // -1 = no se pudo contar
-	Main        bool   `json:"main"`
-	Active      bool   `json:"active"`
+	// FormatOnly: la sesión es de una llave y la herramienta solo comprobó
+	// su forma, no contra el servidor (StartLiveCheck lo comprueba).
+	FormatOnly bool `json:"formatOnly"`
+	Sessions   int  `json:"sessions"` // -1 = no se pudo contar
+	Main       bool `json:"main"`
+	Active     bool `json:"active"`
 }
 
 // Session es una sesión del catálogo.
@@ -209,4 +212,14 @@ type ChooseEvent struct {
 	ChooseID string         `json:"chooseId"`
 	Question Line           `json:"question"`
 	Options  []ChoiceOption `json:"options"`
+}
+
+// SetupItem es una de las cosas que el equipo necesita (app.SetupItem).
+type SetupItem struct {
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	Detail     string `json:"detail"`
+	Needed     bool   `json:"needed"`
+	NeedsAdmin bool   `json:"needsAdmin"` // siempre false: lo que lo necesitaría llega con blocked
+	Blocked    string `json:"blocked"`    // "" = se puede hacer; si no, por qué no (no se intenta)
 }

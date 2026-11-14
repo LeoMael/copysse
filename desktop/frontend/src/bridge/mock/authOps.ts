@@ -26,13 +26,16 @@ export function authStatusLines(st: MockState, tool: string, account: string): L
 }
 
 export function tokenInstallSteps(st: MockState, tool: string, account: string, token: string): Step[] {
-  if (token.trim().length < 8) throw { message: "El token está vacío o es demasiado corto." };
+  // Como el backend: se extrae la llave de lo pegado (la salida entera de setup-token o solo la llave).
+  if (!/sk-ant-oat\d{2}-[A-Za-z0-9_-]{20,}/.test(token)) {
+    throw { message: "Lo que pegaste no contiene una llave válida. Pega la salida completa de claude setup-token; la llave empieza por sk-ant-oat." };
+  }
   const name = st.resolveAccount(tool, account);
   return [
     { kind: "review", lines: [info(`Se instalará un token en ${tool} (cuenta ${name || "predeterminada"}).`)] },
     { kind: "confirm", question: info("¿Reemplazar el inicio de sesión actual?"), danger: false },
     { kind: "install" },
-    { kind: "effect", run: () => { st.tokens.add(`${tool}/${name}`); const a = st.findAccount(tool, name); if (a) { a.auth = "token"; a.loggedIn = true; } } },
+    { kind: "effect", run: () => { st.tokens.add(`${tool}/${name}`); const a = st.findAccount(tool, name); if (a) { a.auth = "token"; a.loggedIn = true; a.formatOnly = true; } } },
     { kind: "done", lines: [{ kind: "ok", text: "Token instalado." }] },
   ];
 }
@@ -100,7 +103,7 @@ function chooseSteps(st: MockState, tool: string, target: Account, explicit: boo
       if (chosen) {
         return [
           { kind: "install" },
-          { kind: "effect", run: () => { chosen.loggedIn = true; } },
+          { kind: "effect", run: () => { chosen.loggedIn = true; chosen.formatOnly = what === "Token instalado"; } },
           deleteAsk(path, [
             { kind: "ok", text: `${what} en la cuenta ${chosen.name}.` },
             info(`Copia de respaldo de la anterior en /home/mael/.local/state/copysse/respaldo/${chosen.name}`),
@@ -111,7 +114,7 @@ function chooseSteps(st: MockState, tool: string, target: Account, explicit: boo
       return [
         { kind: "install" },
         { kind: "effect", run: () => st.accounts.push({ tool, name: next.name, command: next.command, email: "", emailSource: "", home: `/home/mael/.${tool}-${next.name}`,
-          auth: "token", loggedIn: true, sessions: 0, main: false, active: false }) },
+          auth: "token", loggedIn: true, formatOnly: true, sessions: 0, main: false, active: false }) },
         deleteAsk(path, [
           { kind: "ok", text: `${what} en la cuenta nueva ${next.name}.` },
           { kind: "ok", text: `Usa ${next.command} para abrirla; ${target.command} sigue abriendo la de antes.` },
@@ -142,7 +145,7 @@ export function authImportSteps(st: MockState, tool: string, account: string, pa
     review,
     { kind: "confirm", question: { kind: "warn", text: "¿Instalar?" }, danger: p.mode === "creds" },
     { kind: "install" },
-    { kind: "effect", run: () => { const a = st.findAccount(p.tool, name); if (a) a.loggedIn = true; } },
+    { kind: "effect", run: () => { const a = st.findAccount(p.tool, name); if (a) { a.loggedIn = true; if (p.mode === "token") { a.auth = "token"; a.formatOnly = true; } } } },
     deleteAsk(path, [{ kind: "ok", text: `${what} en la cuenta ${name}.` }]),
   ];
 }

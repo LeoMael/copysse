@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from "react";
 import type { Bridge } from "../bridge/api";
-import { useBridge } from "../bridge/context";
+import { useBridge, useQueryCache } from "../bridge/context";
+import { MUTABLE_QUERIES } from "../lib/queryCache";
 import { errorMessage } from "../bridge/errors";
 import { initialOp, opReducer, type OpState } from "./opState";
 import { OpSubscription } from "./opSubscription";
@@ -23,7 +24,13 @@ export function useOperation(): Operation {
   const [state, dispatch] = useReducer(opReducer, initialOp);
   // op:open_url no abre nada: la herramienta (claude setup-token) ya abre el navegador y abrirlo también
   // aquí daría dos pestañas. La URL queda en el estado para el botón "Abrir enlace".
-  const [sub] = useState(() => new OpSubscription(bridge, (ev) => dispatch({ type: "event", ev })));
+  // Al terminar (bien o mal) se invalidan las lecturas que una operación puede cambiar: las vistas se
+  // actualizan solas sin vaciarse (stale-while-revalidate).
+  const cache = useQueryCache();
+  const [sub] = useState(() => new OpSubscription(bridge, (ev) => {
+    dispatch({ type: "event", ev });
+    if (ev.type === "op:done" || ev.type === "op:error") cache.invalidate(MUTABLE_QUERIES);
+  }));
   useEffect(() => () => sub.stop(), [sub]);
 
   const run = useCallback(async (start: (b: Bridge) => Promise<string>) => {

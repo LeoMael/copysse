@@ -18,6 +18,9 @@ func (c *doctorRun) checkShell(all []domain.Account) {
 	}
 	if len(fns) == 0 {
 		c.r.add(CheckOK, "no hay cuentas extra: no hacen falta funciones de shell").on("shell.functions", "", "")
+		if c.req.Setup {
+			c.checkRC(c.checkPolicy())
+		}
 		return
 	}
 	names := make([]string, 0, len(fns))

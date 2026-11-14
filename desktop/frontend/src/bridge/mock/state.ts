@@ -2,12 +2,16 @@
 import type { Account, Session, SessionList, Tool } from "../types";
 import { initialAccounts, initialSessions, initialTools, SESSION_WARNINGS } from "./data";
 import { initialChecks } from "./checks";
+import { initialSetup } from "./setupOps";
 
 export class MockState {
   tools: Tool[] = initialTools();
   accounts: Account[] = initialAccounts();
   sessions: Record<string, Session[]> = initialSessions();
   checks = initialChecks();
+  setup = initialSetup();
+  /** FirstRun(): true hasta preparar el equipo (por omisión, false). */
+  firstRun = false;
   /** Cuentas con llave guardada ("herramienta/cuenta"). Solo el hecho, nunca la llave. */
   tokens = new Set<string>(["claude/trabajo"]);
 

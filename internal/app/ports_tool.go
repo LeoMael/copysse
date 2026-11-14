@@ -1,6 +1,9 @@
 package app
 
-import "copysse/internal/domain"
+import (
+	"copysse/internal/domain"
+	"copysse/internal/fsplan"
+)
 
 // Puertos opcionales del Tool con el conocimiento propio de cada
 // herramienta que necesitan la integración de shell, el registro de cuentas
@@ -51,4 +54,30 @@ func Describe(t Tool) (name string, experimental bool) {
 // de la propia carga). "" = no se sabe.
 type PayloadEmailer interface {
 	PayloadEmail(p domain.SecretPayload) string
+}
+
+// AccountSeeder es opcional en el Tool: archivos que se crean en la carpeta
+// de una cuenta nueva para que la herramienta arranque bien (p. ej. la
+// marca de bienvenida ya vista de Claude). Cada operación usa
+// fsplan.KeepExisting (nunca pisa nada); Notes explica cada archivo en la
+// vista previa.
+type AccountSeeder interface {
+	SeedAccount(acc domain.Account) (ops []fsplan.Op, notes []string)
+}
+
+// StatusInvalidator es opcional en el Tool: la herramienta guarda un rato
+// lo que dicen sus consultas de estado (para no lanzar el mismo subproceso
+// varias veces seguidas) y esto lo olvida. La app de escritorio lo llama
+// tras cada operación que puede cambiar cuentas o credenciales.
+type StatusInvalidator interface {
+	InvalidateStatus()
+}
+
+// InvalidateStatus olvida el estado guardado de todas las herramientas.
+func InvalidateStatus(src ToolSource) {
+	for _, t := range src.All() {
+		if si, ok := As[StatusInvalidator](t); ok {
+			si.InvalidateStatus()
+		}
+	}
 }

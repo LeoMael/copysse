@@ -3,6 +3,7 @@ import type { ExportReq } from "../../bridge/types";
 import { useOperation } from "../../hooks/useOperation";
 import { createFakeBridge } from "../../test/fakeBridge";
 import { renderWithBridge } from "../../test/render";
+import { arrow } from "../../test/ui";
 import { OpDialog } from "./OpDialog";
 
 const req: ExportReq = { tool: "claude", account: "", ids: ["a"], project: "", withMemory: false, withCheckpoints: false, out: "/tmp/x" };
@@ -48,7 +49,7 @@ describe("OpDialog: elección (op:choose)", () => {
 
   it("con el teclado: las flechas cambian la opción; Enter no elige y Continuar sí", async () => {
     const { user, fake } = await startWithChoice();
-    await user.keyboard("{ArrowUp}");
+    await arrow(user, "ArrowUp");
     expect(screen.getByRole("radio", { name: /Reemplazar/ })).toBeChecked();
     await user.keyboard("{Enter}");
     expect(fake.bridge.Choose).not.toHaveBeenCalled();
@@ -114,13 +115,13 @@ describe("OpDialog: elección (op:choose)", () => {
     const rec = within(group).getByRole("radio", { name: /Reemplazar claude-trabajo \(mael@empresa\.example\).*Recomendado/ });
     expect(rec).toBeChecked();
     expect(rec).toHaveFocus();
-    await user.keyboard("{ArrowDown}");
+    await arrow(user, "ArrowDown");
     expect(within(group).getByRole("radio", { name: /claude-clientes \(mael@clientes\.example\)/ })).toBeChecked();
-    await user.keyboard("{ArrowDown}");
+    await arrow(user, "ArrowDown");
     expect(within(group).getByRole("radio", { name: /Agregar como cuenta nueva \(claude2\)/ })).toBeChecked();
     await user.keyboard("{Enter}");
     expect(fake.bridge.Choose).not.toHaveBeenCalled();
-    await user.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}");
+    await arrow(user, "ArrowUp", 3);
     expect(within(group).getByRole("radio", { name: /Reemplazar claude \(mael@example\.com\)/ })).toBeChecked();
     await user.click(within(dialog).getByRole("button", { name: "Continuar" }));
     // El id se devuelve tal cual: nunca se interpreta.

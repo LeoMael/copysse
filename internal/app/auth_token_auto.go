@@ -41,5 +41,10 @@ func (a *Auth) installGenerated(ctx context.Context, prov AuthProvider, tool dom
 	if token == "" {
 		return nil, fmt.Errorf("la herramienta no devolvió ningún token: %w", ErrFallback)
 	}
+	if t, err := lookupTool(a.d.Tools, tool); err == nil {
+		if v, ok := As[TokenValidator](t); ok && v.ValidToken(token) != nil {
+			return nil, fmt.Errorf("la herramienta devolvió algo que no es una llave válida: %w", ErrFallback)
+		}
+	}
 	return a.installTokenIn(ctx, prov, tool, acc, token)
 }

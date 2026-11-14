@@ -14,13 +14,13 @@ export function initialTools(): Tool[] {
 }
 
 function account(tool: string, name: string, extra: Partial<Account>): Account {
-  return { tool, name, command: tool, email: "", emailSource: "", home: "", auth: "sin sesión", loggedIn: false, sessions: 0, main: false, active: false, ...extra };
+  return { tool, name, command: tool, email: "", emailSource: "", home: "", auth: "sin sesión", loggedIn: false, formatOnly: false, sessions: 0, main: false, active: false, ...extra };
 }
 
 export function initialAccounts(): Account[] {
   return [
     account("claude", "personal", { email: "mael@example.com", emailSource: "status", home: "/home/mael/.claude", auth: "OAuth (Pro)", loggedIn: true, main: true, active: true }),
-    account("claude", "trabajo", { command: "claude-trabajo", email: "mael@empresa.example", emailSource: "stored", home: "/home/mael/.claude-trabajo", auth: "token", loggedIn: true }),
+    account("claude", "trabajo", { command: "claude-trabajo", email: "mael@empresa.example", emailSource: "stored", home: "/home/mael/.claude-trabajo", auth: "token", loggedIn: true, formatOnly: true }),
     account("claude", "clientes", { command: "claude-clientes", email: "mael@clientes.example", emailSource: "status", home: "/home/mael/.claude-clientes", auth: "OAuth (Max)", loggedIn: true }),
     account("codex", "principal", { email: "mael@example.com", emailSource: "status", home: "/home/mael/.codex", auth: "ChatGPT", loggedIn: true, main: true, active: true }),
   ];

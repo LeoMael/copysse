@@ -10,6 +10,8 @@
 package compose
 
 import (
+	"time"
+
 	"context"
 	"io"
 	"os"
@@ -26,6 +28,7 @@ import (
 	"copysse/internal/infra/launcher"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/secretwrite"
+	"copysse/internal/infra/setupmark"
 	"copysse/internal/infra/shell"
 	"copysse/internal/infra/sys"
 	"copysse/internal/infra/transport"
@@ -65,6 +68,7 @@ type Graph struct {
 	Overview   *app.AccountOverview
 	Auth       *app.Auth
 	Doctor     *app.Doctor
+	Setup      *app.Setup
 	Files      *app.FileDetector
 	Prompt     *secret.Prompt
 	Shell      domain.Shell
@@ -121,7 +125,7 @@ func newInfra(o Options) (*infra, error) {
 	in.launchers = &launcher.Installer{Functions: in.sh, Target: launcherTarget(o)}
 	in.sh.OwnLauncher = in.launchers.IsLauncher
 	if runtime.GOOS == "windows" {
-		pol := shell.ExecPolicy{}
+		pol := &shell.CachedExecPolicy{}
 		in.policy, in.sh.Policy = pol, pol
 	}
 	return in, nil
@@ -197,7 +201,7 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 		Hostname:  hostname,
 		Vault:     &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin},
 		Transport: transport.SSH{Stdin: o.Stdin, Stdout: o.Stdout},
-		Shell:     in.sh, Launchers: in.launchers, Path: in.path}
+		Shell:     in.sh, Launchers: in.launchers, Path: in.path, UserEnv: sys.UserEnv{}, FS: in.fs}
 	if g.Auth, err = app.NewAuth(g.authDeps); err != nil {
 		return err
 	}
@@ -207,7 +211,11 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 	g.Doctor, err = app.NewDoctor(app.DoctorDeps{Tools: in.reg, Accounts: g.Resolver, Repo: in.repo, Registry: in.repo,
 		TokenPaths: in.tokens, Lister: in.sh, Status: in.sh, RC: in.sh, Files: sys.FilePerms{},
 		LookPath: exec.LookPath, Getenv: os.Getenv, Perms: sys.Chmoder{}, CLI: cliSource(o), FS: in.fs,
-		Launchers: in.launchers, Path: in.path, Policy: in.policy})
+		Launchers: in.launchers, Path: in.path, Policy: in.policy, Tokens: in.tokens, Modes: g.Accounts, UserEnv: sys.UserEnv{}})
+	if err != nil {
+		return err
+	}
+	g.Setup, err = app.NewSetup(g.Doctor, setupmark.Marker{})
 	return err
 }
 
@@ -243,9 +251,14 @@ func Registry() (*tools.Registry, error) { return newRegistry(secret.TokenStore{
 // comparten el escritor de secretos (respaldo + 0600 + ACL).
 func newRegistry(tokens secret.TokenStore) (*tools.Registry, error) {
 	sw := secretwrite.Writer{Backup: sys.NewBackupDir, Hook: secret.RestrictNewFile}
-	cl := claude.New(claude.Options{Tokens: tokens, Secrets: sw})
+	cl := claude.New(claude.Options{Tokens: tokens, Secrets: sw, StatusTTL: statusTTL})
 	return tools.New(cl, codex.New(sw), opencode.New(nil), agy.New())
 }
+
+// statusTTL es cuánto se guarda el estado de cada cuenta (`claude auth
+// status`): evita repetir subprocesos entre pantallas de la app de
+// escritorio, que lo vacía tras cada operación.
+const statusTTL = 30 * time.Second
 
 // hostname es el nombre de este equipo para las cargas de secretos.
 func hostname() string {

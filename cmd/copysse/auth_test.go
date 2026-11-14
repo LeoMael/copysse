@@ -12,7 +12,12 @@ import (
 	"copysse/internal/infra/secret"
 )
 
-const goodToken = "sk-ant-oat01-good-token"
+// goodToken tiene la forma de una llave real (sk-ant-oat01- y más de 80
+// caracteres); el claude falso solo acepta esta.
+const goodToken = "sk-ant-oat01-good-token-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789AA"
+
+// otherToken tiene la forma correcta, pero el claude falso la rechaza.
+const otherToken = "sk-ant-oat01-other-token-ZyXwVuTsRqPoNmLkJiHgFeDcBa9876543210_-ZyXwVuTsRqPoNmLkJiHgFeDcBa9876543210AA"
 
 const testCreds = `{"claudeAiOauth":{"accessToken":"at-secreto","refreshToken":"rt-secreto","expiresAt":1790000000000,"scopes":["user:inference"]}}`
 
@@ -71,8 +76,11 @@ func TestAuthTokenInstallDefault(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	noSecrets(t, out)
-	if !strings.Contains(out, "Verificado") || !strings.Contains(out, "Siguientes pasos") {
-		t.Errorf("sin verificación:\n%s", out)
+	// Con la llave por entorno, `claude auth status` no habla con el
+	// servidor: nunca se dice "Verificado".
+	if !strings.Contains(out, "Claude Code acepta el formato; no se comprobó contra el servidor") ||
+		strings.Contains(out, "Verificado") || !strings.Contains(out, "--live") || !strings.Contains(out, "Siguientes pasos") {
+		t.Errorf("verificación mal dicha:\n%s", out)
 	}
 	if got, _ := readToken(""); got != goodToken {
 		t.Fatalf("token guardado: %q", got)
@@ -106,13 +114,20 @@ func TestAuthTokenInstallDefault(t *testing.T) {
 
 func TestAuthTokenInstallWarnsAndRejects(t *testing.T) {
 	authEnv(t)
+	// Texto sin llave (el usuario pegó otra cosa): error claro, nada guardado.
 	pipeStdin(t, "otro-formato\n")
-	out, err := runOut(t, "auth", "token", "install")
-	if err == nil || !strings.Contains(err.Error(), "no acepta el token") {
-		t.Fatalf("token malo: %v", err)
+	_, err := runOut(t, "auth", "token", "install")
+	if err == nil || !strings.Contains(err.Error(), "no encontré ninguna llave") || strings.Contains(err.Error(), "otro-formato") {
+		t.Fatalf("texto sin llave: %v", err)
 	}
-	if !strings.Contains(out, "no empieza por") || strings.Contains(err.Error(), "otro-formato") {
-		t.Errorf("falta el aviso de prefijo o el error muestra el token:\n%s", out)
+	if got, _ := readToken(""); got != "" {
+		t.Fatalf("se guardó algo sin forma de llave: %q", got)
+	}
+	// Con forma de llave pero rechazada por Claude.
+	pipeStdin(t, otherToken+"\n")
+	_, err = runOut(t, "auth", "token", "install")
+	if err == nil || !strings.Contains(err.Error(), "no acepta el token") || strings.Contains(err.Error(), otherToken) {
+		t.Fatalf("token malo: %v", err)
 	}
 	pipeStdin(t, goodToken+"\n")
 	if _, err = runOut(t, "auth", "token", "install", "--account", "nueva"); err == nil || !strings.Contains(err.Error(), "copysse account add") {

@@ -53,6 +53,9 @@ func ForgetResult(r *app.ForgetResult) Lines {
 	if len(r.ShellFiles) > 0 {
 		out = out.add(KindInfo, "Funciones de shell actualizadas: "+sanJoin(r.ShellFiles))
 	}
+	if r.UserEnvBackup != "" {
+		out = out.add(KindOK, "Quitada también de las variables de tu usuario (copia en "+san(r.UserEnvBackup)+").")
+	}
 	return out.add(KindWarn,
 		"El token sigue siendo válido hasta que caduque si existe otra copia (otro equipo, un archivo exportado).").add(KindInfo,
 		"Más información: copysse auth revoke-help")

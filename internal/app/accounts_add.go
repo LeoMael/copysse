@@ -56,6 +56,23 @@ func (a *Accounts) Add(ctx context.Context, req AddAccountRequest, c Confirmer) 
 		return nil, fmt.Errorf("crear la cuenta: %w", err)
 	}
 	ctx = context.WithoutCancel(ctx)
+	res, err := a.create(ctx, pv)
+	if err != nil {
+		return res, err
+	}
+	paths, rep, err := regenerate(ctx, a.d.Repo, a.d.Shell, a.d.act())
+	res.ShellFiles, res.Launchers = paths, rep
+	res.Access = a.d.act().access(rep, pv.Account.Command)
+	if err != nil {
+		return res, fmt.Errorf("cuenta creada, pero: %w", err)
+	}
+	return res, nil
+}
+
+// create crea la carpeta de la cuenta ya confirmada, copia la
+// configuración y la registra (sin regenerar las funciones). Si falla la
+// copia, la carpeta se deshace.
+func (a *Accounts) create(ctx context.Context, pv *AccountPreview) (*AddAccountResult, error) {
 	res := &AddAccountResult{Preview: pv}
 	if err := a.d.Homes.Create(ctx, pv.Account.Home); err != nil {
 		return nil, fmt.Errorf("crear la carpeta %s: %w", pv.Account.Home, err)
@@ -67,12 +84,6 @@ func (a *Accounts) Add(ctx context.Context, req AddAccountRequest, c Confirmer) 
 		return res, fmt.Errorf("guardar el registro de cuentas: %w", err)
 	}
 	res.LoginGuide = a.loginGuide(pv.Account)
-	paths, rep, err := regenerate(ctx, a.d.Repo, a.d.Shell, a.d.act())
-	res.ShellFiles, res.Launchers = paths, rep
-	res.Access = a.d.act().access(rep, pv.Account.Command)
-	if err != nil {
-		return res, fmt.Errorf("cuenta creada, pero: %w", err)
-	}
 	return res, nil
 }
 
@@ -142,7 +153,29 @@ func (a *Accounts) PlanAdd(ctx context.Context, req AddAccountRequest) (*Account
 	if err := a.planProvision(ctx, t, req, pv); err != nil {
 		return nil, err
 	}
+	planSeed(t, pv)
 	return pv, nil
+}
+
+// planSeed añade al plan los archivos iniciales de la cuenta nueva
+// (AccountSeeder), que nunca pisan nada.
+func planSeed(t Tool, pv *AccountPreview) {
+	s, ok := As[AccountSeeder](t)
+	if !ok {
+		return
+	}
+	ops, notes := s.SeedAccount(pv.Account)
+	if len(ops) == 0 {
+		return
+	}
+	// Copia: el plan de la copia no se comparte con otra cuenta.
+	pp := ProvisionPlan{}
+	if pv.Provision != nil {
+		pp = *pv.Provision
+	}
+	pp.Install.Ops = append(append([]fsplan.Op(nil), pp.Install.Ops...), ops...)
+	pp.Seeded = append(append([]string(nil), pp.Seeded...), notes...)
+	pv.Provision = &pp
 }
 
 func (a *Accounts) newAccount(ctx context.Context, layout AccountLayout, req AddAccountRequest) (domain.Account, error) {
