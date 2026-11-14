@@ -140,11 +140,12 @@ func authInstallLines(pv *app.AuthPreview) Lines {
 		src = "equipo desconocido"
 	}
 	received, created := receivedLine(pv.Payload.Mode)
-	return info(
-		fmt.Sprintf("%s de la cuenta %s en %s (%s %s).", received,
-			san(pv.Payload.Account), src, created, pv.Payload.CreatedAt.Local().Format("2006-01-02 15:04")),
-		fmt.Sprintf("Destino: cuenta %s (%s)", san(pv.Account.Name), san(pv.Account.Home)),
-	)
+	out := info(fmt.Sprintf("%s de la cuenta %s en %s (%s %s).", received,
+		san(pv.Payload.Account), src, created, pv.Payload.CreatedAt.Local().Format("2006-01-02 15:04")))
+	if pv.Payload.Email != "" {
+		out = out.add(KindInfo, "Cuenta que traes: "+san(pv.Payload.Email))
+	}
+	return append(out, authDestLines(pv)...)
 }
 
 // AuthExportResult dibuja el archivo cifrado recién escrito o el envío hecho.
@@ -161,12 +162,17 @@ func AuthExportResult(r *app.AuthExportResult) Lines {
 	}
 }
 
-// AuthInstallResult dibuja lo que se escribió al instalar un secreto.
+// AuthInstallResult dibuja lo que se escribió al instalar un secreto (y la
+// cuenta nueva, si se creó una para instalarlo).
 func AuthInstallResult(r *app.AuthInstallResult) Lines {
-	if r == nil || r.Result == nil {
+	if r == nil {
 		return nil
 	}
-	out := Lines{{KindOK, installedLine(r.Result.Mode) + " en la cuenta " + san(r.Preview.Account.Name) + "."}}
+	created := newAccountLines(r.NewAccount)
+	if r.Result == nil {
+		return created
+	}
+	out := append(created, Line{KindOK, installedLine(r.Result.Mode) + " en la cuenta " + san(r.Preview.Account.Name) + "."})
 	for _, w := range r.Result.Written {
 		out = out.add(KindInfo, "  escrito: "+san(w)+" (permisos 600)")
 	}
@@ -181,7 +187,7 @@ func AuthInstallResult(r *app.AuthInstallResult) Lines {
 	if st := r.Status; st != nil && st.Verified && st.LoggedIn {
 		out = out.add(KindOK, "Verificado: la sesión funciona ("+san(firstNonEmpty(st.Detail, st.Method))+").")
 	}
-	return out
+	return append(out, useNewAccount(r)...)
 }
 
 func yesNo(b bool) string {

@@ -27,6 +27,7 @@ func (t *Tool) Status(ctx context.Context, acc domain.Account) (domain.AuthStatu
 	switch {
 	case res.code == 0:
 		st.Verified, st.LoggedIn, st.Method = true, true, loginMethod(msg)
+		st.Email = accountEmail(acc.Home)
 	case res.code == 1 && strings.Contains(strings.ToLower(msg), "not logged in"):
 		st.Verified = true
 	default:

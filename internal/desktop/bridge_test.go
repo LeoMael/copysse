@@ -16,7 +16,13 @@ import (
 
 // holds dice si v (recorriendo punteros, structs, mapas, slices e
 // interfaces, también campos no exportados) contiene una cadena con secret.
+// No entra en los context.Context: su estado interno lo protege su propio
+// mutex (la goroutine de la operación lo cambia al esperar o cancelar) y el
+// puente solo deriva contextos de cancelación, sin valores.
 func holds(v reflect.Value, secret string, seen map[uintptr]bool) bool {
+	if v.Kind() == reflect.Interface && v.Type() == reflect.TypeFor[context.Context]() {
+		return false
+	}
 	switch v.Kind() {
 	case reflect.String:
 		return strings.Contains(v.String(), secret)
@@ -77,22 +83,46 @@ func TestSecretsNotRetained(t *testing.T) {
 	seen = append(seen, h.ev.next(t, EventReview))
 	q := h.ev.next(t, EventConfirm)
 	seen = append(seen, q)
+	// Con la operación en curso (esperando Answer): su estado, leído con los
+	// mismos cerrojos que usa el puente (a.mu para el registro, o.mu para las
+	// preguntas pendientes), no guarda ningún secreto.
+	h.assertNoSecrets(t, token, pass)
 	_ = h.api.Answer(id, q.payload.(ConfirmEvent).ConfirmID, true)
 	seen = append(seen, h.ev.next(t, EventDone))
 	if h.auth.gotToken != token || h.auth.gotPass != pass {
 		t.Fatalf("el caso de uso no recibió el secreto: %q %q", h.auth.gotToken, h.auth.gotPass)
 	}
-	h.api.mu.Lock()
-	api := reflect.ValueOf(h.api).Elem()
-	for _, s := range []string{token, pass} {
-		if holds(api.FieldByName("ops"), s, map[uintptr]bool{}) || holds(api.FieldByName("d").FieldByName("Shell"), s, map[uintptr]bool{}) {
-			t.Errorf("el puente guarda el secreto %q", s)
-		}
+	// Tras el evento final la operación ya salió del registro.
+	if _, ok := h.api.lookup(id); ok {
+		t.Errorf("la operación %s sigue registrada tras op:done", id)
 	}
-	h.api.mu.Unlock()
+	h.assertNoSecrets(t, token, pass)
 	for _, e := range seen {
 		if js := jsonOf(t, e.payload); strings.Contains(js, token) || strings.Contains(js, pass) {
 			t.Errorf("el secreto sale en %s: %s", e.name, js)
+		}
+	}
+}
+
+// assertNoSecrets falla si el registro de operaciones o d.Shell guardan
+// alguno de los secretos. Recorre cada operación con su o.mu tomado (y el
+// registro con a.mu), así que no compite con la goroutine de la operación:
+// lo demás de op (id, events, ctx, cancel) no cambia tras start.
+func (h *harness) assertNoSecrets(t *testing.T, secrets ...string) {
+	t.Helper()
+	h.api.mu.Lock()
+	defer h.api.mu.Unlock()
+	for _, s := range secrets {
+		for id, o := range h.api.ops {
+			o.mu.Lock()
+			found := holds(reflect.ValueOf(o).Elem(), s, map[uintptr]bool{})
+			o.mu.Unlock()
+			if found {
+				t.Errorf("la operación %s guarda el secreto %q", id, s)
+			}
+		}
+		if holds(reflect.ValueOf(h.api).Elem().FieldByName("d").FieldByName("Shell"), s, map[uintptr]bool{}) {
+			t.Errorf("el puente guarda el secreto %q", s)
 		}
 	}
 }
@@ -172,7 +202,7 @@ func TestInspectAndDefaults(t *testing.T) {
 		t.Errorf("resumen: %+v", s)
 	}
 	p, err := h.api.DefaultAuthExportPath("claude", "", "token")
-	if err != nil || p != "/home/u/claude-default-token-20261114-1030.copysse-auth" {
+	if err != nil || p != "/home/u/cuenta-claude-default-20261114-1030.copysse-auth" {
 		t.Errorf("ruta de credenciales %q %v", p, err)
 	}
 }
@@ -197,7 +227,7 @@ func TestAuthImportOffersDelete(t *testing.T) {
 	for _, c := range cases {
 		h := newHarness(t)
 		h.auth.removeErr = c.removeErr
-		h.auth.imp = func() (*app.AuthInstallResult, error) {
+		h.auth.imp = func(context.Context, app.Confirmer) (*app.AuthInstallResult, error) {
 			return &app.AuthInstallResult{Preview: &app.AuthPreview{Account: domain.Account{Name: "default"}},
 				Result: &app.AuthImportResult{Mode: domain.AuthCreds}}, nil
 		}

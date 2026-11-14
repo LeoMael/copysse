@@ -14,6 +14,11 @@ type AuthInstallResult struct {
 	Result     *AuthImportResult
 	ShellFiles []string           // funciones de shell regeneradas al guardar el modo
 	Status     *domain.AuthStatus // estado tras instalar (nil si no se pudo comprobar)
+	// Choice es la opción elegida cuando la cuenta de destino ya tenía
+	// sesión (domain.OptionNew u OptionReplace); "" si no hubo elección.
+	Choice string
+	// NewAccount es la cuenta creada para la opción "new" (nil si no).
+	NewAccount *AddAccountResult
 }
 
 // Import descifra src ("-" = stdin), muestra la carga a c, confirma con c y
@@ -38,28 +43,38 @@ func (a *Auth) importFile(ctx context.Context, src string, tg Target, orMain boo
 	if err != nil {
 		return nil, fmt.Errorf("abrir %s: %w", src, err)
 	}
-	return a.install(ctx, p, tg, installOpts{act: AuthImportFile, orMain: orMain}, c)
+	return a.install(ctx, p, tg, installOpts{act: AuthImportFile, orMain: orMain, explicit: tg.Account != ""}, c)
 }
 
 // Receive es el extremo remoto de Send: lee la carga del Transport y la
 // instala sin preguntar (quien la envió ya confirmó). La herramienta sale
-// de la carga.
+// de la carga. Si la cuenta de destino ya tiene sesión no hay a quién
+// preguntar: se toma la opción recomendada, que con tg.Account indicada
+// (Send siempre la indica) es reemplazar, porque quien envió eligió esa
+// cuenta.
 func (a *Auth) Receive(ctx context.Context, tg Target) (*AuthInstallResult, error) {
 	p, err := a.d.Transport.Receive(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("recibir la carga: %w", err)
 	}
-	return a.install(ctx, p, tg, installOpts{act: AuthReceive}, nil)
+	return a.install(ctx, p, tg, installOpts{act: AuthReceive, explicit: tg.Account != ""}, nil)
 }
 
-// installOpts son la acción que se muestra y si, sin cuenta indicada y con
-// la de origen sin registrar, se instala en la principal.
+// installOpts son la acción que se muestra, si, sin cuenta indicada y con
+// la de origen sin registrar, se instala en la principal, y si el usuario
+// nombró la cuenta de destino (explicit: entonces, si ya tiene sesión, lo
+// recomendado es reemplazarla).
 type installOpts struct {
-	act    AuthAction
-	orMain bool
+	act      AuthAction
+	orMain   bool
+	explicit bool
 }
 
 // install instala la carga; con c != nil la muestra y la confirma antes.
+// Si la cuenta de destino ya tiene sesión, en vez del sí/no se elige entre
+// agregarla como cuenta nueva, reemplazar o cancelar (sin c, la opción
+// recomendada). Tras decidir, la fase que escribe (crear la cuenta e
+// instalar) no se interrumpe aunque se cancele ctx.
 func (a *Auth) install(ctx context.Context, p domain.SecretPayload, tg Target, o installOpts, c Confirmer) (*AuthInstallResult, error) {
 	if err := p.Validate(); err != nil {
 		return nil, err
@@ -76,13 +91,39 @@ func (a *Auth) install(ctx context.Context, p domain.SecretPayload, tg Target, o
 		return nil, err
 	}
 	pv := &AuthPreview{Action: o.act, Account: acc, Payload: payloadInfo(p)}
-	if c != nil {
-		q := domain.Confirmation{ID: domain.ConfirmInstallAuth, Text: "¿Instalar?", Danger: p.Mode == domain.AuthCreds}
-		if err := reviewAndConfirm(ctx, c, pv, q); err != nil {
-			return nil, err
-		}
+	if pe, ok := As[PayloadEmailer](t); ok {
+		pv.Payload.Email = pe.PayloadEmail(p)
 	}
-	return a.apply(ctx, prov, pv, p)
+	d, err := a.decide(ctx, t, prov, pv, o.explicit, c)
+	if err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("instalar el inicio de sesión: %w", err)
+	}
+	return a.installDecided(context.WithoutCancel(ctx), prov, pv, p, d)
+}
+
+// installDecided es la fase que escribe, ya sin cancelación: crea la
+// cuenta nueva si se eligió y luego instala la carga.
+func (a *Auth) installDecided(ctx context.Context, prov AuthProvider, pv *AuthPreview, p domain.SecretPayload, d installDecision) (*AuthInstallResult, error) {
+	var created *AddAccountResult
+	if d.add != nil {
+		var err error
+		if created, err = a.d.Creator.Add(ctx, *d.add, approved{}); err != nil {
+			return &AuthInstallResult{Preview: pv, Choice: d.choice, NewAccount: created},
+				fmt.Errorf("crear la cuenta nueva: %w", err)
+		}
+		pv.Account = created.Preview.Account
+	}
+	out, err := a.apply(ctx, prov, pv, p)
+	if out == nil && created != nil {
+		out = &AuthInstallResult{Preview: pv}
+	}
+	if out != nil {
+		out.Choice, out.NewAccount = d.choice, created
+	}
+	return out, err
 }
 
 // apply instala la carga, guarda el modo y comprueba el estado. Si el

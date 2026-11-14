@@ -17,7 +17,9 @@ Uso:
   copysse auth export --mode token|creds [--account A] [-o ARCHIVO] [-y]
                                              archivo cifrado con frase de paso (age)
   copysse auth import ARCHIVO|- [--account A] [-y]
-                                             sin --account: la cuenta de origen, si existe aquí
+                                             sin --account: la cuenta de origen, si existe aquí.
+                                             Si ya tiene sesión, elige: agregar como cuenta nueva
+                                             (HERRAMIENTA2…), reemplazar o cancelar (-y: la recomendada)
   copysse auth send HOST [--mode token|creds] [--account A] [--remote-account B]
                          [--remote-bin copysse] [-y]
                                              por ssh; el secreto viaja por stdin, nunca en argv

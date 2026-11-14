@@ -5,6 +5,7 @@ import { ExperimentalBadge } from "../../components/ExperimentalBadge";
 import { SelectField } from "../../components/fields";
 import { useLoad } from "../../hooks/useLoad";
 import { problemSummary } from "../../lib/checks";
+import { ImportAnyFile } from "../importFile/ImportAnyFile";
 import type { Navigate, ScreenId } from "../types";
 
 interface Card {
@@ -49,6 +50,9 @@ export function HomeScreen({ tool, onTool, onNavigate }: Props) {
           {current?.experimental && <ExperimentalBadge />}
         </div>
       </header>
+      <section className="import-home" aria-label="Importar archivo">
+        <ImportAnyFile tool={current?.id} onNavigate={onNavigate} big />
+      </section>
       <ul className="home-cards">
         {cards(current?.name ?? "tu herramienta", checks).map((c) => {
           const off = c.cap !== undefined && !current?.caps[c.cap];

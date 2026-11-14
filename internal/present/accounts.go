@@ -91,7 +91,7 @@ func AddAccountResult(r *app.AddAccountResult) Lines {
 		return nil
 	}
 	a := r.Preview.Account
-	out := info("").add(KindOK, "Creada "+san(a.Home))
+	out := info("").add(KindOK, "Creada "+san(a.Home)).add(KindInfo, fmt.Sprintf("Cuenta %s: se abre con `%s`.", san(a.Name), san(a.Launcher())))
 	out = append(out, provisionStats(r)...)
 	if len(r.ShellFiles) > 0 {
 		out = out.add(KindInfo, "Funciones de shell actualizadas: "+sanJoin(r.ShellFiles))

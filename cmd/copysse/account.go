@@ -53,7 +53,7 @@ func (c *cli) addFlags(args []string) (app.AddAccountRequest, bool, error) {
 	fs := c.newFlags("account add")
 	tf := addTarget(fs, "")
 	req := app.AddAccountRequest{}
-	fs.StringVar(&req.Command, "command", "", "nombre de la función de shell (por defecto <herramienta>-NOMBRE)")
+	fs.StringVar(&req.Command, "command", "", "nombre de la función de shell (por defecto <herramienta>-NOMBRE; sin NOMBRE, <herramienta>N)")
 	copyList := fs.String("copy", "", copyHelp())
 	fs.StringVar(&req.From, "from", domain.DefaultAccount, "cuenta de la que copiar la configuración")
 	yes := addYes(fs)
@@ -61,8 +61,12 @@ func (c *cli) addFlags(args []string) (app.AddAccountRequest, bool, error) {
 	if err != nil {
 		return req, false, err
 	}
-	if req.Name, err = onePositional(pos, "indica el nombre de la cuenta: copysse account add NOMBRE"); err != nil {
-		return req, false, err
+	switch len(pos) {
+	case 0: // la siguiente de la numeración (2, 3…: claude2, claude3…)
+	case 1:
+		req.Name = pos[0]
+	default:
+		return req, false, errors.New("indica como mucho un nombre de cuenta: copysse account add [NOMBRE]")
 	}
 	parseCopy(*copyList, &req)
 	tg, err := tf.target()

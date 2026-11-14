@@ -19,6 +19,17 @@ var ErrWrongPassphrase = errors.New("frase de paso incorrecta o archivo dañado"
 // este límite un archivo hostil podría pedir 2^22 (unos 4 GiB).
 const MaxWorkFactor = 20
 
+// binaryAgeHeader es el principio de un archivo de age sin armadura.
+const binaryAgeHeader = "age-encryption.org/"
+
+// LooksSealed dice si head (el principio de un archivo) es un archivo
+// cifrado con age: con armadura ASCII (como los .copysse-auth) o binario.
+// No descifra nada.
+func LooksSealed(head []byte) bool {
+	t := bytes.TrimLeft(head, " \t\r\n")
+	return bytes.HasPrefix(t, []byte(armor.Header)) || bytes.HasPrefix(t, []byte(binaryAgeHeader))
+}
+
 // Encrypt cifra payload con age usando una frase de paso (scrypt) y devuelve
 // el resultado en formato ASCII armado.
 func Encrypt(payload []byte, passphrase string) ([]byte, error) {

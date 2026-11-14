@@ -2,11 +2,26 @@ package sys
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 )
 
-// Files borra archivos del usuario (app.FileRemover).
+// Files borra archivos del usuario (app.FileRemover) y dice si existen
+// (app.OutputChecker).
 type Files struct{}
+
+// Exists indica si hay algo (archivo, carpeta o enlace) en path.
+func (Files) Exists(ctx context.Context, path string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	_, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil, err
+}
 
 // Remove borra path (un archivo; nunca una carpeta con contenido).
 func (Files) Remove(ctx context.Context, path string) error {

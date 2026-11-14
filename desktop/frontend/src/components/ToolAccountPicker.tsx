@@ -1,5 +1,6 @@
 import type { Caps } from "../bridge/types";
 import { usable, type ToolAccount } from "../hooks/useToolAccount";
+import { accountLabel } from "../lib/accounts";
 import { ExperimentalBadge } from "./ExperimentalBadge";
 import { SelectField } from "./fields";
 
@@ -19,7 +20,7 @@ export function ToolAccountPicker({ ta, cap, withAccount = true }: { ta: ToolAcc
       {ta.tool?.experimental && <ExperimentalBadge />}
       {withAccount && ta.accounts.length > 0 && (
         <SelectField label="Cuenta" value={ta.account} onChange={ta.setAccount}
-          options={ta.accounts.map((a) => ({ value: a.name, label: a.email ? `${a.name} · ${a.email}` : a.name }))} />
+          options={ta.accounts.map((a) => ({ value: a.name, label: a.email ? `${a.email} · ${a.command}` : accountLabel(a) }))} />
       )}
     </>
   );

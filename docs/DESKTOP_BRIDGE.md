@@ -119,3 +119,30 @@ interface Check   { /* … */ fixLabel: string }           // "" si fixId es ""
    - Tras instalar llega un segundo `op:confirm` normal (`danger: false`), "¿Borrar <archivo> ahora?". "No" no es un fallo: la operación acaba en `op:done` con el recordatorio de borrarlo; "Sí" lo borra (si falla el borrado, la importación sigue hecha y se avisa).
    - El asistente B envía `""` y `""` por defecto ("Según el archivo", recomendado) y, solo si el usuario elige "Elegir la cuenta", la herramienta y la cuenta seleccionadas. La pregunta de borrar la muestra el diálogo genérico de la operación.
 4. **`Check.fixLabel`:** el texto del botón del arreglo, puesto en `internal/desktop` según la clase de arreglo: `FixChmod` → "Corregir permisos", `FixInstallCLI` → "Instalar comando de terminal" (otra clase: "Arreglar"). El botón muestra `fixLabel`.
+
+## Ampliación: importar cualquier archivo, y elegir entre reemplazar o agregar (2026-11-14)
+
+```ts
+interface FileKind { kind: "conversations" | "account" | "unknown"; detail: Line[] }
+interface ChoiceOption { id: string; label: string; detail: string; recommended: boolean }
+```
+
+| Método o evento | Notas |
+|---|---|
+| `DetectFile(path)` → `FileKind` | Por contenido: gzip+tar con manifiesto de copysse → `conversations`; armadura de age → `account`; cualquier otra cosa → `unknown`. No extrae ni descifra nada |
+| evento `op:choose` | `{ opId, chooseId, question: Line, options: ChoiceOption[] }`: una elección entre varias opciones |
+| `Choose(opId, chooseId, optionId)` | Responde a `op:choose`. Cancelar equivale a `Cancel(opId)` |
+
+En `app`: un puerto opcional `Chooser{ Choose(ctx, domain.Choice) (optionID string, err error) }`, descubierto en el `Confirmer` igual que `Reviewer`. La CLI lo implementa con un menú numerado, y con `-y` elige la opción recomendada. `domain.Choice{ID, Text, Options[]}`.
+`Auth.Import` lo usa cuando la cuenta de destino ya tiene un inicio de sesión (punto 3 de UX_DESKTOP.md); la opción "cuenta nueva" crea la cuenta con `Accounts.Add`.
+
+## Ampliación: llave automática (2026-11-14)
+
+| Método o evento | Notas |
+|---|---|
+| `StartTokenSetup(tool, account)` | Operación que ejecuta el generador de la herramienta en una PTY y guarda la llave. Termina con `op:done` ("Llave guardada") u `op:error` (con `fallback: true` si conviene pasar al método manual) |
+| evento `op:open_url` | `{ opId, url }`: URL `https://` validada. El frontend la abre con `BrowserOpenURL` y muestra el botón "Abrir enlace" |
+| evento `op:input` | `{ opId, inputId, prompt: Line, secret: boolean }`: la herramienta pide un dato (por ejemplo, el código del navegador) |
+| `Input(opId, inputId, value)` | Responde a `op:input`. Si `secret`, el valor viaja una sola vez y no se guarda |
+
+En `app`: puerto opcional `TokenAutoGenerator{ GenerateTokenAuto(ctx, acc, TokenFlowUI) (token string, err error) }`, implementado por el adaptador de Claude. `TokenFlowUI{OpenURL(url) error; Input(ctx, prompt, secret) (string, error)}`. El caso de uso `Auth.AutoToken` instala el token en el TokenStore y **nunca lo devuelve** a quien lo llama.

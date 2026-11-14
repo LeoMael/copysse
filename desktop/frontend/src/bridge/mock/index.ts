@@ -1,10 +1,13 @@
 // Puente simulado en memoria: datos realistas, eventos con retardo, preguntas de peligro y un fallo parcial.
 // Pistas para probar a mano: un paquete cuyo nombre contenga "otro-equipo" trae el destino del paquete
 // (pregunta de peligro antes del plan); uno con "parcial" termina en fallo parcial con carpeta de respaldo.
-// Un .copysse-auth se lee por su nombre ("<herramienta>-<cuenta>-<token|creds>-…"), como si fuera la carga.
+// Un .copysse-auth se lee por su nombre ("<herramienta>-<cuenta>-<token|creds>-…"), como si fuera la carga;
+// importarlo en una cuenta con sesión iniciada pregunta (op:choose) si agregarla como nueva o reemplazar.
+// DetectFile adivina el tipo por el nombre (ver detect.ts).
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
+import { detectFile } from "./detect";
 import { OpEmitter } from "./emitter";
 import { OpRunner, type Step } from "./runner";
 import { inspectBundle } from "./inspect";
@@ -38,6 +41,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     DefaultAuthExportPath: (tool, account, mode) =>
       later(() => `/home/mael/${tool}-${st.resolveAccount(tool, account) || "principal"}-${mode}-2026-11-14.copysse-auth`),
     InspectBundle: (path) => later(() => inspectBundle(path)),
+    DetectFile: (path) => later(() => detectFile(path)),
     Doctor: () => later(() => DOCTOR_LINES),
     ProvisionItems: (tool) => later(() => PROVISION[tool] ?? { all: [], defaults: [] }),
     PickFile: (_title, pattern) => later(() => (pattern.includes("auth") ? PICKS.authFile : PICKS.file)),
@@ -47,6 +51,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     StartImport: (req) => op(() => importSteps(st, req)),
     ...accountOpsFor(st, op),
     Answer: (opId, confirmId, yes) => later(() => runner.answer(opId, confirmId, yes)),
+    Choose: (opId, chooseId, optionId) => later(() => runner.choose(opId, chooseId, optionId)),
     Cancel: (opId) => later(() => runner.cancel(opId)),
     onOpEvent: (handler) => emitter.on(handler),
     onFileDrop: (handler) => {

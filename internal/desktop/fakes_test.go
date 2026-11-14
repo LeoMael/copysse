@@ -150,8 +150,9 @@ func (fakeResolver) ListAccounts(context.Context, domain.ToolID) ([]domain.Accou
 type fakeAuth struct {
 	gotToken  string
 	gotPass   string
+	gotImport []app.Target // destinos que recibe ImportOrMain
 	export    func(context.Context, app.Confirmer) (*app.AuthExportResult, error)
-	imp       func() (*app.AuthInstallResult, error) // nil = ErrUnsupported
+	imp       func(context.Context, app.Confirmer) (*app.AuthInstallResult, error) // nil = ErrUnsupported
 	removeErr error
 	removed   []string
 }
@@ -166,11 +167,12 @@ func (f *fakeAuth) InstallToken(_ context.Context, _ app.Target, token string) (
 func (f *fakeAuth) Export(ctx context.Context, _ app.Target, _ domain.AuthMode, _ string, c app.Confirmer) (*app.AuthExportResult, error) {
 	return f.export(ctx, c)
 }
-func (f *fakeAuth) ImportOrMain(context.Context, string, app.Target, app.Confirmer) (*app.AuthInstallResult, error) {
+func (f *fakeAuth) ImportOrMain(ctx context.Context, _ string, tg app.Target, c app.Confirmer) (*app.AuthInstallResult, error) {
+	f.gotImport = append(f.gotImport, tg)
 	if f.imp == nil {
 		return nil, app.ErrUnsupported
 	}
-	return f.imp()
+	return f.imp(ctx, c)
 }
 
 // RemoveFile pregunta como app.Auth.RemoveFile (ConfirmApply, sin peligro).
@@ -186,6 +188,16 @@ func (f *fakeAuth) RemoveFile(ctx context.Context, path string, c app.Confirmer)
 	return true, nil
 }
 
+// fakeFiles devuelve la detección configurada.
+type fakeFiles struct {
+	det *app.FileDetection
+	err error
+}
+
+func (f *fakeFiles) DetectFile(context.Context, string) (*app.FileDetection, error) {
+	return f.det, f.err
+}
+
 type fakeDoctor struct{}
 
 func (fakeDoctor) Run(context.Context, string) (*app.DoctorReport, error) {
@@ -194,18 +206,19 @@ func (fakeDoctor) Run(context.Context, string) (*app.DoctorReport, error) {
 
 // harness es un puente con fakes.
 type harness struct {
-	api  *API
-	ev   *fakeEvents
-	sess *fakeSessions
-	auth *fakeAuth
+	api   *API
+	ev    *fakeEvents
+	sess  *fakeSessions
+	auth  *fakeAuth
+	files *fakeFiles
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}}
+	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}, files: &fakeFiles{}}
 	d := Deps{Tools: fakeTools{tools: []app.Tool{fakeTool{id: "claude"}, fakeTool{id: "agy", exp: true}}},
 		Sessions: h.sess, Accounts: fakeAccounts{}, Overview: fakeOverview{}, Resolver: fakeResolver{},
-		Auth: h.auth, Doctor: fakeDoctor{}, Events: h.ev, Dialogs: fakeDialogs{path: "/elegido"},
+		Auth: h.auth, Doctor: fakeDoctor{}, Files: h.files, Events: h.ev, Dialogs: fakeDialogs{path: "/elegido"},
 		AuthWith: func(pass string) (AuthService, error) {
 			h.auth.gotPass = pass
 			return h.auth, nil

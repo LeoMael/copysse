@@ -10,6 +10,8 @@ export interface Operation {
   /** Arranca la operación. `start` llama a un Start* del puente; no se guarda en ningún sitio. */
   run: (start: (bridge: Bridge) => Promise<string>) => Promise<void>;
   answer: (yes: boolean) => void;
+  /** Responde a la elección pendiente (op:choose). Para no elegir nada, `cancel`. */
+  choose: (optionId: string) => void;
   cancel: () => void;
   reset: () => void;
 }
@@ -33,12 +35,18 @@ export function useOperation(): Operation {
     }
   }, [bridge, sub]);
 
-  const { opId, question } = state;
+  const { opId, question, choice } = state;
   const answer = useCallback((yes: boolean) => {
     if (!opId || !question) return;
     dispatch({ type: "answered" });
     bridge.Answer(opId, question.confirmId, yes).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
   }, [bridge, opId, question]);
+
+  const choose = useCallback((optionId: string) => {
+    if (!opId || !choice) return;
+    dispatch({ type: "chosen" });
+    bridge.Choose(opId, choice.chooseId, optionId).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
+  }, [bridge, opId, choice]);
 
   const cancel = useCallback(() => {
     if (!opId) return;
@@ -51,5 +59,5 @@ export function useOperation(): Operation {
     dispatch({ type: "reset" });
   }, [sub]);
 
-  return { state, run, answer, cancel, reset };
+  return { state, run, answer, choose, cancel, reset };
 }

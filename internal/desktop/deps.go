@@ -53,6 +53,11 @@ type DoctorService interface {
 	Fix(ctx context.Context, req app.DoctorRequest, fixID string, c app.Confirmer) (*app.FixResult, error)
 }
 
+// FilesService es app.FileDetector.
+type FilesService interface {
+	DetectFile(ctx context.Context, path string) (*app.FileDetection, error)
+}
+
 // Events emite los eventos de Wails (runtime.EventsEmit).
 type Events interface {
 	Emit(name string, payload any)
@@ -78,6 +83,7 @@ type Deps struct {
 	// para una sola operación; el puente no la guarda.
 	AuthWith func(passphrase string) (AuthService, error)
 	Doctor   DoctorService
+	Files    FilesService
 	Shell    domain.Shell
 	Events   Events
 	Dialogs  Dialogs
@@ -87,7 +93,7 @@ type Deps struct {
 }
 
 func (d *Deps) check() error {
-	required := []any{d.Tools, d.Sessions, d.Accounts, d.Overview, d.Resolver, d.Auth, d.Doctor, d.Events, d.Dialogs}
+	required := []any{d.Tools, d.Sessions, d.Accounts, d.Overview, d.Resolver, d.Auth, d.Doctor, d.Files, d.Events, d.Dialogs}
 	for _, v := range required {
 		if v == nil {
 			return errors.New("desktop: faltan dependencias del puente")
@@ -111,7 +117,7 @@ func (d *Deps) check() error {
 // FromGraph son las dependencias reales, del grafo de internal/compose.
 func FromGraph(g *compose.Graph, ev Events, dl Dialogs) Deps {
 	return Deps{Tools: g.Tools, Sessions: g.Sessions, Accounts: g.Accounts, Overview: g.Overview,
-		Resolver: g.Resolver, Auth: g.Auth, Doctor: g.Doctor, Shell: g.Shell, Events: ev, Dialogs: dl,
+		Resolver: g.Resolver, Auth: g.Auth, Doctor: g.Doctor, Files: g.Files, Shell: g.Shell, Events: ev, Dialogs: dl,
 		AuthWith: func(pass string) (AuthService, error) {
 			v, err := compose.NewPassphraseVault(pass)
 			if err != nil {

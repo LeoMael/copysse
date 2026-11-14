@@ -50,7 +50,7 @@ func TestExportFlow(t *testing.T) {
 	if done.OpID != id || !strings.Contains(jsonOf(t, done.Lines), "Listo") || done.Resume == nil {
 		t.Fatalf("done: %+v", done)
 	}
-	if gotOut != "/home/u/repo-20261114-1030.copysse" {
+	if gotOut != "/home/u/conversaciones-repo-20261114-1030.copysse" {
 		t.Errorf("salida por defecto %q", gotOut)
 	}
 	h.ev.none(t)

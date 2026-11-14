@@ -63,7 +63,7 @@ func (c *cli) cmdSessionExport(ctx context.Context, args []string) error {
 	req := app.ExportRequest{}
 	fs.StringVar(&req.ProjectCwd, "project", ".", "carpeta del proyecto")
 	fs.BoolVar(&req.Latest, "latest", false, "exportar la sesión más reciente del proyecto")
-	fs.StringVar(&req.Output, "o", "", "archivo de salida (por defecto <proyecto>-<fecha>.copysse)")
+	fs.StringVar(&req.Output, "o", "", "archivo de salida (por defecto conversaciones-<proyecto>-<fecha>.copysse)")
 	fs.BoolVar(&req.WithMemory, "with-memory", false, "incluir la memoria del proyecto")
 	fs.BoolVar(&req.WithCheckpoints, "with-checkpoints", false, "incluir los checkpoints de /rewind")
 	tf := addTarget(fs, accountHelp)

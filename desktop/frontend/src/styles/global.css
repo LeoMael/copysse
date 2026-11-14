@@ -216,6 +216,13 @@ input[type="checkbox"], input[type="radio"] { width: 18px; height: 18px; accent-
   border-radius: 14px; background: var(--surface); color: var(--muted); }
 .dropzone p { color: var(--text); }
 .dropzone-over { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone-big { padding: 44px 32px; border-color: var(--accent); }
+.dropzone-big p { font-size: 18px; font-weight: 600; }
+.dropzone-big svg { color: var(--accent); }
+.redirect-card { display: grid; gap: 10px; justify-items: start; padding: 16px 18px; border: 1px solid var(--accent);
+  border-radius: var(--radius); background: var(--accent-soft); }
+.redirect-card p { margin: 0; }
+.import-home { margin-bottom: 24px; display: grid; gap: 12px; }
 
 /* Diálogos */
 .backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; padding: 16px; z-index: 10; }

@@ -25,7 +25,7 @@ func TestExportNeedsExplicitConfirmation(t *testing.T) {
 	if !e.preview.Plan.WithCheckpoints || e.preview.Plan.WithMemory {
 		t.Fatal("el plan no respeta las opciones elegidas")
 	}
-	if e.out.Value() != "proj-20261113-1030.copysse" {
+	if e.out.Value() != "conversaciones-proj-20261113-1030.copysse" {
 		t.Errorf("el nombre por defecto debería venir de la app: %q", e.out.Value())
 	}
 	v := scrollAll(t, m, &e.scroll)

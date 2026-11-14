@@ -96,3 +96,43 @@ Arriba: selector de herramienta (Claude Code por defecto), con su nombre e insig
 ## Estilo
 
 Tipografía legible (16 px de base), mucho espacio, un color de acento, estados vacíos con explicación y acción, carga con esqueletos, errores en lenguaje llano con "Qué hacer". Tema claro y oscuro según el sistema. Atajos opcionales; todo se puede hacer con el ratón.
+
+## Cambios del 2026-11-14 (segunda prueba del usuario)
+
+**Problemas observados:**
+- El usuario exportó conversaciones (`.copysse`) e intentó importarlas en "Traer mi cuenta", que pide un `.copysse-auth`.
+- Al importar una cuenta, la existente se reemplazaba sin ofrecer agregarla como otra.
+
+1. **Un único "Importar archivo".**
+   - En Inicio hay una zona grande para soltar *cualquier* archivo de copysse, más la entrada "Importar archivo" en la barra lateral.
+   - El backend detecta el tipo **por el contenido**, no por la extensión (`DetectFile`): un paquete de conversaciones abre el asistente D y un archivo de cuenta abre el asistente B. Si no es de copysse, se dice en lenguaje llano.
+   - "Traer mi cuenta" y "Traer conversaciones" siguen existiendo, pero si les das el archivo del otro tipo te redirigen ("Este archivo contiene conversaciones, no una cuenta → Abrir Traer conversaciones").
+2. **Nombres de archivo que dicen qué contienen**, en la CLI y en la app:
+   - conversaciones: `conversaciones-<proyecto>-<AAAAMMDD-HHMM>.copysse`;
+   - cuenta: `cuenta-<herramienta>-<cuenta>-<AAAAMMDD-HHMM>.copysse-auth`.
+3. **Reemplazar o agregar al importar una cuenta.** Si la cuenta de destino ya tiene un inicio de sesión, el backend pregunta con una **elección**, no con un sí/no:
+   - **"Agregar como cuenta nueva"**: es la opción recomendada si la cuenta de destino salió del archivo ("Según el archivo") y el email es distinto o no se conoce. Crea la cuenta siguiente de la numeración (ver punto 4), copia la configuración por defecto, instala ahí la cuenta y regenera los comandos.
+   - **"Reemplazar la de `claude`"**: es la recomendada si elegiste tú la cuenta ("Elegir la cuenta") o si es el mismo email. Hace respaldo de la anterior.
+   - **"Cancelar".**
+4. **Numeración de cuentas.**
+   - La cuenta principal se abre con `claude`. Las siguientes que se crean sin nombre propio son `claude2`, `claude3`… (nombre de cuenta `2`, `3`…, carpetas `~/.claude-2`, `~/.claude-3`), y lo mismo con `codex2`, etc.
+   - En la UI cada cuenta se muestra por su **email** cuando se conoce y, si no, por su comando.
+   - El asistente "Añadir cuenta" propone el siguiente número libre (editable).
+
+## Cambios del 2026-11-14 (tercera ronda)
+
+1. **Crear la llave sin terminal** (asistente A, paso "Crear la llave").
+   - El backend ejecuta `claude setup-token` en una pseudo-terminal: `go-pty`, con ConPTY en Windows.
+   - El usuario solo ve tres cosas:
+     - "Abriendo el navegador…", con el botón "Abrir enlace" si el backend lo detecta;
+     - un campo para pegar el código del navegador si Claude lo pide;
+     - "✓ Llave guardada".
+   - **La llave nunca se muestra, nunca cruza el puente y nunca se guarda en un log.** Se instala directamente en el TokenStore. Las líneas de salida que contengan algo con forma de token no se reenvían.
+   - Si no se detecta la llave en 10 minutos, si falla la PTY o si el usuario lo prefiere, aparece el método manual actual: copiar el comando y pegar la llave.
+   - EXPERIMENTAL hasta verificarlo con un `claude setup-token` real: el formato de la salida no está documentado.
+2. **Elegir entre varias cuentas al importar una cuenta.** La elección enumera todas las cuentas de la herramienta:
+   - "Reemplazar `claudeN` (email)" por cada una;
+   - "Agregar como cuenta nueva (`claudeN+1`)";
+   - "Cancelar".
+
+   Recomendada: la cuenta con el mismo email si se conoce; si se indicó una cuenta explícitamente, esa; si no, "nueva".

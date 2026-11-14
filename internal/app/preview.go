@@ -60,10 +60,19 @@ type PayloadInfo struct {
 	Account    string
 	CreatedAt  time.Time
 	SourceHost string
+	// Email es la cuenta de la carga si el adaptador la sabe sin red
+	// (PayloadEmailer); "" = no se sabe.
+	Email string
 }
 
 func payloadInfo(p domain.SecretPayload) PayloadInfo {
 	return PayloadInfo{Tool: p.Tool, Mode: p.Mode, Account: p.Account, CreatedAt: p.CreatedAt, SourceHost: p.SourceHost}
+}
+
+// ExistingLogin es el inicio de sesión que ya tiene la cuenta de destino de
+// una importación.
+type ExistingLogin struct {
+	Email string // "" si la herramienta no lo dice
 }
 
 // AuthPreview es lo que se va a exportar, enviar o instalar.
@@ -76,6 +85,12 @@ type AuthPreview struct {
 	Command string  // línea de ssh que se ejecutará (send)
 	// Warnings son los avisos del adaptador al armar la carga (export, send).
 	Warnings []domain.Warning
+	// Existing: la cuenta de destino ya tiene un inicio de sesión (import,
+	// receive); nil si no tiene o no se sabe.
+	Existing *ExistingLogin
+	// NewAccount es la cuenta que se crea para instalar ahí la carga (se
+	// eligió "agregar como cuenta nueva"); Account pasa a ser esa.
+	NewAccount *AccountPreview
 }
 
 // AccountAction es la operación de cuentas que se previsualiza.

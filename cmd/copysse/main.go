@@ -35,8 +35,9 @@ Uso:
                          [--with-memory] [--with-checkpoints]
                          [--no-rewrite] [--force] [--dry-run] [-y]
 
-  copysse account add    NOMBRE [--command HERRAMIENTA-NOMBRE] [--from CUENTA] [-t HERRAMIENTA] [-y]
+  copysse account add    [NOMBRE] [--command HERRAMIENTA-NOMBRE] [--from CUENTA] [-t HERRAMIENTA] [-y]
                          [--copy ELEMENTO,...|none]   (mira copysse account add -h)
+                         sin NOMBRE: la siguiente numerada (cuenta 2 = HERRAMIENTA2, 3 = HERRAMIENTA3…)
   copysse account list   [-t HERRAMIENTA]           sin -t: las cuentas de todas las herramientas
   copysse account remove NOMBRE [--logout] [-t HERRAMIENTA] [-y]
   copysse account use    [NOMBRE] [-t HERRAMIENTA]  el comando de la herramienta a secas abre NOMBRE

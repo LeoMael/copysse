@@ -11,9 +11,11 @@ import (
 
 // AddAccountRequest pide crear una cuenta.
 type AddAccountRequest struct {
-	Tool    domain.ToolID
-	Name    string
-	Command string   // "" = <herramienta>-<nombre>
+	Tool domain.ToolID
+	// Name "" = la siguiente de la numeración (NextAccount: "2", "3"…).
+	Name string
+	// Command "" = <herramienta>-<nombre>, o <herramienta>N si Name es "".
+	Command string
 	From    string   // cuenta de la que copiar la configuración ("" = la principal)
 	Copy    []string // qué copiar (lo valida el AccountProvisioner); vacío = nada
 	// CopyDefaults copia lo que la herramienta copia por defecto
@@ -37,7 +39,7 @@ type AddAccountResult struct {
 // confirmarlo. Una vez confirmado no se interrumpe aunque se cancele ctx
 // (context.WithoutCancel): o la cuenta queda completa o se deshace.
 func (a *Accounts) Add(ctx context.Context, req AddAccountRequest, c Confirmer) (*AddAccountResult, error) {
-	pv, err := a.planAdd(ctx, req)
+	pv, err := a.PlanAdd(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -100,13 +102,28 @@ func (a *Accounts) loginGuide(acc domain.Account) string {
 	return ""
 }
 
-func (a *Accounts) planAdd(ctx context.Context, req AddAccountRequest) (*AccountPreview, error) {
-	if err := checkNewName(req.Name); err != nil {
-		return nil, err
+// PlanAdd valida la petición y describe la cuenta que crearía Add (con la
+// copia de configuración), sin crear nada. Con Name vacío usa la siguiente
+// de la numeración (NextAccount).
+func (a *Accounts) PlanAdd(ctx context.Context, req AddAccountRequest) (*AccountPreview, error) {
+	if req.Name != "" {
+		if err := checkNewName(req.Name); err != nil {
+			return nil, err
+		}
 	}
 	t, layout, err := multiLayout(a.d.Tools, req.Tool)
 	if err != nil {
 		return nil, err
+	}
+	if req.Name == "" {
+		name, cmd, err := a.NextAccount(ctx, req.Tool)
+		if err != nil {
+			return nil, err
+		}
+		req.Name = name
+		if req.Command == "" {
+			req.Command = cmd
+		}
 	}
 	acc, err := a.newAccount(ctx, layout, req)
 	if err != nil {

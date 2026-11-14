@@ -10,12 +10,12 @@ type AnyFn = (...args: unknown[]) => Promise<unknown>;
 // Lista exhaustiva: si el contrato añade un método, tsc obliga a ponerlo aquí.
 const METHODS = {
   Tools: true, Accounts: true, Sessions: true, DefaultExportPath: true, DefaultAuthExportPath: true,
-  InspectBundle: true, Doctor: true, DoctorChecks: true, TokenSetupInfo: true,
+  InspectBundle: true, DetectFile: true, Doctor: true, DoctorChecks: true, TokenSetupInfo: true,
   AuthStatus: true, ProvisionItems: true, PickFile: true, PickDir: true, SaveFile: true,
   StartExport: true, StartImport: true, StartAddAccount: true, StartRemoveAccount: true,
   StartUseAccount: true, StartTokenInstall: true, StartAuthExport: true, StartAuthImport: true,
   StartAuthSend: true, StartFix: true,
-  Answer: true, Cancel: true,
+  Answer: true, Choose: true, Cancel: true,
 } satisfies Record<keyof BridgeMethods, true>;
 
 function goApi(): Record<string, AnyFn> {

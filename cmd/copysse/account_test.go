@@ -170,3 +170,30 @@ func TestAccountUnsupportedTools(t *testing.T) {
 		t.Error("creds switch con un argumento sin error")
 	}
 }
+
+// Sin NOMBRE, account add crea la siguiente cuenta numerada (saltando los
+// números cuyo comando ya está ocupado) y dice con qué comando se abre.
+func TestAccountAddNumbered(t *testing.T) {
+	home := isolate(t)
+	fakeBin(t, home, "claude", claudeLogger(filepath.Join(home, "claude.log")))
+	addAccount(t, "trabajo") // claude-trabajo: no ocupa ningún número
+	if out, err := runOut(t, "account", "add", "otra", "--command", "claude2", "--copy", "none", "-y"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	out, err := runOut(t, "account", "add", "--copy", "none", "-y")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, "Cuenta 3: se abre con `claude3`") {
+		t.Errorf("falta la cuenta numerada:\n%s", out)
+	}
+	if fi, err := os.Stat(filepath.Join(home, ".claude-3")); err != nil || !fi.IsDir() {
+		t.Fatalf("carpeta de la cuenta 3: %v", err)
+	}
+	if acc, ok := getAccount(t, "3"); !ok || acc.Command != "claude3" {
+		t.Errorf("registro: %+v %v", acc, ok)
+	}
+	if _, err := runOut(t, "account", "add", "a", "b", "-y"); err == nil {
+		t.Error("dos nombres sin error")
+	}
+}

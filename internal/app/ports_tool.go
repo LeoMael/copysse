@@ -45,3 +45,10 @@ func Describe(t Tool) (name string, experimental bool) {
 	}
 	return string(t.ID()), false
 }
+
+// PayloadEmailer es opcional: el email de la cuenta de una carga de
+// secreto, si se puede saber sin red ni efectos (p. ej. leyendo un id_token
+// de la propia carga). "" = no se sabe.
+type PayloadEmailer interface {
+	PayloadEmail(p domain.SecretPayload) string
+}

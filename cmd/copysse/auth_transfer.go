@@ -14,7 +14,7 @@ func (c *cli) cmdAuthExport(ctx context.Context, args []string) error {
 	fs := c.newFlags("auth export")
 	mode := fs.String("mode", "", "token (recomendado) o creds")
 	tf := addTarget(fs, "cuenta (por defecto la principal)")
-	output := fs.String("o", "", "archivo de salida (por defecto <herramienta>-<cuenta>-<modo>-<fecha>.copysse-auth)")
+	output := fs.String("o", "", "archivo de salida (por defecto cuenta-<herramienta>-<cuenta>-<fecha>.copysse-auth)")
 	yes := addYes(fs)
 	if _, err := parse(fs, args); err != nil {
 		return err

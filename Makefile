@@ -15,9 +15,10 @@ PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 build:
 	$(GO) build -trimpath -ldflags "-X main.Version=$(VERSION)" -o copysse$(shell $(GO) env GOEXE) $(PKG)
 
-## test: ejecuta todas las pruebas
+## test: ejecuta todas las pruebas con el detector de carreras (necesita cgo; sin él, make test RACE=)
+RACE ?= -race
 test:
-	$(GO) test -count=1 ./...
+	$(GO) test $(RACE) -count=1 ./...
 
 ## vet: go vet para este sistema
 vet:

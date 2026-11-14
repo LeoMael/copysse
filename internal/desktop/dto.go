@@ -176,3 +176,29 @@ type ErrorEvent struct {
 	Lines    []Line `json:"lines"`
 	Canceled bool   `json:"canceled"`
 }
+
+// FileKind es lo que contiene un archivo (DetectFile): "conversations",
+// "account" o "unknown", con la explicación en Detail.
+type FileKind struct {
+	Kind   string `json:"kind"`
+	Detail []Line `json:"detail"`
+}
+
+// ChoiceOption es una opción de op:choose (textos ya saneados).
+type ChoiceOption struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	Detail      string `json:"detail"`
+	Recommended bool   `json:"recommended"`
+}
+
+// EventChoose es una elección entre varias opciones.
+const EventChoose = "op:choose"
+
+// ChooseEvent es una elección; se contesta con Choose(opId, chooseId, optionId).
+type ChooseEvent struct {
+	OpID     string         `json:"opId"`
+	ChooseID string         `json:"chooseId"`
+	Question Line           `json:"question"`
+	Options  []ChoiceOption `json:"options"`
+}

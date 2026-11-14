@@ -3,6 +3,7 @@ import { Sidebar } from "./components/Sidebar";
 import { AccountsScreen } from "./screens/accounts/AccountsScreen";
 import { DoctorScreen } from "./screens/doctor/DoctorScreen";
 import { HomeScreen } from "./screens/home/HomeScreen";
+import { ImportFileScreen } from "./screens/importFile/ImportFileScreen";
 import { ReceiveAccountWizard } from "./screens/receiveAccount/ReceiveAccountWizard";
 import { ReceiveChatsWizard } from "./screens/receiveChats/ReceiveChatsWizard";
 import { SendAccountWizard } from "./screens/sendAccount/SendAccountWizard";
@@ -10,9 +11,10 @@ import { SendChatsWizard } from "./screens/sendChats/SendChatsWizard";
 import type { NavTarget, WizardProps } from "./screens/types";
 
 function Screen({ nav, tool, setTool, onNavigate }: { nav: NavTarget; tool: string; setTool: (t: string) => void; onNavigate: WizardProps["onNavigate"] }) {
-  const props: WizardProps = { tool: nav.tool ?? tool, account: nav.account, onNavigate };
+  const props: WizardProps = { tool: nav.tool ?? tool, account: nav.account, path: nav.path, onNavigate };
   switch (nav.screen) {
     case "home": return <HomeScreen tool={tool} onTool={setTool} onNavigate={onNavigate} />;
+    case "importFile": return <ImportFileScreen {...props} />;
     case "sendAccount": return <SendAccountWizard {...props} />;
     case "receiveAccount": return <ReceiveAccountWizard {...props} />;
     case "sendChats": return <SendChatsWizard {...props} />;

@@ -19,12 +19,6 @@ type AuthExportResult struct {
 	Path    string // archivo escrito (Export)
 }
 
-// DefaultAuthFileName es <herramienta>-<cuenta>-<modo>-<fecha>.copysse-auth,
-// el nombre que usa Export cuando no se indica la salida.
-func DefaultAuthFileName(acc domain.Account, mode domain.AuthMode, now time.Time) string {
-	return fmt.Sprintf("%s-%s-%s-%s%s", acc.Tool, acc.Name, mode, now.Format("20060102-1504"), AuthFileExt)
-}
-
 // Export arma la carga del secreto, la muestra a c, confirma con c y la
 // guarda cifrada en dst.
 func (a *Auth) Export(ctx context.Context, tg Target, mode domain.AuthMode, dst string, c Confirmer) (*AuthExportResult, error) {
@@ -33,7 +27,7 @@ func (a *Auth) Export(ctx context.Context, tg Target, mode domain.AuthMode, dst 
 		return nil, err
 	}
 	if dst == "" {
-		dst = DefaultAuthFileName(acc, mode, clockNow(a.d.Clock))
+		dst = DefaultAuthFileName(acc, clockNow(a.d.Clock))
 	}
 	pv := &AuthPreview{Action: AuthExportFile, Account: acc, Payload: payloadInfo(p), Dest: dst, Warnings: ws}
 	ask := domain.Confirmation{ID: domain.ConfirmCreate, Text: "¿Continuar?", Danger: mode == domain.AuthCreds}

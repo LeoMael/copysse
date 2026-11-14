@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 
 	"copysse/internal/domain"
 )
@@ -160,28 +159,4 @@ func (s *Sessions) manifest(pv *ExportPreview) Manifest {
 		WithMemory:      pv.Plan.WithMemory,
 		WithCheckpoints: pv.Plan.WithCheckpoints,
 	}
-}
-
-// DefaultBundleName es <carpeta del proyecto>-<fecha>.copysse, con un nombre
-// seguro (la carpeta viene de la sesión y no es confiable).
-func DefaultBundleName(cwd string, now time.Time) string {
-	base := strings.TrimRight(cwd, `/\`)
-	if i := strings.LastIndexAny(base, `/\`); i >= 0 {
-		base = base[i+1:]
-	}
-	return SafeFileBase(base) + "-" + now.Format("20060102-1504") + BundleExt
-}
-
-// SafeFileBase deja letras, dígitos, '-', '_' y '.'; si no queda nada útil, "sesion".
-func SafeFileBase(s string) string {
-	s = strings.Map(func(r rune) rune {
-		if unicode.IsLetter(r) || unicode.IsDigit(r) || r == '-' || r == '_' || r == '.' {
-			return r
-		}
-		return '_'
-	}, s)
-	if strings.Trim(s, "._") == "" {
-		return "sesion"
-	}
-	return s
 }

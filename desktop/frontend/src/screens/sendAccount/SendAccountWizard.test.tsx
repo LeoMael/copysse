@@ -21,7 +21,7 @@ describe("Asistente A: llevar mi cuenta", () => {
     const { user, bridge } = renderWithBridge(<SendAccountWizard tool="claude" onNavigate={() => {}} />);
     const install = vi.spyOn(bridge, "StartTokenInstall");
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    expect(await screen.findByRole("radio", { name: /personal \(principal\).*mael@example\.com.*Sesión iniciada/ })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: /mael@example\.com \(principal\).*Se abre con claude.*Sesión iniciada/ })).toBeChecked();
     expect(await step(/Paso 1 de 5/)).toBeInTheDocument();
     await next(user);
 
@@ -71,7 +71,7 @@ describe("Asistente A: llevar mi cuenta", () => {
   it("con llave guardada: se salta el paso y envía por SSH", async () => {
     const { user, bridge } = renderWithBridge(<SendAccountWizard tool="claude" account="trabajo" onNavigate={() => {}} />);
     const send = vi.spyOn(bridge, "StartAuthSend");
-    expect(await screen.findByRole("radio", { name: /trabajo/ })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: /mael@empresa\.example/ })).toBeChecked();
     await next(user);
     expect(await screen.findByText(/Ya tienes una llave guardada/)).toBeInTheDocument();
     expect(await step(/Paso 2 de 4/)).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe("Asistente A: llevar mi cuenta", () => {
 
   it("si SSH falla explica los dos motivos probables; el enlace vuelve al archivo cifrado", async () => {
     const { user } = renderWithBridge(<SendAccountWizard tool="claude" account="trabajo" onNavigate={() => {}} />);
-    await screen.findByRole("radio", { name: /trabajo/ });
+    await screen.findByRole("radio", { name: /mael@empresa\.example/ });
     await next(user);
     await screen.findByText(/Ya tienes una llave guardada/);
     await next(user);
@@ -106,7 +106,7 @@ describe("Asistente A: llevar mi cuenta", () => {
 
   it("Atrás no pierde lo elegido; copiar la sesión avisa en amarillo", async () => {
     const { user } = renderWithBridge(<SendAccountWizard tool="claude" onNavigate={() => {}} />);
-    await screen.findByRole("radio", { name: /personal/ });
+    await screen.findByRole("radio", { name: /mael@example\.com/ });
     await next(user);
     await user.click(await screen.findByRole("radio", { name: /Copiar mi sesión actual/ }));
     expect(screen.getByText(/no es oficial/)).toBeInTheDocument();

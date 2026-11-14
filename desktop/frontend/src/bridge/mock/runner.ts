@@ -1,5 +1,5 @@
 // Ejecuta un guion de pasos como si fuera una operación larga del backend.
-import type { Line } from "../types";
+import type { ChoiceOption, Line } from "../types";
 import type { OpEmitter } from "./emitter";
 
 export type Step =
@@ -7,16 +7,19 @@ export type Step =
   | { kind: "confirm"; question: Line; danger: boolean }
   /** Pregunta normal en la que "No" no termina la operación: sigue con los pasos de `then`. */
   | { kind: "ask"; question: Line; then: (yes: boolean) => Step[] }
+  /** Elección entre varias opciones (op:choose); sigue con los pasos de `then`. Cancelar la termina. */
+  | { kind: "choose"; question: Line; options: ChoiceOption[]; then: (optionId: string) => Step[] }
   /** Desde aquí la cancelación se ignora (fase de instalación). */
   | { kind: "install" }
   | { kind: "effect"; run: () => void }
   | { kind: "done"; lines: Line[]; resume?: string[] }
-  | { kind: "error"; lines: Line[] };
+  | { kind: "error"; lines: Line[]; canceled?: boolean };
 
 interface OpRun {
   cancelled: boolean;
   installing: boolean;
   pending?: { confirmId: string; resolve: (yes: boolean) => void };
+  choosing?: { chooseId: string; options: string[]; resolve: (optionId: string | null) => void };
 }
 
 const CANCELLED: Line[] = [{ kind: "warn", text: "Operación cancelada: no se cambió nada." }];
@@ -45,11 +48,19 @@ export class OpRunner {
     p.resolve(yes);
   }
 
+  choose(opId: string, chooseId: string, optionId: string): void {
+    const c = this.runs.get(opId)?.choosing;
+    if (!c || c.chooseId !== chooseId) throw { message: "No hay ninguna elección pendiente con ese id." };
+    if (!c.options.includes(optionId)) throw { message: "Esa opción no está entre las ofrecidas." };
+    c.resolve(optionId);
+  }
+
   cancel(opId: string): void {
     const run = this.runs.get(opId);
     if (!run || run.installing) return;
     run.cancelled = true;
     run.pending?.resolve(false);
+    run.choosing?.resolve(null);
   }
 
   private sleep(): Promise<void> {
@@ -66,12 +77,16 @@ export class OpRunner {
         const yes = await this.prompt(opId, run, { confirmId: `c${++n}`, question: step.question, danger: false });
         if (run.cancelled) return this.fail(opId, CANCELLED, true);
         queue.unshift(...step.then(yes));
+      } else if (step.kind === "choose") {
+        const optionId = await this.pick(opId, run, step, `ch${++n}`);
+        if (run.cancelled || optionId === null) return this.fail(opId, CANCELLED, true);
+        queue.unshift(...step.then(optionId));
       } else if (!(await this.playStep(opId, run, step, `c${++n}`))) return;
     }
   }
 
   /** Devuelve false si la operación terminó. */
-  private async playStep(opId: string, run: OpRun, step: Exclude<Step, { kind: "ask" }>, confirmId: string): Promise<boolean> {
+  private async playStep(opId: string, run: OpRun, step: Exclude<Step, { kind: "ask" | "choose" }>, confirmId: string): Promise<boolean> {
     switch (step.kind) {
       case "review":
         this.emitter.emit({ type: "op:review", payload: { opId, lines: step.lines } });
@@ -88,7 +103,7 @@ export class OpRunner {
         this.emitter.emit({ type: "op:done", payload: { opId, lines: step.lines, resume: step.resume ?? [] } });
         return false;
       case "error":
-        this.fail(opId, step.lines);
+        this.fail(opId, step.lines, step.canceled);
         return false;
     }
   }
@@ -100,6 +115,15 @@ export class OpRunner {
     });
     run.pending = undefined;
     return yes;
+  }
+
+  private async pick(opId: string, run: OpRun, step: Extract<Step, { kind: "choose" }>, chooseId: string): Promise<string | null> {
+    const optionId = await new Promise<string | null>((resolve) => {
+      run.choosing = { chooseId, options: step.options.map((o) => o.id), resolve };
+      this.emitter.emit({ type: "op:choose", payload: { opId, chooseId, question: step.question, options: step.options } });
+    });
+    run.choosing = undefined;
+    return optionId;
   }
 
   private async ask(opId: string, run: OpRun, step: Extract<Step, { kind: "confirm" }>, confirmId: string) {

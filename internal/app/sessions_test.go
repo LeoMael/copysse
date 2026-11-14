@@ -104,7 +104,7 @@ func TestExportSessionsWritesBundle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "mi_proyecto-20261113-1030.copysse"; res.Bundle.Path != want || e.bundles.wroteTo[0] != want {
+	if want := "conversaciones-mi_proyecto-20261113-1030.copysse"; res.Bundle.Path != want || e.bundles.wroteTo[0] != want {
 		t.Errorf("ruta = %q, quiero %q", res.Bundle.Path, want)
 	}
 	m := e.bundles.wrote[0]
@@ -167,13 +167,16 @@ func TestExportSessionsCancelAndErrors(t *testing.T) {
 
 func TestDefaultBundleName(t *testing.T) {
 	cases := map[string]string{
-		"/home/u/proyecto/":     "proyecto-20261113-1030.copysse",
-		`C:\Users\u\Mi Repo`:    "Mi_Repo-20261113-1030.copysse",
-		"/":                     "sesion-20261113-1030.copysse",
-		"/x/\x1b[31m":           "__31m-20261113-1030.copysse",
-		"/x/..":                 "sesion-20261113-1030.copysse",
-		"/x/año-ñ_1.2":          "año-ñ_1.2-20261113-1030.copysse",
-		"/x/a;rm -rf $HOME`id`": "a_rm_-rf__HOME_id_-20261113-1030.copysse",
+		"/home/u/proyecto/":             "conversaciones-proyecto-20261113-1030.copysse",
+		`C:\Users\u\Mi Repo`:            "conversaciones-Mi_Repo-20261113-1030.copysse",
+		"/":                             "conversaciones-proyecto-20261113-1030.copysse",
+		"/x/\x1b[31m":                   "conversaciones-31m-20261113-1030.copysse",
+		"/x/..":                         "conversaciones-proyecto-20261113-1030.copysse",
+		"/x/.oculto":                    "conversaciones-oculto-20261113-1030.copysse",
+		"/x/--rm":                       "conversaciones-rm-20261113-1030.copysse",
+		"/x/año-ñ_1.2":                  "conversaciones-año-ñ_1.2-20261113-1030.copysse",
+		"/x/a;rm -rf $HOME`id`":         "conversaciones-a_rm_-rf__HOME_id-20261113-1030.copysse",
+		"/x/" + strings.Repeat("a", 60): "conversaciones-" + strings.Repeat("a", 40) + "-20261113-1030.copysse",
 	}
 	for in, want := range cases {
 		if got := DefaultBundleName(in, apptest.T0); got != want {

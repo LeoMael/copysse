@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Operation } from "../../hooks/useOperation";
 import { LineList } from "../LineList";
 import { Modal } from "../Modal";
+import { ChoosePrompt } from "./ChoosePrompt";
 import { ConfirmPrompt } from "./ConfirmPrompt";
 import { OpResult } from "./OpResult";
 
@@ -41,11 +42,11 @@ export function OpDialog({ title, op, onClosed, inlineDone = false, errorHint }:
   const onEscape = () => {
     if (finished) close();
     else if (state.question) op.answer(false);
-    else op.cancel();
+    else op.cancel(); // también con una elección pendiente: Escape nunca elige
   };
 
   return (
-    <Modal title={title} onEscape={onEscape} blockEnter={state.question !== null}>
+    <Modal title={title} onEscape={onEscape} blockEnter={state.question !== null || state.choice !== null}>
       {state.review.length > 0 && (
         <section aria-label="Plan">
           <h3>Plan</h3>
@@ -53,7 +54,8 @@ export function OpDialog({ title, op, onClosed, inlineDone = false, errorHint }:
         </section>
       )}
       {state.question && <ConfirmPrompt key={state.question.confirmId} question={state.question} onAnswer={op.answer} />}
-      {!finished && !state.question && <Progress cancelling={state.cancelling} onCancel={op.cancel} />}
+      {state.choice && <ChoosePrompt key={state.choice.chooseId} choice={state.choice} onChoose={op.choose} onCancel={op.cancel} />}
+      {!finished && !state.question && !state.choice && <Progress cancelling={state.cancelling} onCancel={op.cancel} />}
       {finished && <OpResult state={state} onClose={close} />}
       {state.phase === "error" && !state.canceled && errorHint && <div className="note note-warn">{errorHint}</div>}
     </Modal>

@@ -42,6 +42,16 @@ describe("puente Wails", () => {
     expect(api.StartAuthSend).toHaveBeenCalledWith("claude", "trabajo", "ana@pc", "", "token");
   });
 
+  it("expone DetectFile y Choose", async () => {
+    const api = { DetectFile: vi.fn(async () => ({ kind: "account", detail: [] })), Choose: vi.fn(async () => {}) };
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge();
+    await expect(b.DetectFile("/x.bin")).resolves.toEqual({ kind: "account", detail: [] });
+    await b.Choose("op-1", "ch1", "new");
+    expect(api.DetectFile).toHaveBeenCalledWith("/x.bin");
+    expect(api.Choose).toHaveBeenCalledWith("op-1", "ch1", "new");
+  });
+
   it("normaliza los rechazos a { message }", async () => {
     window.go = { desktop: { API: { Tools: () => Promise.reject("falló el puente") } } };
     await expect(createWailsBridge().Tools()).rejects.toEqual({ message: "falló el puente" });
@@ -49,7 +59,7 @@ describe("puente Wails", () => {
     await expect(createWailsBridge().Doctor()).rejects.toHaveProperty("message");
   });
 
-  it("se suscribe a los cuatro eventos de operación y se desuscribe", () => {
+  it("se suscribe a los cinco eventos de operación y se desuscribe", () => {
     const offs: ReturnType<typeof vi.fn>[] = [];
     const handlers = new Map<string, (p: unknown) => void>();
     window.runtime = {
@@ -59,7 +69,7 @@ describe("puente Wails", () => {
     };
     const got: unknown[] = [];
     const off = createWailsBridge().onOpEvent((ev) => got.push(ev));
-    expect([...handlers.keys()]).toEqual(["op:review", "op:confirm", "op:done", "op:error"]);
+    expect([...handlers.keys()]).toEqual(["op:review", "op:confirm", "op:choose", "op:done", "op:error"]);
     handlers.get("op:done")!({ opId: "1", lines: [], resume: [] });
     expect(got).toEqual([{ type: "op:done", payload: { opId: "1", lines: [], resume: [] } }]);
     off();

@@ -1,4 +1,5 @@
 // Guiones simulados de cuentas: añadir, quitar y usar.
+import { defaultCommand } from "../../lib/accounts";
 import type { AddAccountReq, Line } from "../types";
 import type { Step } from "./runner";
 import type { MockState } from "./state";
@@ -12,7 +13,7 @@ export function addAccountSteps(st: MockState, req: AddAccountReq): Step[] {
   if (st.findAccount(req.tool, req.name)) {
     return [{ kind: "error", lines: [{ kind: "error", text: `Ya existe la cuenta «${req.name}» en ${req.tool}.` }] }];
   }
-  const command = req.command || `${req.tool}-${req.name}`;
+  const command = req.command || defaultCommand(req.tool, req.name);
   const home = `/home/mael/.${req.tool}-${req.name}`;
   return [
     { kind: "review", lines: [

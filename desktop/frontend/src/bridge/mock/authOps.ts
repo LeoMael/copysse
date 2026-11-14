@@ -1,6 +1,8 @@
 // Guiones simulados de inicio de sesión. Los secretos se comprueban y se descartan: nunca se guardan.
+import { suggestAccount } from "../../lib/accounts";
 import { baseName } from "../../lib/format";
-import type { AuthExportMode, Line, TokenSetup } from "../types";
+import type { Account, AuthExportMode, Line, TokenSetup } from "../types";
+import { detectFile } from "./detect";
 import type { Step } from "./runner";
 import type { MockState } from "./state";
 
@@ -49,35 +51,83 @@ export function authExportSteps(tool: string, account: string, mode: AuthExportM
 }
 
 /**
- * Del nombre del archivo simulado ("<herramienta>-<cuenta>-<modo>-….copysse-auth") sale lo que en el
- * backend dice la carga cifrada. Solo es una convención del simulado.
+ * Del nombre del archivo simulado ("[cuenta-]<herramienta>-<cuenta>-<modo>-….copysse-auth") sale lo que en
+ * el backend dice la carga cifrada. Si el nombre contiene "mismo-correo", la carga es del mismo correo que la
+ * cuenta de destino. Solo es una convención del simulado.
  */
-function payloadOf(path: string): { tool: string; account: string; mode: AuthExportMode } {
-  const [tool = "", account = "", mode] = baseName(path).split("-");
-  return { tool, account, mode: mode === "creds" ? "creds" : "token" };
+function payloadOf(path: string): { tool: string; account: string; mode: AuthExportMode; sameEmail: boolean } {
+  const name = baseName(path).replace(/^cuenta-/, "");
+  const [tool = "", account = "", mode] = name.split("-");
+  return { tool, account, mode: mode === "creds" ? "creds" : "token", sameEmail: name.includes("mismo-correo") };
+}
+
+function deleteAsk(path: string, installed: Line[]): Step {
+  return { kind: "ask", question: info(`¿Borrar ${path} ahora?`), then: (yes) => [{ kind: "done", lines: [...installed, yes
+    ? { kind: "ok", text: `Borrado ${path}. (En memorias USB y SSD el borrado no es seguro: no reutilices la frase de paso.)` }
+    : { kind: "warn", text: `Recuerda borrar ${path} del medio donde lo trajiste.` }] }] };
+}
+
+/** La cuenta de destino ya tiene sesión: agregar como cuenta nueva (siguiente número) o reemplazar. */
+function chooseSteps(st: MockState, tool: string, target: Account, path: string, what: string, sameEmail: boolean): Step[] {
+  const next = suggestAccount(tool, st.accounts);
+  const who = target.email ? ` (${target.email})` : "";
+  return [{
+    kind: "choose",
+    question: { kind: "warn", text: `La cuenta que se abre con ${target.command} ya tiene una sesión iniciada${who}. ¿Qué quieres hacer?` },
+    options: [
+      { id: "new", label: "Agregar como cuenta nueva", recommended: !sameEmail,
+        detail: `Se crea la cuenta ${next.command} con la configuración por defecto y se instala ahí. La que ya tienes no se toca.` },
+      { id: "replace", label: `Reemplazar la de ${target.command}`, recommended: sameEmail,
+        detail: "Se sustituye el inicio de sesión actual. Antes se guarda una copia de respaldo." },
+      { id: "cancel", label: "Cancelar", recommended: false, detail: "No se cambia nada." },
+    ],
+    then: (id) => {
+      if (id === "cancel") return [{ kind: "error", lines: [{ kind: "warn", text: "Operación cancelada: no se cambió nada." }], canceled: true }];
+      if (id === "replace") {
+        return [
+          { kind: "install" },
+          deleteAsk(path, [
+            { kind: "ok", text: `${what} en la cuenta ${target.name}.` },
+            info(`Copia de respaldo de la anterior en /home/mael/.local/state/copysse/respaldo/${target.name}`),
+          ]),
+        ];
+      }
+      return [
+        { kind: "install" },
+        { kind: "effect", run: () => st.accounts.push({ tool, name: next.name, command: next.command, email: "", home: `/home/mael/.${tool}-${next.name}`,
+          auth: "token", loggedIn: true, sessions: 0, main: false, active: false }) },
+        deleteAsk(path, [
+          { kind: "ok", text: `${what} en la cuenta nueva ${next.name}.` },
+          { kind: "ok", text: `Usa ${next.command} para abrirla; ${target.command} sigue abriendo la de antes.` },
+        ]),
+      ];
+    },
+  }];
 }
 
 /**
  * Como el backend: tool "" = la del archivo; account "" = la del archivo si existe aquí y, si no, la
- * principal. Tras instalar se ofrece borrar el archivo con una pregunta normal: "No" no es un fallo.
+ * principal. Si la cuenta de destino ya tiene sesión, se elige (op:choose) entre agregarla como cuenta
+ * nueva o reemplazar. Tras instalar se ofrece borrar el archivo con una pregunta normal: "No" no es un fallo.
  */
 export function authImportSteps(st: MockState, tool: string, account: string, path: string, passphrase: string): Step[] {
-  if (!path.endsWith(".copysse-auth")) throw { message: "Ese archivo no es un .copysse-auth." };
+  if (detectFile(path).kind !== "account") throw { message: "Este archivo no contiene una cuenta de copysse." };
   if (passphrase.length < MIN_PASSPHRASE) return shortPassphrase();
   const p = payloadOf(path);
   if (tool && tool !== p.tool) {
     return [{ kind: "error", lines: [{ kind: "error", text: `La carga es para ${p.tool}, no para ${tool}.` }] }];
   }
   const name = account || (st.findAccount(p.tool, p.account) ? p.account : st.resolveAccount(p.tool, ""));
-  const installed: Line[] = [{ kind: "ok", text: `${p.mode === "token" ? "Token instalado" : "Credenciales instaladas"} en la cuenta ${name}.` }];
+  const what = p.mode === "token" ? "Token instalado" : "Credenciales instaladas";
+  const review: Step = { kind: "review", lines: [info(`Archivo: ${path}`), info(`Herramienta: ${p.tool}`), info(`Cuenta de destino: ${name}`)] };
+  const target = st.findAccount(p.tool, name);
+  if (target?.loggedIn) return [review, ...chooseSteps(st, p.tool, target, path, what, p.sameEmail)];
   return [
-    { kind: "review", lines: [info(`Archivo: ${path}`), info(`Herramienta: ${p.tool}`), info(`Cuenta de destino: ${name}`)] },
+    review,
     { kind: "confirm", question: { kind: "warn", text: "¿Instalar?" }, danger: p.mode === "creds" },
     { kind: "install" },
     { kind: "effect", run: () => { const a = st.findAccount(p.tool, name); if (a) a.loggedIn = true; } },
-    { kind: "ask", question: info(`¿Borrar ${path} ahora?`), then: (yes) => [{ kind: "done", lines: [...installed, yes
-      ? { kind: "ok", text: `Borrado ${path}. (En memorias USB y SSD el borrado no es seguro: no reutilices la frase de paso.)` }
-      : { kind: "warn", text: `Recuerda borrar ${path} del medio donde lo trajiste.` }] }] },
+    deleteAsk(path, [{ kind: "ok", text: `${what} en la cuenta ${name}.` }]),
   ];
 }
 

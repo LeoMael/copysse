@@ -80,6 +80,8 @@ func TestAuthExportImportCreds(t *testing.T) {
 	os.WriteFile(filepath.Join(a.Home, ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"viejo","refreshToken":"viejo"}}`), 0o600)
 	writeToken(t, "work", "sk-ant-oat01-otro")
 	pipeStdin(t, pass)
+	// work ya tiene sesión, pero --account la nombra: con -y se elige la
+	// recomendada, reemplazarla (con respaldo), como en auth receive.
 	if out, err = runOut(t, "auth", "import", file, "--account", "work", "-y"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -97,8 +99,78 @@ func TestAuthExportImportCreds(t *testing.T) {
 	if acc, _ := getAccount(t, "work"); acc.AuthMode != domain.AuthCreds {
 		t.Errorf("modo: %q", acc.AuthMode)
 	}
+	if _, ok := getAccount(t, "2"); ok {
+		t.Error("reemplazar creó una cuenta nueva")
+	}
 	if strings.Count(out, "tiene además un token guardado") != 1 {
 		t.Errorf("falta el aviso del token que tapa las credenciales:\n%s", out)
+	}
+}
+
+// Sin --account la cuenta de destino sale del archivo: si ya tiene sesión
+// y no se saben los emails, con -y se agrega como la cuenta nueva 2.
+func TestAuthImportDefaultTargetAddsNew(t *testing.T) {
+	home, _ := authEnv(t)
+	cfg := filepath.Join(home, ".claude")
+	mustMkdir(t, cfg)
+	os.WriteFile(filepath.Join(cfg, ".credentials.json"), []byte(testCreds), 0o600)
+	file := filepath.Join(home, "c.copysse-auth")
+	pass := "frase-de-paso-larga\n"
+	pipeStdin(t, pass+pass)
+	if out, err := runOut(t, "auth", "export", "--mode", "creds", "-o", file, "-y"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+
+	home2, _ := authEnv(t)
+	cfg2 := filepath.Join(home2, ".claude")
+	mustMkdir(t, cfg2)
+	os.WriteFile(filepath.Join(cfg2, ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"viejo","refreshToken":"viejo"}}`), 0o600)
+	pipeStdin(t, pass)
+	out, err := runOut(t, "auth", "import", file, "-y")
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	noSecrets(t, out)
+	if got, _ := os.ReadFile(filepath.Join(home2, ".claude-2", ".credentials.json")); !strings.Contains(string(got), "at-secreto") {
+		t.Fatalf("credenciales no escritas en la cuenta nueva: %s\n%s", got, out)
+	}
+	if got, _ := os.ReadFile(filepath.Join(cfg2, ".credentials.json")); !strings.Contains(string(got), "viejo") {
+		t.Fatalf("la principal cambió: %s", got)
+	}
+	if acc, ok := getAccount(t, "2"); !ok || acc.Command != "claude2" || acc.AuthMode != domain.AuthCreds {
+		t.Errorf("cuenta nueva: %+v %v", acc, ok)
+	}
+	if backups, _ := filepath.Glob(filepath.Join(home2, ".local", "state", "copysse", "backups", "*", "*credentials.json")); len(backups) != 0 {
+		t.Fatalf("respaldos: %v", backups)
+	}
+	if !strings.Contains(out, "Agregar como cuenta nueva") || !strings.Contains(out, "Usa `claude2`") {
+		t.Errorf("falta la opción elegida o el comando de la cuenta nueva:\n%s", out)
+	}
+}
+
+// Sin terminal y sin -y, la elección se cancela con la pista de -y.
+func TestAuthImportChoiceNoTTY(t *testing.T) {
+	home, _ := authEnv(t)
+	cfg := filepath.Join(home, ".claude")
+	mustMkdir(t, cfg)
+	os.WriteFile(filepath.Join(cfg, ".credentials.json"), []byte(testCreds), 0o600)
+	file := filepath.Join(home, "c.copysse-auth")
+	pass := "frase-de-paso-larga\n"
+	pipeStdin(t, pass+pass)
+	if out, err := runOut(t, "auth", "export", "--mode", "creds", "-o", file, "-y"); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	pipeStdin(t, pass)
+	out, err := runOut(t, "auth", "import", file, "--account", "default")
+	if err == nil || !strings.Contains(err.Error(), "-y") {
+		t.Fatalf("se esperaba cancelar con la pista de -y: %v\n%s", err, out)
+	}
+	// --account la nombra: la recomendada es reemplazarla.
+	if !strings.Contains(out, "1) Agregar como cuenta nueva\n") || !strings.Contains(out, "2) Reemplazar la de `claude` (recomendada)") {
+		t.Errorf("falta el menú numerado:\n%s", out)
+	}
+	if _, ok := getAccount(t, "2"); ok {
+		t.Error("se creó una cuenta al cancelar")
 	}
 }
 
@@ -210,7 +282,8 @@ func TestAuthCredsOnlyOAuthMerged(t *testing.T) {
 	mustMkdir(t, dst)
 	os.WriteFile(filepath.Join(dst, ".credentials.json"), []byte(`{"claudeAiOauth":{"accessToken":"viejo","refreshToken":"viejo"},"mcpOAuth":{"srv":"mcp-destino"}}`), 0o600)
 	setStdin(t, in)
-	if out, err := runOut(t, "auth", "receive"); err != nil {
+	// Como `auth send`, con la cuenta indicada: ya tiene sesión, se reemplaza.
+	if out, err := runOut(t, "auth", "receive", "--account", "default"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	got, _ := os.ReadFile(filepath.Join(dst, ".credentials.json"))

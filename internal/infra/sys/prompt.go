@@ -41,6 +41,17 @@ func confirmCtx(ctx context.Context, in *os.File, out io.Writer, question string
 		return false, nil
 	}
 	fmt.Fprintf(out, "%s [s/N] ", question)
+	line, _, err := readLineCtx(ctx, in, out)
+	if err != nil {
+		return false, err
+	}
+	return isYes(line), nil
+}
+
+// readLineCtx lee una línea de in o vuelve en cuanto se cancela ctx (con
+// ctx.Err(); la lectura pendiente se abandona). eof indica que in se cerró
+// (Ctrl+D) antes de un salto de línea.
+func readLineCtx(ctx context.Context, in *os.File, out io.Writer) (line string, eof bool, err error) {
 	type answer struct {
 		line string
 		err  error
@@ -53,13 +64,13 @@ func confirmCtx(ctx context.Context, in *os.File, out io.Writer, question string
 	select {
 	case <-ctx.Done():
 		fmt.Fprintln(out)
-		return false, ctx.Err()
+		return "", false, ctx.Err()
 	case a := <-ch:
 		if a.err != nil {
 			// Ctrl+D sin Intro: lo que venga después empieza en su propia línea.
 			fmt.Fprintln(out)
 		}
-		return isYes(a.line), nil
+		return a.line, a.err != nil, nil
 	}
 }
 

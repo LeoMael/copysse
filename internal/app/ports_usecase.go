@@ -69,6 +69,22 @@ type Reviewer interface {
 	Review(ctx context.Context, p Preview) error
 }
 
+// Chooser es opcional (se descubre en el Confirmer, como Reviewer): hace
+// una elección entre varias opciones y devuelve el ID de la elegida. Sin
+// él, la app pregunta con Confirm si se acepta la opción recomendada.
+type Chooser interface {
+	Choose(ctx context.Context, c domain.Choice) (optionID string, err error)
+}
+
+// AccountCreator crea cuentas para otros casos de uso (lo implementa
+// Accounts; Auth lo usa para "agregar como cuenta nueva").
+type AccountCreator interface {
+	// PlanAdd valida la petición y describe la cuenta sin crear nada (con
+	// Name vacío, propone la siguiente de la numeración).
+	PlanAdd(ctx context.Context, req AddAccountRequest) (*AccountPreview, error)
+	Add(ctx context.Context, req AddAccountRequest, c Confirmer) (*AddAccountResult, error)
+}
+
 // AccountLookup traduce un nombre de cuenta a su carpeta (lo implementa
 // AccountResolver; Sessions, Auth, Credentials, AccountOverview y Doctor
 // dependen de esta interfaz).

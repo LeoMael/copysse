@@ -26,7 +26,7 @@ describe("Inicio", () => {
   it("Mis cuentas → Llevar a otro equipo abre el asistente A con esa cuenta", async () => {
     const { user } = renderWithBridge(<App />);
     await user.click(within(screen.getByRole("navigation")).getByRole("button", { name: "Mis cuentas" }));
-    await user.click(await screen.findByRole("button", { name: "Llevar trabajo a otro equipo" }));
-    expect(await screen.findByRole("radio", { name: /trabajo/ })).toBeChecked();
+    await user.click(await screen.findByRole("button", { name: "Llevar mael@empresa.example a otro equipo" }));
+    expect(await screen.findByRole("radio", { name: /mael@empresa\.example/ })).toBeChecked();
   });
 });

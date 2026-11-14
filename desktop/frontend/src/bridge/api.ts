@@ -7,6 +7,7 @@ import type {
   Line,
   OpEvent,
   BundleSummary,
+  FileKind,
   Check,
   ProvisionItems,
   TokenSetup,
@@ -22,6 +23,8 @@ export interface BridgeMethods {
   DefaultExportPath(tool: string, account: string, project: string): Promise<string>;
   DefaultAuthExportPath(tool: string, account: string, mode: AuthExportMode): Promise<string>;
   InspectBundle(path: string): Promise<BundleSummary>;
+  /** Qué contiene el archivo, por su contenido (no por la extensión). */
+  DetectFile(path: string): Promise<FileKind>;
   Doctor(): Promise<Line[]>;
   DoctorChecks(): Promise<Check[]>;
   TokenSetupInfo(tool: string, account: string): Promise<TokenSetup>;
@@ -43,12 +46,14 @@ export interface BridgeMethods {
   StartFix(fixId: string): Promise<string>;
 
   Answer(opId: string, confirmId: string, yes: boolean): Promise<void>;
+  /** Responde a op:choose. Cancelar la elección es Cancel(opId). */
+  Choose(opId: string, chooseId: string, optionId: string): Promise<void>;
   Cancel(opId: string): Promise<void>;
 }
 
 /** Puente completo: métodos + suscripción a eventos del runtime. */
 export interface Bridge extends BridgeMethods {
-  /** Se suscribe a op:review/op:confirm/op:done/op:error. Devuelve la función para desuscribirse. */
+  /** Se suscribe a op:review/op:confirm/op:choose/op:done/op:error. Devuelve la función para desuscribirse. */
   onOpEvent(handler: (ev: OpEvent) => void): () => void;
   /**
    * Archivos soltados sobre la ventana (rutas absolutas). No es un método del contrato:

@@ -11,9 +11,10 @@ import (
 	"copysse/internal/present"
 )
 
-// op es una operación larga en curso. Es su app.Confirmer y su app.Reviewer:
-// cada plan sale como op:review y cada pregunta como op:confirm, y la
-// goroutine de la operación espera a Answer (o a que se cancele).
+// op es una operación larga en curso. Es su app.Confirmer, su app.Reviewer
+// y su app.Chooser: cada plan sale como op:review, cada pregunta como
+// op:confirm y cada elección como op:choose, y la goroutine de la operación
+// espera a Answer o Choose (o a que se cancele).
 type op struct {
 	id      string
 	ctx     context.Context
@@ -21,6 +22,7 @@ type op struct {
 	events  Events
 	mu      sync.Mutex
 	pending map[string]chan bool
+	choices map[string]pendingChoice // elecciones de op:choose (ops_choose.go)
 	nextQ   int
 }
 
@@ -42,7 +44,11 @@ type runner func(ctx context.Context, c app.Confirmer) (outcome, error)
 
 // start registra la operación, la lanza y devuelve su opId. Los eventos
 // pueden llegar antes de que el frontend reciba el opId (el contrato lo
-// permite). Siempre se emite exactamente un op:done u op:error final.
+// permite). Siempre se emite exactamente un op:done u op:error final, y es
+// lo último que hace la goroutine: antes la operación sale del registro y se
+// cancela su contexto, así que quien recibe el evento final ya no la
+// encuentra (Answer, Choose y Cancel dicen que terminó) y nada de la
+// operación sigue cambiando después.
 func (a *API) start(run runner) string {
 	ctx, cancel := context.WithCancel(a.base)
 	a.mu.Lock()
@@ -54,8 +60,8 @@ func (a *API) start(run runner) string {
 	a.mu.Unlock()
 	go func() {
 		defer a.wg.Done()
-		defer a.forget(o)
 		res, err := run(ctx, o)
+		a.forget(o)
 		o.finish(res, err)
 	}()
 	return o.id

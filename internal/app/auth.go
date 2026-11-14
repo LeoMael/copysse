@@ -9,7 +9,8 @@ import (
 )
 
 // AuthDeps son las dependencias de Auth. Todas son obligatorias salvo
-// Clock (nil = la hora del sistema) y Hostname (nil = sin nombre).
+// Clock (nil = la hora del sistema), Hostname (nil = sin nombre), Creator
+// y Exists.
 type AuthDeps struct {
 	Tools      ToolSource
 	Accounts   AccountLookup
@@ -19,7 +20,13 @@ type AuthDeps struct {
 	Tokens     TokenStore       // Forget y avisos
 	TokenPaths TokenPather      // dónde está el token (para mostrarlo)
 	Files      FileRemover      // borra el archivo de un secreto ya importado (RemoveFile)
-	Clock      func() time.Time
+	// Creator, opcional, crea la cuenta nueva cuando al importar se elige
+	// "agregar como cuenta nueva" (nil = no se ofrece: se reemplaza).
+	Creator AccountCreator
+	// Exists, opcional, dice si los archivos de credenciales (SecretFiler)
+	// de la cuenta de destino existen, para saber si ya tiene sesión.
+	Exists OutputChecker
+	Clock  func() time.Time
 	// Hostname es el nombre de este equipo que se pone en las cargas
 	// (SourceHost); los adaptadores no lo rellenan.
 	Hostname func() string

@@ -21,7 +21,7 @@ export function AccountsScreen({ tool, onNavigate }: WizardProps) {
   const toolId = ta.tool?.id ?? "";
   const toolName = ta.tool?.name ?? toolId;
   if (adding) {
-    return <AddAccountWizard tool={toolId} toolName={toolName} onNavigate={onNavigate} onDone={() => { setAdding(false); ta.reloadAccounts(); }} />;
+    return <AddAccountWizard tool={toolId} toolName={toolName} accounts={ta.accounts} onNavigate={onNavigate} onDone={() => { setAdding(false); ta.reloadAccounts(); }} />;
   }
   const remove = (name: string, logout: boolean) => { setRemoving(null); void op.run((b) => b.StartRemoveAccount(toolId, name, logout)); };
 

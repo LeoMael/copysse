@@ -100,3 +100,17 @@ func (a *API) StartAuthSend(tool, account, host, remoteAccount, mode string) (st
 		return outcome{lines: present.AuthExportResult(res)}, nil
 	}), nil
 }
+
+// DetectFile dice qué contiene el archivo por su contenido, no por su
+// extensión: "conversations" (abre Traer conversaciones), "account" (abre
+// Traer mi cuenta) o "unknown", con la explicación. No extrae ni descifra.
+func (a *API) DetectFile(path string) (FileKind, error) {
+	if path == "" {
+		return FileKind{}, errors.New("elige un archivo")
+	}
+	d, err := a.d.Files.DetectFile(a.base, path)
+	if err != nil {
+		return FileKind{}, userError(err)
+	}
+	return FileKind{Kind: string(d.Kind), Detail: lines(present.FileDetection(d))}, nil
+}

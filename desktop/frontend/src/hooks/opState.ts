@@ -1,5 +1,5 @@
 // Estado de una operación larga, derivado solo de los eventos del puente.
-import type { Line, OpEvent } from "../bridge/types";
+import type { ChoiceOption, Line, OpEvent } from "../bridge/types";
 
 export type OpPhase = "idle" | "starting" | "running" | "done" | "error";
 
@@ -9,11 +9,19 @@ export interface OpQuestion {
   danger: boolean;
 }
 
+export interface OpChoice {
+  chooseId: string;
+  question: Line;
+  options: ChoiceOption[];
+}
+
 export interface OpState {
   phase: OpPhase;
   opId: string | null;
   review: Line[];
   question: OpQuestion | null;
+  /** Elección pendiente (op:choose). */
+  choice: OpChoice | null;
   result: Line[];
   resume: string[];
   cancelling: boolean;
@@ -26,12 +34,13 @@ export type OpAction =
   | { type: "started"; opId: string }
   | { type: "event"; ev: OpEvent }
   | { type: "answered" }
+  | { type: "chosen" }
   | { type: "cancelling" }
   | { type: "failed"; message: string }
   | { type: "reset" };
 
 export const initialOp: OpState = {
-  phase: "idle", opId: null, review: [], question: null, result: [], resume: [], cancelling: false, canceled: false,
+  phase: "idle", opId: null, review: [], question: null, choice: null, result: [], resume: [], cancelling: false, canceled: false,
 };
 
 function onEvent(s: OpState, ev: OpEvent): OpState {
@@ -42,10 +51,14 @@ function onEvent(s: OpState, ev: OpEvent): OpState {
       const { confirmId, question, danger } = ev.payload;
       return { ...s, question: { confirmId, question, danger } };
     }
+    case "op:choose": {
+      const { chooseId, question, options } = ev.payload;
+      return { ...s, choice: { chooseId, question, options: options ?? [] } };
+    }
     case "op:done":
-      return { ...s, phase: "done", question: null, result: ev.payload.lines, resume: ev.payload.resume ?? [] };
+      return { ...s, phase: "done", question: null, choice: null, result: ev.payload.lines, resume: ev.payload.resume ?? [] };
     case "op:error":
-      return { ...s, phase: "error", question: null, result: ev.payload.lines, resume: [], canceled: ev.payload.canceled === true };
+      return { ...s, phase: "error", question: null, choice: null, result: ev.payload.lines, resume: [], canceled: ev.payload.canceled === true };
   }
 }
 
@@ -59,10 +72,12 @@ export function opReducer(s: OpState, a: OpAction): OpState {
       return s.phase === "done" || s.phase === "error" ? s : onEvent(s, a.ev);
     case "answered":
       return { ...s, question: null };
+    case "chosen":
+      return { ...s, choice: null };
     case "cancelling":
-      return { ...s, cancelling: true };
+      return { ...s, cancelling: true, choice: null };
     case "failed":
-      return { ...s, phase: "error", question: null, result: [{ kind: "error", text: a.message }] };
+      return { ...s, phase: "error", question: null, choice: null, result: [{ kind: "error", text: a.message }] };
     case "reset":
       return initialOp;
   }

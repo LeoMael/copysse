@@ -128,6 +128,20 @@ export interface TokenSetup {
   hasToken: boolean;
 }
 
+// Importar cualquier archivo y elegir entre reemplazar o agregar (DESKTOP_BRIDGE.md, ampliación).
+/** Qué contiene un archivo, mirado por su contenido (DetectFile). No extrae ni descifra nada. */
+export type FileKindId = "conversations" | "account" | "unknown";
+export interface FileKind {
+  kind: FileKindId;
+  detail: Line[];
+}
+export interface ChoiceOption {
+  id: string;
+  label: string;
+  detail: string;
+  recommended: boolean;
+}
+
 /** Rechazo de cualquier método: mensaje en español y saneado. */
 export interface BridgeError {
   message: string;
@@ -144,6 +158,13 @@ export interface OpConfirmPayload {
   question: Line;
   danger: boolean;
 }
+/** Una elección entre varias opciones; se responde con Choose(opId, chooseId, optionId). */
+export interface OpChoosePayload {
+  opId: string;
+  chooseId: string;
+  question: Line;
+  options: ChoiceOption[];
+}
 export interface OpDonePayload {
   opId: string;
   lines: Line[];
@@ -159,8 +180,9 @@ export interface OpErrorPayload {
 export type OpEvent =
   | { type: "op:review"; payload: OpReviewPayload }
   | { type: "op:confirm"; payload: OpConfirmPayload }
+  | { type: "op:choose"; payload: OpChoosePayload }
   | { type: "op:done"; payload: OpDonePayload }
   | { type: "op:error"; payload: OpErrorPayload };
 
 export type OpEventName = OpEvent["type"];
-export const OP_EVENT_NAMES: readonly OpEventName[] = ["op:review", "op:confirm", "op:done", "op:error"];
+export const OP_EVENT_NAMES: readonly OpEventName[] = ["op:review", "op:confirm", "op:choose", "op:done", "op:error"];

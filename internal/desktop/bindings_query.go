@@ -82,8 +82,9 @@ func (a *API) DefaultExportPath(_, _, project string) (string, error) {
 }
 
 // DefaultAuthExportPath es la ruta que propone la exportación de
-// credenciales (app.DefaultAuthFileName en la carpeta personal).
-func (a *API) DefaultAuthExportPath(tool, account, mode string) (string, error) {
+// credenciales (app.DefaultAuthFileName en la carpeta personal). El modo
+// ya no forma parte del nombre; el argumento se conserva por el contrato.
+func (a *API) DefaultAuthExportPath(tool, account, _ string) (string, error) {
 	acc, err := a.d.Resolver.Resolve(a.base, domain.ToolID(tool), account)
 	if err != nil {
 		return "", userError(err)
@@ -92,7 +93,7 @@ func (a *API) DefaultAuthExportPath(tool, account, mode string) (string, error) 
 	if err != nil {
 		return "", userError(err)
 	}
-	return filepath.Join(home, app.DefaultAuthFileName(acc, domain.AuthMode(mode), a.d.Clock())), nil
+	return filepath.Join(home, app.DefaultAuthFileName(acc, a.d.Clock())), nil
 }
 
 // Doctor es el informe de diagnóstico.

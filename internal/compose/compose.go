@@ -19,6 +19,7 @@ import (
 	"copysse/internal/domain"
 	"copysse/internal/infra/accountsrepo"
 	"copysse/internal/infra/bundle"
+	"copysse/internal/infra/filekind"
 	"copysse/internal/infra/installer"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/secretwrite"
@@ -61,6 +62,7 @@ type Graph struct {
 	Overview   *app.AccountOverview
 	Auth       *app.Auth
 	Doctor     *app.Doctor
+	Files      *app.FileDetector
 	Prompt     *secret.Prompt
 	Shell      domain.Shell
 
@@ -131,7 +133,7 @@ func (g *Graph) wireAccounts(in *infra) (err error) {
 	return err
 }
 
-// wireUseCases construye Sessions, Auth y Doctor.
+// wireUseCases construye Sessions, Auth, Files y Doctor.
 func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 	b := bundle.IO{Version: o.Version, TempDir: o.TempDir}
 	g.Sessions, err = app.NewSessions(app.SessionsDeps{Tools: in.reg, Accounts: g.Resolver, Bundles: b,
@@ -140,10 +142,14 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 		return err
 	}
 	g.authDeps = app.AuthDeps{Tools: in.reg, Accounts: g.Resolver, Modes: g.Accounts,
-		Tokens: in.tokens, TokenPaths: in.tokens, Files: sys.Files{}, Hostname: hostname,
+		Tokens: in.tokens, TokenPaths: in.tokens, Files: sys.Files{}, Exists: sys.Files{}, Creator: g.Accounts,
+		Hostname:  hostname,
 		Vault:     &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin},
 		Transport: transport.SSH{Stdin: o.Stdin, Stdout: o.Stdout}}
 	if g.Auth, err = app.NewAuth(g.authDeps); err != nil {
+		return err
+	}
+	if g.Files, err = app.NewFileDetector(in.reg, filekind.Probe{}); err != nil {
 		return err
 	}
 	g.Doctor, err = app.NewDoctor(app.DoctorDeps{Tools: in.reg, Accounts: g.Resolver, Repo: in.repo, Registry: in.repo,

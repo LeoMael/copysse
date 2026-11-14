@@ -21,11 +21,13 @@ type cliConfirmer struct {
 	in     *os.File // nil = stdin
 	yes    bool
 	denied string // ID de la última pregunta contestada con "no"
+	noTTY  bool   // una elección se canceló por no haber terminal
 }
 
 var (
 	_ app.Confirmer = (*cliConfirmer)(nil)
 	_ app.Reviewer  = (*cliConfirmer)(nil)
+	_ app.Chooser   = (*cliConfirmer)(nil)
 )
 
 // confirmer crea el confirmador de un comando (-y = yes), que lee de stdin.
@@ -55,6 +57,36 @@ func (c *cliConfirmer) Confirm(ctx context.Context, q domain.Confirmation) (bool
 	return ok, nil
 }
 
+// Choose muestra la elección como un menú numerado y lee el número (Intro
+// = la recomendada). Con -y elige la recomendada sin preguntar; sin
+// terminal cancela. Ctrl-C mientras espera devuelve el error de ctx.
+func (c *cliConfirmer) Choose(ctx context.Context, ch domain.Choice) (string, error) {
+	rec, _ := ch.Recommended()
+	def := 1
+	for i, o := range ch.Options {
+		if o.ID == rec.ID {
+			def = i + 1
+		}
+	}
+	if c.yes {
+		printLines(c.out, present.Lines{{Kind: present.KindInfo, Text: "Elegida la opción recomendada (-y): " + present.ChoiceLabel(rec)}})
+		return rec.ID, nil
+	}
+	printLines(c.out, present.ChoiceMenu(ch))
+	i, err := sys.TerminalChooser{In: c.in, Out: c.out}.Choose(ctx, present.ChoicePrompt(ch), len(ch.Options), def)
+	switch {
+	case errors.Is(err, sys.ErrNoTerminal):
+		c.denied, c.noTTY = ch.ID, true
+		return "", app.ErrCanceled
+	case errors.Is(err, sys.ErrNoChoice):
+		c.denied = ch.ID
+		return "", app.ErrCanceled
+	case err != nil:
+		return "", err
+	}
+	return ch.Options[i].ID, nil
+}
+
 // canceled traduce la cancelación del usuario al mensaje de la CLI.
 func (c *cliConfirmer) canceled(err error) error {
 	if !errors.Is(err, app.ErrCanceled) {
@@ -62,6 +94,9 @@ func (c *cliConfirmer) canceled(err error) error {
 	}
 	if c.denied == domain.ConfirmDestCwd {
 		return errors.New("cancelado: indica la carpeta con --cwd")
+	}
+	if c.noTTY {
+		return errors.New("cancelado: no hay terminal para elegir; usa -y para elegir la opción recomendada")
 	}
 	return errors.New("cancelado")
 }

@@ -1,3 +1,4 @@
+import { accountLabel } from "../../lib/accounts";
 import { useBridge } from "../../bridge/context";
 import { SelectField } from "../../components/fields";
 import { useLoad } from "../../hooks/useLoad";
@@ -19,7 +20,7 @@ export function ImportTarget({ tool, account, onChange }: Props) {
     { value: "", label: "La que diga el archivo" },
     ...(tools.data ?? []).map((t) => ({ value: t.id, label: `${t.name || t.id}${t.experimental ? " · experimental" : ""}`, disabled: !usable(t, "import") })),
   ];
-  const accountOptions = [{ value: "", label: "La principal" }, ...(accounts.data ?? []).map((a) => ({ value: a.name, label: a.name }))];
+  const accountOptions = [{ value: "", label: "La principal" }, ...(accounts.data ?? []).map((a) => ({ value: a.name, label: accountLabel(a) }))];
   return (
     <div className="toolbar">
       <SelectField label="Herramienta" value={tool} onChange={(t) => onChange(t, "")} options={toolOptions} />

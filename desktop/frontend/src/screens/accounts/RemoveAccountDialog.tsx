@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Account } from "../../bridge/types";
 import { CheckField } from "../../components/fields";
 import { Modal } from "../../components/Modal";
+import { accountLabel } from "../../lib/accounts";
 
 interface Props {
   account: Account;
@@ -13,7 +14,7 @@ interface Props {
 export function RemoveAccountDialog({ account, onSubmit, onClose }: Props) {
   const [logout, setLogout] = useState(false);
   return (
-    <Modal title={`Quitar la cuenta «${account.name}»`} onEscape={onClose}>
+    <Modal title={`Quitar la cuenta «${accountLabel(account)}»`} onEscape={onClose}>
       <form className="form" onSubmit={(e) => { e.preventDefault(); onSubmit(logout); }}>
         <CheckField label="Cerrar también la sesión en el servicio (logout)" checked={logout} onChange={setLogout} />
         <div className="actions">

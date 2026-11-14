@@ -84,7 +84,7 @@ func TestAuthExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "claude-trabajo-token-20261113-1030.copysse-auth"; res.Path != want {
+	if want := "cuenta-claude-trabajo-20261113-1030.copysse-auth"; res.Path != want {
 		t.Errorf("ruta = %q", res.Path)
 	}
 	p := e.vault.Sealed[res.Path]
