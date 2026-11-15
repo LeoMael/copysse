@@ -57,7 +57,7 @@ func (a *API) StartTokenSetup(tool, account string) (string, error) {
 			return outcome{}, fmt.Errorf("%w: la operación no es un TokenFlowUI", app.ErrMisconfig)
 		}
 		res, err := a.d.Auth.AutoToken(ctx, tg, ui)
-		ls := present.AuthInstallResult(res)
+		ls := present.AuthInstallResultWith(res, desktopOpts)
 		if err == nil {
 			ls = append(ls, a.offerUserEnv(ctx, tg, res, c)...)
 		}

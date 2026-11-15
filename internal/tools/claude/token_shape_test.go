@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,13 +39,33 @@ func TestExtractToken(t *testing.T) {
 		{"sola", fakeTok, fakeTok, ""},
 		{"con texto alrededor", "Your OAuth token:\r\n\r\n" + fakeTok + "\r\n\r\nStore this token securely.", fakeTok, ""},
 		{"export", "export CLAUDE_CODE_OAUTH_TOKEN=" + fakeTok, fakeTok, ""},
+		{"entre comillas", `export CLAUDE_CODE_OAUTH_TOKEN="` + fakeTok + `"`, fakeTok, ""},
 		{"repetida", fakeTok + "\n" + fakeTok, fakeTok, ""},
 		{"basura de dos líneas (el caso real)", junk, "", "no encontré ninguna llave"},
 		{"vacía", "", "", "no encontré ninguna llave"},
 		{"cortada", "sk-ant-oat01-abc", "", "no encontré ninguna llave"},
 		{"dos distintas", fakeTok + " " + other, "", "varias llaves"},
-		{"partida en dos líneas", fakeTok[:90] + "\n" + fakeTok[90:] + "\n", "", "dos líneas"},
-		{"partida tras 80", fakeTok[:93] + "\n" + fakeTok[93:] + "\n", "", "dos líneas"},
+		{"dos distintas en líneas seguidas", fakeTok + "\n" + other + "\n", "", "varias llaves"},
+		{"dos distintas partidas", wrapAt(fakeTok, 40, "\n") + "\n" + wrapAt(other, 40, "\n"), "", "varias llaves"},
+		{"invisibles y espacio duro", "\ufeff\u00a0" + fakeTok[:50] + "\u200b" + fakeTok[50:] + "\u200d\u00a0", fakeTok, ""},
+		{"partida en dos líneas", fakeTok[:90] + "\n" + fakeTok[90:] + "\n", fakeTok, ""},
+		{"partida tras 80", fakeTok[:93] + "\n" + fakeTok[93:] + "\n", fakeTok, ""},
+		{"CRLF", wrapAt(fakeTok, 50, "\r\n") + "\r\n", fakeTok, ""},
+		{"sangría en la continuación", "  " + strings.ReplaceAll(wrapAt(fakeTok, 38, "\n"), "\n", "\n  "), fakeTok, ""},
+		{"relleno al final de la línea (ANSI ya quitado)", "Token:\n\n" + fakeTok[:60] + "   \r\n" + fakeTok[60:] + "      \r\n\r\nStore this token securely.\r\n", fakeTok, ""},
+		{"texto del prompt detrás", wrapAt(fakeTok, 64, "\n") + "\nmael@equipo:~$ ", fakeTok, ""},
+		{"prompt de PowerShell detrás", wrapAt(fakeTok, 64, "\r\n") + "\r\nPS C:\\Users\\mael> ", fakeTok, ""},
+		{"frase justo debajo", fakeTok + "\nStore this token securely.", fakeTok, ""},
+		{"frase en la misma línea", fakeTok + " Store this token securely.", fakeTok, ""},
+		{"saltos cambiados por espacios", fakeTok[:70] + " " + fakeTok[70:], fakeTok, ""},
+		{"comilla de cierre tras la continuación", `TOKEN="` + fakeTok[:70] + "\n" + fakeTok[70:] + `"`, fakeTok, ""},
+		{"línea en blanco en medio (no se une)", fakeTok[:70] + "\n\n" + fakeTok[70:], "", "partida"},
+	}
+	for _, col := range []int{20, 33, 47, 64, 79, 80, 100, 107} {
+		tests = append(tests, struct {
+			name, in, want string
+			err            string
+		}{fmt.Sprintf("partida cada %d", col), "Your OAuth token:\n" + wrapAt(fakeTok, col, "\n") + "\n\nStore this token securely.", fakeTok, ""})
 	}
 	tool := &Tool{}
 	for _, tt := range tests {
@@ -58,6 +79,16 @@ func TestExtractToken(t *testing.T) {
 			}
 		})
 	}
+}
+
+// wrapAt parte s cada col caracteres con sep, como una terminal al copiar.
+func wrapAt(s string, col int, sep string) string {
+	var parts []string
+	for len(s) > col {
+		parts = append(parts, s[:col])
+		s = s[col:]
+	}
+	return strings.Join(append(parts, s), sep)
 }
 
 // TestSeedAccount: la marca de bienvenida nunca pisa un .claude.json.

@@ -58,8 +58,8 @@ describe("Mis cuentas: iniciar sesión y comprobar de verdad", () => {
     const dialog = await screen.findByRole("dialog", { name: "Iniciar sesión en mael@clientes.example" });
     await user.type(await within(dialog).findByLabelText("Pega el código que muestra el navegador"), "fallo-123");
     await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
-    expect(await within(dialog).findByText("No se pudo iniciar sesión desde la app.")).toBeInTheDocument();
-    expect(within(dialog).getByText(/Hazlo en una terminal/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/^No se pudo iniciar sesión desde la app\. Ve a Mis cuentas → Iniciar sesión/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/O hazlo en una terminal/)).toBeInTheDocument();
     expect(within(dialog).getByRole("group", { name: "Comando" })).toHaveTextContent("claude-clientes");
   });
 

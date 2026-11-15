@@ -167,3 +167,6 @@ Tipografía legible (16 px de base), mucho espacio, un color de acento, estados 
   - esqueletos de carga;
   - listas largas virtualizadas.
 - **Capturas de referencia:** `npm run screenshots`.
+- **Equipo ya listo.** Si nada de "Preparar este equipo" hace falta (ni bloqueado), la pantalla dice "✓ Este equipo ya está listo", lo que ya está en su sitio y un solo botón "Ir a Inicio" (sin lista ni "Preparar"); no se abre sola al arrancar, la tarjeta de Inicio dice "Listo" y los avisos de las demás pantallas no salen.
+- **Pistas de la ventana, no de la terminal.** Los errores y los pasos siguientes que muestra la app nombran pantallas y botones ("Ve a Diagnóstico → Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso"), nunca comandos de copysse. Si iniciar sesión falla, el diálogo ofrece además la terminal como alternativa.
+- **Llave partida al copiarla.** Al pegar la llave se unen solos los trozos que la terminal partió (saltos de línea, sangría, relleno, CRLF).

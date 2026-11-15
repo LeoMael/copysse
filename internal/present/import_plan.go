@@ -7,8 +7,11 @@ import (
 	"copysse/internal/domain"
 )
 
-// PlanOptions ajusta cómo se dibuja un plan.
+// PlanOptions ajusta cómo se dibuja un plan o un resultado.
 type PlanOptions struct {
+	// Hints: los siguientes pasos como comandos (HintCLI, por defecto) o
+	// como acciones de la app de escritorio (HintDesktop).
+	Hints HintStyle
 	// NoCLIHints omite las pistas de opciones de la CLI (p. ej. "repite con
 	// --cwd DIR"); la TUI explica sus propias teclas.
 	NoCLIHints bool

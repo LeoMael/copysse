@@ -10,7 +10,10 @@ import (
 )
 
 // AuthStatusTable dibuja el estado de autenticación de una o varias cuentas.
-func AuthStatusTable(rows []app.AccountAuth) Lines {
+func AuthStatusTable(rows []app.AccountAuth) Lines { return AuthStatusTableWith(rows, PlanOptions{}) }
+
+// AuthStatusTableWith es AuthStatusTable con opciones (estilo de las pistas).
+func AuthStatusTableWith(rows []app.AccountAuth, o PlanOptions) Lines {
 	var b strings.Builder
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "CUENTA\tCOMANDO\tMODO\tTOKEN\tESTADO\tCARPETA")
@@ -31,16 +34,20 @@ func AuthStatusTable(rows []app.AccountAuth) Lines {
 	if ws := statusWarnings(rows); len(ws) > 0 {
 		out = append(out.add(KindInfo, ""), Warnings(ws)...)
 	}
-	return append(out, formatOnlyNote(rows)...)
+	return append(out, formatOnlyNote(rows, o.Hints)...)
 }
 
 // formatOnlyNote avisa de que las cuentas con llave solo se comprobaron por
 // su forma (sin el servidor) y de cómo comprobarlas de verdad.
-func formatOnlyNote(rows []app.AccountAuth) Lines {
+func formatOnlyNote(rows []app.AccountAuth, s HintStyle) Lines {
+	how := "añade --live."
+	if s == HintDesktop {
+		how = uiLiveCheck + "."
+	}
 	for _, r := range rows {
 		if r.Err == nil && r.Status.FormatOnly {
 			return info("", "Cuentas con llave de acceso: se acepta el formato; no se comprobó contra el servidor.",
-				"Para comprobarlo de verdad (gasta un poco de tu cuota): añade --live.")
+				"Para comprobarlo de verdad (gasta un poco de tu cuota): "+how)
 		}
 	}
 	return nil
@@ -161,22 +168,31 @@ func authInstallLines(pv *app.AuthPreview) Lines {
 }
 
 // AuthExportResult dibuja el archivo cifrado recién escrito o el envío hecho.
-func AuthExportResult(r *app.AuthExportResult) Lines {
+func AuthExportResult(r *app.AuthExportResult) Lines { return AuthExportResultWith(r, PlanOptions{}) }
+
+// AuthExportResultWith es AuthExportResult con opciones (estilo de las pistas).
+func AuthExportResultWith(r *app.AuthExportResult, o PlanOptions) Lines {
 	if r == nil || r.Preview == nil {
 		return nil
 	}
 	if r.Preview.Action == app.AuthSend && r.Preview.Remote != nil {
 		return info("").add(KindOK, "Enviado a "+san(r.Preview.Remote.Host)+".")
 	}
-	return Lines{
-		{KindOK, "Listo: " + san(r.Path) + " (permisos 600)."},
-		{KindInfo, "En el otro equipo: copysse auth import " + san(r.Path) + accountFlag(r.Preview.Account)},
+	next := "En el otro equipo: copysse auth import " + san(r.Path) + accountFlag(r.Preview.Account)
+	if o.Hints == HintDesktop {
+		next = "En el otro equipo: abre copysse, ve a " + uiReceive + " y elige este archivo."
 	}
+	return Lines{{KindOK, "Listo: " + san(r.Path) + " (permisos 600)."}, {KindInfo, next}}
 }
 
 // AuthInstallResult dibuja lo que se escribió al instalar un secreto (y la
 // cuenta nueva, si se creó una para instalarlo).
 func AuthInstallResult(r *app.AuthInstallResult) Lines {
+	return AuthInstallResultWith(r, PlanOptions{})
+}
+
+// AuthInstallResultWith es AuthInstallResult con opciones (estilo de las pistas).
+func AuthInstallResultWith(r *app.AuthInstallResult, o PlanOptions) Lines {
 	if r == nil {
 		return nil
 	}
@@ -200,7 +216,7 @@ func AuthInstallResult(r *app.AuthInstallResult) Lines {
 	}
 	out = append(out, Warnings(uniqueWarnings(r.Result.Warnings))...)
 	if st := r.Status; st != nil && st.Verified && st.LoggedIn {
-		out = append(out, verifiedLines(r, st)...)
+		out = append(out, verifiedLines(r, st, o.Hints)...)
 	}
 	out = append(out, bareLines(r)...)
 	out = append(out, userEnvLines(r)...)
@@ -210,7 +226,7 @@ func AuthInstallResult(r *app.AuthInstallResult) Lines {
 
 // verifiedLines dicen qué se comprobó tras instalar. Si la herramienta solo
 // miró la forma de la llave (FormatOnly), nunca dicen "verificado".
-func verifiedLines(r *app.AuthInstallResult, st *domain.AuthStatus) Lines {
+func verifiedLines(r *app.AuthInstallResult, st *domain.AuthStatus, s HintStyle) Lines {
 	what := san(firstNonEmpty(st.Detail, st.Method))
 	if st.FormatOnly {
 		where := ""
@@ -218,7 +234,7 @@ func verifiedLines(r *app.AuthInstallResult, st *domain.AuthStatus) Lines {
 			where = " (solo desde una terminal con copysse activado)"
 		}
 		return Lines{{KindOK, FormatOnlyText(r.ToolName) + where + " (" + what + ")."},
-			LiveHint(r.Preview.Account)}
+			liveHint(r.Preview.Account, s)}
 	}
 	how := "Verificado: la sesión funciona ("
 	if r.Bare != nil {
@@ -237,7 +253,12 @@ func FormatOnlyText(toolName string) string {
 }
 
 // LiveHint dice cómo comprobar la sesión de verdad.
-func LiveHint(acc domain.Account) Line {
+func LiveHint(acc domain.Account) Line { return liveHint(acc, HintCLI) }
+
+func liveHint(acc domain.Account, s HintStyle) Line {
+	if s == HintDesktop {
+		return Line{KindInfo, "Para comprobarla de verdad (gasta un poco de tu cuota): " + uiLiveCheck + "."}
+	}
 	return Line{KindInfo, "Para comprobarla de verdad (gasta un poco de tu cuota): copysse auth status --live" +
 		accountCLIFlags(acc)}
 }

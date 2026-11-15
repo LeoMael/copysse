@@ -119,7 +119,7 @@ func (a *API) StartTokenInstall(tool, account, token string) (string, error) {
 	tg := target(tool, account)
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Auth.InstallToken(ctx, tg, token)
-		ls := present.AuthInstallResult(res)
+		ls := present.AuthInstallResultWith(res, desktopOpts)
 		if err == nil {
 			ls = append(ls, a.offerUserEnv(ctx, tg, res, c)...)
 		}
@@ -154,7 +154,7 @@ func (a *API) StartAuthExport(tool, account, mode, out, passphrase string) (stri
 		if err != nil {
 			return outcome{}, err
 		}
-		return outcome{lines: present.AuthExportResult(res)}, nil
+		return outcome{lines: present.AuthExportResultWith(res, desktopOpts)}, nil
 	}), nil
 }
 
@@ -175,7 +175,7 @@ func (a *API) StartAuthImport(path, tool, account, passphrase string) (string, e
 	tg := target(tool, account)
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := auth.ImportOrMain(ctx, path, tg, c)
-		ls := present.AuthInstallResult(res)
+		ls := present.AuthInstallResultWith(res, desktopOpts)
 		if err == nil {
 			ls = append(ls, offerDelete(ctx, auth, path, c)...)
 		}

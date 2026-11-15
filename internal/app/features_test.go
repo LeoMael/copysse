@@ -326,7 +326,7 @@ func TestSetupPlanAndApply(t *testing.T) {
 	pol := &lockPolicy{policy: "Restricted"}
 	e, s, m := setupEnv(t, pol)
 	ctx := context.Background()
-	if first, _ := s.FirstRun(); !first {
+	if first, _ := s.FirstRun(ctx); !first {
 		t.Fatal("FirstRun sin marca debe ser true")
 	}
 	items, err := s.Plan(ctx)
@@ -380,5 +380,37 @@ func TestSetupBlockedByGroupPolicy(t *testing.T) {
 	}
 	if pol.allowed != 0 {
 		t.Error("intentó cambiar una directiva de grupo")
+	}
+}
+
+// TestSetupFirstRunNothingNeeded: sin nada pendiente no se abre la
+// preparación y la marca se guarda sin decir nada; con algo pendiente sí.
+func TestSetupFirstRunNothingNeeded(t *testing.T) {
+	pol := &lockPolicy{policy: "RemoteSigned"}
+	e, s, m := setupEnv(t, pol)
+	ctx := context.Background()
+	if first, err := s.FirstRun(ctx); err != nil || !first || m.done {
+		t.Fatalf("con el perfil sin instalar: FirstRun = %v, %v (marca %v)", first, err, m.done)
+	}
+	e.sh.plan = &RCPlan{RC: "/home/u/.bashrc", Current: true}
+	items, err := s.Plan(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range items {
+		if it.Needed {
+			t.Fatalf("no debería faltar nada: %+v", items)
+		}
+	}
+	if first, err := s.FirstRun(ctx); err != nil || first || !m.done {
+		t.Fatalf("listo: FirstRun = %v, %v (marca %v)", first, err, m.done)
+	}
+	if pol.allowed != 0 || len(e.sh.applied) != 0 {
+		t.Error("FirstRun cambió algo")
+	}
+	// Con la marca puesta ya no se revisa nada.
+	e.sh.plan = &RCPlan{RC: "/home/u/.bashrc", Shell: "bash", Line: ". x"}
+	if first, _ := s.FirstRun(ctx); first {
+		t.Error("con marca, FirstRun = true")
 	}
 }

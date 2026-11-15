@@ -4,11 +4,14 @@ import { OpDialog } from "../../components/op/OpDialog";
 import type { Operation } from "../../hooks/useOperation";
 import { accountLabel } from "../../lib/accounts";
 
-/** Qué hacer si no se pudo iniciar sesión desde la app (op:error con fallback): en una terminal. */
+/**
+ * Qué hacer si no se pudo iniciar sesión desde la app (op:error con fallback). El mensaje ya propone las
+ * acciones de la app (volver a intentarlo, una llave de acceso); esto es la alternativa en una terminal.
+ */
 function FallbackHint({ command }: { command: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <p><strong>Hazlo en una terminal:</strong> escribe este comando y sigue las instrucciones para iniciar sesión.</p>
+      <p><strong>O hazlo en una terminal:</strong> escribe este comando, luego /login, y sigue las instrucciones.</p>
       <CommandBox command={command} />
     </div>
   );

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { App } from "../../App";
 import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
@@ -26,7 +26,37 @@ describe("Preparar este equipo", () => {
     await user.click(await within(dialog).findByRole("button", { name: "Sí" }));
     expect(await within(dialog).findByText("Hecho: Activar los comandos de las cuentas en la terminal")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
-    expect(await screen.findByText("Este equipo ya está preparado.")).toBeInTheDocument();
+    // Queda lo bloqueado: no es "listo", pero lo que se puede hacer desde aquí ya está.
+    expect(await screen.findByText("Ya está hecho todo lo que se puede hacer desde aquí.")).toBeInTheDocument();
+    expect(screen.queryByText("Este equipo ya está listo")).toBeNull();
+  });
+
+  it("si no falta nada: «Este equipo ya está listo», lo que ya está y solo «Ir a Inicio» (sin lista ni «Preparar»)", async () => {
+    const go = vi.fn();
+    renderWithBridge(<SetupScreen tool="" onNavigate={go} />, createMockBridge({ delayMs: 0, setupReady: true }));
+    expect(await screen.findByText("Este equipo ya está listo")).toBeInTheDocument();
+    expect(screen.getByText("Activar los comandos de las cuentas en la terminal")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Preparar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ahora no" })).toBeNull();
+    screen.getByRole("button", { name: "Ir a Inicio" }).click();
+    expect(go).toHaveBeenCalledWith({ screen: "home" });
+  });
+
+  it("si no falta nada: no se abre sola, Inicio dice «Listo» y las pantallas no avisan", async () => {
+    const r = renderWithBridge(<App />, createMockBridge({ delayMs: 0, firstRun: true, setupReady: true }));
+    expect(await screen.findByRole("heading", { name: "¿Qué quieres hacer?" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Preparar este equipo\s*Listo/ })).toBeInTheDocument();
+    expect(screen.queryByText("Todo lo necesario, de una vez")).toBeNull();
+    r.unmount();
+
+    const ready = createMockBridge({ delayMs: 0, setupReady: true });
+    const plan = vi.spyOn(ready, "SetupPlan");
+    renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />, ready);
+    await waitFor(() => expect(plan).toHaveBeenCalled());
+    await act(async () => { await plan.mock.results[0]?.value; });
+    expect(screen.getByRole("heading", { name: /Llevar mi cuenta/ })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Preparar este equipo" })).toBeNull();
   });
 
   it("se abre solo la primera vez (FirstRun) y se llega desde Inicio y Diagnóstico", async () => {

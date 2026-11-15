@@ -15,7 +15,7 @@ import { inspectBundle } from "./inspect";
 import { exportSteps, importSteps } from "./sessionOps";
 import { MockState } from "./state";
 import { accountLoginSteps, addAccountsSteps, liveCheckSteps } from "./loginOps";
-import { setupSteps } from "./setupOps";
+import { initSetup, setupSteps } from "./setupOps";
 import { tokenSetupSteps, type TokenSetupMode } from "./tokenSetupOps";
 
 export interface MockOptions {
@@ -23,8 +23,10 @@ export interface MockOptions {
   delayMs?: number;
   /** Cómo termina StartTokenSetup (por omisión, "ok"). */
   tokenSetup?: TokenSetupMode;
-  /** FirstRun() devuelve true (se abre "Preparar este equipo" al arrancar). */
+  /** FirstRun() devuelve true (se abre "Preparar este equipo" al arrancar), salvo con setupReady. */
   firstRun?: boolean;
+  /** El equipo ya está listo: nada de SetupPlan hace falta (ni bloqueado). */
+  setupReady?: boolean;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -34,7 +36,7 @@ function droppedPaths(ev: DragEvent): string[] {
 export function createMockBridge(opts: MockOptions = {}): Bridge {
   const delayMs = opts.delayMs ?? 400;
   const st = new MockState();
-  st.firstRun = opts.firstRun ?? false;
+  initSetup(st, opts.firstRun ?? false, opts.setupReady ?? false);
   const emitter = new OpEmitter();
   const runner = new OpRunner(emitter, delayMs);
   const later = <T>(fn: () => T): Promise<T> =>

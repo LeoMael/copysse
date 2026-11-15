@@ -8,7 +8,13 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/infra/secret"
+	"copysse/internal/present"
 )
+
+// desktopOpts: los planes y resultados se dibujan sin las pistas de opciones
+// de la CLI y con los siguientes pasos como acciones de la app
+// (present.HintDesktop), nunca como comandos.
+var desktopOpts = present.PlanOptions{NoCLIHints: true, Hints: present.HintDesktop}
 
 // errNoProject es el error de Sessions sin carpeta ni "todas".
 var errNoProject = errors.New("elige la carpeta del proyecto o marca «todas»")
@@ -20,7 +26,8 @@ func canceled(err error) bool {
 		errors.Is(err, secret.ErrInterrupted)
 }
 
-// userMessage es el texto de err para el frontend: en español y saneado
+// userMessage es el texto de err para el frontend: en español, con los
+// siguientes pasos como acciones de la app (present.ErrorText) y saneado
 // línea a línea. Las cancelaciones y los errores de E/S del sistema (que Go
 // da en inglés) se traducen; el contexto en español que añade la app se
 // conserva.
@@ -33,7 +40,7 @@ func userMessage(err error) string {
 	case errors.Is(err, context.DeadlineExceeded):
 		return "Se agotó el tiempo de espera."
 	}
-	msg := err.Error()
+	msg := present.ErrorText(err, present.HintDesktop)
 	var pe *fs.PathError
 	if errors.As(err, &pe) {
 		if es := pathErrorES(pe); es != "" {

@@ -111,7 +111,7 @@ func (a *API) AuthStatus(tool, account string) ([]Line, error) {
 	if err != nil {
 		return nil, userError(err)
 	}
-	return lines(present.AuthStatusTable(rows)), nil
+	return lines(present.AuthStatusTableWith(rows, desktopOpts)), nil
 }
 
 // ProvisionItems son los elementos que la herramienta sabe copiar a una

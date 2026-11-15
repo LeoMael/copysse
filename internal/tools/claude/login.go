@@ -62,8 +62,9 @@ func (t *Tool) loginError(acc domain.Account, err error) error {
 	case errors.Is(err, sys.ErrTimeout):
 		return fmt.Errorf("no se completó el inicio de sesión en %s: %w", minutes(t.autoLimit()), app.ErrFallback)
 	}
-	return fmt.Errorf("`%s auth login` no terminó bien; inicia sesión a mano: ejecuta `%s` y escribe /login: %w",
-		bin, acc.Launcher(), app.ErrFallback)
+	return app.WithSteps(fmt.Errorf("`%s auth login` no terminó bien; inicia sesión a mano: ejecuta `%s` y escribe /login: %w",
+		bin, acc.Launcher(), app.ErrFallback), fmt.Sprintf("`%s auth login` no terminó bien", bin),
+		app.StepLogin, app.StepNewToken)
 }
 
 // checkLogin comprueba que en la carpeta de acc hay ahora una sesión de

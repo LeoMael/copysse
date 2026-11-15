@@ -21,6 +21,12 @@ export function initialSetup(): SetupItem[] {
   ];
 }
 
+/** Opciones del mock: con ready no falta nada y, como el backend, FirstRun es false (la marca se guarda sola). */
+export function initSetup(st: MockState, firstRun: boolean, ready: boolean): void {
+  if (ready) st.setup = st.setup.map((s) => ({ ...s, needed: false, blocked: "" }));
+  st.firstRun = firstRun && !ready;
+}
+
 export function setupSteps(st: MockState, ids: string[]): Step[] {
   const items = ids.map((id) => st.setup.find((s) => s.id === id));
   if (ids.length === 0) throw { message: "No elegiste nada que preparar." };

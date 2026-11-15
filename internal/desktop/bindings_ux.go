@@ -76,7 +76,7 @@ func (a *API) StartFix(fixID string) (string, error) {
 		if err != nil {
 			return outcome{}, err
 		}
-		return outcome{lines: present.FixResult(res)}, nil
+		return outcome{lines: present.FixResultWith(res, desktopOpts)}, nil
 	}), nil
 }
 
@@ -110,7 +110,7 @@ func (a *API) StartAuthSend(tool, account, host, remoteAccount, mode string) (st
 		if err != nil {
 			return outcome{}, err
 		}
-		return outcome{lines: present.AuthExportResult(res)}, nil
+		return outcome{lines: present.AuthExportResultWith(res, desktopOpts)}, nil
 	}), nil
 }
 

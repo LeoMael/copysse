@@ -10,9 +10,10 @@ import (
 // Preparación del equipo (DESKTOP_BRIDGE.md, "Ampliación: preparación del
 // equipo").
 
-// FirstRun es true si la preparación del equipo nunca se completó.
+// FirstRun es true si la preparación del equipo nunca se completó y algo
+// hace falta (si no falta nada, la marca se guarda sin decir nada).
 func (a *API) FirstRun() (bool, error) {
-	first, err := a.d.Setup.FirstRun()
+	first, err := a.d.Setup.FirstRun(a.base)
 	if err != nil {
 		return false, userError(err)
 	}

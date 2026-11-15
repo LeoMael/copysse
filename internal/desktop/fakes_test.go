@@ -243,7 +243,7 @@ type fakeSetup struct {
 	got   []string
 }
 
-func (f *fakeSetup) FirstRun() (bool, error) { return f.first, nil }
+func (f *fakeSetup) FirstRun(context.Context) (bool, error) { return f.first, nil }
 func (f *fakeSetup) Plan(context.Context) ([]app.SetupItem, error) {
 	return f.items, nil
 }

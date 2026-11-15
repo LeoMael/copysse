@@ -359,3 +359,32 @@ func TestAccountEmailSource(t *testing.T) {
 		t.Errorf("JSON = %s %v", b, err)
 	}
 }
+
+// TestDesktopHints: los errores y resultados de la app dicen acciones de la
+// ventana, no comandos de copysse (present.HintDesktop); la CLI no cambia.
+func TestDesktopHints(t *testing.T) {
+	h := newHarness(t)
+	bad := app.WithSteps(errors.New("la llave guardada de la cuenta 2 no vale: no la exporto. Créala de nuevo con "+
+		"copysse auth token setup --account 2 o inicia sesión con copysse account login 2"),
+		"la llave guardada de la cuenta 2 no vale: no la exporto", app.StepForgetBadToken, app.StepLogin, app.StepNewToken)
+	h.auth.export = func(context.Context, app.Confirmer) (*app.AuthExportResult, error) {
+		return nil, fmt.Errorf("exportar: %w", bad)
+	}
+	if _, err := h.api.StartAuthExport("claude", "2", "token", "", "frase de paso larga"); err != nil {
+		t.Fatal(err)
+	}
+	js := jsonOf(t, h.ev.next(t, EventError).payload)
+	want := "Ve a Diagnóstico → Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."
+	if !strings.Contains(js, want) || strings.Contains(js, "copysse auth") || strings.Contains(js, "copysse account") {
+		t.Errorf("op:error = %s", js)
+	}
+	login := app.WithSteps(fmt.Errorf("`claude auth login` no terminó bien; inicia sesión a mano: ejecuta `claude2` y "+
+		"escribe /login: %w", app.ErrFallback), "`claude auth login` no terminó bien", app.StepLogin, app.StepNewToken)
+	if got := userMessage(fmt.Errorf("iniciar sesión en la cuenta 2: %w", login)); got != "iniciar sesión en la cuenta 2: "+
+		"`claude auth login` no terminó bien. Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso." {
+		t.Errorf("inicio de sesión a mano = %q", got)
+	}
+	if !strings.Contains(login.Error(), "/login") {
+		t.Error("la CLI perdió su pista")
+	}
+}

@@ -1,0 +1,110 @@
+package present
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+)
+
+func TestDesktopSteps(t *testing.T) {
+	tests := []struct {
+		steps []app.NextStep
+		want  string
+	}{
+		{[]app.NextStep{app.StepForgetBadToken, app.StepLogin, app.StepNewToken},
+			"Ve a Diagnóstico → Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."},
+		{[]app.NextStep{app.StepLogin, app.StepNewToken}, "Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."},
+		{[]app.NextStep{app.StepNewToken}, "Ve a Llevar mi cuenta → Llave de acceso."},
+		{[]app.NextStep{app.StepForgetBadToken}, "Ve a Diagnóstico → Olvidar llave no válida."},
+		{[]app.NextStep{app.StepRecopyToken, app.StepAutoToken},
+			"Vuelve a copiar solo la llave, entera, o ve a Llevar mi cuenta → Llave de acceso → Crear la llave automáticamente."},
+		{[]app.NextStep{"desconocido"}, ""},
+		{nil, ""},
+	}
+	for _, tt := range tests {
+		if got := DesktopSteps(tt.steps); got != tt.want {
+			t.Errorf("DesktopSteps(%v) =\n %q\nquiero\n %q", tt.steps, got, tt.want)
+		}
+	}
+}
+
+// TestErrorTextStyles: la CLI dice el error tal cual (con sus comandos); el
+// escritorio cambia solo la pista por las acciones de la app y conserva el
+// contexto de fuera y errors.Is.
+func TestErrorTextStyles(t *testing.T) {
+	inner := app.WithSteps(fmt.Errorf("la llave guardada de la cuenta 2 no vale: no la exporto. Créala de nuevo con "+
+		"copysse auth token setup --account 2 o inicia sesión con copysse account login 2: %w", app.ErrFallback),
+		"la llave guardada de la cuenta 2 no vale: no la exporto",
+		app.StepForgetBadToken, app.StepLogin, app.StepNewToken)
+	err := fmt.Errorf("exportar la cuenta 2: %w", inner)
+	cli := ErrorText(err, HintCLI)
+	if cli != err.Error() || !strings.Contains(cli, "copysse auth token setup --account 2") {
+		t.Errorf("CLI = %q", cli)
+	}
+	desk := ErrorText(err, HintDesktop)
+	want := "exportar la cuenta 2: la llave guardada de la cuenta 2 no vale: no la exporto. Ve a Diagnóstico → " +
+		"Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."
+	if desk != want {
+		t.Errorf("escritorio =\n %q\nquiero\n %q", desk, want)
+	}
+	if !errors.Is(err, app.ErrFallback) {
+		t.Error("se perdió errors.Is")
+	}
+	plain := errors.New("otra cosa: copysse doctor")
+	if ErrorText(plain, HintDesktop) != plain.Error() || ErrorText(nil, HintDesktop) != "" {
+		t.Error("un error sin pasos cambió")
+	}
+	if got := ErrorText(app.WithSteps(errors.New("x: copysse y"), "x", "desconocido"), HintDesktop); got != "x" {
+		t.Errorf("sin pasos conocidos = %q", got)
+	}
+}
+
+// TestResultHintStyles: los resultados que muestra la app de escritorio
+// dicen acciones de la ventana con HintDesktop y comandos por defecto.
+func TestResultHintStyles(t *testing.T) {
+	acc := domain.Account{Tool: domain.ToolClaude, Name: "2", Command: "claude2"}
+	desk := PlanOptions{Hints: HintDesktop}
+	install := &app.AuthInstallResult{Preview: &app.AuthPreview{Account: acc},
+		Result: &app.AuthImportResult{Mode: domain.AuthToken}, ToolName: "Claude Code",
+		Status: &domain.AuthStatus{Verified: true, LoggedIn: true, FormatOnly: true, Method: "oauth_token"}}
+	rows := []app.AccountAuth{{Account: acc, Status: domain.AuthStatus{FormatOnly: true, LoggedIn: true}}}
+	cases := []struct {
+		name      string
+		cli, desk Lines
+		cliWant   string
+		deskWant  string
+	}{
+		{"instalar llave", AuthInstallResult(install), AuthInstallResultWith(install, desk),
+			"copysse auth status --live --account 2", "Mis cuentas → Comprobar de verdad"},
+		{"comprobación rechazada", LiveCheck(&app.LiveCheck{Account: acc, Probe: app.LiveProbe{Outcome: app.LiveRejected}}),
+			LiveCheckWith(&app.LiveCheck{Account: acc, Probe: app.LiveProbe{Outcome: app.LiveRejected}}, desk),
+			"copysse account login 2", "Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."},
+		{"llave olvidada", FixResult(&app.FixResult{Fix: app.DoctorFix{Kind: app.FixForgetToken, Tool: domain.ToolClaude, Account: "2"}}),
+			FixResultWith(&app.FixResult{Fix: app.DoctorFix{Kind: app.FixForgetToken, Tool: domain.ToolClaude, Account: "2"}}, desk),
+			"copysse account login 2", "Mis cuentas → Iniciar sesión"},
+		{"varias cuentas", AddManyResult(manyResult(acc)), AddManyResultWith(manyResult(acc), desk),
+			"copysse account login NOMBRE", "ve a Mis cuentas → Iniciar sesión, o importa su archivo de cuenta con Traer mi cuenta a este equipo."},
+		{"archivo de cuenta", AuthExportResult(&app.AuthExportResult{Path: "/u/x.copysse-auth", Preview: &app.AuthPreview{Account: acc}}),
+			AuthExportResultWith(&app.AuthExportResult{Path: "/u/x.copysse-auth", Preview: &app.AuthPreview{Account: acc}}, desk),
+			"copysse auth import /u/x.copysse-auth --account 2", "ve a Traer mi cuenta a este equipo"},
+		{"estado", AuthStatusTable(rows), AuthStatusTableWith(rows, desk), "añade --live", "Mis cuentas → Comprobar de verdad"},
+	}
+	for _, c := range cases {
+		cli, d := joined(c.cli), joined(c.desk)
+		if !strings.Contains(cli, c.cliWant) {
+			t.Errorf("%s (CLI) sin %q:\n%s", c.name, c.cliWant, cli)
+		}
+		if !strings.Contains(d, c.deskWant) || strings.Contains(d, "copysse auth") || strings.Contains(d, "copysse account") ||
+			strings.Contains(d, "--live") {
+			t.Errorf("%s (escritorio) sin %q o con comandos:\n%s", c.name, c.deskWant, d)
+		}
+	}
+}
+
+func manyResult(acc domain.Account) *app.AddManyResult {
+	return &app.AddManyResult{Items: []app.AddManyItem{{Result: &app.AddAccountResult{Preview: &app.AccountPreview{Account: acc}}}}}
+}

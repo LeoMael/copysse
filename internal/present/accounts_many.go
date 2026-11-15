@@ -21,7 +21,10 @@ func AddManyPlan(pv *app.AddManyPreview) Lines {
 
 // AddManyResult dibuja las cuentas creadas (y las que fallaron) y el paso
 // siguiente: iniciar sesión en cada una.
-func AddManyResult(r *app.AddManyResult) Lines {
+func AddManyResult(r *app.AddManyResult) Lines { return AddManyResultWith(r, PlanOptions{}) }
+
+// AddManyResultWith es AddManyResult con opciones (estilo de las pistas).
+func AddManyResultWith(r *app.AddManyResult, o PlanOptions) Lines {
 	if r == nil {
 		return nil
 	}
@@ -45,8 +48,11 @@ func AddManyResult(r *app.AddManyResult) Lines {
 		out = out.add(KindInfo, "Funciones de shell actualizadas: "+sanJoin(r.ShellFiles))
 	}
 	if len(made) > 0 {
-		out = out.add(KindInfo, "", "Siguiente paso: inicia sesión en cada una ("+strings.Join(made, ", ")+
-			"): copysse account login NOMBRE, o importa su archivo de cuenta.")
+		how := "copysse account login NOMBRE, o importa su archivo de cuenta."
+		if o.Hints == HintDesktop {
+			how = "ve a " + uiLogin + ", o importa su archivo de cuenta con " + uiReceive + "."
+		}
+		out = out.add(KindInfo, "", "Siguiente paso: inicia sesión en cada una ("+strings.Join(made, ", ")+"): "+how)
 	}
 	return out
 }

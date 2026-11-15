@@ -85,10 +85,25 @@ func NewSetup(d *Doctor, m SetupMarker) (*Setup, error) {
 	return &Setup{doctor: d, marker: m}, nil
 }
 
-// FirstRun es true si la preparación nunca se completó en este equipo.
-func (s *Setup) FirstRun() (bool, error) {
+// FirstRun es true si la preparación nunca se completó en este equipo y
+// algo hace falta. Si no falta nada (Plan sin ningún Needed), la marca se
+// guarda sin decir nada y devuelve false: no se abre una pantalla vacía.
+func (s *Setup) FirstRun(ctx context.Context) (bool, error) {
 	done, err := s.marker.Done()
-	return !done, err
+	if err != nil || done {
+		return !done, err
+	}
+	items, err := s.Plan(ctx)
+	if err != nil {
+		return true, err
+	}
+	if slices.ContainsFunc(items, func(it SetupItem) bool { return it.Needed }) {
+		return true, nil
+	}
+	if err := s.marker.MarkDone(); err != nil {
+		return false, fmt.Errorf("el equipo ya está preparado, pero no pude guardar la marca: %w", err)
+	}
+	return false, nil
 }
 
 // Plan reúne lo que el equipo necesita, sin cambiar nada. Lo que no aplica

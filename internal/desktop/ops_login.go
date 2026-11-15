@@ -53,7 +53,7 @@ func (a *API) StartLiveCheck(tool, account string) (string, error) {
 		if err != nil {
 			return outcome{}, err
 		}
-		out := outcome{lines: present.LiveCheck(res)}
+		out := outcome{lines: present.LiveCheckWith(res, desktopOpts)}
 		if res.Probe.Outcome != app.LiveOK {
 			return out, errLiveFailed
 		}
@@ -75,7 +75,7 @@ func (a *API) StartAddAccounts(tool string, count int) (string, error) {
 	}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Accounts.AddMany(ctx, id, count, c)
-		out := outcome{lines: present.AddManyResult(res)}
+		out := outcome{lines: present.AddManyResultWith(res, desktopOpts)}
 		if err == nil && res != nil && res.Failed() > 0 {
 			err = errors.New("no se pudieron crear todas las cuentas")
 		}

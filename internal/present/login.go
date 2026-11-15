@@ -17,7 +17,10 @@ func LiveCheckIntro(acc domain.Account) Lines {
 }
 
 // LiveCheck dibuja el resultado de la comprobación real.
-func LiveCheck(r *app.LiveCheck) Lines {
+func LiveCheck(r *app.LiveCheck) Lines { return LiveCheckWith(r, PlanOptions{}) }
+
+// LiveCheckWith es LiveCheck con opciones (estilo de las pistas).
+func LiveCheckWith(r *app.LiveCheck, o PlanOptions) Lines {
 	if r == nil {
 		return nil
 	}
@@ -29,11 +32,20 @@ func LiveCheck(r *app.LiveCheck) Lines {
 	case app.LiveRejected:
 		return Lines{{KindError, fmt.Sprintf("El servidor rechazó la sesión de `%s`: la llave o las credenciales "+
 			"no valen (caducaron, se revocaron o no son de verdad).", cmd)},
-			{KindInfo, "Inicia sesión de nuevo: copysse account login" + loginArgs(r.Account) +
-				", o crea otra llave: copysse auth token setup" + accountCLIFlags(r.Account)}}
+			reloginLine(r.Account, o.Hints)}
 	}
 	return Lines{{KindWarn, fmt.Sprintf("No se pudo confirmar la sesión de `%s`: %s respondió con un error "+
 		"(código %d) que no parece de inicio de sesión. Vuelve a probar más tarde.", cmd, nameOr(r.ToolName), r.Probe.ExitCode)}}
+}
+
+// reloginLine dice cómo iniciar sesión de nuevo o crear otra llave.
+func reloginLine(acc domain.Account, s HintStyle) Line {
+	if s == HintDesktop {
+		return Line{KindInfo, "Inicia sesión de nuevo o crea otra llave. " +
+			DesktopSteps([]app.NextStep{app.StepLogin, app.StepNewToken})}
+	}
+	return Line{KindInfo, "Inicia sesión de nuevo: copysse account login" + loginArgs(acc) +
+		", o crea otra llave: copysse auth token setup" + accountCLIFlags(acc)}
 }
 
 func nameOr(name string) string {

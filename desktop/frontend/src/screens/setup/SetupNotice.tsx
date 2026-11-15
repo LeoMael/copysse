@@ -5,6 +5,11 @@ import { Button } from "../../components/ui/button";
 import { useSetupPlan } from "../../hooks/queries";
 import { useOperation } from "../../hooks/useOperation";
 
+/** El equipo está listo: no falta nada, ni siquiera algo bloqueado (todo needed = false). */
+export function setupReady(items: SetupItem[]): boolean {
+  return items.every((s) => !s.needed);
+}
+
 /** Lo que falta preparar en este equipo y se puede hacer desde aquí (needed y no blocked). */
 export function pendingSetup(items: SetupItem[]): SetupItem[] {
   return items.filter((s) => s.needed && !s.blocked);

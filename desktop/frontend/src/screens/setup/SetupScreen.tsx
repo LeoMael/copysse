@@ -13,6 +13,8 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { useSetupPlan } from "../../hooks/queries";
 import { useOperation } from "../../hooks/useOperation";
 import type { WizardProps } from "../types";
+import { setupReady } from "./SetupNotice";
+import { SetupReady } from "./SetupReady";
 
 function ItemRow({ s, checked, onToggle }: { s: SetupItem; checked: boolean; onToggle: (on: boolean) => void }) {
   return (
@@ -38,15 +40,20 @@ export function SetupScreen({ onNavigate }: WizardProps) {
   const chosen = (picked ?? usable.filter((s) => s.needed).map((s) => s.id)).filter((id) => usable.some((s) => s.id === id));
   const toggle = (id: string, on: boolean) => setPicked(on ? [...chosen, id] : chosen.filter((x) => x !== id));
   const admin = usable.some((s) => s.needsAdmin && chosen.includes(s.id));
-  const nothingNeeded = plan.data !== undefined && usable.every((s) => !s.needed);
+  // Listo: no falta nada, ni lo bloqueado. Sin lista ni "Preparar": solo lo que ya está y volver a Inicio.
+  const ready = plan.data !== undefined && setupReady(items) && op.state.phase === "idle";
+  // Lo que se puede hacer desde aquí ya está hecho, pero queda algo bloqueado.
+  const onlyBlocked = plan.data !== undefined && !ready && usable.every((s) => !s.needed);
   return (
     <Page>
-      <PageHeader title="Preparar este equipo" description="Todo lo que copysse puede necesitar aquí. Elige y pulsa Preparar: se confirma una sola vez." />
+      <PageHeader title="Preparar este equipo" description={ready ? "Todo lo que copysse necesita aquí ya está hecho."
+        : "Todo lo que copysse puede necesitar aquí. Elige y pulsa Preparar: se confirma una sola vez."} />
       <div className="flex flex-col gap-4">
         <ErrorNote message={plan.error} />
         {plan.loading && <Skeleton className="h-56" role="status" aria-label="Cargando…" />}
-        {nothingNeeded && <Callout tone="ok" role="status" plain><p className="flex items-center gap-2 font-medium"><CircleCheck className="size-4 text-success" aria-hidden="true" />Este equipo ya está preparado.</p></Callout>}
-        {plan.data && (
+        {ready && <SetupReady items={items} onHome={() => onNavigate({ screen: "home" })} />}
+        {onlyBlocked && <Callout tone="ok" role="status" plain><p className="flex items-center gap-2 font-medium"><CircleCheck className="size-4 text-success" aria-hidden="true" />Ya está hecho todo lo que se puede hacer desde aquí.</p></Callout>}
+        {plan.data && !ready && (
           <Card>
             <fieldset>
               <legend className="sr-only">Qué preparar</legend>

@@ -22,8 +22,9 @@ func (t *Tool) exportToken(ctx context.Context, acc domain.Account) (string, []d
 		return "", nil, err
 	}
 	if !has {
-		return "", nil, fmt.Errorf("no hay token guardado para la cuenta %s: genera uno con copysse auth token setup%s",
-			accountName(acc), accountFlag(acc))
+		base := fmt.Sprintf("no hay token guardado para la cuenta %s", accountName(acc))
+		return "", nil, app.WithSteps(fmt.Errorf("%s: genera uno con copysse auth token setup%s", base, accountFlag(acc)),
+			base, app.StepNewToken)
 	}
 	tok, err := t.opt.Tokens.Token(ctx, domain.ToolClaude, accountName(acc))
 	if err != nil {
@@ -31,9 +32,10 @@ func (t *Tool) exportToken(ctx context.Context, acc domain.Account) (string, []d
 	}
 	tok = strings.TrimSpace(tok)
 	if err := t.ValidToken(tok); err != nil {
-		return "", nil, fmt.Errorf("la llave guardada de la cuenta %s %w: no la exporto. Créala de nuevo con "+
+		base := fmt.Sprintf("la llave guardada de la cuenta %s %v: no la exporto", accountName(acc), err)
+		return "", nil, app.WithSteps(fmt.Errorf("la llave guardada de la cuenta %s %w: no la exporto. Créala de nuevo con "+
 			"copysse auth token setup%s o inicia sesión con copysse account login%s", accountName(acc), err,
-			accountFlag(acc), loginArg(acc))
+			accountFlag(acc), loginArg(acc)), base, app.StepForgetBadToken, app.StepLogin, app.StepNewToken)
 	}
 	return tok, nil, nil
 }

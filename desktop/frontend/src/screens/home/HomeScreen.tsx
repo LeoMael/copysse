@@ -1,10 +1,12 @@
 import { ArrowDownToLine, ArrowUpFromLine, KeyRound, MessagesSquare, Stethoscope, Users, Wrench, type LucideIcon } from "lucide-react";
 import type { Caps, Check, Tool } from "../../bridge/types";
 import { Page, PageHeader } from "../../components/shell/PageHeader";
-import { useChecks, useTools } from "../../hooks/queries";
+import type { SetupItem } from "../../bridge/setupTypes";
+import { useChecks, useSetupPlan, useTools } from "../../hooks/queries";
 import { resolveTool } from "../../hooks/useToolAccount";
 import { problemSummary } from "../../lib/checks";
 import { ImportAnyFile } from "../importFile/ImportAnyFile";
+import { setupReady } from "../setup/SetupNotice";
 import type { ScreenId, WizardProps } from "../types";
 import { TaskCard } from "./TaskCard";
 
@@ -25,11 +27,11 @@ function moveTasks(name: string): Task[] {
   ];
 }
 
-function localTasks(name: string, checks: Check[] | undefined): Task[] {
+function localTasks(name: string, checks: Check[] | undefined, setup: SetupItem[] | undefined): Task[] {
   return [
     { screen: "accounts", icon: Users, title: "Mis cuentas", desc: `Varias cuentas de ${name}`, cap: "accounts" },
     { screen: "doctor", icon: Stethoscope, title: "Diagnóstico", desc: checks ? problemSummary(checks) : "Comprobando…" },
-    { screen: "setup", icon: Wrench, title: "Preparar este equipo", desc: "Todo lo necesario, de una vez" },
+    { screen: "setup", icon: Wrench, title: "Preparar este equipo", desc: setup && setupReady(setup) ? "Listo" : "Todo lo necesario, de una vez" },
   ];
 }
 
@@ -56,6 +58,7 @@ export function HomeScreen({ tool: toolId, onNavigate }: WizardProps) {
   const tools = useTools().data;
   const tool = tools ? resolveTool(tools, toolId) : undefined;
   const checks = useChecks().data;
+  const setup = useSetupPlan().data;
   const name = tool?.name ?? "tu herramienta";
   const go = (t: Task) => onNavigate({ screen: t.screen, tool: tool?.id });
   return (
@@ -66,7 +69,7 @@ export function HomeScreen({ tool: toolId, onNavigate }: WizardProps) {
           <ImportAnyFile tool={tool?.id} onNavigate={onNavigate} big />
         </section>
         <Section title="Entre equipos" tasks={moveTasks(name)} tool={tool} cols="sm:grid-cols-2" onGo={go} />
-        <Section title="Este equipo" tasks={localTasks(name, checks)} tool={tool} cols="sm:grid-cols-3" onGo={go} />
+        <Section title="Este equipo" tasks={localTasks(name, checks, setup)} tool={tool} cols="sm:grid-cols-3" onGo={go} />
       </div>
     </Page>
   );

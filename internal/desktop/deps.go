@@ -53,7 +53,7 @@ type AuthService interface {
 
 // SetupService es app.Setup.
 type SetupService interface {
-	FirstRun() (bool, error)
+	FirstRun(ctx context.Context) (bool, error)
 	Plan(ctx context.Context) ([]app.SetupItem, error)
 	Apply(ctx context.Context, ids []string, c app.Confirmer) (*app.SetupResult, error)
 }
