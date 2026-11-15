@@ -17,15 +17,18 @@ Uso:
                                              (--auto, EXPERIMENTAL: sin ver la salida de la herramienta; abre
                                              el navegador, pide el código si hace falta y guarda la llave oculta)
   copysse auth token install [--account A]   guarda un token ya generado (se pega oculto o llega por stdin)
-  copysse auth export --mode token|creds [--account A] [-o ARCHIVO] [-y]
-                                             archivo cifrado con frase de paso (age)
+  copysse auth export [--mode creds|token] [--account A] [-o ARCHIVO] [-y]
+                                             archivo cifrado con frase de paso (age). Por defecto
+                                             --mode creds: Copiar mi sesión, sin navegador;
+                                             --mode token: la llave de acceso, solo si la pides
   copysse auth import ARCHIVO|- [--account A] [-y]
                                              sin --account: la cuenta de origen, si existe aquí.
                                              Si ya tiene sesión, elige: reemplazar cualquiera de las cuentas,
                                              agregar una nueva (HERRAMIENTA2…) o cancelar (-y: la recomendada)
-  copysse auth send HOST [--mode token|creds] [--account A] [--remote-account B]
+  copysse auth send HOST [--mode creds|token] [--account A] [--remote-account B]
                          [--remote-bin copysse] [-y]
                                              por ssh; el secreto viaja por stdin, nunca en argv
+                                             (por defecto también --mode creds: Copiar mi sesión)
   copysse auth status [--account A | --all] [--live]
                                              --live: además, lo comprueba de verdad contra el servidor
                                              (envía un mensaje corto: gasta un poco de tu cuota)

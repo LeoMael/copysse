@@ -9,7 +9,7 @@ const URL = "https://claude.ai/oauth/authorize?code=true&client_id=copysse-simul
 type User = ReturnType<typeof renderWithBridge>["user"];
 
 async function toKey(user: User) {
-  await user.click(await screen.findByRole("radio", { name: /seguir usando/ }));
+  await user.click(await screen.findByRole("button", { name: "Opciones avanzadas (requieren navegador)" }));
   await user.click(screen.getByRole("radio", { name: /Llave de acceso/ }));
   return screen.findByRole("region", { name: "Método automático" });
 }
@@ -22,6 +22,11 @@ describe("Llave de acceso en línea: método automático", () => {
     const open = vi.spyOn(bridge, "openURL");
     const auto = await toKey(user);
     expect(within(auto).getByText("experimental")).toBeInTheDocument();
+    const note = screen.getByRole("region", { name: "Dónde se abre el navegador" });
+    expect(note).toHaveTextContent(/^Se abre el navegador en este equipo, una sola vez, para autorizar la llave/);
+    expect(note).toHaveTextContent("En el otro equipo no hará falta navegador: solo importarás el archivo.");
+    expect(note).toHaveTextContent("sin email ni códigos por correo");
+    expect(note).not.toHaveTextContent(/inicia sesión/i);
     await user.click(within(auto).getByRole("button", { name: "Crear la llave automáticamente" }));
     expect(start).toHaveBeenCalledWith("claude", "personal");
 
@@ -66,7 +71,7 @@ describe("Llave de acceso en línea: método automático", () => {
     await toKey(user);
     await user.click(screen.getByRole("button", { name: "Crear la llave automáticamente" }));
     const auto = screen.getByRole("region", { name: "Método automático" });
-    expect(await within(auto).findByRole("status")).toHaveTextContent("Esperando al navegador… aprueba el acceso con la cuenta mael@example.com.");
+    expect(await within(auto).findByRole("status")).toHaveTextContent("Esperando al navegador… autoriza el acceso con la cuenta mael@example.com.");
     await screen.findByLabelText("Pega el código que muestra el navegador");
     await user.click(screen.getByRole("button", { name: "Prefiero hacerlo a mano" }));
     expect(cancel).toHaveBeenCalledWith("op-1");

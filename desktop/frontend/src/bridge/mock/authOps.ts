@@ -45,7 +45,7 @@ export function authExportSteps(tool: string, account: string, mode: AuthExportM
   const out = outReq || `/home/mael/${tool}-${account || "principal"}-${mode}-2026-11-14.copysse-auth`;
   return [
     { kind: "review", lines: [
-      info(`Se exporta ${mode === "token" ? "el token" : "las credenciales completas"} de ${tool}.`),
+      info(`Se exporta ${mode === "token" ? "la llave de acceso" : "tu sesión (Copiar mi sesión)"} de ${tool}.`),
       info(`Archivo cifrado: ${out}`),
       { kind: "warn", text: "Guarda la frase de paso aparte: sin ella el archivo no se puede abrir." },
     ] },
@@ -103,7 +103,7 @@ function chooseSteps(st: MockState, tool: string, target: Account, explicit: boo
       if (chosen) {
         return [
           { kind: "install" },
-          { kind: "effect", run: () => { chosen.loggedIn = true; chosen.formatOnly = what === "Token instalado"; } },
+          { kind: "effect", run: () => { chosen.loggedIn = true; chosen.sessionClosed = false; chosen.formatOnly = what === "Token instalado"; } },
           deleteAsk(path, [
             { kind: "ok", text: `${what} en la cuenta ${chosen.name}.` },
             info(`Copia de respaldo de la anterior en /home/mael/.local/state/copysse/respaldo/${chosen.name}`),
@@ -114,7 +114,7 @@ function chooseSteps(st: MockState, tool: string, target: Account, explicit: boo
       return [
         { kind: "install" },
         { kind: "effect", run: () => st.accounts.push({ tool, name: next.name, command: next.command, email: "", emailSource: "", home: `/home/mael/.${tool}-${next.name}`,
-          auth: "token", loggedIn: true, formatOnly: true, sessions: 0, main: false, active: false }) },
+          auth: "token", loggedIn: true, formatOnly: true, sessionClosed: false, sessions: 0, main: false, active: false }) },
         deleteAsk(path, [
           { kind: "ok", text: `${what} en la cuenta nueva ${next.name}.` },
           { kind: "ok", text: `Usa ${next.command} para abrirla; ${target.command} sigue abriendo la de antes.` },
@@ -145,7 +145,7 @@ export function authImportSteps(st: MockState, tool: string, account: string, pa
     review,
     { kind: "confirm", question: { kind: "warn", text: "¿Instalar?" }, danger: p.mode === "creds" },
     { kind: "install" },
-    { kind: "effect", run: () => { const a = st.findAccount(p.tool, name); if (a) { a.loggedIn = true; if (p.mode === "token") { a.auth = "token"; a.formatOnly = true; } } } },
+    { kind: "effect", run: () => { const a = st.findAccount(p.tool, name); if (a) { a.loggedIn = true; a.sessionClosed = false; if (p.mode === "token") { a.auth = "token"; a.formatOnly = true; } } } },
     deleteAsk(path, [{ kind: "ok", text: `${what} en la cuenta ${name}.` }]),
   ];
 }
@@ -168,7 +168,7 @@ export function authSendSteps(tool: string, host: string, remoteAccount: string,
   if (!/^[\w.-]+@[\w.-]+$/.test(host)) throw { message: "Escribe el otro equipo como usuario@equipo (por ejemplo, ana@portatil)." };
   return [
     { kind: "review", lines: [
-      info(`Se enviará ${mode === "token" ? "la llave de acceso" : "tu inicio de sesión"} de ${tool} a ${host} por SSH.`),
+      info(`Se enviará ${mode === "token" ? "la llave de acceso" : "tu sesión (Copiar mi sesión)"} de ${tool} a ${host} por SSH.`),
       info(`En el otro equipo se guardará en la cuenta ${remoteAccount || "principal"}.`),
     ] },
     { kind: "confirm", question: info(`¿Enviar a ${host}?`), danger: false },

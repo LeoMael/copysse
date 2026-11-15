@@ -154,13 +154,14 @@ Tipografía legible (16 px de base), mucho espacio, un color de acento, estados 
 
 ## Rediseño visual y de flujo (2026-11-14). Sustituye lo anterior donde lo contradiga
 
-**Motivo:** el usuario la vio "poco profesional, con demasiados pasos y lenta", y "mover la sesión" desconectó el equipo de origen.
+**Motivo:** el usuario la vio "poco profesional, con demasiados pasos y lenta", y llevar la sesión copiando las credenciales desconectó el equipo de origen.
 
 - **Una pantalla por tarea y un solo botón.** Los asistentes de varios pasos desaparecen; las preguntas del backend (`op:confirm`/`op:choose`) solo salen cuando hacen falta.
-- **"Llevar mi cuenta"** pregunta "¿Vas a seguir usando Claude en este equipo?":
-  - **sí** → "Iniciar sesión en el otro equipo" (recomendado) o "Llave de acceso";
-  - **no** → "Mover mi sesión" (credenciales), avisando de que el equipo de origen se cerrará cuando el otro la renueve.
-  - "Copiar mi sesión" ya no existe como nombre.
+- **"Llevar mi cuenta"** es una sola pantalla: cuenta, "Copiar mi sesión" (credenciales; recomendado y elegido de antemano), destino y frase de paso → "Crear archivo". Ya no se pregunta "¿Vas a seguir usando…?".
+  - Aviso breve, no alarmista: "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y la vuelves a copiar."
+  - "Llave de acceso" e "Iniciar sesión en el otro equipo" van plegadas en "Opciones avanzadas (requieren navegador)", sin "Recomendado". La llave dice primero que el navegador se abre en este equipo, una vez, para autorizar ("autoriza", no "inicia sesión").
+  - `authModes` de Claude es `["creds", "token"]` en todos los sistemas.
+- **Regla: el camino recomendado no pide navegador ni iniciar sesión en el equipo de destino.** (Con "Copiar mi sesión" tampoco en el de origen.) El destino solo importa el archivo con su frase de paso, y "Traer mi cuenta" lo dice: "No necesitas navegador: solo el archivo y su frase de paso". Lo que requiere navegador (la llave, iniciar sesión allí) es opcional, va en "Opciones avanzadas" y lo dice en su texto.
 - **Sistema de diseño:** Tailwind v4 + primitivas de Radix al estilo shadcn/ui, Inter incluida en la app y tokens en `src/styles/globals.css`. Letra base de **14 px**, que reemplaza los 16 px anteriores. Modo oscuro por `prefers-color-scheme`.
 - **Rendimiento:**
   - caché de lecturas que muestra lo guardado y refresca en segundo plano, y que se invalida tras cada operación;
@@ -170,3 +171,11 @@ Tipografía legible (16 px de base), mucho espacio, un color de acento, estados 
 - **Equipo ya listo.** Si nada de "Preparar este equipo" hace falta (ni bloqueado), la pantalla dice "✓ Este equipo ya está listo", lo que ya está en su sitio y un solo botón "Ir a Inicio" (sin lista ni "Preparar"); no se abre sola al arrancar, la tarjeta de Inicio dice "Listo" y los avisos de las demás pantallas no salen.
 - **Pistas de la ventana, no de la terminal.** Los errores y los pasos siguientes que muestra la app nombran pantallas y botones ("Ve a Diagnóstico → Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso"), nunca comandos de copysse. Si iniciar sesión falla, el diálogo ofrece además la terminal como alternativa.
 - **Llave partida al copiarla.** Al pegar la llave se unen solos los trozos que la terminal partió (saltos de línea, sangría, relleno, CRLF).
+
+### "Copiar mi sesión" y sesión cerrada (2026-11-14)
+
+- **"Copiar mi sesión" es EL modo de llevar una cuenta** (credenciales, `authMode` creds) y se llama así en todas partes: la app, los textos de `present` y de los adaptadores, la ayuda de la CLI y estos documentos. Nada dice ya "Mover mi sesión". Nota compartida, breve: "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y la vuelves a copiar."
+- **CLI:** `auth export` y `auth send` usan `--mode creds` por defecto (Claude, Codex y OpenCode); la llave solo con `--mode token`.
+- **Sesión cerrada en este equipo.** Si una cuenta en modo creds deja de tener sesión (el otro equipo la renovó o caducó), `Account.sessionClosed` es `true` y su tarjeta en Mis cuentas dice "Sesión cerrada en este equipo", con una línea de qué hacer ("En el otro equipo: Llevar mi cuenta → Copiar mi sesión. Aquí: Traer mi cuenta y elige ese archivo.") y la acción principal "Volver a copiar mi sesión", que abre directamente el selector del archivo y lleva a "Traer mi cuenta" con esa cuenta (y el archivo, si se eligió). `copysse account list` dice "sesión cerrada" en AUTH. Diagnóstico da un aviso por cuenta (`account.session`) con la misma pista y sin botón de arreglo; la preparación del equipo no lo revisa.
+- **Mis cuentas igual para todas las herramientas.** "Iniciar sesión" solo sale si la herramienta sabe hacerlo sola (`caps.login`; hoy Claude) y "Comprobar de verdad" solo con `caps.liveCheck`. Sin ellas (Codex), una cuenta sin sesión tiene como acción principal "Traer mi cuenta"; usar por defecto, llevar, traer, detalles y quitar funcionan igual.
+- **Captura de referencia:** `19-accounts-session-closed` (Codex, cuenta `codex-trabajo`); `05-send-account-copy` sustituye a `05-send-account-move`.

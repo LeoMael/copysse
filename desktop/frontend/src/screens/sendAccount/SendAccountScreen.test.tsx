@@ -16,44 +16,52 @@ async function confirmInDialog(user: User, name: string) {
   return dialog;
 }
 
+/** Abre «Opciones avanzadas (requieren navegador)» y elige una de ellas. */
+async function advanced(user: User, name: RegExp) {
+  await user.click(await screen.findByRole("button", { name: "Opciones avanzadas (requieren navegador)" }));
+  await user.click(screen.getByRole("radio", { name }));
+}
+
 async function typePass(user: User, a: string, b = a) {
   await user.type(screen.getByLabelText("Frase de paso"), a);
   await user.type(screen.getByLabelText("Repite la frase de paso"), b);
 }
 
-describe("Llevar mi cuenta: una pantalla, una pregunta, un botón", () => {
-  it("la cuenta principal ya elegida y nada decidido hasta responder la pregunta", async () => {
+describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un botón", () => {
+  it("la cuenta principal y «Copiar mi sesión» (único recomendado) ya elegidos; lo que requiere navegador, plegado", async () => {
     const { bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const exp = vi.spyOn(bridge, "StartAuthExport");
     expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("mael@example.com (principal)");
-    const q = screen.getByRole("radiogroup", { name: "¿Vas a seguir usando Claude Code en este equipo?" });
-    for (const r of within(q).getAllByRole("radio")) expect(r).not.toBeChecked();
-    expect(create()).toBeDisabled();
-    expect(screen.queryByLabelText("Frase de paso")).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: /seguir usando/ })).toBeNull();
+    const how = screen.getByRole("radiogroup", { name: "Cómo llevar la cuenta" });
+    const radios = within(how).getAllByRole("radio");
+    expect(radios).toHaveLength(1);
+    expect(radios[0]).toHaveAccessibleName(/^Copiar mi sesión.*Recomendado.*Sin navegador ni email en ningún equipo/);
+    expect(radios[0]).toHaveAccessibleName(/Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y la vuelves a copiar/);
+    expect(radios[0]).toBeChecked();
+    expect(within(how).getByRole("button", { name: "Opciones avanzadas (requieren navegador)" })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("radio", { name: /Llave de acceso/ })).toBeNull();
+    expect(await screen.findByDisplayValue("/home/mael/claude-personal-creds-2026-11-14.copysse-auth")).toBeInTheDocument();
+    expect(screen.getByLabelText("Frase de paso")).toBeInTheDocument();
+    expect(screen.queryByText(/uno de los dos equipos se cerrará/)).toBeNull();
     expect(exp).not.toHaveBeenCalled();
   });
 
-  it("«sigo usándolo aquí» recomienda iniciar sesión en el otro equipo: solo explica, no exporta nada", async () => {
-    const onNavigate = vi.fn();
-    const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={onNavigate} />);
-    const exp = vi.spyOn(bridge, "StartAuthExport");
-    await user.click(await screen.findByRole("radio", { name: /Voy a seguir usando Claude Code en este equipo también/ }));
-    expect(screen.getByRole("radio", { name: /Iniciar sesión en el otro equipo.*Recomendado/ })).toBeChecked();
-    const steps = screen.getByRole("region", { name: "En el otro equipo" });
-    expect(steps).toHaveTextContent("Abre copysse → Mis cuentas.");
-    expect(steps).toHaveTextContent("sesión independiente");
-    expect(screen.queryByLabelText("Frase de paso")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Entendido" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "home" });
-    expect(exp).not.toHaveBeenCalled();
+  it("las opciones avanzadas no llevan «Recomendado» y dicen que requieren navegador", async () => {
+    const { user } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
+    await user.click(await screen.findByRole("button", { name: "Opciones avanzadas (requieren navegador)" }));
+    const how = screen.getByRole("radiogroup", { name: "Cómo llevar la cuenta" });
+    const recommended = within(how).getAllByRole("radio").filter((r) => within(r).queryByText("Recomendado"));
+    expect(recommended).toHaveLength(1);
+    expect(recommended[0]).toHaveAccessibleName(/^Copiar mi sesión/);
+    expect(within(how).getByRole("radio", { name: /^Llave de acceso.*Requiere abrir el navegador en este equipo una vez/ })).not.toBeChecked();
+    expect(within(how).getByRole("radio", { name: /^Iniciar sesión en el otro equipo.*Requiere abrir el navegador e iniciar sesión en el otro equipo/ }))
+      .not.toBeChecked();
   });
 
-  it("«me paso al otro equipo» = Mover mi sesión (creds) con el aviso; frases distintas no se envían", async () => {
+  it("Copiar mi sesión (creds) sin tocar nada más: frases distintas no se envían; luego el archivo", async () => {
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    await user.click(await screen.findByRole("radio", { name: /Me paso al otro equipo/ }));
-    expect(screen.getByText("Mover mi sesión")).toBeInTheDocument();
-    expect(screen.getByText(/uno de los dos equipos se cerrará/)).toBeInTheDocument();
     const out = "/home/mael/claude-personal-creds-2026-11-14.copysse-auth";
     expect(await screen.findByDisplayValue(out)).toBeInTheDocument();
     await user.type(screen.getByLabelText("Frase de paso"), "corta");
@@ -71,17 +79,33 @@ describe("Llevar mi cuenta: una pantalla, una pregunta, un botón", () => {
     expect(done).toHaveTextContent("Archivo cifrado listo");
     expect(done).toHaveTextContent(out);
     expect(done).toHaveTextContent("Abre copysse → Traer mi cuenta.");
+    expect(done).toHaveTextContent("sin navegador ni iniciar sesión");
     expect(done).toHaveTextContent(/borra el archivo del USB/);
-    expect(done).toHaveTextContent(/No vuelvas a usar Claude Code en este equipo/);
+    expect(done).toHaveTextContent("Los dos equipos comparten la sesión");
+    expect(done).not.toHaveTextContent(/No vuelvas a usar/);
     expectNowhere(PASS);
   });
 
-  it("llave de acceso: se crea en línea (a mano), se guarda y después se crea el archivo", async () => {
+  it("avanzada «Iniciar sesión en el otro equipo»: solo explica, no exporta nada", async () => {
+    const onNavigate = vi.fn();
+    const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={onNavigate} />);
+    const exp = vi.spyOn(bridge, "StartAuthExport");
+    await advanced(user, /Iniciar sesión en el otro equipo/);
+    expect(screen.getByRole("radio", { name: /Iniciar sesión en el otro equipo/ })).toBeChecked();
+    const steps = screen.getByRole("region", { name: "En el otro equipo" });
+    expect(steps).toHaveTextContent("Abre copysse → Mis cuentas.");
+    expect(steps).toHaveTextContent("sesión independiente");
+    expect(screen.queryByLabelText("Frase de paso")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Entendido" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "home" });
+    expect(exp).not.toHaveBeenCalled();
+  });
+
+  it("avanzada «Llave de acceso»: se crea en línea (a mano), se guarda y después se crea el archivo", async () => {
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const install = vi.spyOn(bridge, "StartTokenInstall");
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    await user.click(await screen.findByRole("radio", { name: /seguir usando/ }));
-    await user.click(screen.getByRole("radio", { name: /Llave de acceso.*Dura 1 año y no desconecta a nadie/ }));
+    await advanced(user, /Llave de acceso.*Dura 1 año y no desconecta a nadie/);
     await user.click(await screen.findByRole("button", { name: "Prefiero hacerlo a mano" }));
     expect(screen.getByRole("group", { name: "Comando" })).toHaveTextContent("claude setup-token");
     expect(create()).toBeDisabled();
@@ -107,8 +131,7 @@ describe("Llevar mi cuenta: una pantalla, una pregunta, un botón", () => {
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const send = vi.spyOn(bridge, "StartAuthSend");
     await selectOption(user, "Cuenta", /mael@empresa\.example/);
-    await user.click(screen.getByRole("radio", { name: /seguir usando/ }));
-    await user.click(screen.getByRole("radio", { name: /Llave de acceso/ }));
+    await advanced(user, /Llave de acceso/);
     expect(await screen.findByText("Llave guardada.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
     expect(screen.getByText(/sin escribir contraseña/)).toBeInTheDocument();
@@ -122,8 +145,7 @@ describe("Llevar mi cuenta: una pantalla, una pregunta, un botón", () => {
 
   it("si SSH falla explica los dos motivos probables; «Usa un archivo cifrado» vuelve al archivo", async () => {
     const { user } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
-    await user.click(await screen.findByRole("radio", { name: /Me paso al otro equipo/ }));
-    await user.click(screen.getByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
+    await user.click(await screen.findByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
     await user.click(screen.getByRole("button", { name: "Usa un archivo cifrado" }));
     expect(screen.getByLabelText("Frase de paso")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
@@ -134,13 +156,14 @@ describe("Llevar mi cuenta: una pantalla, una pregunta, un botón", () => {
     expect(within(dialog).getByText(/copysse no está instalado en el otro equipo/)).toBeInTheDocument();
   });
 
-  it("sin llaves (Codex, authModes = creds): no ofrece la llave y mueve la sesión sin pedir TokenSetupInfo", async () => {
+  it("sin llaves (Codex, authModes = creds): no ofrece la llave y copia la sesión sin pedir TokenSetupInfo", async () => {
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="codex" onNavigate={() => {}} />);
     const setup = vi.spyOn(bridge, "TokenSetupInfo");
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    await user.click(await screen.findByRole("radio", { name: /seguir usando Codex/ }));
+    expect(await screen.findByRole("radio", { name: /^Copiar mi sesión.*Recomendado/ })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Opciones avanzadas (requieren navegador)" }));
     expect(screen.queryByRole("radio", { name: /Llave de acceso/ })).toBeNull();
-    await user.click(screen.getByRole("radio", { name: /Me paso al otro equipo/ }));
+    expect(screen.getByRole("radio", { name: /Iniciar sesión en el otro equipo/ })).not.toBeChecked();
     await screen.findByDisplayValue(/-creds-/);
     await typePass(user, PASS);
     await user.click(create());

@@ -24,8 +24,8 @@ const SHOTS = [
   ["01-home", []],
   ["02-import-file", [nav("Importar archivo")]],
   ["03-send-account", [nav("Llevar mi cuenta")]],
-  ["04-send-account-keep-token", [nav("Llevar mi cuenta"), wait(300), click("radio", /seguir usando/), click("radio", /Llave de acceso/)]],
-  ["05-send-account-move", [nav("Llevar mi cuenta"), wait(300), click("radio", /Me paso al otro equipo/)]],
+  ["04-send-account-token", [nav("Llevar mi cuenta"), wait(300), click("button", "Opciones avanzadas (requieren navegador)"), click("radio", /Llave de acceso/)]],
+  ["05-send-account-copy", [nav("Llevar mi cuenta"), wait(300)]],
   ["06-receive-account", [nav("Traer mi cuenta"), click("button", "Elegir archivo…")]],
   ["07-receive-chats", [nav("Traer conversaciones"), click("button", "Elegir archivo…")]],
   ["08-send-chats", [nav("Llevar conversaciones"), wait(400), click("checkbox", /Migrar el login/)]],
@@ -40,8 +40,9 @@ const SHOTS = [
     click("button", "Instalar"), wait(1500)]],
   ["16-tool-switcher", [click("combobox", "Herramienta")]],
   // Página entera (más alta que la ventana) para revisar el final de los formularios largos.
-  ["17-send-account-token-full", [nav("Llevar mi cuenta"), wait(300), click("radio", /seguir usando/), click("radio", /Llave de acceso/)], { full: true }],
-  ["18-send-account-done", [nav("Llevar mi cuenta"), wait(300), click("radio", /Me paso al otro equipo/), wait(300),
+  ["17-send-account-token-full", [nav("Llevar mi cuenta"), wait(300), click("button", "Opciones avanzadas (requieren navegador)"), click("radio", /Llave de acceso/)], { full: true }],
+  ["19-accounts-session-closed", [nav("Mis cuentas"), wait(300), click("combobox", "Herramienta"), click("option", /Codex/), wait(400)]],
+  ["18-send-account-done", [nav("Llevar mi cuenta"), wait(300),
     type("Frase de paso", "frase de paso larga"), type("Repite la frase de paso", "frase de paso larga"), click("button", "Crear archivo"), wait(1500)]],
 ];
 

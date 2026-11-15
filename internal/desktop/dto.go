@@ -19,6 +19,11 @@ type Caps struct {
 	Auth        bool `json:"auth"`
 	Accounts    bool `json:"accounts"`
 	Credentials bool `json:"credentials"`
+	// Login: sabe iniciar sesión sola en una cuenta (StartAccountLogin);
+	// LiveCheck: sabe comprobar la sesión contra el servidor
+	// (StartLiveCheck). Sin ellos, Mis cuentas no ofrece esos botones.
+	Login     bool `json:"login"`
+	LiveCheck bool `json:"liveCheck"`
 }
 
 // Tool es una herramienta registrada.
@@ -51,9 +56,13 @@ type Account struct {
 	// FormatOnly: la sesión es de una llave y la herramienta solo comprobó
 	// su forma, no contra el servidor (StartLiveCheck lo comprueba).
 	FormatOnly bool `json:"formatOnly"`
-	Sessions   int  `json:"sessions"` // -1 = no se pudo contar
-	Main       bool `json:"main"`
-	Active     bool `json:"active"`
+	// SessionClosed: la cuenta usa una sesión copiada (modo creds, «Copiar
+	// mi sesión») y la herramienta confirma que se cerró en este equipo
+	// (authMode creds && !loggedIn). Mis cuentas ofrece volver a copiarla.
+	SessionClosed bool `json:"sessionClosed"`
+	Sessions      int  `json:"sessions"` // -1 = no se pudo contar
+	Main          bool `json:"main"`
+	Active        bool `json:"active"`
 }
 
 // Session es una sesión del catálogo.

@@ -22,7 +22,7 @@ export function accountLoginSteps(st: MockState, tool: string, account: string):
         ? [{ kind: "error", fallback: true, lines: [{ kind: "error", text: "No se pudo iniciar sesión desde la app. Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso." }] }]
         : [
           { kind: "install" },
-          { kind: "effect", run: () => { acc.loggedIn = true; acc.auth = "claude.ai"; acc.formatOnly = false; } },
+          { kind: "effect", run: () => { acc.loggedIn = true; acc.auth = "claude.ai"; acc.formatOnly = false; acc.sessionClosed = false; } },
           { kind: "done", lines: [{ kind: "ok", text: `Sesión iniciada en la cuenta ${acc.command}.` }] },
         ],
     },
@@ -39,7 +39,7 @@ export function addAccountsSteps(st: MockState, tool: string, count: number): St
     { kind: "confirm", question: info(count === 1 ? "¿Crear la cuenta?" : `¿Crear las ${count} cuentas?`), danger: false },
     { kind: "effect", run: () => planned.forEach((p) => st.accounts.push({
       tool, name: p.name, command: p.command, email: "", emailSource: "", home: `/home/mael/.${tool}-${p.name}`,
-      auth: "sin sesión", loggedIn: false, formatOnly: false, sessions: 0, main: false, active: false,
+      auth: "sin sesión", loggedIn: false, formatOnly: false, sessionClosed: false, sessions: 0, main: false, active: false,
     })) },
     { kind: "done", lines: planned.map((p) => ({ kind: "ok", text: `Cuenta creada: ${p.command}` })) },
   ];

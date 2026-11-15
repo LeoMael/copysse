@@ -2,6 +2,7 @@ package present
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"copysse/internal/app"
@@ -97,6 +98,14 @@ func TestAuthAndAccountRenderers(t *testing.T) {
 	if !hasLine(TokenSetupIntro(&app.TokenSetup{Account: acc, Intro: "ejecuta setup-token"}), "  ejecuta setup-token") ||
 		TokenSetupIntro(nil) != nil || !hasLine(TokenInstallIntro(acc), "trabajo") {
 		t.Error("intros")
+	}
+	// La llave automática dice primero que el navegador se abre AQUÍ, una vez, y
+	// que el otro equipo no lo necesitará; «autoriza», nunca «inicia sesión».
+	auto := TokenAutoIntro(&app.TokenSetup{Account: acc}).Strings()
+	if len(auto) < 3 || !strings.HasPrefix(auto[1], "  Se abre el navegador EN ESTE EQUIPO, una sola vez, para autorizar") ||
+		!hasLine(TokenAutoIntro(&app.TokenSetup{Account: acc}), "En el otro equipo no hará falta navegador") ||
+		strings.Contains(strings.ToLower(strings.Join(auto, " ")), "inicia sesión") || TokenAutoIntro(nil) != nil {
+		t.Errorf("TokenAutoIntro: %q", auto)
 	}
 	if AddAccountFailure(nil) != nil || !hasLine(AddAccountFailure(&app.AddAccountResult{Discarded: "/bk"}), "/bk") {
 		t.Error("AddAccountFailure")

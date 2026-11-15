@@ -80,6 +80,14 @@ type AuthStatus struct {
 	Warnings []Warning
 }
 
+// SessionClosed indica que la sesión de la cuenta se cerró en este
+// equipo: la cuenta usa una sesión copiada o iniciada aquí (modo creds,
+// «Copiar mi sesión») y la herramienta confirma que ya no hay sesión (p. ej.
+// el otro equipo la renovó o caducó). Se arregla volviendo a copiarla.
+func SessionClosed(acc Account, st AuthStatus) bool {
+	return acc.AuthMode == AuthCreds && st.Verified && !st.LoggedIn
+}
+
 var (
 	accountName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,30}$`)
 	commandName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]{0,63}$`)

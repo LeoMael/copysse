@@ -63,7 +63,8 @@ func (t *Tool) Export(ctx context.Context, acc domain.Account, mode domain.AuthM
 	}
 	warns := []domain.Warning{
 		{Code: domain.WarnSensitive, Text: "la carga lleva TODAS las credenciales de opencode (todos los proveedores) en claro dentro del archivo cifrado"},
-		{Code: domain.WarnCredsShared, Text: "las credenciales OAuth copiadas comparten el refresh token con este equipo"},
+		{Code: domain.WarnCredsShared, Text: "los dos equipos comparten la sesión de las credenciales OAuth: si uno se " +
+			"queda fuera, copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar"},
 	}
 	return domain.SecretPayload{Tool: domain.ToolOpenCode, Mode: domain.AuthCreds, Account: acc.Name, Data: data}, warns, nil
 }
@@ -105,7 +106,8 @@ func (t *Tool) Import(ctx context.Context, _ domain.Account, p domain.SecretPayl
 		return nil, err
 	}
 	res := &app.AuthImportResult{Mode: domain.AuthCreds, Warnings: []domain.Warning{{Code: domain.WarnCredsShared,
-		Text: "las credenciales OAuth copiadas comparten el refresh token con el equipo de origen"}}}
+		Text: "este equipo comparte la sesión de las credenciales OAuth con el de origen: si uno se queda fuera, " +
+			"copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar"}}}
 	if n.Imported > 0 {
 		res.Written = []string{fmt.Sprintf("almacén de credenciales de opencode (%d nuevas)", n.Imported)}
 	}

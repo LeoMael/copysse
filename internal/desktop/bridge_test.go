@@ -289,6 +289,36 @@ func TestAccountLoggedIn(t *testing.T) {
 	}
 }
 
+// SessionClosed: la cuenta usa una sesión copiada (creds) y la herramienta
+// confirma que ya no hay sesión; la etiqueta es la de la CLI.
+func TestAccountSessionClosed(t *testing.T) {
+	creds := domain.Account{Tool: "codex", Name: "w", Home: "/w", AuthMode: domain.AuthCreds}
+	closed := &domain.AuthStatus{Verified: true}
+	cases := []struct {
+		name string
+		row  app.OverviewRow
+		want bool
+	}{
+		{"creds sin sesión", app.OverviewRow{Account: creds, HomeExists: true, Status: closed}, true},
+		{"creds con sesión", app.OverviewRow{Account: creds, HomeExists: true, Status: &domain.AuthStatus{Verified: true, LoggedIn: true}}, false},
+		{"creds sin verificar", app.OverviewRow{Account: creds, HomeExists: true, Status: &domain.AuthStatus{}}, false},
+		{"creds con error", app.OverviewRow{Account: creds, HomeExists: true, Status: closed, StatusErr: fs.ErrNotExist}, false},
+		{"creds sin carpeta", app.OverviewRow{Account: creds, Status: closed}, false},
+		{"llave sin sesión", app.OverviewRow{Account: domain.Account{Tool: "claude", Name: "w", AuthMode: domain.AuthToken}, HomeExists: true, Status: closed}, false},
+		{"sin modo", app.OverviewRow{Account: domain.Account{Tool: "claude", Name: "w"}, HomeExists: true, Status: closed}, false},
+	}
+	for _, c := range cases {
+		got := accountOf(c.row)
+		if got.SessionClosed != c.want || (c.want && (got.Auth != "sesión cerrada" || got.LoggedIn)) {
+			t.Errorf("%s: %+v", c.name, got)
+		}
+	}
+	b, err := json.Marshal(accountOf(cases[0].row))
+	if err != nil || !strings.Contains(string(b), `"sessionClosed":true`) {
+		t.Errorf("JSON: %s %v", b, err)
+	}
+}
+
 // authTool gestiona el inicio de sesión (app.AuthProvider); tokenTool además
 // genera tokens (app.TokenGenerator).
 type authTool struct{ fakeTool }

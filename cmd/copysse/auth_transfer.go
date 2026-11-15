@@ -10,17 +10,19 @@ import (
 	"copysse/internal/present"
 )
 
+// modeFlagHelp es la ayuda de --mode en `auth export` y `auth send`: por
+// defecto creds (Copiar mi sesión, sin navegador; lo admiten todas las
+// herramientas con inicio de sesión) y token solo si se pide.
+const modeFlagHelp = "creds = Copiar mi sesión (sin navegador) o token = llave de acceso (solo si la pides)"
+
 func (c *cli) cmdAuthExport(ctx context.Context, args []string) error {
 	fs := c.newFlags("auth export")
-	mode := fs.String("mode", "", "token (recomendado) o creds")
+	mode := fs.String("mode", string(domain.AuthCreds), modeFlagHelp)
 	tf := addTarget(fs, "cuenta (por defecto la principal)")
 	output := fs.String("o", "", "archivo de salida (por defecto cuenta-<herramienta>-<cuenta>-<fecha>.copysse-auth)")
 	yes := addYes(fs)
 	if _, err := parse(fs, args); err != nil {
 		return err
-	}
-	if *mode == "" {
-		return errors.New("indica --mode token o --mode creds")
 	}
 	tg, e, err := c.authTarget(ctx, tf)
 	if err != nil {
@@ -37,7 +39,7 @@ func (c *cli) cmdAuthExport(ctx context.Context, args []string) error {
 
 func (c *cli) cmdAuthSend(ctx context.Context, args []string) error {
 	fs := c.newFlags("auth send")
-	mode := fs.String("mode", string(domain.AuthToken), "token (recomendado) o creds")
+	mode := fs.String("mode", string(domain.AuthCreds), modeFlagHelp)
 	tf := addTarget(fs, "cuenta de este equipo (por defecto la principal)")
 	r := app.Remote{}
 	fs.StringVar(&r.Account, "remote-account", "", "cuenta en el equipo remoto (por defecto la misma)")

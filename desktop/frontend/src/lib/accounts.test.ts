@@ -31,9 +31,10 @@ describe("nombres de cuenta", () => {
 
 describe("estado y vista previa de cuentas", () => {
   it("con llave guardada no dice «Sesión iniciada»: no está comprobada", () => {
-    expect(accountStatus({ loggedIn: true, formatOnly: true }).label).toBe("Llave guardada (sin comprobar)");
-    expect(accountStatus({ loggedIn: true, formatOnly: false }).label).toBe("Sesión iniciada");
-    expect(accountStatus({ loggedIn: false, formatOnly: false }).label).toBe("Sin iniciar");
+    expect(accountStatus({ loggedIn: true, formatOnly: true, sessionClosed: false }).label).toBe("Llave guardada (sin comprobar)");
+    expect(accountStatus({ loggedIn: true, formatOnly: false, sessionClosed: false }).label).toBe("Sesión iniciada");
+    expect(accountStatus({ loggedIn: false, formatOnly: false, sessionClosed: false }).label).toBe("Sin iniciar");
+    expect(accountStatus({ loggedIn: false, formatOnly: false, sessionClosed: true })).toEqual({ label: "Sesión cerrada en este equipo", tone: "warn" });
   });
 
   it("vista previa de N cuentas nuevas: números libres seguidos", () => {

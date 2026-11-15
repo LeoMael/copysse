@@ -7,18 +7,16 @@ import (
 	"copysse/internal/domain"
 )
 
-// credsShared avisa de que llevar las credenciales MUEVE la sesión: el
-// refreshToken es de un solo uso, y cuando el otro equipo la renueve
-// (pasa solo, en horas), Anthropic invalida la de este equipo.
-const credsShared = "esto MUEVE tu sesión al otro equipo (no la comparte; NO es un mecanismo oficial): cuando el " +
-	"otro equipo la renueve, este equipo dejará de funcionar y tendrás que iniciar sesión aquí de nuevo. Úsalo solo " +
-	"para mudarte. Para seguir usando los dos equipos: inicia sesión en el otro (copysse account login) o usa la " +
-	"llave de acceso (modo token: dura un año, no se renueva y no desconecta a nadie)"
+// credsShared avisa, breve y sin alarmar, de que copiar la sesión (Copiar
+// mi sesión) hace que los dos equipos la compartan: el refreshToken es de un
+// solo uso, y cuando uno la renueve el otro puede quedarse fuera.
+const credsShared = "los dos equipos comparten la sesión (no es un mecanismo oficial): si uno se queda fuera, " +
+	"copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar. Sin navegador ni email " +
+	"en ningún equipo"
 
 // credsSharedImport es el mismo aviso visto desde el equipo de destino.
-const credsSharedImport = "esta sesión se ha movido desde otro equipo (NO es un mecanismo oficial): cuando este " +
-	"equipo la renueve, el de origen dejará de funcionar. Si quieres usar los dos, inicia sesión allí de nuevo o " +
-	"usa la llave de acceso (modo token)"
+const credsSharedImport = "este equipo comparte la sesión con el de origen (no es un mecanismo oficial): si uno se " +
+	"queda fuera, copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar"
 
 // exportCreds lee las credenciales de la cuenta y devuelve solo
 // {"claudeAiOauth": …}: nada más sale del equipo.

@@ -18,10 +18,10 @@ import { SetupNotice } from "../setup/SetupNotice";
 import type { Navigate, WizardProps } from "../types";
 import { AccountPicker } from "./AccountPicker";
 import { Destination } from "./Destination";
-import { IntentChoice, LoginElsewhere } from "./IntentChoice";
+import { LoginElsewhere, MethodChoice } from "./MethodChoice";
 import { KeySection } from "./KeySection";
 import { SendAccountDone } from "./SendAccountDone";
-import { EMPTY_SEND, exportMode, type SendForm } from "./sendForm";
+import { EMPTY_SEND, exportMode, methodOf, type SendForm } from "./sendForm";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -72,14 +72,16 @@ function SendAccountForm({ ta, onNavigate }: { ta: ToolAccount; onNavigate: Navi
   const toolName = ta.tool?.name ?? toolId;
   const [form, setForm] = useState<SendForm>(EMPTY_SEND);
   const patch = (p: Partial<SendForm>) => setForm((f) => ({ ...f, ...p }));
-  const mode = exportMode(form, ta.tool?.authModes ?? []);
+  const modes = ta.tool?.authModes ?? [];
+  const mode = exportMode(form, modes);
+  const login = methodOf(form, modes) === "login";
   const setup = useTokenSetup(toolId, ta.account, mode === "token");
   const defOut = useAuthExportPath(toolId, ta.account, mode ?? "creds", mode !== null);
   const out = form.out ?? defOut.data ?? "";
   const op = useOperation();
   const s = useSubmit(ta, form, out, op);
   const home = () => onNavigate({ screen: "home" });
-  if (op.state.phase === "done") return <SendAccountDone form={form} out={out} toolName={toolName} result={op.state} onHome={home} />;
+  if (op.state.phase === "done" && mode) return <SendAccountDone form={form} out={out} toolName={toolName} mode={mode} result={op.state} onHome={home} />;
   const acc = ta.accounts.find((a) => a.name === ta.account);
   const needsKey = mode === "token" && !setup.data?.hasToken;
   const ssh = form.via === "ssh";
@@ -87,12 +89,12 @@ function SendAccountForm({ ta, onNavigate }: { ta: ToolAccount; onNavigate: Navi
     <>
       <Card>
         <Section title="Cuenta"><AccountPicker accounts={ta.accounts} value={ta.account} onChange={ta.setAccount} toolName={toolName} /></Section>
-        <Section title={`¿Vas a seguir usando ${toolName} en este equipo?`}>
-          <IntentChoice form={form} patch={patch} modes={ta.tool?.authModes ?? []} toolName={toolName} />
-          {form.intent === "keep" && mode === null && <LoginElsewhere toolName={toolName} />}
+        <Section title="Cómo llevarla">
+          <MethodChoice form={form} patch={patch} modes={modes} />
+          {login && <LoginElsewhere toolName={toolName} />}
           {mode === "token" && <Key setup={setup} tool={toolId} account={ta.account} who={acc ? accountLabel(acc) : toolName} />}
         </Section>
-        <form aria-label="Cómo llevarla" onSubmit={(e) => { e.preventDefault(); if (mode) s.submit(mode); }}>
+        <form aria-label="Llevar la cuenta" onSubmit={(e) => { e.preventDefault(); if (mode) s.submit(mode); }}>
           {mode && (
             <Section title="Destino">
               <Destination form={form} patch={patch} out={out} p1={s.p1} p2={s.p2} />
@@ -100,7 +102,7 @@ function SendAccountForm({ ta, onNavigate }: { ta: ToolAccount; onNavigate: Navi
             </Section>
           )}
           <CardFooter>
-            {mode === null && form.intent === "keep"
+            {login
               ? <Button variant="primary" onClick={home}>Entendido</Button>
               : <Button type="submit" variant="primary" disabled={!mode || needsKey || op.state.phase !== "idle" || (ssh && !form.host.trim())}>
                   {ssh ? <><Send aria-hidden="true" /> Enviar por SSH</> : <><FileLock2 aria-hidden="true" /> Crear archivo</>}
@@ -113,7 +115,7 @@ function SendAccountForm({ ta, onNavigate }: { ta: ToolAccount; onNavigate: Navi
   );
 }
 
-/** Llevar mi cuenta a otro equipo: una pantalla, una pregunta, un botón. */
+/** Llevar mi cuenta a otro equipo: una pantalla (cuenta, «Copiar mi sesión» elegido, destino, frase) y un botón. */
 export function SendAccountScreen({ tool, account, onNavigate }: WizardProps) {
   const ta = useToolAccount("auth", { tool, account });
   return (

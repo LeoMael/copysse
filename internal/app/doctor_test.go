@@ -152,6 +152,39 @@ func TestDoctorChecks(t *testing.T) {
 	}
 }
 
+// Una cuenta con la sesión copiada (modo creds) que ya no tiene sesión:
+// aviso con la pista de volver a copiarla y sin botón de arreglo. Las que
+// no usan creds o siguen con sesión no avisan, y la preparación del equipo
+// no pregunta a la herramienta.
+func TestDoctorSessionClosed(t *testing.T) {
+	e := newDoctorEnv()
+	e.files.st["/home/u/.fake"] = FileStat{IsDir: true, Perm: 0o700}
+	e.files.st["/home/u/.fake-alfa"] = FileStat{IsDir: true, Perm: 0o700}
+	e.repo.Accs[1].AuthMode = domain.AuthCreds // alfa
+	e.tool.status = map[string]domain.AuthStatus{"alfa": {Verified: true}, "default": {Verified: true}}
+	r := e.run(t)
+	var got []DoctorCheck
+	for _, c := range r.Checks {
+		if c.Kind == KindSessionClosed {
+			got = append(got, c)
+		}
+	}
+	if len(got) != 1 || got[0].Level != CheckWarn || got[0].Account != "alfa" || got[0].Fix != nil ||
+		!strings.Contains(got[0].Msg, "cuenta alfa: la sesión se cerró en este equipo") ||
+		!strings.Contains(got[0].Msg, "Llevar mi cuenta → Copiar mi sesión") || !strings.Contains(got[0].Msg, "Traer mi cuenta") {
+		t.Fatalf("avisos de sesión cerrada: %+v", got)
+	}
+	e.tool.status["alfa"] = domain.AuthStatus{Verified: true, LoggedIn: true}
+	if r = e.run(t); hasCheck(r, CheckWarn, "la sesión se cerró") {
+		t.Errorf("con sesión no avisa: %+v", r.Checks)
+	}
+	e.tool.status["alfa"] = domain.AuthStatus{Verified: true}
+	r, err := e.d.RunFor(context.Background(), DoctorRequest{Desktop: true, Setup: true})
+	if err != nil || hasCheck(r, CheckWarn, "la sesión se cerró") {
+		t.Errorf("la preparación no pregunta por la sesión: %v %+v", err, r)
+	}
+}
+
 func TestDoctorMissingToolAndShell(t *testing.T) {
 	e := newDoctorEnv()
 	e.tool.found, e.codex.found = false, false

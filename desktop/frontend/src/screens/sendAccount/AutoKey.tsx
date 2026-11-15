@@ -24,7 +24,7 @@ function Waiting({ who, op }: { who: string; op: Operation }) {
       {!state.input && (
         <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-muted/60 px-4 py-3" role="status">
           <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden="true" />
-          <span className="flex-1 text-sm">{state.cancelling ? "Cancelando…" : `Esperando al navegador… aprueba el acceso con la cuenta ${who}.`}</span>
+          <span className="flex-1 text-sm">{state.cancelling ? "Cancelando…" : `Esperando al navegador… autoriza el acceso con la cuenta ${who}.`}</span>
           <Button size="sm" disabled={state.cancelling} onClick={op.cancel}>Cancelar</Button>
         </div>
       )}
@@ -42,7 +42,7 @@ export function AutoKey({ command, who, op, onStart }: Props) {
   return (
     <section className="flex flex-col gap-3" aria-label="Método automático">
       <p className="text-[13px] text-muted-foreground">
-        copysse ejecuta <code className="text-foreground">{command}</code> por ti: se abre el navegador, apruebas el acceso y la llave
+        copysse ejecuta <code className="text-foreground">{command}</code> por ti: autorizas en el navegador de este equipo y la llave
         se guarda sola. No la verás ni tendrás que copiarla.
       </p>
       {busy ? <Waiting who={who} op={op} /> : (

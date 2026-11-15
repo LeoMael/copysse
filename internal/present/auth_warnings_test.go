@@ -16,7 +16,7 @@ func TestAuthPreviewWarningsFromAdapter(t *testing.T) {
 	pv := &app.AuthPreview{Action: app.AuthExportFile, Account: acc, Dest: "f",
 		Payload: app.PayloadInfo{Tool: domain.ToolCodex, Mode: domain.AuthCreds},
 		Warnings: []domain.Warning{
-			{Code: domain.WarnCredsShared, Text: "traslado de codex"},
+			{Code: domain.WarnCredsShared, Text: "sesión compartida de codex"},
 			{Code: domain.WarnCredsShared, Text: "otra forma de decirlo"},
 			{Code: domain.WarnTokenOverride, Text: "A"}, {Code: domain.WarnTokenOverride, Text: "B"},
 			{Code: domain.WarnGeneric, Text: "x"}, {Code: domain.WarnGeneric, Text: "x"},
@@ -25,7 +25,7 @@ func TestAuthPreviewWarningsFromAdapter(t *testing.T) {
 	if strings.Contains(out, "--mode token") || strings.Contains(out, "vía recomendada") {
 		t.Errorf("aviso genérico de Claude en una carga de Codex:\n%s", out)
 	}
-	for want, n := range map[string]int{"traslado de codex": 1, "otra forma": 0, "Aviso: A": 1, "Aviso: B": 1, "Aviso: x": 1} {
+	for want, n := range map[string]int{"sesión compartida de codex": 1, "otra forma": 0, "Aviso: A": 1, "Aviso: B": 1, "Aviso: x": 1} {
 		if got := strings.Count(out, want); got != n {
 			t.Errorf("%q aparece %d veces, quiero %d:\n%s", want, got, n, out)
 		}

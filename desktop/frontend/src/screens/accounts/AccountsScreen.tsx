@@ -1,7 +1,10 @@
 import { Plus, Users } from "lucide-react";
 import { useState } from "react";
+import { useBridge } from "../../bridge/context";
+import { errorMessage } from "../../bridge/errors";
 import type { Account } from "../../bridge/types";
 import { EmptyState } from "../../components/EmptyState";
+import { useToasts } from "../../components/toasts/ToastProvider";
 import { OpDialog } from "../../components/op/OpDialog";
 import { Page, PageHeader } from "../../components/shell/PageHeader";
 import { ToolGate } from "../../components/ToolGate";
@@ -11,7 +14,7 @@ import { useOperation } from "../../hooks/useOperation";
 import { useToolAccount, type ToolAccount } from "../../hooks/useToolAccount";
 import { accountLabel } from "../../lib/accounts";
 import type { Navigate, WizardProps } from "../types";
-import { AccountCard } from "./AccountCard";
+import { AccountCard, type AccountCaps } from "./AccountCard";
 import { AddAccountsPanel } from "./AddAccountsPanel";
 import { DetailsDialog } from "./DetailsDialog";
 import { LiveCheckDialog } from "./LiveCheckDialog";
@@ -35,16 +38,33 @@ function useAccountOps(toolId: string) {
   };
 }
 
+/**
+ * «Volver a copiar mi sesión»: abre directamente el selector del archivo de la cuenta y lleva a «Traer mi
+ * cuenta» con esa cuenta (y el archivo, si se eligió uno; si no, para soltarlo allí).
+ */
+function useRecopy(toolId: string, onNavigate: Navigate) {
+  const bridge = useBridge();
+  const toast = useToasts();
+  return (a: Account) =>
+    bridge.PickFile("Abrir el archivo de tu cuenta", "*.copysse-auth").then(
+      (path) => onNavigate({ screen: "receiveAccount", tool: toolId, account: a.name, ...(path ? { path } : {}) }),
+      (e: unknown) => toast("error", errorMessage(e)),
+    );
+}
+
 function AccountsBody({ ta, adding, setAdding, onNavigate }: { ta: ToolAccount; adding: boolean; setAdding: (v: boolean) => void; onNavigate: Navigate }) {
   const toolId = ta.tool?.id ?? "";
-  const canAuth = ta.tool?.caps.auth ?? false;
+  const tc = ta.tool?.caps;
+  const caps: AccountCaps = { auth: tc?.auth ?? false, login: (tc?.auth && tc.login) ?? false, liveCheck: (tc?.auth && tc.liveCheck) ?? false };
   const ops = useAccountOps(toolId);
+  const recopy = useRecopy(toolId, onNavigate);
   const [pending, setPending] = useState<Pending>(null);
   const close = () => setPending(null);
   const actionsFor = (a: Account) => ({
     login: () => ops.login(a), use: () => ops.use(a), liveCheck: () => setPending({ kind: "live", account: a }),
     send: () => onNavigate({ screen: "sendAccount", tool: toolId, account: a.name }),
-    receive: canAuth ? () => onNavigate({ screen: "receiveAccount", tool: toolId, account: a.name }) : null,
+    receive: () => onNavigate({ screen: "receiveAccount", tool: toolId, account: a.name }),
+    recopy: () => recopy(a),
     details: () => setPending({ kind: "details", account: a }),
     remove: a.main ? null : () => setPending({ kind: "remove", account: a }),
   });
@@ -56,7 +76,7 @@ function AccountsBody({ ta, adding, setAdding, onNavigate }: { ta: ToolAccount; 
         <EmptyState icon={<Users />} title="Todavía no hay cuentas." action={<Button variant="primary" onClick={() => setAdding(true)}>Añadir cuentas</Button>} />
       )}
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Cuentas">
-        {ta.accounts.map((a) => <AccountCard key={a.name} account={a} canAuth={canAuth} actions={actionsFor(a)} />)}
+        {ta.accounts.map((a) => <AccountCard key={a.name} account={a} caps={caps} actions={actionsFor(a)} />)}
       </ul>
       {pending?.kind === "remove" && <RemoveAccountDialog account={pending.account} onClose={close} onSubmit={(logout) => { close(); ops.remove(pending.account, logout); }} />}
       {pending?.kind === "live" && <LiveCheckDialog account={pending.account} onClose={close} onConfirm={() => { close(); ops.live(pending.account); }} />}

@@ -5,9 +5,23 @@ import (
 	"copysse/internal/domain"
 )
 
+// browserHere dice primero dónde se abre el navegador al crear la llave
+// automática: en ESTE equipo, una vez, para autorizar; el otro equipo solo
+// importa el archivo, sin navegador. (El método manual lo dice en el texto
+// de la herramienta, TokenGenerator.TokenSetupIntro.)
+var browserHere = []string{
+	"  Se abre el navegador EN ESTE EQUIPO, una sola vez, para autorizar la llave (si ya tienes",
+	"  claude.ai abierto, es un clic en «Autorizar»). En el otro equipo no hará falta navegador:",
+	"  solo importarás el archivo.",
+	"  Si tu navegador ya tiene claude.ai abierto, solo verás la página «Autorizar»: un clic, sin",
+	"  email ni códigos por correo. Si te pide iniciar sesión, es porque el navegador no tiene la",
+	"  sesión de claude.ai abierta.",
+}
+
 // TokenSetupIntro explica qué hace `auth token setup` antes de ejecutar el
 // generador de la herramienta: la cuenta y lo que la herramienta cuenta de
-// su token (TokenGenerator.TokenSetupIntro, saneado).
+// su token (TokenGenerator.TokenSetupIntro, saneado), que empieza por dónde
+// se abre el navegador.
 func TokenSetupIntro(ts *app.TokenSetup) Lines {
 	if ts == nil {
 		return nil
@@ -83,9 +97,10 @@ func TokenAutoIntro(ts *app.TokenSetup) Lines {
 	if ts == nil {
 		return nil
 	}
-	return info("Llave de acceso automática para la cuenta "+san(ts.Account.Name)+" ("+san(ts.Account.Home)+")",
+	return info("Llave de acceso automática para la cuenta "+san(ts.Account.Name)+" ("+san(ts.Account.Home)+")").
+		add(KindInfo, browserHere...).add(KindInfo, "",
 		"  EXPERIMENTAL: copysse ejecuta el generador de la herramienta sin mostrar su salida.",
-		"  1. Se abre el navegador (o copia el enlace que aparece): autoriza con tu cuenta.",
+		"  1. En el navegador de este equipo (o en el enlace que aparece), pulsa «Autorizar».",
 		"  2. Si el navegador muestra un código, pégalo cuando copysse lo pida (no se verá al escribir).",
 		"  3. La llave se guarda directamente: nunca se muestra.",
 		"")

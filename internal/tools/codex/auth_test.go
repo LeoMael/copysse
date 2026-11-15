@@ -115,8 +115,8 @@ func TestAuthImport(t *testing.T) {
 	if err != nil || res.Backup != "" || len(res.Written) != 1 || read(t, res.Written[0]) != authChatGPT {
 		t.Fatalf("Import: %+v %v", res, err)
 	}
-	if !hasWarning(res.Warnings, domain.WarnCredsShared) || !strings.Contains(res.Warnings[len(res.Warnings)-1].Text, "codex logout") {
-		t.Errorf("falta el aviso de traslado: %v", res.Warnings)
+	if !hasWarning(res.Warnings, domain.WarnCredsShared) || !strings.Contains(res.Warnings[len(res.Warnings)-1].Text, "la vuelves a copiar") {
+		t.Errorf("falta el aviso de sesión compartida: %v", res.Warnings)
 	}
 	checkPerm(t, res.Written[0])
 	res, err = tool.Import(ctx, acc, payload(authAPIKey))
@@ -189,7 +189,7 @@ func TestGuides(t *testing.T) {
 	if l := LogoutHint("codex-x", ""); l != "codex-x logout" {
 		t.Errorf("LogoutHint = %q", l)
 	}
-	if !strings.Contains(MoveWarning, "codex logout") {
-		t.Error("MoveWarning debe mencionar codex logout")
+	if !strings.Contains(SharedWarning, "comparten la sesión") || !strings.Contains(SharedWarning, "Mis cuentas") {
+		t.Error("SharedWarning debe decir que la sesión se comparte y dónde se ve si se cierra")
 	}
 }

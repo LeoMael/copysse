@@ -1,20 +1,20 @@
 // Datos de ejemplo del puente simulado (solo para `npm run dev:mock` y los tests).
 import type { Account, Caps, Line, ProvisionItems, Session, Tool } from "../types";
 
-const ALL: Caps = { sessions: true, export: true, import: true, auth: true, accounts: true, credentials: true };
-const SESSIONS_ONLY: Caps = { ...ALL, auth: false, accounts: false, credentials: false };
+const ALL: Caps = { sessions: true, export: true, import: true, auth: true, accounts: true, credentials: true, login: true, liveCheck: true };
+const SESSIONS_ONLY: Caps = { ...ALL, auth: false, accounts: false, credentials: false, login: false, liveCheck: false };
 
 export function initialTools(): Tool[] {
   return [
-    { id: "claude", name: "Claude Code", version: "2.1.40", detected: true, experimental: false, caps: ALL, authModes: ["token", "creds"] },
-    { id: "codex", name: "Codex", version: "0.98.0", detected: true, experimental: false, caps: { ...ALL, credentials: false }, authModes: ["creds"] },
+    { id: "claude", name: "Claude Code", version: "2.1.40", detected: true, experimental: false, caps: ALL, authModes: ["creds", "token"] },
+    { id: "codex", name: "Codex", version: "0.98.0", detected: true, experimental: false, caps: { ...ALL, credentials: false, login: false, liveCheck: false }, authModes: ["creds"] },
     { id: "opencode", name: "OpenCode", version: "", detected: false, experimental: false, caps: SESSIONS_ONLY, authModes: ["creds"] },
     { id: "agy", name: "agy", version: "0.3.0", detected: true, experimental: true, caps: SESSIONS_ONLY, authModes: [] },
   ];
 }
 
 function account(tool: string, name: string, extra: Partial<Account>): Account {
-  return { tool, name, command: tool, email: "", emailSource: "", home: "", auth: "sin sesión", loggedIn: false, formatOnly: false, sessions: 0, main: false, active: false, ...extra };
+  return { tool, name, command: tool, email: "", emailSource: "", home: "", auth: "sin sesión", loggedIn: false, formatOnly: false, sessionClosed: false, sessions: 0, main: false, active: false, ...extra };
 }
 
 export function initialAccounts(): Account[] {
@@ -23,6 +23,8 @@ export function initialAccounts(): Account[] {
     account("claude", "trabajo", { command: "claude-trabajo", email: "mael@empresa.example", emailSource: "stored", home: "/home/mael/.claude-trabajo", auth: "token", loggedIn: true, formatOnly: true }),
     account("claude", "clientes", { command: "claude-clientes", email: "mael@clientes.example", emailSource: "status", home: "/home/mael/.claude-clientes", auth: "OAuth (Max)", loggedIn: true }),
     account("codex", "principal", { email: "mael@example.com", emailSource: "status", home: "/home/mael/.codex", auth: "ChatGPT", loggedIn: true, main: true, active: true }),
+    // Sesión copiada que el otro equipo renovó: aquí se cerró (Mis cuentas ofrece volver a copiarla).
+    account("codex", "trabajo", { command: "codex-trabajo", email: "mael@empresa.example", emailSource: "remembered", home: "/home/mael/.codex-trabajo", auth: "sesión cerrada", sessionClosed: true }),
   ];
 }
 

@@ -4,15 +4,13 @@ import (
 	"copysse/internal/domain"
 )
 
-// Warnings dibuja los avisos ("Aviso: …"), saneados.
+// Warnings dibuja los avisos ("Aviso: …"), saneados. Compartir la sesión
+// (WarnCredsShared) es un aviso más, no un peligro: es el método
+// recomendado y su texto ya dice qué pasa y cómo arreglarlo.
 func Warnings(ws []domain.Warning) Lines {
 	out := make(Lines, 0, len(ws))
 	for _, w := range ws {
-		k := KindWarn
-		if w.Code == domain.WarnCredsShared {
-			k = KindDanger // llevar credenciales puede dejar sin sesión a un equipo
-		}
-		out = append(out, Line{Kind: k, Text: "Aviso: " + san(w.Text)})
+		out = append(out, Line{Kind: KindWarn, Text: "Aviso: " + san(w.Text)})
 	}
 	return out
 }

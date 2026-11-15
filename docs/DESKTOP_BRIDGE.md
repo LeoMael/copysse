@@ -168,6 +168,18 @@ interface SetupItem { id: string; title: string; detail: string; needed: boolean
 Notas:
 - `StartTokenInstall` y `StartTokenSetup` sacan la llave del texto pegado (exactamente una; si no, `op:error` con un mensaje claro) y nunca guardan, exportan ni envían una llave con forma no válida. En la principal en Windows, tras instalar llega un `op:confirm` de peligro "¿Usar la llave de la cuenta principal en todo Windows?"; "No" no es un fallo.
 - Tras instalar una llave, `op:done` dice "Claude Code acepta el formato; no se comprobó contra el servidor": nunca "Verificado". La comprobación real es `StartLiveCheck`.
-- `Tool.authModes` es `["token", "creds"]` en todos los sistemas: "Llave de acceso" (no desconecta a nadie) primero y "Mover mi sesión" (creds: el equipo de origen deja de funcionar cuando el otro la renueva) al final, solo para mudarse. Lo mejor, si el otro equipo tiene navegador, es iniciar sesión allí (`StartAccountLogin`).
+- `Tool.authModes` es `["creds", "token"]` en todos los sistemas: "Copiar mi sesión" (creds: sin navegador ni email en ningún equipo; los dos comparten la sesión) primero y recomendado; "Llave de acceso" (requiere autorizar en el navegador de este equipo) después, en "Opciones avanzadas", junto a iniciar sesión allí (`StartAccountLogin`, con navegador en el otro equipo).
 - Diagnóstico gana `token.shape` (llave guardada sin forma de llave; arreglo "Olvidar llave no válida", con copia 600) y `token.userenv` (Windows: "Usar la llave en todo Windows" o "Quitar la variable"); la comparación es por sha256, nunca se muestra la llave.
 - El backend guarda 30 s lo que dicen `claude auth status` y `claude --version`, y lo olvida tras **cualquier** operación (`op:done`/`op:error`). La directiva de PowerShell se consulta una vez por arranque (y de nuevo tras cambiarla). En Windows ningún subproceso abre una ventana de consola.
+
+## Ampliación: Copiar mi sesión y sesión cerrada (2026-11-14)
+
+```ts
+interface Caps    { /* … */ login: boolean; liveCheck: boolean }
+interface Account { /* … */ sessionClosed: boolean }
+```
+
+- `Caps.login`: la herramienta sabe iniciar sesión sola (`app.AccountLoginer`; `StartAccountLogin` rechaza la promesa sin ella). `Caps.liveCheck`: sabe comprobar la sesión contra el servidor (`app.LiveProber`, `StartLiveCheck`). Hoy los dos solo en Claude Code. Mis cuentas no ofrece esos botones sin ellas; una cuenta sin sesión ofrece entonces "Traer mi cuenta".
+- `Account.sessionClosed`: la cuenta usa una sesión copiada ("Copiar mi sesión", `authMode` creds) y la herramienta confirma que ya no hay sesión en este equipo (`authMode creds && !loggedIn`, solo con el estado verificado y sin error). `auth` vale entonces "sesión cerrada". La tarjeta dice "Sesión cerrada en este equipo" y su acción principal "Volver a copiar mi sesión" llama a `PickFile(…, "*.copysse-auth")` y navega a "Traer mi cuenta" con la cuenta y el archivo.
+- Diagnóstico: check `account.session` (`level: "warn"`, `fixId: ""`) por cada cuenta con la sesión cerrada, con la pista "en el otro equipo, Llevar mi cuenta → Copiar mi sesión; aquí, Traer mi cuenta".
+- El modo creds se llama "Copiar mi sesión" en todas partes; `StartAuthExport`/`StartAuthSend` no cambian (el frontend ya elige creds de antemano), y la CLI usa `--mode creds` por defecto.

@@ -29,9 +29,10 @@ const autoWarning = "config.toml dice cli_auth_credentials_store = \"auto\": si 
 // authPath es la ruta de auth.json de la cuenta.
 func authPath(home string) string { return filepath.Join(home, AuthFile) }
 
-// Export lee y valida auth.json para moverlo a otro equipo (modo creds).
+// Export lee y valida auth.json para copiarlo a otro equipo (modo creds,
+// Copiar mi sesión).
 // Solo funciona con las credenciales en archivo: con llavero devuelve
-// ErrKeyring. Es un traslado, no una copia (ver Import).
+// ErrKeyring. Los dos equipos comparten la sesión (ver Import).
 func (t *Tool) Export(_ context.Context, acc domain.Account, mode domain.AuthMode) (domain.SecretPayload, []domain.Warning, error) {
 	if mode != domain.AuthCreds {
 		return domain.SecretPayload{}, nil, fmt.Errorf("%w: Codex no tiene tokens de larga duración; usa el modo creds "+
@@ -41,7 +42,7 @@ func (t *Tool) Export(_ context.Context, acc domain.Account, mode domain.AuthMod
 	if err != nil {
 		return domain.SecretPayload{}, nil, err
 	}
-	warns = append(warns, warning(domain.WarnCredsShared, "%s", MoveWarning))
+	warns = append(warns, warning(domain.WarnCredsShared, "%s", SharedWarning))
 	return domain.SecretPayload{Format: domain.SecretFormat, Tool: domain.ToolCodex, Mode: domain.AuthCreds,
 		Account: acc.Name, Data: string(data)}, warns, nil
 }
@@ -91,8 +92,8 @@ func readAuthData(p, mode string) ([]byte, error) {
 }
 
 // Import escribe la carga tal cual como <home>/auth.json con el escritor de
-// secretos inyectado (0600 + ACL, escritura atómica), sin fusionar: es un
-// traslado. Si ya había uno, lo respalda antes.
+// secretos inyectado (0600 + ACL, escritura atómica), sin fusionar (Copiar
+// mi sesión: sesión compartida). Si ya había uno, lo respalda antes.
 // home debe existir. En modo keyring o ephemeral Codex ignoraría el archivo.
 func (t *Tool) Import(_ context.Context, acc domain.Account, p domain.SecretPayload) (*app.AuthImportResult, error) {
 	if err := p.Validate(); err != nil {
@@ -113,7 +114,7 @@ func (t *Tool) Import(_ context.Context, acc domain.Account, p domain.SecretPayl
 		return res, fmt.Errorf("escribir %s: %w", dst, err)
 	}
 	res.Written = []string{dst}
-	res.Warnings = append(res.Warnings, warning(domain.WarnCredsShared, "%s", MoveWarning))
+	res.Warnings = append(res.Warnings, warning(domain.WarnCredsShared, "%s", SharedWarning))
 	return res, nil
 }
 

@@ -59,21 +59,25 @@ func TestToolTexts(t *testing.T) {
 	tool := newTestTool(t, nil)
 	intro := tool.TokenSetupIntro(domain.Account{Name: "w", Home: "/h"})
 	if !strings.Contains(intro, "Requiere plan Pro, Max") || !strings.Contains(intro, "claude setup-token") ||
-		strings.Contains(intro, "/h") || strings.HasPrefix(intro, " ") {
+		strings.Contains(intro, "/h") || strings.HasPrefix(intro, " ") ||
+		!strings.HasPrefix(intro, "Se abre el navegador EN ESTE EQUIPO, una sola vez, para autorizar la llave") ||
+		!strings.Contains(intro, "En el otro equipo no hará falta navegador:\nsolo importarás el archivo.") ||
+		strings.Contains(strings.ToLower(intro), "inicia sesión") {
 		t.Errorf("TokenSetupIntro = %q", intro)
 	}
-	// En todos los sistemas: iniciar sesión allí, la llave (token) y, solo
-	// para mudarse, mover la sesión (creds).
+	// En todos los sistemas: Copiar mi sesión (creds, sin navegador) primero y,
+	// como opciones avanzadas con navegador, la llave (token) e iniciar sesión allí.
 	for _, goos := range []string{"linux", "windows"} {
 		tool.goos = goos
 		modes := tool.AuthModes()
 		login, tok, creds := strings.Index(modes, "account login"), strings.Index(modes, "  token  Llave"),
-			strings.Index(modes, "  creds  Mover mi sesión")
-		if login < 0 || tok < login || creds < tok || !strings.Contains(modes, "dejará de funcionar") {
+			strings.Index(modes, "  creds  Copiar mi sesión (recomendado y por defecto)")
+		if creds < 0 || tok < creds || login < tok || !strings.Contains(modes, "Sin navegador ni email en ningún equipo") ||
+			!strings.Contains(modes, "Opciones avanzadas (requieren navegador)") || !strings.Contains(modes, "requiere abrir el navegador") {
 			t.Errorf("AuthModes en %s = %q", goos, modes)
 		}
 		for _, acc := range []domain.Account{{Name: domain.DefaultAccount, IsDefault: true}, {Name: "w"}} {
-			if got := tool.PreferredAuthModes(acc); got[0] != domain.AuthToken || got[1] != domain.AuthCreds {
+			if got := tool.PreferredAuthModes(acc); got[0] != domain.AuthCreds || got[1] != domain.AuthToken {
 				t.Errorf("%s %s: %v", goos, acc.Name, got)
 			}
 		}

@@ -26,6 +26,7 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     const { user, bridge } = renderWithBridge(<ReceiveAccountScreen tool="claude" onNavigate={() => {}} />);
     const imp = vi.spyOn(bridge, "StartAuthImport");
     const choose = vi.spyOn(bridge, "Choose");
+    expect(await screen.findByText(/No necesitas navegador: solo el archivo y su frase de paso\./)).toBeInTheDocument();
     const field = await pickAndType(user);
     expect(screen.queryByRole("combobox", { name: "Cuenta" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Instalar" }));

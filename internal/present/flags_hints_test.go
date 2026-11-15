@@ -65,6 +65,21 @@ func TestOverviewEmailAndActive(t *testing.T) {
 	}
 }
 
+// `account list` dice «sesión cerrada» en AUTH cuando la sesión copiada
+// (creds) ya no vale aquí, con la explicación debajo.
+func TestOverviewSessionClosed(t *testing.T) {
+	rows := []app.OverviewRow{{Account: domain.Account{Tool: domain.ToolCodex, Name: "w", Command: "codex-w", AuthMode: domain.AuthCreds},
+		HomeExists: true, Status: &domain.AuthStatus{Verified: true}, Sessions: 0}}
+	s := joined(AccountsOverview(rows))
+	if !strings.Contains(s, "sesión cerrada") || !strings.Contains(s, "copysse auth import aquí") {
+		t.Errorf("sin «sesión cerrada»:\n%s", s)
+	}
+	rows[0].Account.AuthMode = domain.AuthLogin
+	if s = joined(AccountsOverview(rows)); strings.Contains(s, "sesión cerrada") || !strings.Contains(s, "sin sesión") {
+		t.Errorf("sin creds no es sesión cerrada:\n%s", s)
+	}
+}
+
 func joined(l Lines) string {
 	var b strings.Builder
 	for _, x := range l {

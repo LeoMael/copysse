@@ -34,32 +34,46 @@ func (t *Tool) TokenCommand(domain.Account) []string {
 	return []string{filepath.Base(t.opt.Bin), "setup-token"}
 }
 
-// TokenSetupIntro (app.TokenGenerator) explica qué hace `claude
-// setup-token` y qué permite el token; present pone delante la cuenta.
+// TokenSetupIntro (app.TokenGenerator) explica, primero, dónde se abre el
+// navegador (en ESTE equipo, una vez, para autorizar: el otro solo importa
+// el archivo), y luego qué hace `claude setup-token` y qué permite el token;
+// present pone delante la cuenta.
 func (t *Tool) TokenSetupIntro(domain.Account) string {
-	return "• Requiere plan Pro, Max, Ultra, Team o Enterprise.\n" +
+	return "Se abre el navegador EN ESTE EQUIPO, una sola vez, para autorizar la llave (si ya tienes\n" +
+		"claude.ai abierto, es un clic en «Autorizar»). En el otro equipo no hará falta navegador:\n" +
+		"solo importarás el archivo.\n" +
+		"Si tu navegador ya tiene claude.ai abierto, solo verás la página «Autorizar»: un clic, sin\n" +
+		"email ni códigos por correo. Si te pide iniciar sesión, es porque el navegador no tiene la\n" +
+		"sesión de claude.ai abierta.\n" +
+		"\n" +
+		"• Requiere plan Pro, Max, Ultra, Team o Enterprise.\n" +
 		"• Dura un año y solo sirve para hablar con el modelo: no funcionan Remote\n" +
 		"  Control ni los conectores de claude.ai (los MCP locales sí).\n" +
-		"• Ahora se ejecuta `claude setup-token`: se abre el navegador para autorizar\n" +
-		"  y al final Claude MUESTRA el token (no lo guarda). Cópialo y pégalo aquí\n" +
-		"  cuando te lo pida copysse. No lo pegues en ningún otro sitio.\n"
+		"• Ahora se ejecuta `claude setup-token`: en el navegador de este equipo pulsa\n" +
+		"  «Autorizar» y al final Claude MUESTRA el token (no lo guarda). Cópialo y pégalo\n" +
+		"  aquí cuando te lo pida copysse. No lo pegues en ningún otro sitio.\n"
 }
 
 // AuthModes (app.AuthModesDescriber) explica cómo llevar una cuenta de
 // Claude Code a otro equipo, de mejor a peor, para la ayuda de `copysse
-// auth`: iniciar sesión allí, la llave de acceso (token) o, solo para
-// mudarse, mover la sesión (creds).
+// auth`: Copiar mi sesión (creds, el modo por defecto: sin navegador ni
+// email en ningún equipo)
+// y, con navegador, la llave de acceso (token) o iniciar sesión allí.
 func (t *Tool) AuthModes() string { return authModesText(t.system()) }
 
 func authModesText(goos string) string {
-	out := "  Lo mejor, si el otro equipo tiene navegador: inicia sesión allí con\n" +
-		"         copysse account login [NOMBRE]   (sesión propia de ese equipo).\n" +
-		"  token  Llave de acceso (recomendado para seguir usando los dos equipos): token de\n" +
-		"         `claude setup-token` (plan Pro, Max, Ultra, Team o Enterprise). Dura un año,\n" +
-		"         no se renueva y no desconecta a nadie. Solo sirve para el modelo: no\n" +
-		"         funcionan Remote Control ni los conectores de claude.ai (los MCP locales sí).\n" +
-		"  creds  Mover mi sesión (NO oficial; solo para mudarte): lleva .credentials.json.\n" +
-		"         Cuando el otro equipo renueve la sesión, ESTE dejará de funcionar.\n"
+	out := "  creds  Copiar mi sesión (recomendado y por defecto): lleva .credentials.json en un\n" +
+		"         archivo cifrado. Sin navegador ni email en ningún equipo. Los dos equipos\n" +
+		"         comparten la sesión: si uno se queda fuera, copysse te lo dirá (account list)\n" +
+		"         y la vuelves a copiar.\n" +
+		"  Opciones avanzadas (requieren navegador):\n" +
+		"  token  Llave de acceso: token de `claude setup-token` (plan Pro, Max, Ultra, Team o\n" +
+		"         Enterprise); se autoriza una vez en el navegador de ESTE equipo y el otro solo\n" +
+		"         importa el archivo. Dura un año, no se renueva y no desconecta a nadie. Solo\n" +
+		"         sirve para el modelo: no funcionan Remote Control ni los conectores de claude.ai\n" +
+		"         (los MCP locales sí).\n" +
+		"         Iniciar sesión en el otro equipo (requiere abrir el navegador allí):\n" +
+		"         copysse account login [NOMBRE]   (sesión propia de ese equipo).\n"
 	if goos == "windows" {
 		out += "  En Windows, la llave de la cuenta principal solo la recibe `claude` desde\n" +
 			"  PowerShell con copysse activado; las cuentas extra (claude2…) la leen siempre.\n"
@@ -76,11 +90,11 @@ func (t *Tool) system() string {
 }
 
 // PreferredAuthModes (app.AuthModesOrderer) es el orden recomendado para
-// llevar la cuenta: la llave de acceso (no desconecta a nadie) y, al final,
-// mover la sesión (el equipo de origen deja de funcionar cuando el otro la
-// renueva). Igual en todos los sistemas.
+// llevar la cuenta: Copiar mi sesión (sin navegador ni email en ningún
+// equipo) y, después, la llave de acceso (requiere autorizar en el navegador
+// de este equipo). Igual en todos los sistemas.
 func (t *Tool) PreferredAuthModes(domain.Account) []domain.AuthMode {
-	return []domain.AuthMode{domain.AuthToken, domain.AuthCreds}
+	return []domain.AuthMode{domain.AuthCreds, domain.AuthToken}
 }
 
 // BareStatus (app.BareStatuser) es el estado que ve el `claude` a secas, sin

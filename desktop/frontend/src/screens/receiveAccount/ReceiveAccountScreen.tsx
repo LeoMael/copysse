@@ -6,7 +6,7 @@ import type { WizardProps } from "../types";
 export function ReceiveAccountScreen(props: WizardProps) {
   return (
     <Page>
-      <PageHeader title="Traer mi cuenta a este equipo" description="Instala aquí la cuenta que llevaste desde otro equipo, sin volver a iniciar sesión." />
+      <PageHeader title="Traer mi cuenta a este equipo" description="Instala aquí la cuenta que llevaste desde otro equipo. No necesitas navegador: solo el archivo y su frase de paso." />
       <ImportFlow expected="account" {...props} />
     </Page>
   );

@@ -38,6 +38,14 @@ type OverviewRow struct {
 	Sessions   int // -1 si no se pudo contar o la herramienta no tiene catálogo
 }
 
+// SessionClosed indica que la sesión copiada de la cuenta (modo creds) se
+// cerró en este equipo: la herramienta lo comprobó y ya no hay sesión
+// (domain.SessionClosed). Una cuenta sin carpeta no cuenta.
+func (r OverviewRow) SessionClosed() bool {
+	return r.Status != nil && r.StatusErr == nil && (r.HomeExists || r.Account.IsMain()) &&
+		domain.SessionClosed(r.Account, *r.Status)
+}
+
 // Overview lista las cuentas de la herramienta (tool "" = de todas las que
 // tienen carpetas por cuenta y se usan aquí; ver listed) con su estado y su
 // número de sesiones. Las comprobaciones de cada cuenta van en paralelo.

@@ -29,6 +29,7 @@
 // El adaptador solo planifica: las escrituras de sesiones son operaciones de
 // fsplan. La única excepción es AuthProvider.Import, que escribe auth.json
 // con el secretwrite.Writer inyectado (escritura atómica, con respaldo).
-// Copiar auth.json es MOVER la sesión: Codex rota el refresh token, así que
-// en el origen hay que ejecutar `codex logout`.
+// Copiar auth.json es «Copiar mi sesión»: los dos equipos comparten la
+// sesión y, como Codex rota el refresh token, uno puede quedarse fuera
+// (Mis cuentas lo dice y se vuelve a copiar).
 package codex

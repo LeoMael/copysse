@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { createMockBridge } from "../../bridge/mock";
+import { PICKS } from "../../bridge/mock/data";
 import { renderWithBridge } from "../../test/render";
 import { menuAction } from "../../test/ui";
 import { AccountsScreen } from "./AccountsScreen";
@@ -116,5 +117,47 @@ describe("Mis cuentas: tarjetas con la acción que toca", () => {
     expect(onNavigate).toHaveBeenCalledWith({ screen: "sendAccount", tool: "claude", account: "trabajo" });
     await menuAction(user, "Más acciones para mael@clientes.example", "Traer de un archivo");
     expect(onNavigate).toHaveBeenCalledWith({ screen: "receiveAccount", tool: "claude", account: "clientes" });
+  });
+});
+
+describe("Mis cuentas: sesión copiada que se cerró en este equipo (cualquier herramienta)", () => {
+  it("lo dice claro, explica en una línea qué hacer y «Volver a copiar mi sesión» abre el archivo y lleva a «Traer mi cuenta»", async () => {
+    const onNavigate = vi.fn();
+    const bridge = createMockBridge({ delayMs: 0 });
+    const pick = vi.spyOn(bridge, "PickFile");
+    const { user } = renderWithBridge(<AccountsScreen tool="codex" onNavigate={onNavigate} />, bridge);
+    const closed = await card("mael@empresa.example");
+    expect(closed).toHaveTextContent("Sesión cerrada en este equipo");
+    expect(closed).toHaveTextContent("En el otro equipo: Llevar mi cuenta → Copiar mi sesión. Aquí: Traer mi cuenta");
+    expect(closed).not.toHaveTextContent(/vía llave de acceso/);
+    expect(within(closed).queryByRole("button", { name: /Iniciar sesión/ })).toBeNull();
+    const cta = within(closed).getByRole("button", { name: "Volver a copiar mi sesión en mael@empresa.example" });
+    expect(cta).toHaveAttribute("data-variant", "primary");
+    await user.click(cta);
+    expect(pick).toHaveBeenCalledWith(expect.any(String), "*.copysse-auth");
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith({ screen: "receiveAccount", tool: "codex", account: "trabajo", path: PICKS.authFile }));
+  });
+
+  it("si no eliges archivo, abre igualmente «Traer mi cuenta» con esa cuenta", async () => {
+    const onNavigate = vi.fn();
+    const bridge = { ...createMockBridge({ delayMs: 0 }), PickFile: async () => "" };
+    const { user } = renderWithBridge(<AccountsScreen tool="codex" onNavigate={onNavigate} />, bridge);
+    await user.click(await screen.findByRole("button", { name: "Volver a copiar mi sesión en mael@empresa.example" }));
+    await waitFor(() => expect(onNavigate).toHaveBeenCalledWith({ screen: "receiveAccount", tool: "codex", account: "trabajo" }));
+  });
+
+  it("una herramienta que no sabe iniciar sesión sola (Codex) no ofrece «Iniciar sesión»: sin sesión, «Traer mi cuenta»", async () => {
+    const onNavigate = vi.fn();
+    const base = createMockBridge({ delayMs: 0 });
+    const bridge = { ...base, Accounts: async (t: string) => (await base.Accounts(t)).map((a) => (a.name === "trabajo" ? { ...a, sessionClosed: false, auth: "sin sesión" } : a)) };
+    const { user } = renderWithBridge(<AccountsScreen tool="codex" onNavigate={onNavigate} />, bridge);
+    const c = await card("mael@empresa.example");
+    expect(c).toHaveTextContent("Sin iniciar");
+    expect(within(c).queryByRole("button", { name: /Iniciar sesión/ })).toBeNull();
+    await user.click(within(c).getByRole("button", { name: "Traer mael@empresa.example de un archivo" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "receiveAccount", tool: "codex", account: "trabajo" });
+    await user.click(within(await card("mael@example.com")).getByRole("button", { name: "Más acciones para mael@example.com" }));
+    expect(screen.queryByRole("menuitem", { name: /Iniciar sesión/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Comprobar de verdad/ })).toBeNull();
   });
 });

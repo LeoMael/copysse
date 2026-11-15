@@ -34,8 +34,11 @@ func TestAuthExportImportToken(t *testing.T) {
 	if _, err := runOut(t, "auth", "export", "--mode", "token", "-o", file, "-y"); err == nil {
 		t.Fatal("se esperaba error al pisar")
 	}
-	if _, err := runOut(t, "auth", "export", "-y"); err == nil || !strings.Contains(err.Error(), "--mode") {
-		t.Fatalf("sin --mode: %v", err)
+	// Sin --mode es creds (Copiar mi sesión): aquí no hay credenciales que copiar,
+	// aunque sí haya llave; la llave solo viaja si se pide.
+	pipeStdin(t, pass+pass)
+	if _, err := runOut(t, "auth", "export", "-o", filepath.Join(home, "sin-modo.copysse-auth"), "-y"); err == nil {
+		t.Fatal("sin --mode exportó la llave: el modo por defecto es creds")
 	}
 
 	// Otro "equipo": HOME nuevo.
@@ -66,12 +69,13 @@ func TestAuthExportImportCreds(t *testing.T) {
 	file := filepath.Join(home, "c.copysse-auth")
 	pass := "frase-de-paso-larga\n"
 	pipeStdin(t, pass+pass)
-	out, err := runOut(t, "auth", "export", "--mode", "creds", "-o", file, "-y")
+	// Sin --mode: creds (Copiar mi sesión) es el modo por defecto.
+	out, err := runOut(t, "auth", "export", "-o", file, "-y")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	if strings.Count(out, "MUEVE tu sesión") != 1 || !strings.Contains(out, "dejará de funcionar") {
-		t.Errorf("el aviso de mover la sesión debe salir una vez:\n%s", out)
+	if strings.Count(out, "comparten la sesión") != 1 || !strings.Contains(out, "se queda fuera") {
+		t.Errorf("el aviso de Copiar mi sesión debe salir una vez:\n%s", out)
 	}
 
 	home2, _ := authEnv(t)
@@ -191,7 +195,7 @@ func TestAuthImportChoiceNoTTY(t *testing.T) {
 func TestAuthSendAndReceive(t *testing.T) {
 	_, logs := authEnv(t)
 	writeToken(t, "", goodToken)
-	out, err := runOut(t, "auth", "send", "user@otro", "--remote-account", "work", "--remote-bin", "~/bin/my copysse", "-y")
+	out, err := runOut(t, "auth", "send", "user@otro", "--mode", "token", "--remote-account", "work", "--remote-bin", "~/bin/my copysse", "-y")
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -283,12 +287,16 @@ func TestAuthCredsOnlyOAuthMerged(t *testing.T) {
 	mustMkdir(t, cfg)
 	full := strings.TrimSuffix(testCreds, "}") + `,"mcpOAuth":{"srv":"mcp-origen"}}`
 	os.WriteFile(filepath.Join(cfg, ".credentials.json"), []byte(full), 0o600)
-	if out, err := runOut(t, "auth", "send", "otro", "--mode", "creds", "-y"); err != nil {
+	// Sin --mode: creds (Copiar mi sesión) por defecto también en send.
+	if out, err := runOut(t, "auth", "send", "otro", "-y"); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	in, _ := os.ReadFile(filepath.Join(logs, "ssh-stdin"))
 	if bytes.Contains(in, []byte("mcp-origen")) {
 		t.Fatal("la carga lleva mcpOAuth")
+	}
+	if p, err := secret.ParsePayload(bytes.TrimSpace(in)); err != nil || p.Mode != domain.AuthCreds {
+		t.Fatalf("modo por defecto de send: %v %v", p.Mode, err)
 	}
 
 	home2, _ := authEnv(t)

@@ -39,11 +39,19 @@ export function suggestAccount(tool: string, accounts: Pick<Account, "tool" | "n
 
 export type AccountStatus = { label: string; tone: "ok" | "warn" | "muted" };
 
+/** Estado de una cuenta cuya sesión copiada («Copiar mi sesión») se cerró en este equipo. */
+export const SESSION_CLOSED = "Sesión cerrada en este equipo";
+
+/** Qué hacer con una sesión cerrada, en una línea: en el otro equipo se vuelve a copiar y aquí se trae. */
+export const SESSION_CLOSED_HINT = "En el otro equipo: Llevar mi cuenta → Copiar mi sesión. Aquí: Traer mi cuenta y elige ese archivo.";
+
 /**
  * Estado para mostrar. Con una llave de la que solo se comprobó la forma (formatOnly) no se dice
  * "Sesión iniciada": una llave caducada o revocada tiene la misma forma (StartLiveCheck lo comprueba).
+ * Una sesión copiada que ya no vale aquí (sessionClosed) lo dice tal cual.
  */
-export function accountStatus(a: Pick<Account, "loggedIn" | "formatOnly">): AccountStatus {
+export function accountStatus(a: Pick<Account, "loggedIn" | "formatOnly" | "sessionClosed">): AccountStatus {
+  if (a.sessionClosed) return { label: SESSION_CLOSED, tone: "warn" };
   if (!a.loggedIn) return { label: "Sin iniciar", tone: "warn" };
   if (a.formatOnly) return { label: "Llave guardada (sin comprobar)", tone: "muted" };
   return { label: "Sesión iniciada", tone: "ok" };

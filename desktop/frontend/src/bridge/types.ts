@@ -16,6 +16,8 @@ export interface Caps {
   auth: boolean;
   accounts: boolean;
   credentials: boolean;
+  login: boolean; // sabe iniciar sesión sola (StartAccountLogin); sin ella, Mis cuentas no ofrece «Iniciar sesión»
+  liveCheck: boolean; // sabe comprobar la sesión contra el servidor (StartLiveCheck)
 }
 export interface Tool {
   id: string;
@@ -25,8 +27,7 @@ export interface Tool {
   detected: boolean;
   experimental: boolean;
   caps: Caps;
-  /** Modos de llevar el inicio de sesión que admite el adaptador (token primero). Vacío si ninguno. */
-  authModes: AuthExportMode[];
+  authModes: AuthExportMode[]; // modos de llevar el inicio de sesión que admite (el recomendado primero); vacío si ninguno
 }
 
 export interface Account {
@@ -36,11 +37,10 @@ export interface Account {
   email: string;
   emailSource: "status" | "stored" | "remembered" | ""; // origen del correo; "stored"/"remembered" = vía llave de acceso
   home: string;
-  /** Etiqueta para mostrar (solo en "Detalles"); el estado es `loggedIn`. */
-  auth: string;
-  /** La herramienta confirma que hay sesión iniciada (de domain.AuthStatus). */
-  loggedIn: boolean;
+  auth: string; // etiqueta para mostrar (solo en "Detalles"); el estado es `loggedIn` (o `sessionClosed`)
+  loggedIn: boolean; // la herramienta confirma que hay sesión iniciada (de domain.AuthStatus)
   formatOnly: boolean; // sesión de una llave: solo se comprobó su forma, no contra el servidor (StartLiveCheck sí)
+  sessionClosed: boolean; // la sesión copiada («Copiar mi sesión») se cerró aquí: authMode creds && !loggedIn
   sessions: number;
   main: boolean;
   active: boolean;

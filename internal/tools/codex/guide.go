@@ -5,11 +5,12 @@ import (
 	"copysse/internal/infra/text"
 )
 
-// MoveWarning explica por qué copiar auth.json es mover la sesión.
-const MoveWarning = "Esto es un traslado, no una copia: Codex renueva el refresh token y la documentación " +
-	"pide no compartir el mismo auth.json entre equipos ni trabajos simultáneos. En el equipo de origen " +
-	"ejecuta `codex logout` (o deja de usar Codex allí con esa cuenta); si no, una de las dos copias " +
-	"acabará perdiendo la sesión."
+// SharedWarning es el aviso breve de «Copiar mi sesión» con Codex: los dos
+// equipos comparten la sesión (Codex renueva el refresh token y su
+// documentación no lo prevé para varios equipos), y si uno se queda fuera
+// copysse lo dice en Mis cuentas.
+const SharedWarning = "los dos equipos comparten la sesión (Codex renueva el refresh token y no es un mecanismo " +
+	"oficial): si uno se queda fuera, copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar"
 
 // LoginGuide explica cómo iniciar sesión sin navegador en la cuenta con
 // `codex login --device-auth` (el método recomendado).
@@ -32,11 +33,12 @@ func (t *Tool) ResumeArgs(acc domain.Account, id string) ([]string, []string) {
 }
 
 // AuthModes (app.AuthModesDescriber) explica el único modo de Codex para la
-// ayuda de `copysse auth`.
+// ayuda de `copysse auth`: Copiar mi sesión.
 func (t *Tool) AuthModes() string {
-	return `  creds  copia auth.json de la cuenta. Es un traslado, no una copia: Codex renueva
-         el refresh token, así que cierra la sesión en el origen (` + "`codex logout`" + `).
-         Para iniciar sesión sin navegador: ` + "`codex login --device-auth`" + `.
+	return `  creds  Copiar mi sesión (por defecto): lleva auth.json de la cuenta en un archivo
+         cifrado, sin navegador. Los dos equipos comparten la sesión (Codex renueva el
+         refresh token): si uno se queda fuera, copysse te lo dirá y la vuelves a copiar.
+         Sesión propia en cada equipo: ` + "`codex login --device-auth`" + `.
 `
 }
 
@@ -59,7 +61,7 @@ func DeviceAuthGuide(launcher, homeEnv string) string {
 		"       " + codexCmd(launcher, homeEnv, "login --device-auth") + "\n" +
 		"  3. Abre en cualquier otro dispositivo la dirección que muestre e introduce el código.\n" +
 		"  4. Comprueba con: " + codexCmd(launcher, homeEnv, "login status") + "\n" +
-		"Así cada equipo tiene su propia sesión y no hace falta mover auth.json."
+		"Así cada equipo tiene su propia sesión y no hace falta copiar auth.json."
 }
 
 // LogoutHint es el comando para cerrar la sesión de una cuenta de Codex.

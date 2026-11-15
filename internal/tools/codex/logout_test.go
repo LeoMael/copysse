@@ -61,7 +61,7 @@ func TestLogout(t *testing.T) {
 func TestRevokeGuide(t *testing.T) {
 	var _ app.RevokeGuider = (*Tool)(nil)
 	g := (&Tool{}).RevokeGuide(domain.Account{Tool: domain.ToolCodex, Name: "x", Home: "/h/.codex-x"})
-	for _, want := range []string{"CODEX_HOME=/h/.codex-x codex logout", "TRASLADADA", "codex login --device-auth"} {
+	for _, want := range []string{"CODEX_HOME=/h/.codex-x codex logout", "Copiar mi sesión", "codex login --device-auth"} {
 		if !strings.Contains(g, want) {
 			t.Errorf("falta %q en:\n%s", want, g)
 		}

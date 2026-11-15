@@ -20,7 +20,7 @@ func (a *API) Tools() ([]Tool, error) {
 	var wg sync.WaitGroup
 	for i, t := range ts {
 		name, exp := app.Describe(t)
-		out[i] = Tool{ID: string(t.ID()), Name: san(name), Experimental: exp, Caps: capsOf(app.Capabilities(t)),
+		out[i] = Tool{ID: string(t.ID()), Name: san(name), Experimental: exp, Caps: capsOf(t),
 			AuthModes: authModesOf(t)}
 		wg.Add(1)
 		go func() {

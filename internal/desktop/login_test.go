@@ -28,6 +28,18 @@ func loginHarness(t *testing.T) *harness {
 	return h
 }
 
+// Caps.Login y Caps.LiveCheck dicen si Mis cuentas puede ofrecer «Iniciar
+// sesión» y «Comprobar de verdad» con esa herramienta.
+func TestCapsLoginAndLiveCheck(t *testing.T) {
+	ts, err := loginHarness(t).api.Tools()
+	if err != nil || len(ts) != 2 || !ts[0].Caps.Login || !ts[0].Caps.LiveCheck || ts[1].Caps.Login || ts[1].Caps.LiveCheck {
+		t.Fatalf("%v %+v", err, ts)
+	}
+	if js := jsonOf(t, ts[0].Caps); !strings.Contains(js, `"login":true`) || !strings.Contains(js, `"liveCheck":true`) {
+		t.Errorf("caps = %s", js)
+	}
+}
+
 func TestStartAccountLogin(t *testing.T) {
 	const code = "CODIGO-SECRETO-login"
 	h := loginHarness(t)

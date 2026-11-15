@@ -1,14 +1,15 @@
 import type { AuthExportMode } from "../../bridge/types";
 
-/** ¿Vas a seguir usando la herramienta en este equipo? (cambia qué conviene llevar). */
-export type Intent = "keep" | "move";
-/** Si sigues usándola aquí: iniciar sesión allí (recomendado) o una llave de acceso. */
-export type KeepMethod = "login" | "token";
+/**
+ * Cómo llevar la cuenta. «creds» = Copiar mi sesión (recomendado: sin navegador ni email en ningún equipo);
+ * avanzadas, con navegador: «token» = una llave de acceso (se autoriza aquí) y «login» = iniciar sesión allí.
+ */
+export type Method = "creds" | "token" | "login";
 
 /** Lo elegido en «Llevar mi cuenta». Sin secretos: la frase de paso vive solo en el DOM. */
 export interface SendForm {
-  intent: Intent | null;
-  keepMethod: KeepMethod;
+  /** null = el recomendado (methodOf). */
+  method: Method | null;
   via: "file" | "ssh";
   /** null = la ruta por defecto (DefaultAuthExportPath). */
   out: string | null;
@@ -16,14 +17,17 @@ export interface SendForm {
   remote: string;
 }
 
-export const EMPTY_SEND: SendForm = { intent: null, keepMethod: "login", via: "file", out: null, host: "", remote: "" };
+export const EMPTY_SEND: SendForm = { method: null, via: "file", out: null, host: "", remote: "" };
 
-/**
- * Qué se exporta según lo elegido. Mover = las credenciales (la sesión deja de valer en uno de los dos
- * equipos); seguir aquí = una llave de acceso, o nada si se inicia sesión en el otro equipo (null).
- */
+/** El método elegido o, si no se ha tocado, el recomendado: Copiar mi sesión (o el primero que haya). */
+export function methodOf(form: SendForm, modes: AuthExportMode[]): Method {
+  if (form.method) return form.method;
+  if (modes.includes("creds")) return "creds";
+  return modes[0] ?? "login";
+}
+
+/** Qué se exporta según lo elegido: las credenciales, una llave de acceso o nada si se inicia sesión allí (null). */
 export function exportMode(form: SendForm, modes: AuthExportMode[]): AuthExportMode | null {
-  if (form.intent === "move") return modes.includes("creds") ? "creds" : (modes[0] ?? null);
-  if (form.intent === "keep" && form.keepMethod === "token" && modes.includes("token")) return "token";
-  return null;
+  const m = methodOf(form, modes);
+  return m !== "login" && modes.includes(m) ? m : null;
 }

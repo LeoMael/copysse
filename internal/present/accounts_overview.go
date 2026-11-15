@@ -16,8 +16,9 @@ func AccountsOverview(rows []app.OverviewRow) Lines {
 	var b strings.Builder
 	tw := tabwriter.NewWriter(&b, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(tw, "HERRAMIENTA\tNOMBRE\tCOMANDO\tEMAIL\tCARPETA\tAUTH\tSESIONES")
-	active := false
+	active, closed := false, false
 	for _, r := range rows {
+		closed = closed || r.SessionClosed()
 		a := r.Account
 		name := san(a.Name)
 		if a.IsMain() {
@@ -33,6 +34,10 @@ func AccountsOverview(rows []app.OverviewRow) Lines {
 	}
 	_ = tw.Flush()
 	out := infoLines(splitLines(b.String())).add(KindInfo, "(* = cuenta principal)")
+	if closed {
+		out = out.add(KindInfo, "("+SessionClosedLabel+" = la sesión copiada se cerró en este equipo; vuelve a "+
+			"copiarla: copysse auth export en el otro equipo y copysse auth import aquí)")
+	}
 	if active {
 		out = out.add(KindInfo, "(activa = el comando de la herramienta a secas abre esa cuenta; se cambia con copysse account use)")
 	}
@@ -69,12 +74,20 @@ func EmailViaToken(st domain.AuthStatus) bool {
 	return st.Email != "" && (st.EmailSource == domain.EmailFromStored || st.EmailSource == domain.EmailFromRemembered)
 }
 
+// SessionClosedLabel es la etiqueta de AUTH de una cuenta cuya sesión
+// copiada se cerró en este equipo (app.OverviewRow.SessionClosed).
+const SessionClosedLabel = "sesión cerrada"
+
 // OverviewAuth es la etiqueta de inicio de sesión de una fila del resumen de
 // cuentas (CLI, TUI y escritorio): "sin carpeta" si una cuenta que no es la
-// principal ya no tiene carpeta y, si no, AuthLabel.
+// principal ya no tiene carpeta, SessionClosedLabel si su sesión copiada se
+// cerró aquí y, si no, AuthLabel.
 func OverviewAuth(r app.OverviewRow) string {
 	if !r.HomeExists && !r.Account.IsMain() {
 		return "sin carpeta"
+	}
+	if r.SessionClosed() {
+		return SessionClosedLabel
 	}
 	return AuthLabel(r.Status, r.StatusErr)
 }

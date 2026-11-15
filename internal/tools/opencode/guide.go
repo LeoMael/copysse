@@ -34,9 +34,10 @@ func ResumeHint(id string) string { return "opencode -s " + id }
 // AuthModes (app.AuthModesDescriber) explica el único modo de opencode
 // para la ayuda de `copysse auth`.
 func (t *Tool) AuthModes() string {
-	return `  creds  copia TODAS las credenciales de opencode (todos los proveedores) con
-         ` + "`opencode auth export/import`" + `; opencode no pisa las que ya existen
-         en el destino. Las OAuth comparten el refresh token entre los dos equipos.
+	return `  creds  Copiar mi sesión (por defecto): copia TODAS las credenciales de opencode
+         (todos los proveedores) con ` + "`opencode auth export/import`" + `; opencode no
+         pisa las que ya existen en el destino. Los dos equipos comparten la sesión de
+         las OAuth: si uno se queda fuera, copysse te lo dirá y la vuelves a copiar.
 `
 }
 

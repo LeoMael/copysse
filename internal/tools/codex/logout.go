@@ -33,18 +33,18 @@ func (t *Tool) Logout(ctx context.Context, acc domain.Account) error {
 }
 
 // RevokeGuide (app.RevokeGuider) explica cómo cerrar la sesión de la cuenta
-// y por qué un auth.json copiado es un traslado.
+// y qué pasa con un auth.json copiado (Copiar mi sesión: sesión compartida).
 func (t *Tool) RevokeGuide(acc domain.Account) string {
 	return "Cerrar sesión y revocar (Codex, cuenta " + displayName(acc) + ")\n\n" +
 		"En este equipo:\n" +
 		"      " + LogoutHint(acc.Launcher(), accountHomeEnv(acc)) + "\n" +
 		"    Borra las credenciales guardadas de " + acc.Home + " (auth.json o el llavero,\n" +
 		"    según cli_auth_credentials_store).\n\n" +
-		"auth.json copiado con copysse (--mode creds): es una credencial TRASLADADA, no\n" +
-		"una copia. Codex renueva el refresh token y no admite el mismo auth.json en dos\n" +
-		"equipos: en el equipo de origen ejecuta `codex logout` (o deja de usar Codex allí\n" +
-		"con esa cuenta). Mejor aún: inicia sesión en cada equipo con\n" +
-		"`codex login --device-auth`.\n\n" +
+		"auth.json copiado con copysse (Copiar mi sesión, --mode creds): los dos equipos\n" +
+		"comparten la sesión. Codex renueva el refresh token: si uno se queda fuera,\n" +
+		"copysse te lo dirá y la vuelves a copiar. Para cerrarla del todo, ejecuta\n" +
+		"`codex logout` en los dos equipos. Si prefieres una sesión propia en cada\n" +
+		"equipo: `codex login --device-auth`.\n\n" +
 		"En el servidor: una clave de API (OPENAI_API_KEY) se revoca en la plataforma de\n" +
 		"OpenAI; para una sesión de ChatGPT, revisa en Configuración > Seguridad si\n" +
 		"ofrece cerrar la sesión en todos los dispositivos.\n\n" +

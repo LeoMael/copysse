@@ -50,9 +50,15 @@ func orEmpty(ss []string) []string {
 	return ss
 }
 
-func capsOf(c domain.Capabilities) Caps {
+// capsOf son las capacidades de t para la UI: las de app.Capabilities más
+// si sabe iniciar sesión sola (app.AccountLoginer) y comprobarla de verdad
+// (app.LiveProber).
+func capsOf(t app.Tool) Caps {
+	c := app.Capabilities(t)
+	_, login := app.As[app.AccountLoginer](t)
+	_, live := app.As[app.LiveProber](t)
 	return Caps{Sessions: c.Sessions, Export: c.Export, Import: c.Import, Auth: c.Auth,
-		Accounts: c.Accounts, Credentials: c.Credentials}
+		Accounts: c.Accounts, Credentials: c.Credentials, Login: login, LiveCheck: live}
 }
 
 // authModesOf son los modos que admite el adaptador: "token" si sabe
@@ -91,6 +97,7 @@ func authModesOf(t app.Tool) []string {
 // accountOf es una fila de AccountOverview; la etiqueta del inicio de
 // sesión la escribe present.OverviewAuth, como en la tabla de la CLI, y
 // LoggedIn sale de domain.AuthStatus (solo si la herramienta lo verificó).
+// SessionClosed es app.OverviewRow.SessionClosed (creds y sin sesión).
 func accountOf(r app.OverviewRow) Account {
 	a := r.Account
 	acc := Account{Tool: string(a.Tool), Name: san(a.Name), Command: san(a.Launcher()), Home: san(a.Home),
@@ -103,6 +110,7 @@ func accountOf(r app.OverviewRow) Account {
 		acc.LoggedIn = r.Status.Verified && r.Status.LoggedIn && (r.HomeExists || a.IsMain())
 		acc.FormatOnly = acc.LoggedIn && r.Status.FormatOnly
 	}
+	acc.SessionClosed = r.SessionClosed()
 	return acc
 }
 

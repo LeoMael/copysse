@@ -85,10 +85,11 @@ func installedLine(m domain.AuthMode) string {
 	return "Token instalado"
 }
 
-// DescribeMode nombra el secreto que viaja en cada modo.
+// DescribeMode nombra el secreto que viaja en cada modo (creds es «Copiar
+// mi sesión»).
 func DescribeMode(m domain.AuthMode) string {
 	if m == domain.AuthCreds {
-		return "las credenciales"
+		return "tu sesión (Copiar mi sesión)"
 	}
 	return "el token"
 }
@@ -107,7 +108,7 @@ func AuthPreview(pv *app.AuthPreview) Lines {
 	default:
 		out = authInstallLines(pv)
 	}
-	// Los avisos de cada modo (credenciales compartidas, traslado…) los da
+	// Los avisos de cada modo (sesión compartida, llave…) los da
 	// el adaptador: cada herramienta sabe qué es verdad para ella.
 	return append(out, Warnings(uniqueWarnings(pv.Warnings))...)
 }

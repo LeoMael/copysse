@@ -20,6 +20,22 @@ interface Props {
   who: string;
 }
 
+/** Lo primero que se lee: el navegador se abre AQUÍ, una vez; el otro equipo no lo necesitará. */
+function BrowserNote() {
+  return (
+    <section className="flex flex-col gap-1 text-[13px]" aria-label="Dónde se abre el navegador">
+      <p>
+        Se abre el navegador <strong>en este equipo</strong>, una sola vez, para autorizar la llave (si ya tienes claude.ai
+        abierto, es un clic en «Autorizar»). En el otro equipo no hará falta navegador: solo importarás el archivo.
+      </p>
+      <p className="text-muted-foreground">
+        Si tu navegador ya tiene claude.ai abierto, solo verás la página «Autorizar»: un clic, sin email ni códigos por correo.
+        Si te pide iniciar sesión, es porque el navegador no tiene la sesión de claude.ai abierta.
+      </p>
+    </section>
+  );
+}
+
 /** Método manual: crear la llave en una terminal y pegarla. La llave viaja una vez y el campo se borra. */
 function ManualKey({ setup, tool, account, why, op }: Omit<Props, "who"> & { why: boolean; op: Operation }) {
   const keyRef = useRef<HTMLInputElement>(null);
@@ -37,7 +53,7 @@ function ManualKey({ setup, tool, account, why, op }: Omit<Props, "who"> & { why
       {why && <Callout tone="warn">No se pudo crear la llave automáticamente. Hazlo a mano: son tres pasos y tarda un minuto.</Callout>}
       <p className="text-[13px]">1. Abre una terminal y ejecuta este comando:</p>
       <CommandBox command={setup.command} />
-      <p className="text-[13px]">2. Aprueba el acceso en el navegador. 3. Copia lo que aparece en la terminal (entero, o solo la llave) y pégalo aquí:</p>
+      <p className="text-[13px]">2. Autoriza el acceso en el navegador de este equipo. 3. Copia lo que aparece en la terminal (entero, o solo la llave) y pégalo aquí:</p>
       <div className="flex items-end gap-2">
         <div className="flex-1"><PasswordField label={`Pega la salida de ${setup.command} (se extrae la llave)`} inputRef={keyRef} /></div>
         <Button variant="primary" disabled={busy} onClick={save}>Guardar llave</Button>
@@ -78,6 +94,7 @@ export function KeySection({ setup, tool, account, who }: Props) {
       ) : (
         <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
           <p className="text-sm font-medium">Primero, crea la llave</p>
+          <BrowserNote />
           {manual || fellBack
             ? <ManualKey setup={setup} tool={tool} account={account} why={fellBack} op={manualOp} />
             : <AutoKey command={setup.command} who={who} op={auto} onStart={() => void auto.run((b) => b.StartTokenSetup(tool, account))} />}
