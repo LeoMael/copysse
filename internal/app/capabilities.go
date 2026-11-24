@@ -21,6 +21,8 @@ func Capabilities(t Tool) domain.Capabilities {
 	_, auth := As[AuthProvider](t)
 	_, creds := As[CredentialSwitcher](t)
 	_, guide := As[LoginGuider](t)
+	_, extCat := As[ExtensionCatalog](t)
+	_, extWrite := As[ExtensionWriter](t)
 	l := t.Layout()
 	return domain.Capabilities{
 		Sessions:     sessions,
@@ -31,6 +33,8 @@ func Capabilities(t Tool) domain.Capabilities {
 		NativeImport: native && !imp,
 		Credentials:  creds,
 		LoginGuide:   guide,
+		Extensions:   extCat,
+		ExtInstall:   extWrite,
 	}
 }
 

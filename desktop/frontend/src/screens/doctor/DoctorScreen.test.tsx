@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { DoctorScreen } from "./DoctorScreen";
 
@@ -15,9 +16,30 @@ describe("Diagnóstico", () => {
     const optional = screen.getByRole("region", { name: "Opcional" });
     expect(within(optional).getByText(/Si quieres usar copysse desde la terminal/)).toBeInTheDocument();
     const ok = screen.getByRole("region", { name: "Comprobaciones correctas" });
-    expect(within(ok).getByRole("button", { name: /Claude Code: 3 comprobaciones correctas/ })).toHaveAttribute("aria-expanded", "false");
+    expect(within(ok).getByRole("button", { name: /Claude Code · 3 comprobaciones correctas/ })).toHaveAttribute("aria-expanded", "false");
     const text = document.body.textContent ?? "";
     for (const word of ["Correcto:", "Aviso:", "Error:", "Información:"]) expect(text).not.toContain(word);
+  });
+
+  it("el resumen dice cuántos avisos se arreglan con un clic; con todo bien, cuántas comprobaciones fueron bien", async () => {
+    const { unmount } = renderWithBridge(<DoctorScreen tool="" onNavigate={() => {}} />);
+    expect(await screen.findByText("1 se arregla con un clic; los demás dicen qué significan y si te afectan.")).toBeInTheDocument();
+    unmount();
+    const base = createMockBridge({ delayMs: 0 });
+    renderWithBridge(<DoctorScreen tool="" onNavigate={() => {}} />,
+      { ...base, DoctorChecks: async () => (await base.DoctorChecks()).filter((c) => c.level === "ok") });
+    expect(await screen.findByText("Todo bien.")).toBeInTheDocument();
+    expect(screen.getByText("7 comprobaciones correctas: copysse funciona bien en este equipo.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Requiere atención" })).toBeNull();
+  });
+
+  it("si no se puede comprobar, lo dice en lenguaje llano con qué hacer", async () => {
+    const base = createMockBridge({ delayMs: 0 });
+    renderWithBridge(<DoctorScreen tool="" onNavigate={() => {}} />, { ...base, DoctorChecks: () => Promise.reject("No se pudo leer la configuración.") });
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("No se pudo leer la configuración.");
+    expect(alert).toHaveTextContent("Qué hacer: pulsa «Volver a comprobar»");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 
   it("Arreglar: confirma, arregla y vuelve a comprobar", async () => {

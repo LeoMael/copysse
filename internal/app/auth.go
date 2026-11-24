@@ -77,7 +77,7 @@ func (a *Auth) Status(ctx context.Context, tg Target, all bool) ([]AccountAuth, 
 	if all && tg.Account != "" {
 		return nil, fmt.Errorf("usa una cuenta o todas, no ambas")
 	}
-	_, prov, err := port[AuthProvider](a.d.Tools, tg.Tool, "estado de autenticación")
+	_, prov, err := port[AuthStatusProvider](a.d.Tools, tg.Tool, "estado de autenticación")
 	if err != nil {
 		return nil, err
 	}
@@ -97,7 +97,7 @@ func (a *Auth) Status(ctx context.Context, tg Target, all bool) ([]AccountAuth, 
 }
 
 // status es el estado de acc con el email completado y recordado (emailMemory).
-func (a *Auth) status(ctx context.Context, prov AuthProvider, acc domain.Account) (domain.AuthStatus, error) {
+func (a *Auth) status(ctx context.Context, prov AuthStatusProvider, acc domain.Account) (domain.AuthStatus, error) {
 	return emailMemory{tools: a.d.Tools, rec: a.d.Emails}.status(ctx, prov, acc)
 }
 

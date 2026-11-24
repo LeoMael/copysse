@@ -4,6 +4,7 @@ package agy
 
 import (
 	"context"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -15,14 +16,19 @@ import (
 
 // Tool es el adaptador EXPERIMENTAL de agy. Implementa app.Tool,
 // app.SessionCatalog, app.SessionExporter, app.SessionImporter,
-// app.LoginGuider y app.Resumer; no app.AuthProvider (agy guarda su
-// login solo en el llavero del sistema).
+// app.LoginGuider, app.Resumer y los puertos de extensiones
+// (app.ExtensionCatalog, app.ExtensionReader y app.ExtensionWriter, en
+// ext_*.go), AccountLoginer y AuthStatusProvider. No exporta credenciales.
 type Tool struct {
 	// Bin es el ejecutable ("" = "agy" en el PATH).
 	Bin string
 	// Dir es la carpeta de datos cuando la cuenta no trae Home ("" =
 	// DefaultDir()).
 	Dir string
+	// ConfigDir permite inyectar la carpeta config donde viven sus
+	// extensiones de usuario ("" = hermana de la carpeta de datos, ver
+	// ext_paths.go). Se inyecta en las pruebas.
+	ConfigDir string
 	// Runner ejecuta agy (el valor cero sirve).
 	Runner sys.Runner
 }
@@ -43,8 +49,8 @@ func New() *Tool { return &Tool{} }
 // ID es domain.ToolAgy.
 func (t *Tool) ID() domain.ToolID { return domain.ToolAgy }
 
-// Layout es nil: agy no documenta carpetas alternativas ni varias cuentas.
-func (t *Tool) Layout() app.AccountLayout { return nil }
+// Layout separates the Gemini root of each account.
+func (t *Tool) Layout() app.AccountLayout { return layout{} }
 
 // Detect ejecuta `agy --version` y devuelve la versión ("1.5.8").
 func (t *Tool) Detect(ctx context.Context) (string, bool) {
@@ -69,7 +75,7 @@ func (t *Tool) Detect(ctx context.Context) (string, bool) {
 func (t *Tool) storeFor(acc domain.Account) (store, error) {
 	switch {
 	case acc.Home != "":
-		return store{dir: acc.Home}, nil
+		return store{dir: filepath.Join(acc.Home, "antigravity-cli")}, nil
 	case t.Dir != "":
 		return store{dir: t.Dir}, nil
 	}
@@ -81,7 +87,7 @@ func (t *Tool) storeFor(acc domain.Account) (store, error) {
 }
 
 // DisplayName es el nombre para mostrar (app.Describer).
-func (t *Tool) DisplayName() string { return "Antigravity CLI (agy)" }
+func (t *Tool) DisplayName() string { return "Antigravity CLI" }
 
 // Experimental dice si el soporte es experimental (app.Describer).
 func (t *Tool) Experimental() bool { return true }

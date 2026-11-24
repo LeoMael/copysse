@@ -8,10 +8,16 @@ import (
 	"testing"
 )
 
-const importPath = `"copysse/internal/app/apptest"`
+// importPath cubre apptest y sus subpaquetes de apoyo (exttest).
+const importPath = `"copysse/internal/app/apptest`
+
+// selfDir es el árbol de apptest: sus propios subpaquetes de apoyo pueden
+// importar apptest.
+const selfDir = "internal/app/apptest/"
 
 // TestOnlyImportedByTests falla si un archivo de producción (que no acaba en
-// _test.go) importa apptest.
+// _test.go) importa apptest o uno de sus subpaquetes, salvo los del propio
+// árbol de apptest.
 func TestOnlyImportedByTests(t *testing.T) {
 	root := repoRoot(t)
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -25,6 +31,9 @@ func TestOnlyImportedByTests(t *testing.T) {
 			return nil
 		}
 		if !strings.HasSuffix(p, ".go") || strings.HasSuffix(p, "_test.go") {
+			return nil
+		}
+		if rel, err := filepath.Rel(root, p); err == nil && strings.HasPrefix(filepath.ToSlash(rel), selfDir) {
 			return nil
 		}
 		b, err := os.ReadFile(p)

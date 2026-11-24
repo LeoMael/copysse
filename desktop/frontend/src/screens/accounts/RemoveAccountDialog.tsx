@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Account } from "../../bridge/types";
-import { CheckField } from "../../components/fields";
+import { CheckField } from "../../components/form/CheckField";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { accountLabel } from "../../lib/accounts";

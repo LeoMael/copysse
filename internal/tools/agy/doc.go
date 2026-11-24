@@ -3,12 +3,11 @@
 //
 // Lo que hay y lo que no:
 //
-//   - Login: agy guarda las credenciales solo en el llavero del sistema [DOC];
-//     copysse no las copia, así que no hay app.AuthProvider. Tool.LoginGuide
-//     (app.LoginGuider) explica el flujo manual por URL para un destino por SSH.
-//   - Cuentas: agy no documenta carpeta alternativa ni varias cuentas: Layout
-//     es nil. La carpeta de datos es acc.Home si viene, si no Tool.Dir, si no
-//     DefaultDir() (~/.gemini/antigravity-cli, [LOCAL], sin documentar).
+//   - Cuentas: cada cuenta adicional usa ~/.gemini-copysse-<nombre>, con
+//     --gemini_dir y AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1 (agy >= 1.5.16).
+//     LoginAuto ejecuta el OAuth oficial mediante agy acp --login. La
+//     principal conserva su llavero nativo. No se implementa AuthProvider:
+//     aún no se copian las credenciales entre equipos.
 //   - Conversaciones (app.SessionCatalog): se leen sin abrir SQLite:
 //     conversations/<uuid>.db (+ -wal, -shm), brain/<uuid>/ y
 //     annotations/<uuid>*. El espacio de trabajo y el título salen de
@@ -35,6 +34,15 @@
 // domain.ConfirmExperimental; con reemplazos, ConfirmReplace. No toca
 // last_conversations.json: para reanudar, Tool.ResumeArgs (app.Resumer) da
 // `agy --conversation <id>` (present añade el cd al espacio de trabajo).
+//
+// # Extensiones (fase 1: skills, reglas y agentes)
+//
+// Las extensiones de usuario de agy NO viven en la carpeta de datos sino en
+// la raíz config de su perfil (hermana de antigravity-cli; Tool.ConfigDir
+// la inyecta en pruebas). Las cuentas adicionales usan ScopeAccount; la
+// principal comparte ScopeMachine con las otras superficies de agy. Ver
+// ext_paths.go para qué se lee y ext_plan*.go para qué se escribe. El
+// adaptador nunca escribe: devuelve un fsplan.Plan con contenido en línea.
 //
 // Archivos: tool.go, store.go (carpeta e IDs), catalog.go y cache.go
 // (lectura), sessions.go (catálogo), exporter.go, bundlecheck.go (validación

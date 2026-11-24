@@ -1,12 +1,10 @@
-import { LoaderCircle, Sparkles } from "lucide-react";
-import { useBridge } from "../../bridge/context";
+import { Sparkles } from "lucide-react";
 import { Callout } from "../../components/Callout";
 import { ExperimentalBadge } from "../../components/ExperimentalBadge";
 import { LineList } from "../../components/LineList";
-import { InputPrompt } from "../../components/op/InputPrompt";
-import { OpenLink } from "../../components/op/OpenLink";
 import { Button } from "../../components/ui/button";
 import type { Operation } from "../../hooks/useOperation";
+import { AutoKeyWaiting } from "./AutoKeyWaiting";
 
 interface Props {
   command: string;
@@ -14,24 +12,6 @@ interface Props {
   who: string;
   op: Operation;
   onStart: () => void;
-}
-
-function Waiting({ who, op }: { who: string; op: Operation }) {
-  const bridge = useBridge();
-  const { state } = op;
-  return (
-    <div className="flex flex-col gap-3">
-      {!state.input && (
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-surface-muted/60 px-4 py-3" role="status">
-          <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden="true" />
-          <span className="flex-1 text-sm">{state.cancelling ? "Cancelando…" : `Esperando al navegador… autoriza el acceso con la cuenta ${who}.`}</span>
-          <Button size="sm" disabled={state.cancelling} onClick={op.cancel}>Cancelar</Button>
-        </div>
-      )}
-      {state.openUrl && <OpenLink url={state.openUrl} onOpen={bridge.openURL} />}
-      {state.input && <InputPrompt key={state.input.inputId} input={state.input} onSubmit={op.input} />}
-    </div>
-  );
 }
 
 /** Crear la llave sin terminal (StartTokenSetup). EXPERIMENTAL: la llave nunca llega a la pantalla. */
@@ -45,11 +25,11 @@ export function AutoKey({ command, who, op, onStart }: Props) {
         copysse ejecuta <code className="text-foreground">{command}</code> por ti: autorizas en el navegador de este equipo y la llave
         se guarda sola. No la verás ni tendrás que copiarla.
       </p>
-      {busy ? <Waiting who={who} op={op} /> : (
+      {busy ? <AutoKeyWaiting who={who} op={op} /> : (
         <>
           {failed && <Callout tone="warn" role="alert" plain><LineList lines={result} /></Callout>}
           <div className="flex items-center gap-2">
-            <Button onClick={onStart}><Sparkles aria-hidden="true" /> {failed ? "Volver a intentarlo" : "Crear la llave automáticamente"}</Button>
+            <Button variant="primary" onClick={onStart}><Sparkles aria-hidden="true" /> {failed ? "Volver a intentarlo" : "Crear la llave automáticamente"}</Button>
             <ExperimentalBadge title="Método nuevo: si falla, puedes hacerlo a mano" />
           </div>
         </>

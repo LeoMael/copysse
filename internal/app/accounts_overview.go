@@ -136,7 +136,7 @@ func (a *AccountOverview) overview(ctx context.Context, t Tool, acc domain.Accou
 	if !row.HomeExists && !acc.IsMain() {
 		return row
 	}
-	if prov, ok := As[AuthProvider](t); ok {
+	if prov, ok := As[AuthStatusProvider](t); ok {
 		st, err := prov.Status(ctx, acc)
 		if err != nil {
 			row.StatusErr = fmt.Errorf("estado de %s: %w", acc.Name, err)

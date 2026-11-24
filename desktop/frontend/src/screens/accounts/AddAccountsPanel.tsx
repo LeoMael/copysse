@@ -1,85 +1,77 @@
-import { Minus, Plus, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { useState } from "react";
-import type { Account } from "../../bridge/types";
-import { Callout } from "../../components/Callout";
-import { TextField } from "../../components/fields";
-import { LineList } from "../../components/LineList";
+import type { Account, Tool } from "../../bridge/types";
+import { TextField } from "../../components/form/TextField";
 import { OpDialog } from "../../components/op/OpDialog";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
-import { Card, CardContent, CardFooter } from "../../components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../../components/ui/card";
 import { Disclosure } from "../../components/ui/collapsible";
 import { useProvisionItems } from "../../hooks/queries";
 import { useOperation } from "../../hooks/useOperation";
 import { defaultCommand, previewAccounts } from "../../lib/accounts";
+import { toolName as nameOf } from "../../lib/tools";
 import { SetupNotice } from "../setup/SetupNotice";
-
-export const MAX_ACCOUNTS = 10;
+import { AccountsCreated } from "./AccountsCreated";
+import { AddToolPicker } from "./AddToolPicker";
+import { CountStepper } from "./CountStepper";
 
 interface Props {
-  tool: string;
-  toolName: string;
+  tools: Tool[];
+  initialTool: string;
   accounts: Account[];
   onClose: () => void;
 }
 
-function Stepper({ value, onChange }: { value: number; onChange: (n: number) => void }) {
-  return (
-    <div className="flex items-center gap-1" role="group" aria-label="Cuántas cuentas">
-      <Button size="icon" aria-label="Una menos" disabled={value <= 1} onClick={() => onChange(value - 1)}><Minus aria-hidden="true" /></Button>
-      <output className="w-10 text-center text-base font-semibold tabular-nums" aria-live="polite">{value}</output>
-      <Button size="icon" aria-label="Una más" disabled={value >= MAX_ACCOUNTS} onClick={() => onChange(value + 1)}><Plus aria-hidden="true" /></Button>
-    </div>
-  );
-}
+const NAME_HINT = "Minúsculas, números y guiones. Vacío: el siguiente número libre.";
 
 /**
- * «Añadir cuentas» en línea: cuántas (1–10, por omisión 1) y una sola confirmación. Después, cada tarjeta
- * nueva ofrece «Iniciar sesión». Con una sola cuenta se le puede dar un nombre propio (plegado).
+ * «Añadir cuentas» en línea: elige la herramienta ahí mismo, cuántas cuentas (1–10, por omisión 1)
+ * y una sola confirmación. Con una sola cuenta se le puede dar un nombre propio (plegado).
  */
-export function AddAccountsPanel({ tool, toolName, accounts, onClose }: Props) {
+export function AddAccountsPanel({ tools, initialTool, accounts, onClose }: Props) {
+  const [tool, setTool] = useState(tools.some((t) => t.id === initialTool) ? initialTool : (tools[0]?.id ?? ""));
   const [count, setCount] = useState(1);
   const [name, setName] = useState("");
-  const items = useProvisionItems(tool);
+  const current = tools.find((t) => t.id === tool) ?? tools[0];
+  const toolId = current?.id ?? "";
+  const items = useProvisionItems(toolId);
   const op = useOperation();
   const custom = count === 1 && name.trim() !== "";
-  const preview = custom ? [{ name: name.trim(), command: defaultCommand(tool, name.trim()) }] : previewAccounts(tool, accounts, count);
+  const preview = custom ? [{ name: name.trim(), command: defaultCommand(toolId, name.trim()) }] : previewAccounts(toolId, accounts.filter((a) => a.tool === toolId), count);
   const create = () => op.run((b) => custom
-    ? b.StartAddAccount({ tool, name: name.trim(), command: "", copy: items.data?.defaults ?? [] })
-    : b.StartAddAccounts(tool, count));
-  if (op.state.phase === "done") {
-    return (
-      <Callout tone="ok" role="status" title={count === 1 ? "Cuenta creada" : `${count} cuentas creadas`} aria-label="Cuentas creadas">
-        <LineList lines={op.state.result} />
-        <p className="text-muted-foreground">Inicia sesión en cada una desde su tarjeta.</p>
-        <Button size="sm" className="w-fit" onClick={onClose}>Listo</Button>
-      </Callout>
-    );
-  }
+    ? b.StartAddAccount({ tool: toolId, name: name.trim(), command: "", copy: items.data?.defaults ?? [] })
+    : b.StartAddAccounts(toolId, count));
+  if (op.state.phase === "done") return <AccountsCreated count={count} lines={op.state.result} onClose={onClose} />;
   return (
     <Card aria-label="Añadir cuentas" role="region">
+      <CardHeader>
+        <CardTitle>Añadir cuentas</CardTitle>
+        <CardDescription>
+          {toolId === "agy" ? "Cada cuenta adicional tiene su propio inicio de sesión de Google y carpeta aislada." : "Cada una con su comando y la configuración de la principal."}
+        </CardDescription>
+      </CardHeader>
       <CardContent>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-col">
-            <p className="text-sm font-semibold">¿Cuántas cuentas nuevas de {toolName}?</p>
-            <p className="text-[13px] text-muted-foreground">Cada una con su comando y la configuración de la principal.</p>
+        {tools.length > 1 && <AddToolPicker tools={tools} value={toolId} onChange={(id) => { setTool(id); setName(""); }} />}
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md bg-surface-muted/60 px-3 py-2.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <p className="text-[13px] font-medium">¿Cuántas cuentas nuevas de {nameOf(toolId, current?.name)}?</p>
+            <ul className="flex flex-wrap gap-1.5" aria-label="Nombres de las cuentas nuevas">
+              {preview.map((p) => <li key={p.name}><Badge tone="accent" className="font-mono">{p.command}</Badge></li>)}
+            </ul>
           </div>
-          <Stepper value={count} onChange={setCount} />
+          <CountStepper value={count} onChange={setCount} />
         </div>
-        <ul className="flex flex-wrap gap-1.5" aria-label="Nombres de las cuentas nuevas">
-          {preview.map((p) => <li key={p.name}><Badge tone="accent" className="font-mono">{p.command}</Badge></li>)}
-        </ul>
         {count === 1 && (
           <Disclosure label="Ponerle un nombre propio">
-            <TextField label="Nombre de la cuenta (opcional)" value={name} onChange={setName} placeholder="p. ej., trabajo"
-              hint="Minúsculas, números y guiones. Vacío: el siguiente número libre." />
+            <TextField label="Nombre de la cuenta (opcional)" value={name} onChange={setName} placeholder="p. ej., trabajo" hint={NAME_HINT} />
           </Disclosure>
         )}
         <SetupNotice />
       </CardContent>
       <CardFooter>
         <Button onClick={onClose}>Cancelar</Button>
-        <Button variant="primary" onClick={() => void create()} disabled={op.state.phase !== "idle"}>
+        <Button variant="primary" onClick={() => void create()} disabled={!toolId || op.state.phase !== "idle"}>
           <UserPlus aria-hidden="true" /> {count === 1 ? "Crear la cuenta" : `Crear ${count} cuentas`}
         </Button>
       </CardFooter>

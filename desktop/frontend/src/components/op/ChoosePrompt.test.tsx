@@ -93,7 +93,7 @@ describe("OpDialog: elección (op:choose)", () => {
     expect(fake.bridge.Choose).toHaveBeenCalledWith("op-1", "ch1", "b");
   });
 
-  it("con muchas opciones (3 cuentas + nueva + cancelar): lista desplazable, etiqueta y correo, ids opacos y teclado", async () => {
+  it("con muchas opciones (3 cuentas + nueva + cancelar): cuerpo desplazable con pie fijo, etiqueta y correo, ids opacos y teclado", async () => {
     const fake = createFakeBridge();
     const { user } = renderWithBridge(<Harness />, fake.bridge);
     await user.click(screen.getByRole("button", { name: "empezar" }));
@@ -109,7 +109,10 @@ describe("OpDialog: elección (op:choose)", () => {
         { id: "cancel", label: "Cancelar", detail: "No se cambia nada.", recommended: false },
       ] } }));
     const group = within(dialog).getByRole("radiogroup", { name: /Dónde la instalo/ });
-    expect(group).toHaveClass("choices-scroll");
+    // Se desplaza el cuerpo del diálogo, no la lista; «Continuar» queda en el pie fijo, fuera del cuerpo.
+    const body = dialog.querySelector("[data-dialog-body]");
+    expect(body).toContainElement(group);
+    expect(body).not.toContainElement(within(dialog).getByRole("button", { name: "Continuar" }));
     const radios = within(group).getAllByRole("radio");
     expect(radios).toHaveLength(5);
     const rec = within(group).getByRole("radio", { name: /Reemplazar claude-trabajo \(mael@empresa\.example\).*Recomendado/ });

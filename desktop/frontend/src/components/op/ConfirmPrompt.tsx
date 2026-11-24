@@ -1,11 +1,10 @@
-import { OctagonAlert } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import type { OpQuestion } from "../../hooks/opState";
 import { cn } from "../../lib/cn";
 import { LineList } from "../LineList";
 import { Button } from "../ui/button";
-import { Checkbox } from "../ui/checkbox";
 import { DialogFooter } from "../ui/dialog";
+import { RiskCheck } from "./RiskCheck";
 
 interface Props {
   question: OpQuestion;
@@ -18,20 +17,14 @@ interface Props {
  */
 export function ConfirmPrompt({ question, onAnswer }: Props) {
   const [understood, setUnderstood] = useState(false);
-  const riskId = useId();
   const { danger } = question;
   return (
-    <section className="flex flex-col gap-4" aria-label="Pregunta">
-      <div className={cn("rounded-lg border px-4 py-3", danger ? "border-danger/30 bg-danger-soft" : "border-border bg-surface-muted/60")}>
-        {danger && <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold text-danger"><OctagonAlert className="size-4" aria-hidden="true" />Acción con riesgo</p>}
-        <LineList lines={[question.question]} />
+    <section className="flex flex-col gap-3" aria-label={danger ? "Acción con riesgo" : "Pregunta"}>
+      <div className={cn("rounded-lg border px-4 py-3", danger ? "border-danger/30 bg-danger-soft" : "border-primary/25 bg-primary-soft/40")}>
+        {danger && <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-danger">Acción con riesgo</p>}
+        <LineList lines={[question.question]} className="[&_span]:font-medium" />
       </div>
-      {danger && (
-        <div className="flex items-center gap-2.5">
-          <Checkbox id={riskId} checked={understood} onCheckedChange={(v) => setUnderstood(v === true)} />
-          <label htmlFor={riskId} className="text-sm font-medium">Entiendo el riesgo</label>
-        </div>
-      )}
+      {danger && <RiskCheck checked={understood} onChange={setUnderstood} />}
       <DialogFooter>
         <Button autoFocus data-autofocus onClick={() => onAnswer(false)}>No</Button>
         <Button variant={danger ? "danger" : "primary"} disabled={danger && !understood} onClick={() => onAnswer(true)}>

@@ -105,6 +105,26 @@ describe("OpDialog: confirmación de peligro", () => {
   });
 });
 
+describe("OpDialog: foco inicial", () => {
+  it("mientras trabaja, el foco va al aviso «Trabajando…» (no a Cancelar: un Enter despistado no cancela)", async () => {
+    const fake = createFakeBridge();
+    const { user } = renderWithBridge(<Harness />, fake.bridge);
+    await user.click(screen.getByRole("button", { name: "empezar" }));
+    await screen.findByRole("dialog", { name: "Prueba" });
+    expect(screen.getByRole("status")).toHaveTextContent("Trabajando…");
+    expect(screen.getByRole("status")).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(fake.bridge.Cancel).not.toHaveBeenCalled();
+  });
+
+  it("el plan se titula «Lo que va a pasar» y, al terminar, el foco va a «Cerrar»", async () => {
+    const { fake } = await startWithQuestion(false);
+    expect(screen.getByRole("region", { name: "Lo que va a pasar" })).toHaveTextContent("plan del backend");
+    act(() => fake.emit({ type: "op:done", payload: { opId: "op-1", lines: [{ kind: "ok", text: "hecho" }], resume: [] } }));
+    expect(screen.getByRole("button", { name: "Cerrar" })).toHaveFocus();
+  });
+});
+
 describe("OpDialog: enlace y dato pedido (op:open_url, op:input)", () => {
   it("no abre la URL sola: la muestra con «Abrir enlace» (abre al pulsar) y envía el dato secreto vaciando el campo", async () => {
     const fake = createFakeBridge();

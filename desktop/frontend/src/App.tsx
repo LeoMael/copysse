@@ -2,8 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useBridge } from "./bridge/context";
 import { Sidebar } from "./components/shell/Sidebar";
 import { TopBar } from "./components/shell/TopBar";
-import { useTools } from "./hooks/queries";
-import { resolveTool } from "./hooks/useToolAccount";
 import { AccountsScreen } from "./screens/accounts/AccountsScreen";
 import { DoctorScreen } from "./screens/doctor/DoctorScreen";
 import { HomeScreen } from "./screens/home/HomeScreen";
@@ -43,23 +41,17 @@ function useFirstRun(open: () => void) {
 
 export function App() {
   const [nav, setNav] = useState<{ to: NavTarget; n: number }>({ to: { screen: "home" }, n: 0 });
-  // Herramienta de la barra superior ("" = la primera detectada, Claude Code en la práctica).
-  const [toolSel, setToolSel] = useState("");
-  const tools = useTools().data;
-  const current = tools ? resolveTool(tools, toolSel) : undefined;
-  const onNavigate = (to: NavTarget) => {
-    if (to.tool) setToolSel(to.tool);
-    setNav((cur) => ({ to, n: cur.n + 1 }));
-  };
+  const onNavigate = (to: NavTarget) => setNav((cur) => ({ to, n: cur.n + 1 }));
+  const go = (screen: NavTarget["screen"]) => onNavigate({ screen });
   useFirstRun(() => setNav((cur) => (cur.n === 0 ? { to: { screen: "setup" }, n: 1 } : cur)));
-  const props: WizardProps = { tool: current?.id ?? toolSel, account: nav.to.account, path: nav.to.path, onNavigate };
+  const props: WizardProps = { tool: nav.to.tool, account: nav.to.account, path: nav.to.path, onNavigate };
 
   return (
     <div className="flex h-full overflow-hidden bg-background">
-      <Sidebar current={nav.to.screen} onGo={(screen) => onNavigate({ screen })} />
+      <Sidebar current={nav.to.screen} onGo={go} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar screen={nav.to.screen} tools={tools} current={current} onTool={setToolSel} />
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        <TopBar screen={nav.to.screen} onGo={go} />
+        <main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
           <Screen key={nav.n} nav={nav.to} props={props} />
         </main>
       </div>

@@ -31,6 +31,10 @@ func renderPS(fns []Function) string {
 }
 
 func writePSFunction(b *strings.Builder, f Function) {
+	if len(f.Launch.Args)+len(f.Launch.Env)+len(f.Launch.Unset) > 0 {
+		writeConfiguredPS(b, f)
+		return
+	}
 	setDir := f.setsHomePS()
 	b.WriteString(accountComment(f))
 	fmt.Fprintf(b, "function %s {\n", f.Command)
@@ -60,6 +64,38 @@ func writePSFunction(b *strings.Builder, f Function) {
 	}
 	b.WriteString("  }\n")
 	b.WriteString("}\n")
+}
+
+func writeConfiguredPS(b *strings.Builder, f Function) {
+	b.WriteString(accountComment(f))
+	fmt.Fprintf(b, "function %s {\n", f.Command)
+	if f.Active {
+		fmt.Fprintf(b, "  if ($env:%s -and $env:%s.TrimEnd([char[]]@('/', '\\')) -ne %s) { throw 'copysse: quita %s del entorno antes de usar la cuenta activa.' }\n", f.HomeVar, f.HomeVar, text.QuotePS(f.mainHome()), f.HomeVar)
+	}
+	env := append([]string{f.HomeVar + "=" + f.Home}, f.Launch.Env...)
+	keys := append([]string{}, f.Launch.Unset...)
+	for _, kv := range env {
+		k, _, _ := strings.Cut(kv, "=")
+		keys = append(keys, k)
+	}
+	b.WriteString("  $copysseOldEnv = @{}\n")
+	for _, k := range keys {
+		fmt.Fprintf(b, "  $copysseOldEnv[%s] = [Environment]::GetEnvironmentVariable(%s, 'Process')\n", text.QuotePS(k), text.QuotePS(k))
+	}
+	b.WriteString("  try {\n")
+	for _, k := range f.Launch.Unset {
+		fmt.Fprintf(b, "    [Environment]::SetEnvironmentVariable(%s, $null, 'Process')\n", text.QuotePS(k))
+	}
+	for _, kv := range env {
+		k, v, _ := strings.Cut(kv, "=")
+		fmt.Fprintf(b, "    [Environment]::SetEnvironmentVariable(%s, %s, 'Process')\n", text.QuotePS(k), text.QuotePS(v))
+	}
+	fmt.Fprintf(b, "    $copysseBin = Get-Command -Name %s -CommandType Application -ErrorAction Stop | %s | Select-Object -First 1\n", f.Bin, psExeFilter)
+	b.WriteString("    $copysseExe = $copysseBin.Source\n    & $copysseExe")
+	for _, arg := range f.Launch.Args {
+		fmt.Fprintf(b, " %s", text.QuotePS(arg))
+	}
+	b.WriteString(" @args\n  } finally {\n    foreach ($k in $copysseOldEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $copysseOldEnv[$k], 'Process') }\n  }\n}\n")
 }
 
 // writePSActive, en la función de la cuenta activa, fija su carpeta salvo

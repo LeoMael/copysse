@@ -109,7 +109,3 @@ export function opReducer(s: OpState, a: OpAction): OpState {
       return initialOp;
   }
 }
-
-export function isOpen(s: OpState): boolean {
-  return s.phase !== "idle";
-}

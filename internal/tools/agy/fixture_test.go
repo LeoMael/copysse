@@ -72,12 +72,12 @@ func fakeStore(t testing.TB, ws1, ws2 string) string {
 }
 
 func account(dir string) domain.Account {
-	return domain.Account{Tool: domain.ToolAgy, Name: domain.DefaultAccount, Home: dir, IsDefault: true}
+	return domain.Account{Tool: domain.ToolAgy, Name: domain.DefaultAccount, Home: filepath.Dir(dir), IsDefault: true}
 }
 
 // emptyAccount crea una carpeta de agy vacía (agy ya usado, sin conversaciones).
 func emptyAccount(t testing.TB) domain.Account {
-	dir := filepath.Join(t.TempDir(), "destino")
+	dir := filepath.Join(t.TempDir(), "antigravity-cli")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

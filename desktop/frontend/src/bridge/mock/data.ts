@@ -9,7 +9,7 @@ export function initialTools(): Tool[] {
     { id: "claude", name: "Claude Code", version: "2.1.40", detected: true, experimental: false, caps: ALL, authModes: ["creds", "token"] },
     { id: "codex", name: "Codex", version: "0.98.0", detected: true, experimental: false, caps: { ...ALL, credentials: false, login: false, liveCheck: false }, authModes: ["creds"] },
     { id: "opencode", name: "OpenCode", version: "", detected: false, experimental: false, caps: SESSIONS_ONLY, authModes: ["creds"] },
-    { id: "agy", name: "agy", version: "0.3.0", detected: true, experimental: true, caps: SESSIONS_ONLY, authModes: [] },
+    { id: "agy", name: "Antigravity CLI", version: "1.5.16", detected: true, experimental: true, caps: { ...SESSIONS_ONLY, accounts: true, login: true }, authModes: [] },
   ];
 }
 
@@ -19,6 +19,8 @@ function account(tool: string, name: string, extra: Partial<Account>): Account {
 
 export function initialAccounts(): Account[] {
   return [
+    account("agy", "default", { main: true, active: true, home: "/home/mael/.gemini" }),
+    account("agy", "2", { command: "agy2", home: "/home/mael/.gemini-copysse-2" }),
     account("claude", "personal", { email: "mael@example.com", emailSource: "status", home: "/home/mael/.claude", auth: "OAuth (Pro)", loggedIn: true, main: true, active: true }),
     account("claude", "trabajo", { command: "claude-trabajo", email: "mael@empresa.example", emailSource: "stored", home: "/home/mael/.claude-trabajo", auth: "token", loggedIn: true, formatOnly: true }),
     account("claude", "clientes", { command: "claude-clientes", email: "mael@clientes.example", emailSource: "status", home: "/home/mael/.claude-clientes", auth: "OAuth (Max)", loggedIn: true }),

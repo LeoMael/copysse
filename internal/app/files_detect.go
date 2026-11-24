@@ -13,6 +13,7 @@ type FileKind string
 // Clases de archivo que reconoce DetectFile.
 const (
 	FileConversations FileKind = "conversations" // paquete .copysse (gzip+tar con manifiesto de copysse)
+	FileExtensions    FileKind = "extensions"    // paquete .copysse de extensiones (skills, MCP…)
 	FileAccount       FileKind = "account"       // inicio de sesión cifrado con age (.copysse-auth)
 	FileUnknown       FileKind = "unknown"       // cualquier otra cosa
 )
@@ -36,7 +37,7 @@ type FileProbeResult struct {
 type FileDetection struct {
 	Path     string
 	Kind     FileKind
-	Manifest *Manifest // solo FileConversations (sin verificar)
+	Manifest *Manifest // solo FileConversations y FileExtensions (sin verificar)
 	Known    bool      // la herramienta del paquete está registrada aquí
 	Reason   string    // solo FileUnknown
 	Warnings []domain.Warning
@@ -67,9 +68,9 @@ func (d *FileDetector) DetectFile(ctx context.Context, path string) (*FileDetect
 	}
 	out := &FileDetection{Path: path, Kind: r.Kind, Manifest: r.Manifest, Reason: r.Reason}
 	switch {
-	case r.Kind == FileConversations && r.Manifest == nil:
+	case (r.Kind == FileConversations || r.Kind == FileExtensions) && r.Manifest == nil:
 		out.Kind, out.Reason = FileUnknown, "el paquete no trae manifiesto"
-	case r.Kind == FileConversations:
+	case r.Kind == FileConversations || r.Kind == FileExtensions:
 		_, out.Known = d.tools.Get(r.Manifest.Tool)
 		if !out.Known {
 			out.Warnings = append(out.Warnings, domain.Warning{Code: domain.WarnToolMissing,

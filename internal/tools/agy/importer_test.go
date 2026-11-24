@@ -13,7 +13,7 @@ import (
 
 func TestImportNew(t *testing.T) {
 	src := account(fakeStore(t, "/p", "/p"))
-	before := snapshot(t, src.Home)
+	before := snapshot(t, filepath.Join(src.Home, "antigravity-cli"))
 	b := exportBundle(t, src, id1, id2)
 	dst := emptyAccount(t)
 	p, err := New().PlanImport(bg, dst, b, app.ImportRequest{})
@@ -24,14 +24,14 @@ func TestImportNew(t *testing.T) {
 		len(p.Confirmations) != 1 || p.Confirmations[0].ID != domain.ConfirmExperimental || !p.Confirmations[0].Danger {
 		t.Fatalf("plan = %+v", p)
 	}
-	if len(snapshot(t, dst.Home)) != 0 {
+	if len(snapshot(t, filepath.Join(dst.Home, "antigravity-cli"))) != 0 {
 		t.Fatal("PlanImport escribió algo")
 	}
 	r, _ := apply(t, p)
 	if len(r.MovedToBackup) != 0 {
 		t.Fatalf("no había nada que respaldar: %+v", r)
 	}
-	got := snapshot(t, dst.Home)
+	got := snapshot(t, filepath.Join(dst.Home, "antigravity-cli"))
 	for _, k := range []string{
 		"conversations/" + id1 + ".db", "conversations/" + id2 + ".db-wal",
 		"brain/" + id1 + "/scratch/notas.md", "annotations/" + id1 + ".pbtxt",
@@ -43,7 +43,7 @@ func TestImportNew(t *testing.T) {
 	if len(got) != 6 {
 		t.Fatalf("se escribieron %d archivos: %v", len(got), got)
 	}
-	if fi, _ := os.Stat(filepath.Join(dst.Home, "conversations", id1+".db")); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(filepath.Join(filepath.Join(dst.Home, "antigravity-cli"), "conversations", id1+".db")); fi.Mode().Perm() != 0o600 {
 		t.Fatalf("permisos: %v", fi.Mode().Perm())
 	}
 	if _, err := New().PlanImport(bg, dst, b, app.ImportRequest{}); !errors.Is(err, ErrExists) {
@@ -54,7 +54,7 @@ func TestImportNew(t *testing.T) {
 func TestImportKeepsExisting(t *testing.T) {
 	b := exportBundle(t, account(fakeStore(t, "/p", "/p")), id1, id2)
 	dst := emptyAccount(t)
-	write(t, filepath.Join(dst.Home, "brain", id1, "local.md"), "local")
+	write(t, filepath.Join(filepath.Join(dst.Home, "antigravity-cli"), "brain", id1, "local.md"), "local")
 	p, err := New().PlanImport(bg, dst, b, app.ImportRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +64,7 @@ func TestImportKeepsExisting(t *testing.T) {
 		t.Fatalf("plan = %+v", p)
 	}
 	apply(t, p)
-	got := snapshot(t, dst.Home)
+	got := snapshot(t, filepath.Join(dst.Home, "antigravity-cli"))
 	if _, ok := got["conversations/"+id1+".db"]; ok || got["brain/"+id1+"/local.md"] != "local" {
 		t.Fatalf("tocó la conversación existente: %v", got)
 	}
@@ -76,12 +76,12 @@ func TestImportKeepsExisting(t *testing.T) {
 func TestImportForceReplaces(t *testing.T) {
 	b := exportBundle(t, account(fakeStore(t, "/p", "/p")), id1)
 	dst := emptyAccount(t)
-	db := filepath.Join(dst.Home, "conversations", id1+".db")
+	db := filepath.Join(filepath.Join(dst.Home, "antigravity-cli"), "conversations", id1+".db")
 	write(t, db, "versión local")
 	write(t, db+"-wal", "wal local")
 	write(t, db+"-shm", "shm local")
-	write(t, filepath.Join(dst.Home, "brain", id1, "viejo.md"), "viejo")
-	write(t, filepath.Join(dst.Home, "annotations", id1+".extra"), "anot local")
+	write(t, filepath.Join(filepath.Join(dst.Home, "antigravity-cli"), "brain", id1, "viejo.md"), "viejo")
+	write(t, filepath.Join(filepath.Join(dst.Home, "antigravity-cli"), "annotations", id1+".extra"), "anot local")
 	p, err := New().PlanImport(bg, dst, b, app.ImportRequest{Force: true})
 	if err != nil {
 		t.Fatal(err)
@@ -90,7 +90,7 @@ func TestImportForceReplaces(t *testing.T) {
 		t.Fatalf("plan = %+v", p)
 	}
 	r, backup := apply(t, p)
-	got := snapshot(t, dst.Home)
+	got := snapshot(t, filepath.Join(dst.Home, "antigravity-cli"))
 	if got["conversations/"+id1+".db"] != "SQLite format 3\x00 uno" {
 		t.Fatalf("no sustituyó la base: %q", got["conversations/"+id1+".db"])
 	}
@@ -157,7 +157,7 @@ func TestImportRejectsBadBundles(t *testing.T) {
 			t.Errorf("%s: aceptado", name)
 		}
 	}
-	noDir := account(filepath.Join(t.TempDir(), "nada"))
+	noDir := account(filepath.Join(t.TempDir(), "antigravity-cli"))
 	if _, err := New().PlanImport(bg, noDir, bundleView{t.TempDir(), manifest(domain.ToolAgy, one, db)}, app.ImportRequest{}); !errors.Is(err, ErrNoDir) {
 		t.Errorf("sin carpeta de agy: %v", err)
 	}

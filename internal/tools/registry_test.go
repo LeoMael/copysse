@@ -101,3 +101,28 @@ func idsOf(ts []app.Tool) []domain.ToolID {
 	}
 	return out
 }
+
+type extTool struct{ baseTool }
+
+func (extTool) ListExtensions(context.Context, domain.Account, app.ExtQuery) (app.ExtList, error) {
+	return app.ExtList{}, nil
+}
+func (extTool) PlanExtensionInstall(context.Context, domain.Account, []domain.ExtPayload, app.ExtInstallRequest) (*app.ExtInstallPlan, error) {
+	return nil, nil
+}
+
+func TestRegistryExtensions(t *testing.T) {
+	r, err := New(baseTool{domain.ToolAgy}, extTool{baseTool{domain.ToolClaude}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids := idsOf(r.WithExtensions()); !reflect.DeepEqual(ids, []domain.ToolID{"claude"}) {
+		t.Errorf("WithExtensions = %v", ids)
+	}
+	if ids := idsOf(r.WithExtInstall()); !reflect.DeepEqual(ids, []domain.ToolID{"claude"}) {
+		t.Errorf("WithExtInstall = %v", ids)
+	}
+	if c, _ := r.Capabilities(domain.ToolClaude); !c.Extensions || !c.ExtInstall {
+		t.Errorf("Capabilities = %+v", c)
+	}
+}

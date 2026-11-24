@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"copysse/internal/app"
+	"copysse/internal/infra/text"
 )
 
 // AddManyPlan dibuja las cuentas que va a crear AddMany.
@@ -12,7 +13,7 @@ func AddManyPlan(pv *app.AddManyPreview) Lines {
 	if pv == nil {
 		return nil
 	}
-	out := info(fmt.Sprintf("Se van a crear %d cuentas:", len(pv.Accounts)))
+	out := info(text.Pluralf(len(pv.Accounts), "Se va a crear %d cuenta:", "Se van a crear %d cuentas:"))
 	for _, p := range pv.Accounts {
 		out = append(out.add(KindInfo, ""), AccountPreview(p)...)
 	}

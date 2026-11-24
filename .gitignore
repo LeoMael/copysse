@@ -10,3 +10,9 @@
 /desktop/frontend/dist/
 /desktop/frontend/wailsjs/
 /desktop/frontend/package.json.md5
+/cmd/copysse/copysse
+/cmd/copysse/copysse.exe
+# Generado al empaquetar la app de escritorio (docs/EMPAQUETADO.md).
+/desktop/build/windows/installer/wails_tools.nsh
+/desktop/build/windows/installer/version.nsh
+/desktop/build/windows/installer/tmp/

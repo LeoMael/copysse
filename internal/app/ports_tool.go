@@ -1,9 +1,27 @@
 package app
 
 import (
+	"context"
 	"copysse/internal/domain"
 	"copysse/internal/fsplan"
 )
+
+// AccountLaunchConfigurer supplies additional, non-secret process settings
+// needed to isolate an account. Arguments precede the user's arguments.
+type AccountLaunchConfigurer interface {
+	AccountLaunch(acc domain.Account) LaunchConfig
+}
+
+type LaunchConfig struct {
+	Args  []string
+	Env   []string // KEY=VALUE; never credentials
+	Unset []string
+}
+
+// AuthStatusProvider reports sign-in state without promising credential export.
+type AuthStatusProvider interface {
+	Status(ctx context.Context, acc domain.Account) (domain.AuthStatus, error)
+}
 
 // Puertos opcionales del Tool con el conocimiento propio de cada
 // herramienta que necesitan la integración de shell, el registro de cuentas

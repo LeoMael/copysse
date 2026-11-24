@@ -5,6 +5,9 @@ import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "../../components/ui/dialog";
 import { accountLabel } from "../../lib/accounts";
 
+/** Título del diálogo con el resultado de la comprobación. */
+export const LIVE_CHECK_RESULT = "Comprobar con el servicio";
+
 interface Props {
   account: Account;
   onConfirm: () => void;
@@ -15,10 +18,10 @@ interface Props {
 export function LiveCheckDialog({ account, onConfirm, onClose }: Props) {
   return (
     <Dialog open>
-      <DialogContent title={`Comprobar de verdad ${accountLabel(account)}`} onEscape={onClose}
+      <DialogContent title={`Comprobar ${accountLabel(account)}`} onEscape={onClose}
         icon={<ShieldCheck className="size-5 text-primary" aria-hidden="true" />}>
         <p className="text-sm">
-          El estado de la tarjeta solo dice lo que guarda este equipo: una llave caducada o revocada también aparece ahí.
+          El estado de la cuenta solo dice lo que guarda este equipo: una llave caducada o revocada también aparece ahí.
           Para saber si funciona, copysse hace una petición mínima al servicio con esta cuenta.
         </p>
         <Callout tone="warn">Gasta un poco de la cuota de la cuenta (como enviar un mensaje muy corto).</Callout>

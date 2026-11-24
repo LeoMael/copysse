@@ -77,4 +77,7 @@ type diskManifest struct {
 	WithMemory   bool          `json:"with_memory"`
 	WithCheckpts bool          `json:"with_checkpoints"`
 	Files        []diskFile    `json:"files"`
+	// Kind es app.BundleKindExtensions en los paquetes de extensiones y
+	// falta (omitempty) en los de conversaciones, que no cambian.
+	Kind string `json:"kind,omitempty"`
 }

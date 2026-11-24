@@ -13,9 +13,13 @@ export function useTools(): Query<Tool[]> {
   return useQuery("tools", () => bridge.Tools(), Infinity);
 }
 
-export function useAccounts(tool: string, enabled = true): Query<Account[]> {
+/**
+ * Todas las cuentas de todas las herramientas en una sola lectura cacheada: cada pantalla filtra lo suyo
+ * (p. ej., useAccountChoice agrupa por herramienta).
+ */
+export function useAllAccounts(): Query<Account[]> {
   const bridge = useBridge();
-  return useQuery(tool && enabled ? `accounts:${tool}` : null, () => bridge.Accounts(tool), MINUTE);
+  return useQuery("accounts", () => bridge.Accounts(""), MINUTE);
 }
 
 export function useSessions(tool: string, account: string): Query<SessionList> {

@@ -29,11 +29,11 @@ func ValidID(id string) bool { return ids.ValidLowerUUID(id) }
 // DefaultDir devuelve ~/.gemini/antigravity-cli ([LOCAL] en Linux; en macOS y
 // Windows se supone la misma ruta bajo el perfil del usuario, sin verificar).
 func DefaultDir() (string, error) {
-	home, err := os.UserHomeDir()
+	home, err := (layout{}).Home("")
 	if err != nil {
 		return "", fmt.Errorf("carpeta personal: %w", err)
 	}
-	return filepath.Join(home, ".gemini", "antigravity-cli"), nil
+	return filepath.Join(home, "antigravity-cli"), nil
 }
 
 // store es la carpeta de datos de agy. El adaptador solo la lee.

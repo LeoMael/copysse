@@ -111,7 +111,7 @@ func sessionWarnings(home string, sessions []*session) []domain.Warning {
 		}
 		if s.BadLines > 0 {
 			out = append(out, domain.Warning{Code: domain.WarnInvalidLines,
-				Text: fmt.Sprintf("la sesión %s tiene %d líneas ilegibles", short(s.ID), s.BadLines)})
+				Text: fmt.Sprintf(text.Plural(s.BadLines, "la sesión %s tiene %d línea ilegible", "la sesión %s tiene %d líneas ilegibles"), short(s.ID), s.BadLines)})
 		}
 	}
 	return out
@@ -129,7 +129,7 @@ func gitWarnings(g *domain.GitInfo) []domain.Warning {
 	}
 	switch {
 	case g.Unpushed > 0:
-		out = append(out, domain.Warning{Code: domain.WarnGitState, Text: fmt.Sprintf("hay %d commits sin push", g.Unpushed)})
+		out = append(out, domain.Warning{Code: domain.WarnGitState, Text: text.Pluralf(g.Unpushed, "hay %d commit sin push", "hay %d commits sin push")})
 	case g.Unpushed < 0:
 		out = append(out, domain.Warning{Code: domain.WarnGitState,
 			Text: "la rama no tiene remoto: el otro equipo no podrá traer el código con git pull"})

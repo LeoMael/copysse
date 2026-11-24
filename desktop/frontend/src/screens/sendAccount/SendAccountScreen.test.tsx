@@ -1,4 +1,5 @@
 import { screen, within } from "@testing-library/react";
+import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { expectNowhere } from "../../test/secrets";
 import { selectOption } from "../../test/ui";
@@ -6,9 +7,11 @@ import { SendAccountScreen } from "./SendAccountScreen";
 
 const TOKEN = "sk-ant-oat01-LLAVE-SECRETA-123456789012";
 const PASS = "frase de paso larga y secreta";
+const OUT_NAME = "claude-personal-creds-2026-11-14.copysse-auth";
 type User = ReturnType<typeof renderWithBridge>["user"];
 
-const create = () => screen.getByRole("button", { name: "Crear archivo" });
+const create = () => screen.getByRole("button", { name: "Crear archivo cifrado" });
+const actions = () => screen.getByRole("group", { name: "Acciones" });
 
 async function confirmInDialog(user: User, name: string) {
   const dialog = await screen.findByRole("dialog", { name });
@@ -16,9 +19,9 @@ async function confirmInDialog(user: User, name: string) {
   return dialog;
 }
 
-/** Abre «Opciones avanzadas (requieren navegador)» y elige una de ellas. */
+/** Abre «Cómo llevarla» (plegado con «Copiar mi sesión») y elige una de las opciones avanzadas. */
 async function advanced(user: User, name: RegExp) {
-  await user.click(await screen.findByRole("button", { name: "Opciones avanzadas (requieren navegador)" }));
+  await user.click(await screen.findByRole("button", { name: "Cambiar (Cómo llevarla)" }));
   await user.click(screen.getByRole("radio", { name }));
 }
 
@@ -27,29 +30,36 @@ async function typePass(user: User, a: string, b = a) {
   await user.type(screen.getByLabelText("Repite la frase de paso"), b);
 }
 
-describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un botón", () => {
-  it("la cuenta principal y «Copiar mi sesión» (único recomendado) ya elegidos; lo que requiere navegador, plegado", async () => {
-    const { bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
+describe("Llevar mi cuenta: apartados numerados, «Copiar mi sesión» elegido, un botón", () => {
+  it("la cuenta principal y «Copiar mi sesión» (recomendado) ya elegidos y resumidos; lo que requiere navegador, aparte", async () => {
+    const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const exp = vi.spyOn(bridge, "StartAuthExport");
     expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("mael@example.com (principal)");
     expect(screen.queryByRole("radiogroup", { name: /seguir usando/ })).toBeNull();
-    const how = screen.getByRole("radiogroup", { name: "Cómo llevar la cuenta" });
-    const radios = within(how).getAllByRole("radio");
-    expect(radios).toHaveLength(1);
+    // «Cómo llevarla» ya está hecho: plegado con su resumen y el aviso honesto.
+    const how = screen.getByRole("region", { name: "Cómo llevarla, paso 2, hecho" });
+    expect(how).toHaveTextContent(/Copiar mi sesión\s*Recomendado/);
+    expect(how).toHaveTextContent("Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y la vuelves a copiar.");
+    expect(screen.queryByRole("radiogroup", { name: "Cómo llevar la cuenta" })).toBeNull();
+    const change = within(how).getByRole("button", { name: "Cambiar (Cómo llevarla)" });
+    expect(change).toHaveAttribute("aria-expanded", "false");
+    await user.click(change);
+    const radios = within(screen.getByRole("radiogroup", { name: "Cómo llevar la cuenta" })).getAllByRole("radio");
     expect(radios[0]).toHaveAccessibleName(/^Copiar mi sesión.*Recomendado.*Sin navegador ni email en ningún equipo/);
-    expect(radios[0]).toHaveAccessibleName(/Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y la vuelves a copiar/);
     expect(radios[0]).toBeChecked();
-    expect(within(how).getByRole("button", { name: "Opciones avanzadas (requieren navegador)" })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByRole("radio", { name: /Llave de acceso/ })).toBeNull();
-    expect(await screen.findByDisplayValue("/home/mael/claude-personal-creds-2026-11-14.copysse-auth")).toBeInTheDocument();
+    expect(how).toHaveTextContent("Opciones avanzadas (requieren navegador)");
+    expect(screen.getByRole("region", { name: "Archivo cifrado y frase de paso, paso 3, en curso" })).toBeInTheDocument();
+    expect(await screen.findByText(OUT_NAME)).toBeInTheDocument();
     expect(screen.getByLabelText("Frase de paso")).toBeInTheDocument();
+    expect(screen.getByRole("complementary", { name: "Resumen" })).toHaveTextContent(
+      /Cuenta.*mael@example\.com \(principal\).*Cómo.*Copiar mi sesión.*Archivo.*claude-personal-creds-2026-11-14\.copysse-auth.*En el otro equipo.*Traer mi cuenta/);
     expect(screen.queryByText(/uno de los dos equipos se cerrará/)).toBeNull();
     expect(exp).not.toHaveBeenCalled();
   });
 
   it("las opciones avanzadas no llevan «Recomendado» y dicen que requieren navegador", async () => {
     const { user } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
-    await user.click(await screen.findByRole("button", { name: "Opciones avanzadas (requieren navegador)" }));
+    await user.click(await screen.findByRole("button", { name: "Cambiar (Cómo llevarla)" }));
     const how = screen.getByRole("radiogroup", { name: "Cómo llevar la cuenta" });
     const recommended = within(how).getAllByRole("radio").filter((r) => within(r).queryByText("Recomendado"));
     expect(recommended).toHaveLength(1);
@@ -57,32 +67,56 @@ describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un bot�
     expect(within(how).getByRole("radio", { name: /^Llave de acceso.*Requiere abrir el navegador en este equipo una vez/ })).not.toBeChecked();
     expect(within(how).getByRole("radio", { name: /^Iniciar sesión en el otro equipo.*Requiere abrir el navegador e iniciar sesión en el otro equipo/ }))
       .not.toBeChecked();
+    // «Hecho» lo pliega otra vez, con el resumen de lo elegido.
+    await user.click(within(how).getByRole("radio", { name: /^Llave de acceso/ }));
+    await user.click(screen.getByRole("button", { name: "Hecho (Cómo llevarla)" }));
+    expect(screen.getByRole("region", { name: "Cómo llevarla, paso 2, hecho" })).toHaveTextContent(/Llave de acceso\s*Requiere navegador/);
   });
 
-  it("Copiar mi sesión (creds) sin tocar nada más: frases distintas no se envían; luego el archivo", async () => {
+  it("Copiar mi sesión: frase corta o distinta no se envía (lo escrito se queda y se dice junto a los campos); luego el archivo", async () => {
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    const out = "/home/mael/claude-personal-creds-2026-11-14.copysse-auth";
-    expect(await screen.findByDisplayValue(out)).toBeInTheDocument();
+    const out = `/home/mael/${OUT_NAME}`;
+    expect(await screen.findByText(OUT_NAME)).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Dónde se guarda" })).toHaveTextContent("en /home/mael");
+    expect(actions()).toHaveTextContent("Falta la frase de paso.");
     await user.type(screen.getByLabelText("Frase de paso"), "corta");
     expect(screen.getByRole("meter", { name: "Longitud de la frase de paso" })).toHaveAttribute("aria-valuenow", "5");
+    expect(actions()).toHaveTextContent("La frase de paso necesita 12 caracteres como mínimo.");
     await user.type(screen.getByLabelText("Repite la frase de paso"), "otra");
+    expect(screen.getByText("Aún no coinciden.")).toBeInTheDocument();
     await user.click(create());
-    expect(screen.getByRole("alert")).toHaveTextContent("no coinciden");
+    expect(screen.getByRole("alert")).toHaveTextContent("La frase de paso necesita 12 caracteres como mínimo.");
     expect(exp).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Frase de paso")).toHaveValue("");
+    expect(screen.getByLabelText("Frase de paso")).toHaveValue("corta");
+    expect(screen.getByLabelText("Frase de paso")).toHaveFocus();
 
-    await typePass(user, PASS);
+    await user.clear(screen.getByLabelText("Frase de paso"));
+    await user.clear(screen.getByLabelText("Repite la frase de paso"));
+    await typePass(user, PASS, `${PASS}!`);
+    await user.click(create());
+    expect(screen.getByRole("alert")).toHaveTextContent("Las dos frases de paso no coinciden.");
+    expect(screen.getByLabelText("Repite la frase de paso")).toHaveFocus();
+    expect(exp).not.toHaveBeenCalled();
+    await user.type(screen.getByLabelText("Repite la frase de paso"), "{Backspace}");
+    expect(screen.getByText("Coinciden.")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("region", { name: "Archivo cifrado y frase de paso, paso 3, hecho" })).toBeInTheDocument();
+    expect(actions()).toHaveTextContent("Todo listo para crear el archivo cifrado.");
+
     await user.click(create());
     expect(exp).toHaveBeenCalledWith("claude", "personal", "creds", out, PASS);
     const done = await screen.findByRole("region", { name: "Terminado" });
     expect(done).toHaveTextContent("Archivo cifrado listo");
-    expect(done).toHaveTextContent(out);
+    expect(within(done).getByRole("heading", { name: "Archivo cifrado listo" })).toHaveFocus();
+    expect(within(done).getByRole("group", { name: "Archivo creado" })).toHaveTextContent(OUT_NAME);
     expect(done).toHaveTextContent("Abre copysse → Traer mi cuenta.");
     expect(done).toHaveTextContent("sin navegador ni iniciar sesión");
     expect(done).toHaveTextContent(/borra el archivo del USB/);
     expect(done).toHaveTextContent("Los dos equipos comparten la sesión");
     expect(done).not.toHaveTextContent(/No vuelvas a usar/);
+    await user.click(within(done).getByRole("button", { name: "Copiar ruta" }));
+    expect(await navigator.clipboard.readText()).toBe(out);
     expectNowhere(PASS);
   });
 
@@ -92,23 +126,28 @@ describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un bot�
     const exp = vi.spyOn(bridge, "StartAuthExport");
     await advanced(user, /Iniciar sesión en el otro equipo/);
     expect(screen.getByRole("radio", { name: /Iniciar sesión en el otro equipo/ })).toBeChecked();
-    const steps = screen.getByRole("region", { name: "En el otro equipo" });
+    const steps = screen.getByRole("region", { name: "En el otro equipo, paso 3, en curso" });
     expect(steps).toHaveTextContent("Abre copysse → Mis cuentas.");
     expect(steps).toHaveTextContent("sesión independiente");
     expect(screen.queryByLabelText("Frase de paso")).toBeNull();
+    expect(actions()).toHaveTextContent("No hay nada que llevar");
     await user.click(screen.getByRole("button", { name: "Entendido" }));
     expect(onNavigate).toHaveBeenCalledWith({ screen: "home" });
     expect(exp).not.toHaveBeenCalled();
   });
 
-  it("avanzada «Llave de acceso»: se crea en línea (a mano), se guarda y después se crea el archivo", async () => {
+  it("avanzada «Llave de acceso»: el destino espera a la llave; se crea en línea (a mano), se guarda y después el archivo", async () => {
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const install = vi.spyOn(bridge, "StartTokenInstall");
     const exp = vi.spyOn(bridge, "StartAuthExport");
     await advanced(user, /Llave de acceso.*Dura 1 año y no desconecta a nadie/);
+    // Hasta guardar la llave, el destino está pendiente: sin campos todavía.
+    expect(screen.getByRole("region", { name: "Archivo cifrado y frase de paso, paso 4, pendiente" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Frase de paso")).toBeNull();
     await user.click(await screen.findByRole("button", { name: "Prefiero hacerlo a mano" }));
     expect(screen.getByRole("group", { name: "Comando" })).toHaveTextContent("claude setup-token");
     expect(create()).toBeDisabled();
+    expect(actions()).toHaveTextContent("Primero, crea la llave.");
     const key = screen.getByLabelText("Pega la salida de claude setup-token (se extrae la llave)") as HTMLInputElement;
     expect(key).toHaveAttribute("type", "password");
     await user.type(key, TOKEN);
@@ -118,6 +157,7 @@ describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un bot�
     const dialog = await confirmInDialog(user, "Guardar la llave");
     await user.click(await within(dialog).findByRole("button", { name: "Cerrar" }));
     expect(await screen.findByText("Llave guardada.")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Crear la llave, paso 3, hecho" })).toBeInTheDocument();
 
     await typePass(user, PASS);
     await user.click(create());
@@ -130,12 +170,13 @@ describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un bot�
   it("otra cuenta con llave guardada: lo dice y envía por SSH (plegado)", async () => {
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     const send = vi.spyOn(bridge, "StartAuthSend");
-    await selectOption(user, "Cuenta", /mael@empresa\.example/);
+    await selectOption(user, "Cuenta", "mael@empresa.example, Claude Code");
     await advanced(user, /Llave de acceso/);
     expect(await screen.findByText("Llave guardada.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
     expect(screen.getByText(/sin escribir contraseña/)).toBeInTheDocument();
-    expect(screen.queryByLabelText("Frase de paso")).toBeNull();
+    expect(screen.getByLabelText("Frase de paso")).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "Enviar por SSH" })).toBeDisabled();
     await user.type(screen.getByLabelText("Otro equipo (usuario@equipo)"), "ana@portatil");
     await user.click(screen.getByRole("button", { name: "Enviar por SSH" }));
     expect(send).toHaveBeenCalledWith("claude", "trabajo", "ana@portatil", "", "token");
@@ -147,7 +188,7 @@ describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un bot�
     const { user } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
     await user.click(await screen.findByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
     await user.click(screen.getByRole("button", { name: "Usa un archivo cifrado" }));
-    expect(screen.getByLabelText("Frase de paso")).toBeInTheDocument();
+    expect(screen.getByLabelText("Frase de paso")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
     await user.type(screen.getByLabelText("Otro equipo (usuario@equipo)"), "ana@sin-clave");
     await user.click(screen.getByRole("button", { name: "Enviar por SSH" }));
@@ -160,22 +201,64 @@ describe("Llevar mi cuenta: una pantalla, «Copiar mi sesión» elegido, un bot�
     const { user, bridge } = renderWithBridge(<SendAccountScreen tool="codex" onNavigate={() => {}} />);
     const setup = vi.spyOn(bridge, "TokenSetupInfo");
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    expect(await screen.findByRole("radio", { name: /^Copiar mi sesión.*Recomendado/ })).toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Opciones avanzadas (requieren navegador)" }));
+    await user.click(await screen.findByRole("button", { name: "Cambiar (Cómo llevarla)" }));
+    expect(screen.getByRole("radio", { name: /^Copiar mi sesión.*Recomendado/ })).toBeChecked();
     expect(screen.queryByRole("radio", { name: /Llave de acceso/ })).toBeNull();
     expect(screen.getByRole("radio", { name: /Iniciar sesión en el otro equipo/ })).not.toBeChecked();
-    await screen.findByDisplayValue(/-creds-/);
+    await screen.findByText(/codex-principal-creds/);
     await typePass(user, PASS);
     await user.click(create());
     expect(exp).toHaveBeenCalledWith("codex", "principal", "creds", expect.stringContaining("-creds-"), PASS);
     expect(setup).not.toHaveBeenCalled();
   });
 
-  it("una herramienta sin esa capacidad lo dice y ofrece cambiar", async () => {
-    const onNavigate = vi.fn();
-    const { user } = renderWithBridge(<SendAccountScreen tool="agy" onNavigate={onNavigate} />);
-    expect(await screen.findByText("agy no permite llevar la cuenta a otro equipo.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Usar Claude Code" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "sendAccount", tool: "claude" });
+  it("al llegar con una herramienta que no lo permite (Antigravity), empieza con la principal de la primera que sí", async () => {
+    renderWithBridge(<SendAccountScreen tool="agy" onNavigate={() => {}} />);
+    const picker = await screen.findByRole("combobox", { name: "Cuenta" });
+    expect(picker).toHaveTextContent("mael@example.com (principal)");
+    expect(picker).toHaveTextContent("Claude Code");
+  });
+
+  it("elegir una cuenta de Codex cambia también la herramienta (sin selector aparte)", async () => {
+    const { user, bridge } = renderWithBridge(<SendAccountScreen onNavigate={() => {}} />);
+    const setup = vi.spyOn(bridge, "TokenSetupInfo");
+    const exp = vi.spyOn(bridge, "StartAuthExport");
+    await selectOption(user, "Cuenta", "mael@example.com (principal), Codex");
+    expect(screen.getByRole("combobox", { name: "Cuenta" })).toHaveTextContent("Codex");
+    expect(await screen.findByText(/codex-principal-creds/)).toBeInTheDocument();
+    await typePass(user, PASS);
+    await user.click(create());
+    expect(exp).toHaveBeenCalledWith("codex", "principal", "creds", expect.stringContaining("codex-principal-creds"), PASS);
+    expect(setup).not.toHaveBeenCalled();
+  });
+
+  it("nunca se pierde lo escrito: la frase sigue al pasar a SSH y volver, y al cambiar de cuenta", async () => {
+    const { user } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
+    await screen.findByText(OUT_NAME);
+    await typePass(user, PASS);
+    await user.click(screen.getByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
+    await user.type(screen.getByLabelText("Otro equipo (usuario@equipo)"), "ana@portatil");
+    expect(actions()).toHaveTextContent("Se envía a ana@portatil; antes lo confirmas.");
+    await user.click(screen.getByRole("button", { name: "Enviar directo por SSH, sin archivo" }));
+    expect(screen.getByLabelText("Frase de paso")).toHaveValue(PASS);
+    expect(actions()).toHaveTextContent("Todo listo para crear el archivo cifrado.");
+    await selectOption(user, "Cuenta", "mael@empresa.example, Claude Code");
+    expect(screen.getByLabelText("Frase de paso")).toHaveValue(PASS);
+    expect(await screen.findByText("claude-trabajo-creds-2026-11-14.copysse-auth")).toBeInTheDocument();
+  });
+
+  it("no avisa de preparar el equipo: llevar una cuenta no lo necesita", async () => {
+    renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
+    await screen.findByText(OUT_NAME);
+    expect(screen.queryByText(/necesita prepararse/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Preparar este equipo" })).toBeNull();
+  });
+
+  it("si ninguna herramienta detectada lo permite, lo dice", async () => {
+    const base = createMockBridge({ delayMs: 0 });
+    const bridge = { ...base, Tools: async () => (await base.Tools()).filter((t) => t.id === "agy") };
+    renderWithBridge(<SendAccountScreen onNavigate={() => {}} />, bridge);
+    expect(await screen.findByText("Ninguna herramienta de este equipo permite llevar la cuenta a otro equipo.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Crear archivo cifrado" })).toBeNull();
   });
 });

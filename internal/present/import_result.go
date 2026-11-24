@@ -103,13 +103,17 @@ func dryRunLines(res *fsplan.Result) Lines {
 }
 
 // partialImport cuenta qué quedó hecho cuando la instalación falla a mitad.
-func partialImport(res *fsplan.Result) Lines {
+func partialImport(res *fsplan.Result) Lines { return partialInstall("La importación", res) }
+
+// partialInstall es partialImport para cualquier operación (what es su
+// nombre: "La importación", "La instalación de extensiones").
+func partialInstall(what string, res *fsplan.Result) Lines {
 	if res == nil {
-		return info("").add(KindError, "La importación falló antes de escribir nada.")
+		return info("").add(KindError, what+" falló antes de escribir nada.")
 	}
-	head := "La importación falló a mitad."
+	head := what + " falló a mitad."
 	if res.RolledBack {
-		head = "La importación falló y se deshizo."
+		head = what + " falló y se deshizo."
 	}
 	out := info("").add(KindError, head)
 	written := map[string]bool{}

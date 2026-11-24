@@ -242,7 +242,10 @@ type BundleView interface {
 // Manifest es la parte del manifiesto de un paquete que usan los casos de
 // uso y los adaptadores. infra/bundle lo traduce a su formato en disco.
 type Manifest struct {
-	Format          int
+	Format int
+	// Kind dice qué lleva el paquete: BundleKindConversations (o "", los
+	// paquetes anteriores a este campo) o BundleKindExtensions.
+	Kind            string
 	CopysseVersion  string
 	CreatedAt       time.Time
 	Source          SourceHost
@@ -254,6 +257,15 @@ type Manifest struct {
 	WithCheckpoints bool
 	Files           []BundleFile
 }
+
+// Tipos de paquete (Manifest.Kind).
+const (
+	BundleKindConversations = "conversations"
+	BundleKindExtensions    = "extensions"
+)
+
+// IsExtensions indica que el paquete lleva extensiones, no conversaciones.
+func (m Manifest) IsExtensions() bool { return m.Kind == BundleKindExtensions }
 
 // SourceHost es el equipo donde se creó el paquete.
 type SourceHost struct {

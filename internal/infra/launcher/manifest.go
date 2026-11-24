@@ -26,6 +26,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"copysse/internal/app"
 	"copysse/internal/infra/fsx"
 	"copysse/internal/infra/sys"
 )
@@ -42,15 +43,16 @@ const maxManifest = 1 << 20
 // Entry es un lanzador: el comando, la cuenta que abre y cómo abrirla.
 // Nunca lleva secretos (TokenFile es la ruta del token, que se lee al lanzar).
 type Entry struct {
-	Command   string `json:"command"`
-	Tool      string `json:"tool"`
-	Account   string `json:"account"`
-	Home      string `json:"home"`
-	EnvVar    string `json:"envVar,omitempty"`
-	TokenVar  string `json:"tokenVar,omitempty"`
-	TokenFile string `json:"tokenFile,omitempty"`
-	Path      string `json:"path"`             // archivo del lanzador
-	SHA256    string `json:"sha256,omitempty"` // Windows: contenido que escribió copysse
+	Launch    app.LaunchConfig `json:"launch,omitempty"`
+	Command   string           `json:"command"`
+	Tool      string           `json:"tool"`
+	Account   string           `json:"account"`
+	Home      string           `json:"home"`
+	EnvVar    string           `json:"envVar,omitempty"`
+	TokenVar  string           `json:"tokenVar,omitempty"`
+	TokenFile string           `json:"tokenFile,omitempty"`
+	Path      string           `json:"path"`             // archivo del lanzador
+	SHA256    string           `json:"sha256,omitempty"` // Windows: contenido que escribió copysse
 	// Removed: la cuenta ya no existe, pero el archivo no se pudo quitar (en
 	// uso); se reintenta en la próxima pasada y no lanza nada.
 	Removed bool `json:"removed,omitempty"`

@@ -13,6 +13,7 @@ import (
 //
 //	conversaciones-<proyecto>-<AAAAMMDD-HHMM>.copysse
 //	cuenta-<herramienta>-<cuenta>-<AAAAMMDD-HHMM>.copysse-auth
+//	extensiones-<herramienta>-<AAAAMMDD-HHMM>.copysse
 
 // fileStamp es el formato de la fecha en los nombres de archivo.
 const fileStamp = "20060102-1504"
@@ -29,6 +30,12 @@ func DefaultBundleName(cwd string, now time.Time) string {
 		base = base[i+1:]
 	}
 	return "conversaciones-" + SafeFileBase(base, "proyecto") + "-" + now.Format(fileStamp) + BundleExt
+}
+
+// DefaultExtBundleName es extensiones-<herramienta>-<fecha>.copysse, el
+// nombre que usa Extensions.Export cuando no se indica la salida.
+func DefaultExtBundleName(tool domain.ToolID, now time.Time) string {
+	return "extensiones-" + SafeFileBase(string(tool), "herramienta") + "-" + now.Format(fileStamp) + BundleExt
 }
 
 // DefaultAuthFileName es cuenta-<herramienta>-<cuenta>-<fecha>.copysse-auth,

@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/text"
 )
 
 // MaxAddMany es el máximo de cuentas que crea AddMany de una vez.
@@ -152,7 +153,8 @@ func (a *Accounts) nextAccounts(ctx context.Context, tool domain.ToolID, n int) 
 		}
 	}
 	if len(out) < n {
-		return nil, fmt.Errorf("solo quedan %d números libres para cuentas de %s (hasta el %d)", len(out), tool, maxNumbered)
+		return nil, fmt.Errorf(text.Plural(len(out), "solo queda %d número libre para cuentas de %s (hasta el %d)",
+			"solo quedan %d números libres para cuentas de %s (hasta el %d)"), len(out), tool, maxNumbered)
 	}
 	return out, nil
 }

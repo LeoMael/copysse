@@ -83,6 +83,13 @@ copysse auth send       HOST [-t T] [--mode ...]   # el secreto viaja por stdin 
 copysse auth status     [-t T|--all] [--account A]
 copysse auth revoke-help [-t T]
 
+copysse ext list        [-t T] [--account A] [--kind skill,command,agent,rule] [--project RUTA] [--all-info]
+copysse ext diff        [-t T[,T...]] [--accounts A,B,...|--all] [--all-tools] [--kind ...]   # matriz de cuentas y herramientas
+copysse ext copy        --from T[:A] --to T[:A] (--kind ...|--name TIPO:NOMBRE,...|--all)
+                      [--replace] [--with-secrets] [--dry-run] [--codex-agents-dir] [-y]
+copysse ext export      --from T[:A] (--kind ...|--name ...|--all) [--project RUTA] [--with-secrets] [-o paquete.copysse] [-y]
+copysse ext import      PAQUETE [--to T[:A] | --to :A] [--kind ...] [--name ...] [--replace] [--with-secrets] [--dry-run] [-y]
+
 copysse account add     NOMBRE [-t T] [--copy settings,hooks,claude-md,skills,agents,commands]
 copysse account list    [-t T]
 copysse account remove  NOMBRE [-t T]
@@ -92,6 +99,18 @@ copysse doctor
 ```
 
 Un mismo paquete puede llevar sesiones de varias herramientas. Todo lo que escribe acepta `--dry-run` y hace una copia de respaldo antes de pisar algo.
+
+### Extensiones (`copysse ext`)
+
+Skills, commands, agents y reglas (el modelo y las reglas están en `EXTENSIONES.md`). Es una CLI fina: opciones → `app.Extensions` → `present`; los archivos `cmd/copysse/ext*.go` no contienen lógica de negocio.
+
+- **Extremos.** `--from` y `--to` se escriben `HERRAMIENTA[:CUENTA]` (`claude`, `claude:trabajo`, `codex`); sin cuenta, la principal. `ext list` usa `-t` y `--account` como `session list`. `ext import` sin `--to` instala en la herramienta del paquete y su cuenta principal; `--to :CUENTA` indica solo la cuenta y toma la herramienta del paquete.
+- **Qué elegir.** `--kind skill,command,...` elige todas las de esos tipos; `--name` elige por nombre (`skill:mi-skill` o solo el nombre si hay un único `--kind`); `--all` son los cuatro tipos. En `copy` y `export` hay que dar uno de los tres; en `import`, sin nada se instala todo el paquete. `--all` no se combina con `--kind`/`--name`. Un tipo desconocido, o conocido pero aún sin soporte (`mcp`, `plugin`…), da un error que lista los válidos.
+- **`ext diff`.** Sin opciones compara todas las cuentas de la herramienta. `--accounts a,b` compara esas cuentas (`claude:a,codex:b` para mezclar herramientas); `-t claude,codex,agy` o `--all-tools` compara la cuenta principal de cada herramienta (con `--all`, todas sus cuentas). Las extensiones del equipo (agy) salen en una sola columna por herramienta.
+- **No se pisa nada.** Lo que ya existe y es distinto se conserva; `--replace` lo reemplaza con respaldo. `--dry-run` muestra el plan y simula sin escribir (en `copy` e `import`). `--codex-agents-dir` instala las skills de Codex en `~/.agents/skills` (compartido) en vez de en la carpeta de la cuenta.
+- **Confirmaciones.** Cada operación que escribe muestra el plan y pregunta (`-y` acepta sin preguntar). Sin terminal y sin `-y` cancela con un mensaje propio («no hay terminal para preguntar… usa -y», distinto de «cancelado» a secas cuando el usuario dice que no), sin escribir ni pedir la frase de paso; la pregunta sale una sola vez (el plan no la repite). Lo que ejecuta código y lo que lleva secretos se pregunta aparte, destacado.
+- **Secretos.** Por defecto no viajan (quedan como `${NOMBRE}`). Con `--with-secrets` en `export`, el paquete se cifra con una frase de paso (la misma ruta que `auth export`: terminal, o la entrada estándar sin terminal); en `import` hace falta la misma frase para descifrarlos, y se pide **después** de mostrar el plan y confirmar (si el usuario cancela, o con `--dry-run`, nunca se pide). La salida nunca muestra valores, solo nombres de variables.
+- **Errores y salida.** Una herramienta sin soporte, una cuenta inexistente o una selección vacía salen en español con la pista de qué hacer (`present.CLIFlags` escribe `-t`/`--account` de la pista). Ctrl-C termina con código 130 como el resto de comandos.
 
 ## 3. Nivel de soporte por herramienta
 
@@ -187,7 +206,7 @@ copysse es también el **gestor de cuentas** de todos los agentes: varias cuenta
 | Claude Code | `CLAUDE_CONFIG_DIR=~/.claude-<n>` [DOC] | `claude-<n>` | token (`setup-token`), `/login` o credenciales |
 | Codex CLI | `CODEX_HOME=~/.codex-<n>` [DOC]; el llavero también va por `CODEX_HOME` [SRC] | `codex-<n>` | `codex login --device-auth` o mover `auth.json` |
 | OpenCode | cuentas nativas (`opencode auth list/switch`) [DOC] | — (copysse solo las muestra y cambia) | `opencode auth login` |
-| Antigravity `agy` | sin mecanismo documentado | — | fuera de alcance hasta que exista |
+| Antigravity `agy` | `--gemini_dir` + `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1` (>= 1.5.16) | `~/.gemini-copysse-<cuenta>` | cuentas aisladas y login desde la app; traslado de credenciales pendiente |
 
 Comandos (la misma CLI para todas, con `--tool`):
 ```

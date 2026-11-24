@@ -1,19 +1,24 @@
 import type { Line } from "../../bridge/types";
-import { LineList } from "../../components/LineList";
+import { SavedFile } from "../../components/flow/SavedFile";
 import { SuccessPanel } from "../../components/SuccessPanel";
 import { Button } from "../../components/ui/button";
-import { Disclosure } from "../../components/ui/collapsible";
+import { countText } from "../../lib/format";
+import { CHATS_NEXT } from "./chatsSteps";
 
-export function SendChatsDone({ out, count, result, onHome }: { out: string; count: number; result: Line[]; onHome: () => void }) {
+interface Props {
+  out: string;
+  count: number;
+  result: Line[];
+  onHome: () => void;
+}
+
+/** Terminado: dónde quedó el archivo y qué hacer en el otro equipo. */
+export function SendChatsDone({ out, count, result, onHome }: Props) {
   return (
-    <SuccessPanel title={`${count === 1 ? "1 conversación lista" : `${count} conversaciones listas`} para llevar`} nextTitle="En el otro equipo"
-      next={["Copia el archivo al otro equipo (USB, correo…).", "Abre copysse → Traer conversaciones.", "Suelta el archivo y pulsa Traer."]}
+    <SuccessPanel title={`${countText(count, "conversación lista", "conversaciones listas")} para llevar`} nextTitle="En el otro equipo" next={CHATS_NEXT}
+      description="El archivo no está cifrado: guárdalo en un sitio de confianza." details={result}
       actions={<Button variant="primary" onClick={onHome}>Volver al inicio</Button>}>
-      <div className="flex flex-col gap-1">
-        <p className="text-[13px] text-muted-foreground">Guardado en</p>
-        <p className="break-all rounded-md border border-border bg-surface-muted px-3 py-2 font-mono text-[13px]">{out}</p>
-      </div>
-      <Disclosure label="Detalles"><LineList lines={result} /></Disclosure>
+      <SavedFile path={out} />
     </SuccessPanel>
   );
 }

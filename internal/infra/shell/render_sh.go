@@ -36,6 +36,10 @@ func accountComment(f Function) string {
 // cargar el archivo. "command" ejecuta el binario del PATH, nunca la función
 // (no hay recursión aunque se llame igual).
 func writeShFunction(b *strings.Builder, f Function) {
+	if len(f.Launch.Args)+len(f.Launch.Env)+len(f.Launch.Unset) > 0 {
+		writeConfiguredSh(b, f)
+		return
+	}
 	envDir := ""
 	if f.setsHomeSh() {
 		envDir = f.HomeVar + "=" + text.QuoteShAlways(f.Home) + " "
@@ -66,6 +70,30 @@ func writeShFunction(b *strings.Builder, f Function) {
 	fmt.Fprintf(b, "    command env -u %s %s%s \"$@\"\n", f.TokenVar, envDir, f.Bin)
 	b.WriteString("  fi\n")
 	b.WriteString("}\n")
+}
+
+func writeConfiguredSh(b *strings.Builder, f Function) {
+	b.WriteString(accountComment(f))
+	fmt.Fprintf(b, "function %s {\n", f.Command)
+	if f.Active {
+		fmt.Fprintf(b, "  if [[ -n \"${%s-}\" && \"${%s%%/}\" != %s ]]; then\n", f.HomeVar, f.HomeVar, text.QuoteShAlways(f.mainHome()))
+		fmt.Fprintf(b, "    printf '%%s\\n' %s >&2\n    return 1\n  fi\n", text.QuoteShAlways("copysse: quita "+f.HomeVar+" del entorno antes de usar la cuenta activa."))
+	}
+	b.WriteString("  command env")
+	for _, k := range f.Launch.Unset {
+		fmt.Fprintf(b, " -u %s", k)
+	}
+	if f.setsHomeSh() {
+		fmt.Fprintf(b, " %s=%s", f.HomeVar, text.QuoteShAlways(f.Home))
+	}
+	for _, kv := range f.Launch.Env {
+		fmt.Fprintf(b, " %s", text.QuoteShAlways(kv))
+	}
+	fmt.Fprintf(b, " %s", f.Bin)
+	for _, arg := range f.Launch.Args {
+		fmt.Fprintf(b, " %s", text.QuoteShAlways(arg))
+	}
+	b.WriteString(" \"$@\"\n}\n")
 }
 
 // writeShForeignGuard abre el if que, si la variable de la carpeta apunta a

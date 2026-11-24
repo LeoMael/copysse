@@ -121,8 +121,8 @@ func (s store) entriesFor(ctx context.Context, c conversation) ([]app.ExportEntr
 	}
 	var warns []domain.Warning
 	if skipped > 0 {
-		warns = append(warns, domain.Warning{Code: domain.WarnPartial, Text: fmt.Sprintf(
-			"brain/%s tiene %d enlaces o archivos especiales que no se copian", c.id, skipped)})
+		warns = append(warns, domain.Warning{Code: domain.WarnPartial, Text: fmt.Sprintf(text.Plural(skipped,
+			"brain/%s tiene %d enlace o archivo especial que no se copia", "brain/%s tiene %d enlaces o archivos especiales que no se copian"), c.id, skipped)})
 	}
 	return es, warns, nil
 }

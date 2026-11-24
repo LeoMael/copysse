@@ -1,5 +1,5 @@
 // Guiones simulados de exportar e importar sesiones.
-import { plural } from "../../lib/format";
+import { countText } from "../../lib/format";
 import type { ExportReq, ImportReq, Line, Session } from "../types";
 import type { Step } from "./runner";
 import type { MockState } from "./state";
@@ -18,7 +18,7 @@ export function exportSteps(st: MockState, req: ExportReq): Step[] {
   const size = chosen.reduce((n, s) => n + s.size, 0);
   const review: Line[] = [
     info(`Herramienta: ${req.tool} · cuenta: ${st.resolveAccount(req.tool, req.account) || "predeterminada"}`),
-    info(`${chosen.length} ${plural(chosen.length, "sesión", "sesiones")}, ${(size / MB).toFixed(1)} MB → ${req.out}`),
+    info(`${countText(chosen.length, "sesión", "sesiones")}, ${(size / MB).toFixed(1)} MB → ${req.out}`),
     { kind: req.withMemory ? "ok" : "info", text: req.withMemory ? "Incluye la memoria del proyecto." : "Sin memoria del proyecto." },
     { kind: req.withCheckpoints ? "ok" : "info", text: req.withCheckpoints ? "Incluye los checkpoints de /rewind." : "Sin checkpoints." },
     ...chosen.filter((s) => s.running).map((s): Line => ({ kind: "warn", text: `«${s.title}» está abierta: se exporta su estado actual.` })),
@@ -61,7 +61,7 @@ function importOutcome(st: MockState, req: ImportReq, tool: string, dest: string
   const key = st.sessionKey(tool, req.account);
   return [
     { kind: "effect", run: () => st.addSessions(key, items) },
-    { kind: "done", lines: [{ kind: "ok", text: `${items.length} sesiones importadas en ${dest}.` }],
+    { kind: "done", lines: [{ kind: "ok", text: `${countText(items.length, "sesión importada", "sesiones importadas")} en ${dest}.` }],
       resume: items.map((s) => `cd ${dest} && ${tool} --resume ${s.id}`) },
   ];
 }

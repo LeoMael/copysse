@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Icono de copysse: el logo de la barra lateral (cuadrado azul redondeado
+       con flechas de intercambio). Fuente de appicon.png, icon.ico y los
+       iconos de Linux: se regeneran con `make icons`. -->
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#456fe9"/>
+      <stop offset="1" stop-color="#264ac9"/>
+    </linearGradient>
+  </defs>
+  <rect x="96" y="96" width="832" height="832" rx="188" fill="url(#fondo)"/>
+  <!-- Flechas "arrow-left-right" de Lucide (rejilla de 24) a escala 22. -->
+  <g transform="translate(248 248) scale(22)" fill="none" stroke="#ffffff"
+     stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M8 3 4 7l4 4"/>
+    <path d="M4 7h16"/>
+    <path d="m16 21 4-4-4-4"/>
+    <path d="M20 17H4"/>
+  </g>
+</svg>

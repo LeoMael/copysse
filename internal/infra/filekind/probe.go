@@ -68,6 +68,9 @@ func classify(ctx context.Context, f io.ReadSeeker, head []byte) (app.FileProbeR
 	case err != nil:
 		return app.FileProbeResult{}, err
 	}
+	if m.IsExtensions() {
+		return app.FileProbeResult{Kind: app.FileExtensions, Manifest: m}, nil
+	}
 	return app.FileProbeResult{Kind: app.FileConversations, Manifest: m}, nil
 }
 

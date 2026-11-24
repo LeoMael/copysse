@@ -12,8 +12,3 @@ export function PageHeader({ title, description, actions }: { title: string; des
     </header>
   );
 }
-
-/** Contenedor de una pantalla: ancho cómodo de lectura, centrado. */
-export function Page({ children, wide }: { children: ReactNode; wide?: boolean }) {
-  return <div className={wide ? "mx-auto w-full max-w-[1080px] px-8 py-8" : "mx-auto w-full max-w-[760px] px-8 py-8"}>{children}</div>;
-}

@@ -25,7 +25,7 @@ describe("Importar cualquier archivo", () => {
     drop("cuenta-claude-personal-20261114-1310.copysse-auth");
     expect(await screen.findByRole("heading", { name: "Traer mi cuenta a este equipo" })).toBeInTheDocument();
     await user.type(await screen.findByLabelText("Frase de paso"), "frase de paso larga");
-    await user.click(screen.getByRole("button", { name: "Instalar" }));
+    await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     expect(imp).toHaveBeenCalledWith(`${DIR}/cuenta-claude-personal-20261114-1310.copysse-auth`, "", "", "frase de paso larga");
   });
 

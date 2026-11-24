@@ -6,6 +6,7 @@ import (
 
 	"copysse/internal/domain"
 	"copysse/internal/infra/sys"
+	"copysse/internal/infra/text"
 )
 
 // projectFor describe la carpeta de trabajo de las sesiones exportadas: su
@@ -33,7 +34,7 @@ func gitWarnings(g *domain.GitInfo) []domain.Warning {
 	}
 	switch {
 	case g.Unpushed > 0:
-		out = append(out, warning(domain.WarnGitState, "hay %d commits sin push", g.Unpushed))
+		out = append(out, warning(domain.WarnGitState, text.Plural(g.Unpushed, "hay %d commit sin push", "hay %d commits sin push"), g.Unpushed))
 	case g.Unpushed < 0:
 		out = append(out, warning(domain.WarnGitState,
 			"la rama no tiene remoto: el otro equipo no podrá traer el código con git pull"))

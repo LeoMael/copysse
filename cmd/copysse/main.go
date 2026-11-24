@@ -24,7 +24,7 @@ import (
 var Version = "0.1.0-dev"
 
 // usage es la ayuda general; usageText rellena {{TOOLS}} y {{ACCOUNTS}}
-// con el registro de herramientas.
+// con el registro de herramientas y {{EXTSYNOPSIS}} con extSynopsis.
 const usage = `copysse — lleva sesiones, inicios de sesión y cuentas de agentes de programación de un equipo a otro
 
 Uso:
@@ -49,6 +49,9 @@ Uso:
   copysse shell-init     [--install] [--rc ARCHIVO] [-y]
 
   copysse auth ...       inicio de sesión sin web (mira "copysse auth help")
+
+{{EXTSYNOPSIS}}
+                         (mira "copysse ext help")
 
   copysse doctor         revisa herramientas, cuentas, permisos, tokens y el shell
   copysse setup          [-y]  prepara el equipo (PATH, comandos, PowerShell…) con una sola confirmación
@@ -91,6 +94,7 @@ var commands = map[string]command{
 	"account":    (*cli).cmdAccount,
 	"shell-init": (*cli).cmdShellInit,
 	"auth":       (*cli).cmdAuth,
+	"ext":        (*cli).cmdExt,
 	"doctor":     (*cli).cmdDoctor,
 	"setup":      (*cli).cmdSetup,
 	"ui":         (*cli).cmdUI,

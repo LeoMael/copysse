@@ -14,10 +14,11 @@ import (
 
 // addTree añade un fsplan.Put por cada archivo regular de src (la raíz se sigue
 // aunque sea un enlace), con sus permisos (el bit de ejecución de los hooks
-// se conserva). Omite los nombres de neverCopy y sus carpetas. Un enlace
+// se conserva). Omite los nombres de neverCopy y sus carpetas, y las rutas de
+// skip (relativas a src, con '/'). Un enlace
 // simbólico a un archivo se copia como archivo; los demás enlaces y los
 // archivos especiales se omiten.
-func (b *builder) addTree(src, dst string) error {
+func (b *builder) addTree(src, dst string, skip []string) error {
 	root, err := filepath.EvalSymlinks(src)
 	if err != nil {
 		return fmt.Errorf("leer %s: %w", src, err)
@@ -26,7 +27,11 @@ func (b *builder) addTree(src, dst string) error {
 		if err != nil {
 			return err
 		}
-		if neverCopy[d.Name()] {
+		rel, err := filepath.Rel(root, p)
+		if err != nil {
+			return err
+		}
+		if neverCopy[d.Name()] || isSkipped(rel, skip) {
 			if d.IsDir() {
 				return filepath.SkipDir
 			}
@@ -34,10 +39,6 @@ func (b *builder) addTree(src, dst string) error {
 		}
 		if d.IsDir() {
 			return nil
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
 		}
 		return b.addTreeFile(p, filepath.Join(dst, rel), d)
 	})
@@ -111,4 +112,17 @@ func (b *builder) retarget(dest string) string {
 		}
 	}
 	return dest
+}
+
+// isSkipped indica si la ruta rel (relativa a la raíz copiada) es una de las
+// de skip. Compara sin distinguir mayúsculas: en macOS y Windows "Synced" es
+// la misma carpeta que "synced".
+func isSkipped(rel string, skip []string) bool {
+	rel = filepath.ToSlash(rel)
+	for _, s := range skip {
+		if strings.EqualFold(rel, s) {
+			return true
+		}
+	}
+	return false
 }

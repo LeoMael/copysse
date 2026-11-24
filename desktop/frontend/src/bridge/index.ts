@@ -8,6 +8,7 @@ interface Env {
   VITE_MOCK?: string;
 }
 
+/** La condición de createBridge, para los tests (allí va escrita entera para que Vite la resuelva). */
 export function isMockMode(env: Env): boolean {
   return env.MODE === "mock" || env.VITE_MOCK === "1" || env.VITE_MOCK === "true";
 }
@@ -20,5 +21,3 @@ export async function createBridge(): Promise<Bridge> {
   const { createWailsBridge } = await import("./wails");
   return createWailsBridge();
 }
-
-export type { Bridge } from "./api";

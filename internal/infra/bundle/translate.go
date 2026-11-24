@@ -29,7 +29,7 @@ func toDisk(m app.Manifest) diskManifest {
 		Tool:   string(m.Tool), ToolVersion: m.ToolVersion,
 		Project:    diskProject{Cwd: m.Project.Cwd, Root: m.Project.Root, Git: gitToDisk(m.Project.Git)},
 		Sessions:   make([]diskSession, 0, len(m.Sessions)),
-		WithMemory: m.WithMemory, WithCheckpts: m.WithCheckpoints,
+		WithMemory: m.WithMemory, WithCheckpts: m.WithCheckpoints, Kind: m.Kind,
 	}
 	if len(m.Sessions) > 0 {
 		d.Project.Encoded = m.Sessions[0].Extra[ExtraProjectDir]
@@ -66,7 +66,7 @@ func fromDisk(d diskManifest) app.Manifest {
 		Source: app.SourceHost{OS: d.Source.OS, Hostname: d.Source.Hostname, Home: d.Source.Home},
 		Tool:   domain.ToolID(d.Tool), ToolVersion: d.ToolVersion,
 		Project:    domain.Project{Cwd: d.Project.Cwd, Root: d.Project.Root, Git: gitFromDisk(d.Project.Git)},
-		WithMemory: d.WithMemory, WithCheckpoints: d.WithCheckpts,
+		WithMemory: d.WithMemory, WithCheckpoints: d.WithCheckpts, Kind: d.Kind,
 	}
 	for _, s := range d.Sessions {
 		m.Sessions = append(m.Sessions, sessionFromDisk(s, m.Tool, d.Project.Encoded))

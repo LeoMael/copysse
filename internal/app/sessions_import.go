@@ -29,6 +29,9 @@ type ResumeHint struct {
 	Env       []string // KEY=VALUE que se fijan delante
 }
 
+// errExtensionsBundle: el paquete lleva extensiones y no conversaciones.
+var errExtensionsBundle = errors.New("el paquete lleva extensiones, no conversaciones: impórtalo con «ext import»")
+
 // ImportSessions extrae el paquete en un temporal, elige el adaptador por
 // manifest.tool, muestra el plan a c (si es Reviewer), pide las
 // confirmaciones a c e instala con Installer. Si el adaptador no es
@@ -88,6 +91,9 @@ func (s *Sessions) planImport(ctx context.Context, b BundleView, tg Target, req 
 // importTarget comprueba la herramienta del paquete y resuelve la cuenta.
 // Los adaptadores ya no vuelven a comprobar m.Tool.
 func (s *Sessions) importTarget(ctx context.Context, m Manifest, tg Target) (Tool, domain.Account, error) {
+	if m.IsExtensions() {
+		return nil, domain.Account{}, errExtensionsBundle
+	}
 	if !m.Tool.Valid() {
 		return nil, domain.Account{}, fmt.Errorf("el paquete es de una herramienta desconocida (%q)", m.Tool)
 	}

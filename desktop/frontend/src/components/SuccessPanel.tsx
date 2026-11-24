@@ -1,38 +1,49 @@
 import { CircleCheck } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
+import type { Line } from "../bridge/types";
+import { NextSteps } from "./flow/NextSteps";
+import { LineList } from "./LineList";
+import { Disclosure } from "./ui/collapsible";
 
 interface Props {
   title: string;
+  /** Una línea bajo el título: qué se hizo, en llano. */
+  description?: ReactNode;
   children?: ReactNode;
-  /** Pasos siguientes, en orden. */
-  next?: string[];
+  /** Pasos siguientes, en orden (pueden llevar nombres de pantallas en negrita). */
+  next?: ReactNode[];
   nextTitle?: string;
   actions?: ReactNode;
+  /** Lo que dijo el backend, plegado al final («Detalles»). */
+  details?: Line[];
+  /** Nombre de la región (por omisión, «Terminado»). */
+  label?: string;
 }
 
-/** Pantalla de éxito: qué se hizo y qué hacer después. */
-export function SuccessPanel({ title, children, next = [], nextTitle = "Y ahora", actions }: Props) {
+/**
+ * Pantalla de éxito (o de «ya está hecho»): qué se hizo, el siguiente paso concreto y las acciones. Al aparecer, el foco va al
+ * título para que un lector de pantalla lo anuncie.
+ */
+export function SuccessPanel({ title, description, children, next = [], nextTitle = "Y ahora", actions, details = [], label = "Terminado" }: Props) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
   return (
-    <section className="flex flex-col gap-5 rounded-xl border border-border bg-surface p-6 shadow-xs" aria-label="Terminado">
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 items-center justify-center rounded-full bg-success-soft text-success"><CircleCheck className="size-5" aria-hidden="true" /></span>
-        <h2 className="text-lg font-semibold tracking-[-0.01em]">{title}</h2>
-      </div>
-      {children && <div className="flex flex-col gap-3">{children}</div>}
-      {next.length > 0 && (
-        <div className="flex flex-col gap-2.5">
-          <h3 className="text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">{nextTitle}</h3>
-          <ol className="flex flex-col gap-2">
-            {next.map((s, i) => (
-              <li key={s} className="flex items-start gap-3 text-sm">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-soft text-[11px] font-semibold text-primary-soft-foreground">{i + 1}</span>
-                <span>{s}</span>
-              </li>
-            ))}
-          </ol>
+    <section className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm" aria-label={label}>
+      <div className="flex items-start gap-4 border-b border-success/20 bg-success-soft/50 px-6 py-5">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-success-soft text-success ring-1 ring-inset ring-success/30">
+          <CircleCheck className="size-5" aria-hidden="true" />
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5 pt-0.5">
+          <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold leading-7 tracking-[-0.01em] outline-none">{title}</h2>
+          {description && <p className="text-[13px] text-muted-foreground">{description}</p>}
         </div>
-      )}
-      {actions && <div className="flex flex-wrap gap-2 border-t border-border pt-4">{actions}</div>}
+      </div>
+      <div className="flex flex-col gap-5 px-6 py-5">
+        {children}
+        <NextSteps title={nextTitle} steps={next} />
+        {details.length > 0 && <Disclosure label="Detalles"><LineList lines={details} /></Disclosure>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2 border-t border-border bg-surface-muted/40 px-6 py-3.5">{actions}</div>}
     </section>
   );
 }

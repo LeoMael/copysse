@@ -12,6 +12,7 @@ import (
 
 // Function es una función de shell que abre una herramienta con una cuenta.
 type Function struct {
+	Launch    app.LaunchConfig
 	Account   domain.Account
 	Command   string // nombre de la función
 	Bin       string // ejecutable de la herramienta
@@ -191,6 +192,9 @@ func (i *Integration) toolInfo(a domain.Account) (Function, bool) {
 		return Function{}, false
 	}
 	f := Function{Account: a, Command: a.Command, Bin: string(a.Tool), HomeVar: t.Layout().EnvVar(), Home: a.Home}
+	if lc, ok := app.As[app.AccountLaunchConfigurer](t); ok {
+		f.Launch = lc.AccountLaunch(a)
+	}
 	if tv, ok := app.As[app.TokenEnvVarer](t); ok {
 		f.TokenVar = tv.TokenEnvVar()
 	}
@@ -200,6 +204,9 @@ func (i *Integration) toolInfo(a domain.Account) (Function, bool) {
 // checkFunction valida nombre, comando, carpeta y variables.
 func checkFunction(f *Function) error {
 	a := f.Account
+	if err := checkLaunch(a.Name, f.Launch); err != nil {
+		return err
+	}
 	if err := domain.ValidAccountName(a.Name); err != nil {
 		return err
 	}
@@ -219,6 +226,21 @@ func checkFunction(f *Function) error {
 	}
 	if err := domain.ValidCommandName(f.Bin); err != nil {
 		return fmt.Errorf("cuenta %s: ejecutable no válido: %w", a.Name, err)
+	}
+	return nil
+}
+
+func checkLaunch(name string, l app.LaunchConfig) error {
+	for _, kv := range l.Env {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok || !envName.MatchString(k) || strings.ContainsRune(v, 0) {
+			return fmt.Errorf("cuenta %s: entorno de lanzamiento no válido", name)
+		}
+	}
+	for _, k := range l.Unset {
+		if !envName.MatchString(k) {
+			return fmt.Errorf("cuenta %s: variable no válida", name)
+		}
 	}
 	return nil
 }

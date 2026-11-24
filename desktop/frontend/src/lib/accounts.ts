@@ -1,5 +1,6 @@
 // Cómo se muestran y se nombran las cuentas en la UI (sin lógica de negocio).
 import type { Account } from "../bridge/types";
+import type { Status } from "./status";
 
 /** Cada cuenta se muestra por su correo cuando se conoce y, si no, por su comando. */
 export function accountLabel(a: Pick<Account, "email" | "command" | "name">): string {
@@ -37,7 +38,7 @@ export function suggestAccount(tool: string, accounts: Pick<Account, "tool" | "n
   }
 }
 
-export type AccountStatus = { label: string; tone: "ok" | "warn" | "muted" };
+export type AccountStatus = Status<"ok" | "warn" | "muted">;
 
 /** Estado de una cuenta cuya sesión copiada («Copiar mi sesión») se cerró en este equipo. */
 export const SESSION_CLOSED = "Sesión cerrada en este equipo";
@@ -45,12 +46,24 @@ export const SESSION_CLOSED = "Sesión cerrada en este equipo";
 /** Qué hacer con una sesión cerrada, en una línea: en el otro equipo se vuelve a copiar y aquí se trae. */
 export const SESSION_CLOSED_HINT = "En el otro equipo: Llevar mi cuenta → Copiar mi sesión. Aquí: Traer mi cuenta y elige ese archivo.";
 
+type StatusFields = Pick<Account, "loggedIn" | "formatOnly" | "sessionClosed"> & Partial<Pick<Account, "tool" | "main">>;
+
+/** Antigravity: la principal es la sesión habitual de agy, que copysse no gestiona. */
+function agyStatus(a: StatusFields): AccountStatus | null {
+  if (a.tool !== "agy") return null;
+  if (a.main) return { label: "Sesión gestionada por Antigravity", tone: "muted" };
+  if (a.loggedIn && a.formatOnly) return { label: "Sesión guardada (sin comprobar)", tone: "muted" };
+  return null;
+}
+
 /**
  * Estado para mostrar. Con una llave de la que solo se comprobó la forma (formatOnly) no se dice
  * "Sesión iniciada": una llave caducada o revocada tiene la misma forma (StartLiveCheck lo comprueba).
  * Una sesión copiada que ya no vale aquí (sessionClosed) lo dice tal cual.
  */
-export function accountStatus(a: Pick<Account, "loggedIn" | "formatOnly" | "sessionClosed">): AccountStatus {
+export function accountStatus(a: StatusFields): AccountStatus {
+  const agy = agyStatus(a);
+  if (agy) return agy;
   if (a.sessionClosed) return { label: SESSION_CLOSED, tone: "warn" };
   if (!a.loggedIn) return { label: "Sin iniciar", tone: "warn" };
   if (a.formatOnly) return { label: "Llave guardada (sin comprobar)", tone: "muted" };

@@ -14,8 +14,20 @@ import (
 
 func TestCapabilities(t *testing.T) {
 	c := app.Capabilities(New())
-	if !c.Sessions || !c.Export || !c.Import || c.NativeImport || c.Auth || !c.LoginGuide || c.Accounts {
+	if !c.Sessions || !c.Export || !c.Import || c.NativeImport || c.Auth || !c.LoginGuide || !c.Accounts {
 		t.Fatalf("capacidades = %+v", c)
+	}
+}
+
+// TestDescribe: el nombre para mostrar es el del producto, sin el id entre
+// paréntesis (como "Claude Code" o "Codex"); el id sigue siendo "agy".
+func TestDescribe(t *testing.T) {
+	name, exp := app.Describe(New())
+	if name != "Antigravity CLI" || !exp {
+		t.Errorf("Describe = %q, %v; quiero \"Antigravity CLI\", experimental", name, exp)
+	}
+	if id := New().ID(); id != "agy" {
+		t.Errorf("ID = %q", id)
 	}
 }
 
@@ -53,7 +65,7 @@ func TestCatalog(t *testing.T) {
 }
 
 func TestListNoDir(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "nada")
+	dir := filepath.Join(t.TempDir(), "antigravity-cli")
 	if _, _, err := New().ListSessions(bg, account(dir), app.SessionQuery{All: true}); !errors.Is(err, ErrNoDir) {
 		t.Fatalf("err = %v", err)
 	}
@@ -132,8 +144,8 @@ func TestDetect(t *testing.T) {
 }
 
 func TestGuideTexts(t *testing.T) {
-	g := New().LoginGuide(domain.Account{})
-	for _, w := range []string{"llavero", "URL", "ssh", "/logout", "MISMA cuenta"} {
+	g := New().LoginGuide(domain.Account{Name: "2", Command: "agy2"})
+	for _, w := range []string{"llavero", "Google", "agy2", "/logout", "1.5.16"} {
 		if !strings.Contains(g, w) {
 			t.Errorf("la guía no menciona %q", w)
 		}
@@ -141,8 +153,8 @@ func TestGuideTexts(t *testing.T) {
 	if ResumeHint(id1) != "agy --conversation "+id1 || !strings.Contains(ExperimentalWarning, "EXPERIMENTAL") {
 		t.Fatal(ResumeHint(id1))
 	}
-	if New().Layout() != nil {
-		t.Fatal("Layout debe ser nil")
+	if New().Layout() == nil {
+		t.Fatal("Layout debe permitir cuentas")
 	}
 }
 

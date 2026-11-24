@@ -3,19 +3,23 @@ import { Slot } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../lib/cn";
 
+// Deshabilitado con colores propios (--disabled), no con opacidad: con opacidad el primario se ve lavado
+// en oscuro y el texto pierde contraste. El anillo de foco se ve siempre (separado del botón).
+const FILLED_DISABLED = "disabled:bg-disabled disabled:text-disabled-foreground disabled:shadow-none";
+
 export const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium select-none " +
     "transition-[background-color,border-color,color,box-shadow] duration-100 " +
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring " +
-    "disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+    "disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        primary: "bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover",
-        secondary: "border border-input bg-surface text-foreground shadow-xs hover:bg-surface-muted",
-        ghost: "text-foreground hover:bg-surface-muted",
-        danger: "bg-danger text-white shadow-xs hover:bg-danger-hover",
-        link: "h-auto px-0 text-primary underline-offset-4 hover:underline",
+        primary: cn("bg-primary text-primary-foreground shadow-xs hover:bg-primary-hover", FILLED_DISABLED),
+        secondary: cn("border border-input bg-surface text-foreground shadow-xs hover:bg-surface-muted", FILLED_DISABLED, "disabled:border-border"),
+        ghost: "text-foreground hover:bg-surface-muted disabled:text-disabled-foreground",
+        danger: cn("bg-danger text-white shadow-xs hover:bg-danger-hover", FILLED_DISABLED),
+        link: "h-auto px-0 text-primary-text underline-offset-4 hover:underline disabled:text-disabled-foreground",
       },
       size: {
         sm: "h-8 px-3 text-[13px] [&_svg]:size-3.5",

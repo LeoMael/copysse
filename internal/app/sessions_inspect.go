@@ -13,7 +13,9 @@ import (
 // manifiesto (ya verificado contra los sha256), la versión local de la
 // herramienta y los avisos que app sabe dar sin planificar.
 type BundleInspection struct {
-	Manifest     Manifest
+	Manifest Manifest
+	// Kind es BundleKindConversations o BundleKindExtensions.
+	Kind         string
 	Known        bool   // la herramienta del paquete está registrada aquí
 	LocalVersion string // Tool.Detect (solo si Known)
 	LocalFound   bool
@@ -37,7 +39,7 @@ func (s *Sessions) Inspect(ctx context.Context, path string) (res *BundleInspect
 	if !m.Tool.Valid() {
 		return nil, fmt.Errorf("el paquete es de una herramienta desconocida (%q)", m.Tool)
 	}
-	res = &BundleInspection{Manifest: m}
+	res = &BundleInspection{Manifest: m, Kind: bundleKind(m)}
 	if t, ok := s.d.Tools.Get(m.Tool); ok {
 		res.Known = true
 		res.LocalVersion, res.LocalFound = t.Detect(ctx)
@@ -49,4 +51,13 @@ func (s *Sessions) Inspect(ctx context.Context, path string) (res *BundleInspect
 		res.Warnings = append(res.Warnings, w)
 	}
 	return res, nil
+}
+
+// bundleKind es el tipo del paquete (los antiguos, sin campo, son de
+// conversaciones).
+func bundleKind(m Manifest) string {
+	if m.IsExtensions() {
+		return BundleKindExtensions
+	}
+	return BundleKindConversations
 }

@@ -105,6 +105,16 @@ func (r *Registry) WithCredentials() []app.Tool {
 	return r.filter(func(c domain.Capabilities) bool { return c.Credentials })
 }
 
+// WithExtensions devuelve las herramientas que listan extensiones.
+func (r *Registry) WithExtensions() []app.Tool {
+	return r.filter(func(c domain.Capabilities) bool { return c.Extensions })
+}
+
+// WithExtInstall devuelve las herramientas que instalan extensiones.
+func (r *Registry) WithExtInstall() []app.Tool {
+	return r.filter(func(c domain.Capabilities) bool { return c.ExtInstall })
+}
+
 func (r *Registry) filter(keep func(domain.Capabilities) bool) []app.Tool {
 	var out []app.Tool
 	for _, t := range r.All() {

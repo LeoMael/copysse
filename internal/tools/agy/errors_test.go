@@ -79,7 +79,7 @@ func TestPlanExportWarnsOnBrainLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !hasWarning(plan.Warnings, domain.WarnPartial, "1 enlaces") {
+	if !hasWarning(plan.Warnings, domain.WarnPartial, "1 enlace o archivo especial que no se copia") {
 		t.Fatalf("falta el aviso del enlace: %+v", plan.Warnings)
 	}
 	for _, e := range plan.Entries {
@@ -119,10 +119,10 @@ func TestPlanImportFailsOnUnreadableDest(t *testing.T) {
 	src := fakeStore(t, "/home/u/proyecto", "/home/u/otro")
 	view := exportBundle(t, account(src), id1)
 	dst := emptyAccount(t)
-	if err := os.MkdirAll(filepath.Join(dst.Home, "annotations"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(filepath.Join(dst.Home, "antigravity-cli"), "annotations"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	unreadable(t, filepath.Join(dst.Home, "annotations"))
+	unreadable(t, filepath.Join(filepath.Join(dst.Home, "antigravity-cli"), "annotations"))
 	if _, err := New().PlanImport(bg, dst, view, app.ImportRequest{}); err == nil ||
 		!strings.Contains(err.Error(), "anotaciones") {
 		t.Fatalf("err = %v", err)

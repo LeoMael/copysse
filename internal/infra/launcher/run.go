@@ -113,7 +113,8 @@ func (r Runner) Run(cmd string, args []string) int {
 	if run == nil {
 		run = execTool
 	}
-	return run(bin, append([]string{bin}, args...), env)
+	argv := append([]string{bin}, e.Launch.Args...)
+	return run(bin, append(argv, args...), env)
 }
 
 // entry busca el lanzador cmd en launchers.json.
@@ -160,9 +161,13 @@ func (r Runner) env(e Entry) ([]string, error) {
 	if r.Environ != nil {
 		environ = r.Environ
 	}
-	env := environ()
+	fold := r.goos() == "windows"
+	env, err := applyLaunchEnv(environ(), e, fold)
+	if err != nil {
+		return nil, err
+	}
 	if e.EnvVar != "" && e.Home != "" {
-		env = setEnv(env, e.EnvVar, e.Home, r.goos() == "windows")
+		env = setEnv(env, e.EnvVar, e.Home, fold)
 	}
 	if e.TokenVar == "" {
 		return env, nil
@@ -176,9 +181,23 @@ func (r Runner) env(e Entry) ([]string, error) {
 		tok = strings.TrimSpace(string(b))
 	}
 	if tok == "" {
-		return unsetEnv(env, e.TokenVar, r.goos() == "windows"), nil
+		return unsetEnv(env, e.TokenVar, fold), nil
 	}
-	return setEnv(env, e.TokenVar, tok, r.goos() == "windows"), nil
+	return setEnv(env, e.TokenVar, tok, fold), nil
+}
+
+func applyLaunchEnv(env []string, e Entry, fold bool) ([]string, error) {
+	for _, k := range e.Launch.Unset {
+		env = unsetEnv(env, k, fold)
+	}
+	for _, kv := range e.Launch.Env {
+		k, v, ok := strings.Cut(kv, "=")
+		if !ok || k == "" {
+			return nil, errors.New("entorno del lanzador no válido")
+		}
+		env = setEnv(env, k, v, fold)
+	}
+	return env, nil
 }
 
 // setEnv fija k=v quitando las anteriores (sin distinguir mayúsculas en Windows).

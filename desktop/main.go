@@ -63,10 +63,10 @@ func run() error {
 	}
 	return wails.Run(&options.App{
 		Title:       "copysse",
-		Width:       1180,
-		Height:      780,
-		MinWidth:    860,
-		MinHeight:   560,
+		Width:       1440,
+		Height:      920,
+		MinWidth:    960,
+		MinHeight:   640,
 		AssetServer: &assetserver.Options{Assets: assets},
 		OnStartup:   rt.startup,
 		OnShutdown:  func(context.Context) { desktop.Shutdown(api) },

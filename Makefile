@@ -9,7 +9,8 @@ LDFLAGS := -s -w -X main.Version=$(VERSION)
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
 .PHONY: build test vet vet-all fmt-check lint lint-strict dist clean \
-	desktop-deps desktop-frontend desktop-dev desktop-build desktop-windows desktop-vet desktop-clean
+	desktop-deps desktop-frontend desktop-dev desktop-build desktop-windows desktop-macos \
+	desktop-vet desktop-clean icons package package-linux package-windows package-macos package-clean
 
 ## build: compila copysse para este sistema en ./copysse (copysse.exe en Windows)
 build:
@@ -79,13 +80,23 @@ desktop-dev:
 ## desktop-build: frontend + desktop/build/bin/copysse-desktop, con la CLI copysse al lado (Diagnóstico la instala)
 desktop-build: desktop-frontend
 	cd desktop && "$(WAILS)" build -s $(WAILS_FLAGS) -tags webkit2_41
-	$(GO) build -trimpath -ldflags "-X main.Version=$(VERSION)" -o desktop/build/bin/copysse$(shell $(GO) env GOEXE) $(PKG)
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o desktop/build/bin/copysse$(shell $(GO) env GOEXE) $(PKG)
 
-## desktop-windows: compilación cruzada a windows/amd64 (WebView2; sin cgo, se puede desde Linux)
+## desktop-windows: windows/amd64 (WebView2; sin cgo, también desde Linux); NSIS=-nsis añade el instalador
+# La CLI va primero: el instalador NSIS (desktop/build/windows/installer) la incluye.
+NSIS ?=
 desktop-windows: desktop-frontend
-	cd desktop && "$(WAILS)" build -s $(WAILS_FLAGS) -platform windows/amd64 -o copysse-desktop.exe
-	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath -ldflags "-X main.Version=$(VERSION)" \
+	CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath -ldflags "$(LDFLAGS)" \
 		-o desktop/build/bin/copysse.exe $(PKG)
+	cd desktop && "$(WAILS)" build -s $(WAILS_FLAGS) -platform windows/amd64 -o copysse-desktop.exe $(NSIS)
+
+## desktop-macos: desktop/build/bin/copysse.app universal y la CLI por arquitectura (solo en macOS)
+desktop-macos: desktop-frontend
+	cd desktop && "$(WAILS)" build -s $(WAILS_FLAGS) -platform darwin/universal
+	@set -e; for arch in amd64 arm64; do \
+		CGO_ENABLED=0 GOOS=darwin GOARCH=$$arch $(GO) build -trimpath -ldflags "$(LDFLAGS)" \
+			-o desktop/build/bin/copysse-darwin-$$arch $(PKG); \
+	done
 
 ## desktop-vet: go vet del main de Wails (necesita desktop/frontend/dist; el resto ya lo cubre vet)
 desktop-vet:
@@ -94,3 +105,35 @@ desktop-vet:
 ## desktop-clean: borra los binarios de la app de escritorio
 desktop-clean:
 	rm -rf desktop/build/bin
+
+# --- Empaquetado de la app de escritorio (docs/EMPAQUETADO.md) ---------------
+# Todo sale en dist/desktop/ con su SHA256SUMS. La lógica está en scripts/;
+# las herramientas que no trae el sistema (nfpm, runtime de AppImage, imagen
+# de NSIS) se descargan con versión fija a ~/.cache/copysse-build.
+PACKAGE_ENV := GO="$(GO)" VERSION="$(VERSION)" MAKE="$(MAKE)"
+
+## icons: regenera appicon.png, icon.ico y el PNG de Linux desde packaging/icon/copysse.svg
+icons:
+	./scripts/make-icons.sh
+
+## package: paquetes de Linux y de Windows (lo que se puede generar desde Linux)
+# En serie (no como prerrequisitos): con -j compilarían el frontend a la vez.
+package:
+	$(MAKE) --no-print-directory package-linux
+	$(MAKE) --no-print-directory package-windows
+
+## package-linux: tar.gz portable, AppImage, .deb y .rpm (linux/amd64)
+package-linux: desktop-build
+	$(PACKAGE_ENV) ./scripts/package-linux.sh
+
+## package-windows: zip portable e instalador NSIS (este, si hay makensis, podman o docker)
+package-windows:
+	$(PACKAGE_ENV) ./scripts/package-windows.sh
+
+## package-macos: .app universal en .zip y .dmg, sin firmar (solo en macOS; lo hace CI)
+package-macos: desktop-macos
+	$(PACKAGE_ENV) ./scripts/package-macos.sh
+
+## package-clean: borra dist/desktop
+package-clean:
+	rm -rf dist/desktop

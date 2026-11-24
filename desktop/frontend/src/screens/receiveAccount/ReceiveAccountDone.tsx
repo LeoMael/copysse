@@ -1,11 +1,11 @@
-import { useState } from "react";
-import { useBridge } from "../../bridge/context";
-import { errorMessage } from "../../bridge/errors";
 import type { Line } from "../../bridge/types";
 import { LineList } from "../../components/LineList";
 import { SuccessPanel } from "../../components/SuccessPanel";
 import { Button } from "../../components/ui/button";
-import { useAccounts } from "../../hooks/queries";
+import { useAllAccounts } from "../../hooks/queries";
+import { SetupNotice } from "../setup/SetupNotice";
+import { AuthStatusView } from "./AuthStatusView";
+import { useAuthStatus } from "./useAuthStatus";
 
 /** Destino elegido a mano. null = "según el archivo": la herramienta y la cuenta las dice el resultado. */
 export interface ReceiveDest {
@@ -22,35 +22,23 @@ interface Props {
   homeLabel?: string;
 }
 
-function KnownDestDone({ dest, result, onHome, homeLabel }: Props & { dest: ReceiveDest }) {
-  const { tool, toolName, account } = dest;
-  const bridge = useBridge();
-  const accounts = useAccounts(tool).data;
-  const acc = accounts?.find((a) => a.name === account) ?? accounts?.find((a) => a.main);
-  const [status, setStatus] = useState<Line[] | null>(null);
-  const tryNow = () => bridge.AuthStatus(tool, account).then(setStatus, (e: unknown) => setStatus([{ kind: "error", text: errorMessage(e) }]));
-  const title = acc?.email ? `${toolName} ya está iniciado con ${acc.email}` : `${toolName} ya tiene tu cuenta`;
+/**
+ * Terminado: con quién quedó iniciada la herramienta, qué pasó con el archivo, cómo abrirla y, si falta,
+ * preparar el equipo para que su comando funcione en cualquier terminal. «Ver estado» si se eligió la cuenta.
+ */
+export function ReceiveAccountDone({ dest, result, onHome, homeLabel = "Volver al inicio" }: Props) {
+  const accounts = useAllAccounts().data?.filter((a) => a.tool === dest?.tool);
+  const acc = dest ? accounts?.find((a) => a.name === dest.account) ?? accounts?.find((a) => a.main) : undefined;
+  const auth = useAuthStatus(dest?.tool ?? "", dest?.account ?? "");
+  const title = !dest ? "Tu cuenta ya está en este equipo" : acc?.email ? `${dest.toolName} ya está iniciado con ${acc.email}` : `${dest.toolName} ya tiene tu cuenta`;
+  const open = acc ? <>Abre una terminal nueva y escribe <code className="rounded bg-surface-muted px-1 py-0.5">{acc.command}</code>, como siempre.</>
+    : "Abre una terminal nueva y usa la herramienta como siempre (arriba dice con qué comando).";
   return (
-    <SuccessPanel title={title} next={[`Abre ${toolName} como siempre.`]}
-      actions={<><Button variant="primary" onClick={onHome}>{homeLabel ?? "Volver al inicio"}</Button><Button onClick={tryNow}>Ver estado</Button></>}>
+    <SuccessPanel title={title} description="Sin navegador ni iniciar sesión: solo con el archivo y su frase de paso." next={[open]}
+      actions={<><Button variant="primary" onClick={onHome}>{homeLabel}</Button>{dest && <Button onClick={auth.check}>Ver estado</Button>}</>}>
       <LineList lines={result} />
-      {/* Solo el estado local (AuthStatus): las líneas del backend tal cual, sin "verificado". */}
-      {status && (
-        <section className="rounded-lg border border-border bg-surface-muted/60 p-4" aria-label="Estado">
-          <LineList lines={status} />
-          <p className="mt-2 text-xs text-muted-foreground">Es lo que dice la herramienta en este equipo; no comprueba la llave con el servicio.</p>
-        </section>
-      )}
-    </SuccessPanel>
-  );
-}
-
-export function ReceiveAccountDone(props: Props) {
-  if (props.dest) return <KnownDestDone {...props} dest={props.dest} />;
-  return (
-    <SuccessPanel title="Tu cuenta ya está en este equipo" next={["Abre la herramienta como siempre."]}
-      actions={<Button variant="primary" onClick={props.onHome}>{props.homeLabel ?? "Volver al inicio"}</Button>}>
-      <LineList lines={props.result} />
+      {auth.status && <AuthStatusView lines={auth.status} />}
+      <SetupNotice tone="info" label="Usar la cuenta desde la terminal" title="Para abrir tus cuentas desde cualquier terminal" />
     </SuccessPanel>
   );
 }

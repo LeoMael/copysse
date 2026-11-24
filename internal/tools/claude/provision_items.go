@@ -10,17 +10,25 @@ type provisionItem struct {
 	Key  string // nombre en --copy
 	Path string // relativo a la carpeta de la cuenta
 	Dir  bool
+	// Skip son rutas, relativas a Path y con '/', que no se copian aunque
+	// estén dentro de la carpeta (p. ej. la caché de claude.ai de skills).
+	Skip []string
 }
 
 // provisionItems es la lista cerrada de lo que se puede copiar.
 var provisionItems = []provisionItem{
-	{"settings", "settings.json", false},
-	{"hooks", "hooks", true},
-	{"claude-md", "CLAUDE.md", false},
-	{"skills", "skills", true},
-	{"agents", "agents", true},
-	{"commands", "commands", true},
+	{Key: "settings", Path: "settings.json"},
+	{Key: "hooks", Path: "hooks", Dir: true},
+	{Key: "claude-md", Path: "CLAUDE.md"},
+	{Key: "skills", Path: "skills", Dir: true, Skip: skillsNotCopied},
+	{Key: "agents", Path: "agents", Dir: true},
+	{Key: "commands", Path: "commands", Dir: true},
 }
+
+// skillsNotCopied son las carpetas de skills/ que no son skills del usuario:
+// skills/synced es la caché de la cuenta de claude.ai (se regenera al iniciar
+// sesión) y skills/.trash, la papelera de esa caché.
+var skillsNotCopied = []string{"synced", ".trash"}
 
 // defaultProvision es lo que se copia si no se indica --copy.
 var defaultProvision = []string{"settings", "hooks", "claude-md"}

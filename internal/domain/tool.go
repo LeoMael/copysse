@@ -53,4 +53,6 @@ type Capabilities struct {
 	NativeImport bool
 	Credentials  bool // credenciales nativas que se listan y cambian
 	LoginGuide   bool // explica cómo iniciar sesión a mano
+	Extensions   bool // lista extensiones (skills, MCP…)
+	ExtInstall   bool // instala extensiones traducidas del modelo canónico
 }

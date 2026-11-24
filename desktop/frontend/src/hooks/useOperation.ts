@@ -3,7 +3,7 @@ import type { Bridge } from "../bridge/api";
 import { useBridge, useQueryCache } from "../bridge/context";
 import { MUTABLE_QUERIES } from "../lib/queryCache";
 import { errorMessage } from "../bridge/errors";
-import { initialOp, opReducer, type OpState } from "./opState";
+import { initialOp, opReducer, type OpAction, type OpState } from "./opState";
 import { OpSubscription } from "./opSubscription";
 
 export interface Operation {
@@ -46,35 +46,39 @@ export function useOperation(): Operation {
     }
   }, [bridge, sub]);
 
-  const { opId, question, choice, input: pending } = state;
-  const answer = useCallback((yes: boolean) => {
-    if (!opId || !question) return;
-    dispatch({ type: "answered" });
-    bridge.Answer(opId, question.confirmId, yes).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
-  }, [bridge, opId, question]);
-
-  const choose = useCallback((optionId: string) => {
-    if (!opId || !choice) return;
-    dispatch({ type: "chosen" });
-    bridge.Choose(opId, choice.chooseId, optionId).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
-  }, [bridge, opId, choice]);
-
-  const input = useCallback((value: string) => {
-    if (!opId || !pending) return;
-    dispatch({ type: "inputSent" });
-    bridge.Input(opId, pending.inputId, value).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
-  }, [bridge, opId, pending]);
-
-  const cancel = useCallback(() => {
-    if (!opId) return;
-    dispatch({ type: "cancelling" });
-    bridge.Cancel(opId).catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
-  }, [bridge, opId]);
-
+  const { answer, choose, input, cancel } = useReplies(bridge, state, dispatch);
   const reset = useCallback(() => {
     sub.stop();
     dispatch({ type: "reset" });
   }, [sub]);
 
   return { state, run, answer, choose, input, cancel, reset };
+}
+
+type Replies = Pick<Operation, "answer" | "choose" | "input" | "cancel">;
+
+/**
+ * Las respuestas a lo que pide la operación en curso. Cada una se ignora si no hay nada pendiente; si el
+ * puente falla al recibirla, la operación pasa a error.
+ */
+function useReplies(bridge: Bridge, state: OpState, dispatch: (a: OpAction) => void): Replies {
+  const { opId, question, choice, input: pending } = state;
+  const send = useCallback((action: OpAction, call: () => Promise<unknown>) => {
+    dispatch(action);
+    call().catch((e: unknown) => dispatch({ type: "failed", message: errorMessage(e) }));
+  }, [dispatch]);
+  return {
+    answer: useCallback((yes: boolean) => {
+      if (opId && question) send({ type: "answered" }, () => bridge.Answer(opId, question.confirmId, yes));
+    }, [bridge, send, opId, question]),
+    choose: useCallback((optionId: string) => {
+      if (opId && choice) send({ type: "chosen" }, () => bridge.Choose(opId, choice.chooseId, optionId));
+    }, [bridge, send, opId, choice]),
+    input: useCallback((value: string) => {
+      if (opId && pending) send({ type: "inputSent" }, () => bridge.Input(opId, pending.inputId, value));
+    }, [bridge, send, opId, pending]),
+    cancel: useCallback(() => {
+      if (opId) send({ type: "cancelling" }, () => bridge.Cancel(opId));
+    }, [bridge, send, opId]),
+  };
 }

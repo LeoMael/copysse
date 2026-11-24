@@ -24,3 +24,13 @@ export function CardContent({ className, ...props }: ComponentProps<"div">) {
 export function CardFooter({ className, ...props }: ComponentProps<"div">) {
   return <div className={cn("flex items-center justify-end gap-2 border-t border-border px-5 py-3", className)} {...props} />;
 }
+
+/** Un apartado con título dentro de una tarjeta, separado del siguiente por una línea. */
+export function CardSection({ title, className, children, ...props }: ComponentProps<"section"> & { title: string }) {
+  return (
+    <section className={cn("flex flex-col gap-3 border-b border-border px-5 py-5 last:border-b-0", className)} aria-label={title} {...props}>
+      <h2 className="text-[13px] font-semibold text-muted-foreground">{title}</h2>
+      {children}
+    </section>
+  );
+}

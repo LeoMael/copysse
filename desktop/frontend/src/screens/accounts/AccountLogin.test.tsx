@@ -15,15 +15,15 @@ function withoutSession() {
   return { ...base, Accounts: async (t: string) => (await base.Accounts(t)).map((a) => (a.name === "clientes" ? { ...a, loggedIn: false, formatOnly: false, auth: "sin sesión" } : a)) };
 }
 
-describe("Mis cuentas: iniciar sesión y comprobar de verdad", () => {
-  it("sin sesión la acción principal es «Iniciar sesión» y no se ofrece «Comprobar de verdad»", async () => {
+describe("Mis cuentas: iniciar sesión y comprobar con el servicio", () => {
+  it("sin sesión la acción a la vista es «Iniciar sesión» y no se ofrece «Comprobar»", async () => {
     const { user } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />, withoutSession());
     const clientes = await card("mael@clientes.example");
     expect(clientes).toHaveTextContent("Sin iniciar");
-    expect(within(clientes).getByRole("button", { name: "Iniciar sesión en mael@clientes.example" })).toHaveAttribute("data-variant", "primary");
-    expect(within(clientes).queryByRole("button", { name: /Comprobar de verdad/ })).toBeNull();
+    expect(within(clientes).getByRole("button", { name: "Iniciar sesión en mael@clientes.example" })).toHaveAttribute("data-variant", "secondary");
+    expect(within(clientes).queryByRole("button", { name: /Comprobar/ })).toBeNull();
     await user.click(within(clientes).getByRole("button", { name: "Más acciones para mael@clientes.example" }));
-    expect(screen.queryByRole("menuitem", { name: /Comprobar de verdad/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Comprobar/ })).toBeNull();
   });
 
   it("iniciar sesión: enseña el enlace sin abrirlo, pide el código y vacía el campo", async () => {
@@ -63,28 +63,28 @@ describe("Mis cuentas: iniciar sesión y comprobar de verdad", () => {
     expect(within(dialog).getByRole("group", { name: "Comando" })).toHaveTextContent("claude-clientes");
   });
 
-  it("«Comprobar de verdad» explica que gasta cuota y no hace nada sin confirmar; luego enseña las líneas tal cual", async () => {
+  it("«Comprobar» explica que gasta cuota y no hace nada sin confirmar; luego enseña las líneas tal cual", async () => {
     const { user, bridge } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />);
     const live = vi.spyOn(bridge, "StartLiveCheck");
-    await user.click(await screen.findByRole("button", { name: "Comprobar de verdad mael@empresa.example" }));
-    let confirm = screen.getByRole("dialog", { name: "Comprobar de verdad mael@empresa.example" });
+    await user.click(await screen.findByRole("button", { name: "Comprobar mael@empresa.example" }));
+    let confirm = screen.getByRole("dialog", { name: "Comprobar mael@empresa.example" });
     expect(confirm).toHaveTextContent(/Gasta un poco de la cuota/);
     await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
     expect(live).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Comprobar de verdad mael@empresa.example" }));
-    confirm = screen.getByRole("dialog", { name: "Comprobar de verdad mael@empresa.example" });
+    await user.click(screen.getByRole("button", { name: "Comprobar mael@empresa.example" }));
+    confirm = screen.getByRole("dialog", { name: "Comprobar mael@empresa.example" });
     await user.click(within(confirm).getByRole("button", { name: "Comprobar" }));
     expect(live).toHaveBeenCalledWith("claude", "trabajo");
-    const result = await screen.findByRole("dialog", { name: "Comprobar de verdad" });
+    const result = await screen.findByRole("dialog", { name: "Comprobar con el servicio" });
     expect(await within(result).findByText("El servicio rechazó la llave guardada (401): no funciona. Vuelve a iniciar sesión.")).toBeInTheDocument();
     expect(result).not.toHaveTextContent(/Verificad/);
   });
 
-  it("una cuenta con sesión de verdad tiene «Comprobar de verdad» en el menú «…»", async () => {
+  it("una cuenta con sesión de verdad tiene «Comprobar con el servicio» en el menú «…»", async () => {
     const { user, bridge } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />);
     const live = vi.spyOn(bridge, "StartLiveCheck");
-    await menuAction(user, "Más acciones para mael@clientes.example", "Comprobar de verdad");
+    await menuAction(user, "Más acciones para mael@clientes.example", "Comprobar con el servicio");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Comprobar" }));
     expect(live).toHaveBeenCalledWith("claude", "clientes");
   });

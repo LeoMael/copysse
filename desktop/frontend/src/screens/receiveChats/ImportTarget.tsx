@@ -1,34 +1,21 @@
-import { SelectField } from "../../components/fields";
-import { useAccounts, useTools } from "../../hooks/queries";
-import { usable } from "../../hooks/useToolAccount";
-import { accountLabel } from "../../lib/accounts";
+import { AccountPicker } from "../../components/account/AccountPicker";
+import { CheckField } from "../../components/form/CheckField";
+import type { AccountChoice } from "../../hooks/useAccountChoice";
 
 interface Props {
-  tool: string;
-  account: string;
-  onChange: (tool: string, account: string) => void;
+  /** Instalar en una cuenta elegida aquí; si no, en la que diga el paquete (o en la principal). */
+  override: boolean;
+  onOverride: (on: boolean) => void;
+  choice: AccountChoice;
 }
 
-// Radix Select no admite el valor "": "lo que diga el archivo" va con un id propio.
-const FROM_FILE = "__file";
-const MAIN = "__main";
-
-/** Herramienta y cuenta de destino. "" = lo que diga el paquete / la cuenta principal. */
-export function ImportTarget({ tool, account, onChange }: Props) {
-  const tools = useTools().data ?? [];
-  const current = tools.find((t) => t.id === tool);
-  const accounts = useAccounts(tool, current?.caps.accounts ?? false).data ?? [];
-  const toolOptions = [
-    { value: FROM_FILE, label: "La que diga el archivo" },
-    ...tools.map((t) => ({ value: t.id, label: `${t.name || t.id}${t.experimental ? " · experimental" : ""}`, disabled: !usable(t, "import") })),
-  ];
-  const accountOptions = [{ value: MAIN, label: "La principal" }, ...accounts.map((a) => ({ value: a.name, label: accountLabel(a) }))];
+/** Cuenta de destino (y con ella la herramienta). Sin marcar: lo que diga el archivo. */
+export function ImportTarget({ override, onOverride, choice }: Props) {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <SelectField label="Herramienta de destino" value={tool || FROM_FILE} onChange={(t) => onChange(t === FROM_FILE ? "" : t, "")} options={toolOptions} />
-      {tool && accounts.length > 0 && (
-        <SelectField label="Cuenta de destino" value={account || MAIN} onChange={(a) => onChange(tool, a === MAIN ? "" : a)} options={accountOptions} />
-      )}
+    <div className="flex flex-col gap-3">
+      <CheckField label="Traerlas a otra cuenta" checked={override} onChange={onOverride} disabled={!choice.value}
+        hint="Sin marcar, van a la herramienta y la cuenta que dice el archivo (o a la principal)." />
+      {override && <AccountPicker groups={choice.groups} value={choice.value} onChange={choice.set} label="Cuenta de destino" className="pl-6.5" />}
     </div>
   );
 }

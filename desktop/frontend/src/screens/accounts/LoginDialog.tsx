@@ -11,7 +11,7 @@ import { accountLabel } from "../../lib/accounts";
 function FallbackHint({ command }: { command: string }) {
   return (
     <div className="flex flex-col gap-2">
-      <p><strong>O hazlo en una terminal:</strong> escribe este comando, luego /login, y sigue las instrucciones.</p>
+      <p><strong>O hazlo en una terminal:</strong> abre el comando de la cuenta y sigue las instrucciones de inicio de sesión de la herramienta.</p>
       <CommandBox command={command} />
     </div>
   );

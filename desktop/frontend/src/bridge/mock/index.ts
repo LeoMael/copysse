@@ -33,6 +33,16 @@ function droppedPaths(ev: DragEvent): string[] {
   return Array.from(ev.dataTransfer?.files ?? []).map((f) => `${PICKS.saveDir}/${f.name}`);
 }
 
+/** Como el onFileDrop de Wails: rutas de lo que se suelta en la ventana. */
+function listenDrops(handler: (paths: string[]) => void): () => void {
+  const listener = (ev: DragEvent) => {
+    const paths = droppedPaths(ev);
+    if (paths.length) handler(paths);
+  };
+  window.addEventListener("drop", listener);
+  return () => window.removeEventListener("drop", listener);
+}
+
 export function createMockBridge(opts: MockOptions = {}): Bridge {
   const delayMs = opts.delayMs ?? 400;
   const st = new MockState();
@@ -73,14 +83,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     Choose: (opId, chooseId, optionId) => later(() => runner.choose(opId, chooseId, optionId)),
     Cancel: (opId) => later(() => runner.cancel(opId)),
     onOpEvent: (handler) => emitter.on(handler),
-    onFileDrop: (handler) => {
-      const listener = (ev: DragEvent) => {
-        const paths = droppedPaths(ev);
-        if (paths.length) handler(paths);
-      };
-      window.addEventListener("drop", listener);
-      return () => window.removeEventListener("drop", listener);
-    },
+    onFileDrop: listenDrops,
     // En el simulado no se abre nada: la pantalla muestra igualmente el botón "Abrir enlace".
     openURL: () => {},
   };

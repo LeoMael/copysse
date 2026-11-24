@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=copysse
+GenericName=Copiar sesiones de agentes
+Comment=Lleva sesiones, inicios de sesión y cuentas de agentes de programación de un equipo a otro
+Exec=copysse-desktop
+Icon=copysse
+Terminal=false
+Categories=Development;
+Keywords=claude;codex;sesiones;cuentas;agentes;
+StartupWMClass=copysse-desktop

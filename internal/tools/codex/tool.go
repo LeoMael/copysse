@@ -27,6 +27,9 @@ type Tool struct {
 	Secrets secretwrite.Writer
 	// Runner ejecuta Codex (el valor cero sirve).
 	Runner sys.Runner
+	// UserHome es la carpeta personal de donde sale ~/.agents/skills ("" =
+	// la del usuario actual). Las pruebas lo cambian por una carpeta temporal.
+	UserHome string
 }
 
 // New devuelve el adaptador con el ejecutable "codex" del PATH y el escritor

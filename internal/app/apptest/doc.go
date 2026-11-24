@@ -1,7 +1,8 @@
 // Package apptest tiene los dobles de prueba compartidos por las pruebas de
 // app, ui, contracttest e infra: layout de cuentas, fuente de herramientas,
 // registro de cuentas, instalador, almacén de tokens, bóveda, confirmador y
-// reloj fijo.
+// reloj fijo. El subpaquete exttest tiene los dobles de extensiones, que sí
+// necesitan tipos de app.
 //
 // Es solo para pruebas: ningún archivo de producción (que no acabe en
 // _test.go) puede importarlo; lo comprueba TestOnlyImportedByTests.

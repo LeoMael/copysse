@@ -12,6 +12,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/text"
 )
 
 // maxCredsSize limita lo que se acepta de `opencode auth export` (y al
@@ -35,7 +36,8 @@ func (t *Tool) Status(ctx context.Context, _ domain.Account) (domain.AuthStatus,
 	sort.Strings(methods)
 	st := domain.AuthStatus{Verified: true, LoggedIn: n > 0, Method: strings.Join(dedupe(methods), ", ")}
 	if n > 0 {
-		st.Detail = fmt.Sprintf("%d credenciales en %d proveedores (opencode auth switch cambia la activa)", n, len(in))
+		st.Detail = text.Pluralf(n, "%d credencial", "%d credenciales") + " en " + text.Pluralf(len(in), "%d proveedor", "%d proveedores") +
+			" (opencode auth switch cambia la activa)"
 	}
 	return st, nil
 }
@@ -109,11 +111,11 @@ func (t *Tool) Import(ctx context.Context, _ domain.Account, p domain.SecretPayl
 		Text: "este equipo comparte la sesión de las credenciales OAuth con el de origen: si uno se queda fuera, " +
 			"copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar"}}}
 	if n.Imported > 0 {
-		res.Written = []string{fmt.Sprintf("almacén de credenciales de opencode (%d nuevas)", n.Imported)}
+		res.Written = []string{text.Pluralf(n.Imported, "almacén de credenciales de opencode (%d nueva)", "almacén de credenciales de opencode (%d nuevas)")}
 	}
 	if n.Skipped > 0 {
 		res.Warnings = append(res.Warnings, domain.Warning{Code: domain.WarnPartial,
-			Text: fmt.Sprintf("opencode no pisa credenciales que ya tiene: %d omitidas", n.Skipped)})
+			Text: text.Pluralf(n.Skipped, "opencode no pisa credenciales que ya tiene: %d omitida", "opencode no pisa credenciales que ya tiene: %d omitidas")})
 	}
 	return res, nil
 }

@@ -22,7 +22,7 @@ type emailMemory struct {
 }
 
 // status es prov.Status de acc con el email completado y recordado.
-func (m emailMemory) status(ctx context.Context, prov AuthProvider, acc domain.Account) (domain.AuthStatus, error) {
+func (m emailMemory) status(ctx context.Context, prov AuthStatusProvider, acc domain.Account) (domain.AuthStatus, error) {
 	st, err := prov.Status(ctx, acc)
 	if err != nil {
 		return st, err

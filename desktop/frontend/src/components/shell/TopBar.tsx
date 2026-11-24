@@ -1,17 +1,14 @@
-import type { Tool } from "../../bridge/types";
 import type { ScreenId } from "../../screens/types";
+import { HealthButton } from "./HealthButton";
 import { NAV_ITEMS } from "./nav";
-import { ToolSwitcher } from "./ToolSwitcher";
 
 interface Props {
   screen: ScreenId;
-  tools: Tool[] | undefined;
-  current: Tool | undefined;
-  onTool: (id: string) => void;
+  onGo: (screen: ScreenId) => void;
 }
 
-/** Barra superior: dónde estás y con qué herramienta trabajas. */
-export function TopBar({ screen, tools, current, onTool }: Props) {
+/** Barra superior: dónde estás y, a la derecha, cómo está el equipo (lleva a Diagnóstico). */
+export function TopBar({ screen, onGo }: Props) {
   const item = NAV_ITEMS.find((n) => n.id === screen);
   const Icon = item?.icon;
   return (
@@ -20,7 +17,7 @@ export function TopBar({ screen, tools, current, onTool }: Props) {
         {Icon && <Icon className="size-4" aria-hidden="true" />}
         {item?.label}
       </p>
-      <ToolSwitcher tools={tools} current={current} onTool={onTool} />
+      <HealthButton onGo={() => onGo("doctor")} />
     </header>
   );
 }

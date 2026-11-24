@@ -21,7 +21,7 @@ type cliConfirmer struct {
 	in     *os.File // nil = stdin
 	yes    bool
 	denied string // ID de la última pregunta contestada con "no"
-	noTTY  bool   // una elección se canceló por no haber terminal
+	noTTY  string // cómo se canceló por no poder preguntar ("preguntar" o "elegir"); "" si no fue por eso
 }
 
 var (
@@ -30,9 +30,10 @@ var (
 	_ app.Chooser   = (*cliConfirmer)(nil)
 )
 
-// confirmer crea el confirmador de un comando (-y = yes), que lee de stdin.
+// confirmer crea el confirmador de un comando (-y = yes), que lee de
+// promptIn (nil = stdin).
 func (c *cli) confirmer(yes bool) *cliConfirmer {
-	return &cliConfirmer{out: c.out, yes: yes}
+	return &cliConfirmer{out: c.out, in: c.promptIn, yes: yes}
 }
 
 // Review imprime el plan. Con -y las preguntas no se muestran, así que el
@@ -42,12 +43,19 @@ func (c *cliConfirmer) Review(_ context.Context, p app.Preview) error {
 	return nil
 }
 
-// Confirm hace la pregunta (las peligrosas, destacadas). Si se cancela ctx
-// (Ctrl-C) mientras espera la respuesta, sys.TerminalConfirmer devuelve el
-// error de ctx sin esperar a la lectura.
+// Confirm hace la pregunta (las peligrosas, destacadas). En una terminal
+// espera la respuesta; si la entrada es una tubería o un archivo lee de ella
+// una línea (askPiped). Si se cancela ctx (Ctrl-C) mientras espera, devuelve
+// el error de ctx sin esperar a la lectura.
 func (c *cliConfirmer) Confirm(ctx context.Context, q domain.Confirmation) (bool, error) {
 	shown := domain.Confirmation{ID: q.ID, Text: "\n" + present.Confirmation(q), Danger: q.Danger}
-	ok, err := sys.TerminalConfirmer{In: c.in, Out: c.out, AssumeYes: c.yes}.Confirm(ctx, shown)
+	var ok bool
+	var err error
+	if in := c.input(); !c.yes && !sys.IsTerminal(in) {
+		ok, err = c.askPiped(ctx, in, shown.Text)
+	} else {
+		ok, err = sys.TerminalConfirmer{In: c.in, Out: c.out, AssumeYes: c.yes}.Confirm(ctx, shown)
+	}
 	if err != nil {
 		return false, fmt.Errorf("confirmación %s: %w", q.ID, err)
 	}
@@ -55,6 +63,14 @@ func (c *cliConfirmer) Confirm(ctx context.Context, q domain.Confirmation) (bool
 		c.denied = q.ID
 	}
 	return ok, nil
+}
+
+// input es la entrada de las respuestas (stdin si no se dio otra).
+func (c *cliConfirmer) input() *os.File {
+	if c.in != nil {
+		return c.in
+	}
+	return os.Stdin
 }
 
 // Choose muestra la elección como un menú numerado y lee el número (Intro
@@ -76,7 +92,7 @@ func (c *cliConfirmer) Choose(ctx context.Context, ch domain.Choice) (string, er
 	i, err := sys.TerminalChooser{In: c.in, Out: c.out}.Choose(ctx, present.ChoicePrompt(ch), len(ch.Options), def)
 	switch {
 	case errors.Is(err, sys.ErrNoTerminal):
-		c.denied, c.noTTY = ch.ID, true
+		c.denied, c.noTTY = ch.ID, "elegir"
 		return "", app.ErrCanceled
 	case errors.Is(err, sys.ErrNoChoice):
 		c.denied = ch.ID
@@ -88,15 +104,22 @@ func (c *cliConfirmer) Choose(ctx context.Context, ch domain.Choice) (string, er
 }
 
 // canceled traduce la cancelación del usuario al mensaje de la CLI.
-func (c *cliConfirmer) canceled(err error) error {
+func (c *cliConfirmer) canceled(err error) error { return c.canceledAs(err, "cancelado") }
+
+// canceledAs es el único sitio donde la CLI distingue «dije que no» de «no se
+// pudo preguntar» (sin terminal ni entrada que leer): head abre el mensaje ("cancelado", o con lo que
+// quedó hecho).
+func (c *cliConfirmer) canceledAs(err error, head string) error {
 	if !errors.Is(err, app.ErrCanceled) {
 		return err
 	}
-	if c.denied == domain.ConfirmDestCwd {
+	switch {
+	case c.denied == domain.ConfirmDestCwd:
 		return errors.New("cancelado: indica la carpeta con --cwd")
+	case c.noTTY == "elegir":
+		return errors.New(head + ": no hay terminal para elegir; usa -y para elegir la opción recomendada")
+	case c.noTTY != "":
+		return errors.New(head + ": no hay terminal para preguntar ni entrada que leer (revisa el plan de arriba y usa -y para aceptarlo)")
 	}
-	if c.noTTY {
-		return errors.New("cancelado: no hay terminal para elegir; usa -y para elegir la opción recomendada")
-	}
-	return errors.New("cancelado")
+	return errors.New(head)
 }

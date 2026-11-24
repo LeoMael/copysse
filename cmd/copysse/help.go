@@ -141,6 +141,14 @@ func idsOf(ss []string) []domain.ToolID {
 
 // usageText es la ayuda general, con las herramientas del registro.
 func usageText() string {
-	r := strings.NewReplacer("{{TOOLS}}", toolList(helpRegistry().IDs()), "{{ACCOUNTS}}", accountsHelp())
+	r := strings.NewReplacer("{{TOOLS}}", toolList(helpRegistry().IDs()), "{{ACCOUNTS}}", accountsHelp(), "{{EXTSYNOPSIS}}", extSynopsis)
 	return r.Replace(usage)
+}
+
+// extUsageText es la ayuda de `copysse ext`, con las herramientas del
+// registro que listan o reciben extensiones.
+func extUsageText() string {
+	r := strings.NewReplacer("{{EXTTOOLS}}", toolIDs(helpRegistry().WithExtensions()),
+		"{{EXTINSTALL}}", toolIDs(helpRegistry().WithExtInstall()), "{{EXTKINDS}}", extKindList())
+	return r.Replace(extUsage)
 }

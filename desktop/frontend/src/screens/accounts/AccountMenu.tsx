@@ -1,31 +1,34 @@
-import { ArrowDownToLine, CircleUserRound, Info, KeyRound, LogIn, MoreHorizontal, ShieldCheck, Trash2 } from "lucide-react";
+import { Info, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../components/ui/dropdown-menu";
+import { ACTIONS } from "./accountActions";
+import type { PrimaryKind } from "./accountView";
 
-/** Lo que se puede hacer con una cuenta; null = no se ofrece (o ya está a la vista). */
-export interface AccountActions {
-  login: (() => void) | null;
-  use: (() => void) | null;
-  liveCheck: (() => void) | null;
-  send: () => void;
-  receive: (() => void) | null;
-  details: () => void;
-  remove: (() => void) | null;
+/** Lo que se ofrece en el menú; null = no se ofrece (o ya está a la vista). */
+export type MenuActions = Record<"use" | "login" | "check" | "send" | "receive" | "remove", (() => void) | null> & { details: () => void };
+
+interface Props {
+  title: string;
+  a: MenuActions;
+  /** La cuenta ya tiene sesión: «Iniciar sesión de nuevo». */
+  loggedIn: boolean;
 }
 
-/** Acciones secundarias de la tarjeta, en el menú «…». */
-export function AccountMenu({ title, a }: { title: string; a: AccountActions }) {
+const ORDER: Exclude<PrimaryKind, "recopy">[] = ["use", "login", "check", "send", "receive"];
+
+/** Lo demás que se puede hacer con una cuenta, en el menú «…» (lo visible no se repite aquí). */
+export function AccountMenu({ title, a, loggedIn }: Props) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label={`Más acciones para ${title}`}><MoreHorizontal aria-hidden="true" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
-        {a.use && <DropdownMenuItem onSelect={a.use}><CircleUserRound aria-hidden="true" />Usar por defecto</DropdownMenuItem>}
-        {a.login && <DropdownMenuItem onSelect={a.login}><LogIn aria-hidden="true" />Iniciar sesión de nuevo</DropdownMenuItem>}
-        {a.liveCheck && <DropdownMenuItem onSelect={a.liveCheck}><ShieldCheck aria-hidden="true" />Comprobar de verdad</DropdownMenuItem>}
-        <DropdownMenuItem onSelect={a.send}><KeyRound aria-hidden="true" />Llevar a otro equipo</DropdownMenuItem>
-        {a.receive && <DropdownMenuItem onSelect={a.receive}><ArrowDownToLine aria-hidden="true" />Traer de un archivo</DropdownMenuItem>}
+        {ORDER.map((k) => {
+          const run = a[k];
+          const { icon: Icon, menuText } = ACTIONS[k];
+          return run && <DropdownMenuItem key={k} onSelect={run}><Icon aria-hidden="true" />{k === "login" && loggedIn ? "Iniciar sesión de nuevo" : menuText}</DropdownMenuItem>;
+        })}
         <DropdownMenuItem onSelect={a.details}><Info aria-hidden="true" />Detalles</DropdownMenuItem>
         {a.remove && (
           <>

@@ -1,0 +1,233 @@
+# release.yml: al empujar una etiqueta vX.Y.Z compila la app de escritorio
+# (con la CLI copysse al lado) en runners nativos de Linux, Windows y macOS
+# y crea un release en BORRADOR con los paquetes y SHA256SUMS. Antes, el job
+# "checks" ejecuta lint y pruebas; si falla, no se compila ni se publica nada.
+# Lanzado a mano (workflow_dispatch) compila y sube los artefactos al run,
+# sin crear release. Qué hay en cada paquete: docs/EMPAQUETADO.md.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: "24.18.0"
+  WAILS_VERSION: "v2.17.0"
+
+jobs:
+  checks:
+    name: lint y pruebas
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+      - name: Dependencias del sistema
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
+      - name: Go (gofmt, vet, arquitectura, pruebas)
+        run: make fmt-check vet lint-strict test
+      - name: Frontend (lint, pruebas, build)
+        working-directory: desktop/frontend
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+      - name: go vet de la app de escritorio
+        run: make desktop-vet
+
+  linux:
+    name: Linux (tar.gz, AppImage, deb, rpm)
+    needs: checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # git describe necesita las etiquetas
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+      - name: Dependencias del sistema
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev squashfs-tools
+      - name: Wails y dependencias del frontend
+        run: |
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$WAILS_VERSION"
+          make desktop-deps
+      - name: Empaquetar
+        run: make package-linux
+      - name: Comprobar los paquetes
+        run: |
+          cd dist/desktop
+          tmp=$(mktemp -d)
+          tar -xzf copysse-*-linux-amd64.tar.gz -C "$tmp"
+          for dir in "$tmp"/copysse-*/; do "$dir/copysse" version; done
+          for app in ./copysse-*.AppImage; do "$app" --appimage-extract >/dev/null; done
+          squashfs-root/usr/bin/copysse version
+          rm -rf squashfs-root
+          dpkg-deb --info copysse_*.deb
+          dpkg-deb --contents copysse_*.deb
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paquetes-linux
+          path: |
+            dist/desktop/*
+            !dist/desktop/SHA256SUMS
+            !dist/desktop/.work
+          if-no-files-found: error
+
+  windows:
+    name: Windows (zip e instalador NSIS)
+    needs: checks
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Sin conversión a CRLF: los scripts de scripts/ son de bash.
+      - name: Finales de línea
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+      - name: make y NSIS
+        run: |
+          command -v make >/dev/null || choco install make -y --no-progress
+          if ! command -v makensis >/dev/null; then
+            nsis="/c/Program Files (x86)/NSIS"
+            [ -x "$nsis/makensis.exe" ] || choco install nsis -y --no-progress
+            echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
+          fi
+      - name: Wails y dependencias del frontend
+        run: |
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$WAILS_VERSION"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          make desktop-deps
+      - name: Empaquetar
+        run: make package-windows
+      - name: Comprobar los paquetes
+        run: |
+          ls dist/desktop
+          test -f dist/desktop/copysse-*-windows-amd64-setup.exe
+          7z l dist/desktop/copysse-*-windows-amd64.zip
+          desktop/build/bin/copysse.exe version
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paquetes-windows
+          path: |
+            dist/desktop/*
+            !dist/desktop/SHA256SUMS
+            !dist/desktop/.work
+          if-no-files-found: error
+
+  macos:
+    name: macOS (.app universal en zip y dmg)
+    needs: checks
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+      - name: Wails y dependencias del frontend
+        run: |
+          go install "github.com/wailsapp/wails/v2/cmd/wails@$WAILS_VERSION"
+          make desktop-deps
+      - name: Empaquetar
+        run: make package-macos
+      - name: Comprobar los paquetes
+        run: |
+          app=desktop/build/bin/copysse.app/Contents/MacOS
+          lipo -archs "$app/copysse-desktop"
+          lipo -archs "$app/copysse"
+          "$app/copysse" version
+          "$app/copysse-desktop" --version
+          hdiutil imageinfo dist/desktop/copysse-*-macos-universal.dmg >/dev/null
+      - uses: actions/upload-artifact@v7
+        with:
+          name: paquetes-macos
+          path: |
+            dist/desktop/*
+            !dist/desktop/SHA256SUMS
+            !dist/desktop/.work
+          if-no-files-found: error
+
+  release:
+    name: Release en borrador
+    needs: [linux, windows, macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: paquetes-*
+          path: out
+          merge-multiple: true
+      - name: SHA256SUMS
+        working-directory: out
+        run: |
+          sha256sum -- * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Notas del release
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<EOF
+          copysse $TAG: app de escritorio con la CLI \`copysse\` al lado.
+
+          | Sistema | Archivo |
+          |---|---|
+          | Linux | \`.AppImage\`, \`.deb\` (Debian/Ubuntu), \`.rpm\` (Fedora/openSUSE) o \`.tar.gz\` portable |
+          | Windows | \`-setup.exe\` (instalador) o \`.zip\` portable |
+          | macOS (Intel y Apple Silicon) | \`.dmg\` o \`.zip\` con \`copysse.app\` |
+
+          **Avisos**
+          - En Linux hacen falta WebKitGTK 4.1 y GTK 3 del sistema (el AppImage tampoco los incluye).
+          - Nada está firmado. **macOS** bloqueará la app la primera vez: clic derecho > Abrir, o
+            \`xattr -dr com.apple.quarantine /Applications/copysse.app\`. **Windows** SmartScreen
+            puede avisar: "Más información" > "Ejecutar de todas formas".
+          - Comprueba las descargas con \`SHA256SUMS\`.
+          EOF
+      - name: Crear el release (borrador)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" out/* \
+            --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "copysse $TAG" --notes-file notes.md

@@ -23,7 +23,8 @@ type builder struct {
 // PlanProvision describe qué copiar de from a to (claves de provisionItems):
 // ajustes, hooks, CLAUDE.md, skills, agents y commands, con las rutas de
 // settings.json reescritas a la carpeta nueva (app.AccountProvisioner).
-// Nunca se copia nada fuera de esa lista: ni .credentials.json, ni
+// De skills/ no se copian synced/ ni .trash/ (caché de claude.ai y su
+// papelera). Nunca se copia nada fuera de esa lista: ni .credentials.json, ni
 // .claude.json, ni projects/, history.jsonl, sessions/ o file-history/.
 // No escribe nada: la carpeta de to la crea app antes de ejecutar el plan,
 // y todos los destinos usan fsplan.FailIfExists.
@@ -125,7 +126,7 @@ func (b *builder) inspect(it provisionItem) (bool, error) {
 func (b *builder) add(it provisionItem) error {
 	src, dst := filepath.Join(b.from, it.Path), filepath.Join(b.to, it.Path)
 	if it.Dir {
-		return b.addTree(src, dst)
+		return b.addTree(src, dst, it.Skip)
 	}
 	fi, err := os.Stat(src)
 	if err != nil {

@@ -29,7 +29,7 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     expect(await screen.findByText(/No necesitas navegador: solo el archivo y su frase de paso\./)).toBeInTheDocument();
     const field = await pickAndType(user);
     expect(screen.queryByRole("combobox", { name: "Cuenta" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Instalar" }));
+    await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     expect(imp).toHaveBeenCalledWith(FILE, "", "", PASS);
     expect(field.value).toBe("");
     const dialog = await screen.findByRole("dialog", { name: "Traer mi cuenta" });
@@ -58,9 +58,14 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     const imp = vi.spyOn(bridge, "StartAuthImport");
     const choose = vi.spyOn(bridge, "Choose");
     await pickAndType(user);
-    await user.click(screen.getByRole("button", { name: "Elegir en qué cuenta se instala" }));
-    await selectOption(user, "Cuenta", /mael@empresa\.example/);
-    await user.click(screen.getByRole("button", { name: "Instalar" }));
+    const where = screen.getByRole("region", { name: "En qué cuenta se instala, paso 3, hecho" });
+    expect(where).toHaveTextContent(/Según el archivo\s*Recomendado/);
+    await user.click(within(where).getByRole("button", { name: "Cambiar (En qué cuenta se instala)" }));
+    expect(screen.getByRole("radio", { name: /^Según el archivo.*Recomendado/ })).toBeChecked();
+    await user.click(screen.getByRole("radio", { name: /^Elegir la cuenta/ }));
+    // Las cuentas de todas las herramientas, agrupadas: el mismo correo en Codex es otra opción.
+    await selectOption(user, "Cuenta", "mael@empresa.example, Claude Code");
+    await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     expect(imp).toHaveBeenCalledWith(FILE, "claude", "trabajo", PASS);
     const dialog = await screen.findByRole("dialog", { name: "Traer mi cuenta" });
     expect(await within(dialog).findByRole("radio", { name: /Reemplazar claude-trabajo.*Recomendado/ })).toBeChecked();
@@ -80,19 +85,20 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     const imp = vi.spyOn(bridge, "StartAuthImport");
     await pickAndType(user);
     expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("mael@clientes.example");
-    await user.click(screen.getByRole("button", { name: "Instalar" }));
+    expect(screen.getByRole("radio", { name: /^Elegir la cuenta/ })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     expect(imp).toHaveBeenCalledWith(FILE, "claude", "clientes", PASS);
   });
 
   it("una frase de paso corta la rechaza el backend y se puede volver a intentar", async () => {
     const { user } = renderWithBridge(<ReceiveAccountScreen tool="claude" onNavigate={() => {}} />);
     await pickAndType(user, "corta");
-    await user.click(screen.getByRole("button", { name: "Instalar" }));
+    await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     const dialog = await screen.findByRole("dialog", { name: "Traer mi cuenta" });
     expect(await within(dialog).findByText(/al menos 12 caracteres/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     expect(screen.getByLabelText("Frase de paso")).toHaveValue("");
-    expect(screen.getByRole("button", { name: "Instalar" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Instalar mi cuenta" })).toBeEnabled();
   });
 
   it("un archivo de conversaciones: lo dice y lo trae aquí mismo (sin cambiar de pantalla)", async () => {
@@ -109,6 +115,34 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     renderWithBridge(<ReceiveAccountScreen tool="claude" onNavigate={() => {}} />);
     drop("foto.jpg");
     expect(await screen.findByRole("alert")).toHaveTextContent(/no es de copysse.*Qué hacer/);
-    expect(screen.queryByRole("button", { name: "Instalar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Instalar mi cuenta" })).toBeNull();
+  });
+
+  it("sin archivo: el apartado 1 en curso y lo que falta en gris (el camino entero a la vista)", async () => {
+    renderWithBridge(<ReceiveAccountScreen tool="claude" onNavigate={() => {}} />);
+    expect(await screen.findByRole("region", { name: "El archivo, paso 1, en curso" })).toHaveTextContent("Archivo .copysse-auth");
+    expect(screen.getByRole("region", { name: "Ábrelo con su frase de paso, paso 2, pendiente" })).not.toHaveTextContent("Frase de paso");
+    expect(screen.getByRole("region", { name: "En qué cuenta se instala, paso 3, pendiente" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Frase de paso")).toBeNull();
+  });
+
+  it("la tarjeta del archivo dice qué es; al terminar ofrece preparar el equipo para usar la cuenta en la terminal", async () => {
+    const { user, bridge } = renderWithBridge(<ReceiveAccountScreen tool="claude" onNavigate={() => {}} />);
+    const setup = vi.spyOn(bridge, "StartSetup");
+    await pickAndType(user);
+    const card = screen.getByRole("group", { name: "Archivo elegido" });
+    expect(within(card).getByRole("status")).toHaveTextContent("Cuenta cifrada");
+    expect(card).toHaveTextContent("en /home/mael/Descargas");
+    await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
+    const dialog = await screen.findByRole("dialog", { name: "Traer mi cuenta" });
+    await user.click(await within(dialog).findByRole("button", { name: "Continuar" }));
+    await user.click(await within(dialog).findByRole("button", { name: "No" }));
+    const done = await screen.findByRole("region", { name: "Terminado" });
+    expect(within(done).getByRole("heading", { name: "Tu cuenta ya está en este equipo" })).toHaveFocus();
+    const hint = await within(done).findByRole("region", { name: "Usar la cuenta desde la terminal" });
+    expect(hint).toHaveTextContent("Activar los comandos de las cuentas en la terminal");
+    expect(hint).not.toHaveTextContent("PowerShell");
+    await user.click(within(hint).getByRole("button", { name: "Preparar ahora" }));
+    expect(setup).toHaveBeenCalledWith(["shell-functions"]);
   });
 });

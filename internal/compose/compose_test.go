@@ -2,6 +2,7 @@ package compose
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -56,7 +57,7 @@ func TestNewBuildsEverything(t *testing.T) {
 		t.Fatal(err)
 	}
 	if g.Tools == nil || g.Sessions == nil || g.Resolver == nil || g.Accounts == nil || g.ShellSetup == nil ||
-		g.Creds == nil || g.Overview == nil || g.Auth == nil || g.Doctor == nil || g.Prompt == nil {
+		g.Creds == nil || g.Overview == nil || g.Auth == nil || g.Doctor == nil || g.Prompt == nil || g.Extensions == nil {
 		t.Fatalf("grafo incompleto: %+v", g)
 	}
 	v, _ := NewPassphraseVault("una frase de paso larga")
@@ -64,7 +65,30 @@ func TestNewBuildsEverything(t *testing.T) {
 	if err != nil || a == nil || a == g.Auth {
 		t.Fatalf("AuthWith: %v %v", a, err)
 	}
+	x, err := g.ExtensionsWith(v)
+	if err != nil || x == nil || x == g.Extensions {
+		t.Fatalf("ExtensionsWith: %v %v", x, err)
+	}
 	if r, err := Registry(); err != nil || len(r.IDs()) != len(g.Tools.IDs()) {
 		t.Fatalf("Registry: %v", err)
+	}
+}
+
+// TestScratchDirIsPrivateAndRemovable: la carpeta temporal del secreto es
+// 0700 y su limpieza la borra.
+func TestScratchDirIsPrivateAndRemovable(t *testing.T) {
+	base := t.TempDir()
+	dir, cleanup, err := scratchDir(base)()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(dir); err != nil || fi.Mode().Perm() != 0o700 {
+		t.Fatalf("carpeta: %v %v", fi, err)
+	}
+	if err := cleanup(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("la carpeta sigue: %v", err)
 	}
 }

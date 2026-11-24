@@ -1,41 +1,45 @@
-import { MessagesSquare } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 import type { BundleSummary } from "../../bridge/types";
-import { ExperimentalBadge } from "../../components/ExperimentalBadge";
 import { LineList } from "../../components/LineList";
+import { SessionTitles } from "../../components/SessionTitles";
+import { ToolLabel } from "../../components/tool/ToolLabel";
 import { useTools } from "../../hooks/queries";
-import { formatRelative, formatSize, plural } from "../../lib/format";
+import { conversationsText, formatRelative, formatSize } from "../../lib/format";
+import { toolName } from "../../lib/tools";
+import { Fact } from "./Fact";
+import { osName } from "./osName";
 
-const SHOWN = 5;
-
-/** Resumen de InspectBundle en lenguaje llano, antes de importar. */
-export function BundleSummaryView({ summary: s }: { summary: BundleSummary }) {
-  const tool = useTools().data?.find((t) => t.id === s.tool);
-  const total = s.sessions.reduce((n, x) => n + x.size, 0);
-  const count = `${s.sessions.length} ${plural(s.sessions.length, "conversación", "conversaciones")}`;
-  const rest = s.sessions.length - SHOWN;
+/** Qué trae el paquete en una línea: «2 conversaciones de [CC] Claude Code · 2.7 MB». */
+export function BundleContents({ summary: s }: { summary: BundleSummary }) {
+  const tool = useTools().data?.find((t) => t.id === s.tool) ?? { id: s.tool, name: toolName(s.tool), experimental: false };
+  const n = s.sessions.length;
   return (
-    <section className="flex flex-col gap-3" aria-label="Contenido del archivo">
-      <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-soft-foreground"><MessagesSquare className="size-4.5" aria-hidden="true" /></span>
-        <div className="flex flex-col">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-            {count} de {tool?.name || s.tool} {tool?.experimental && <ExperimentalBadge />}
-          </p>
-          <p className="text-[13px] text-muted-foreground">
-            {formatSize(total)} · creadas en <span className="font-medium text-foreground">{s.sourceHost}</span> ({s.sourceOS}) {formatRelative(s.createdAt)}
-          </p>
-        </div>
-      </div>
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-        {s.sessions.slice(0, SHOWN).map((x) => (
-          <li key={x.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
-            <span className="truncate">{x.title || "(sin título)"}</span>
-            <span className="shrink-0 text-xs text-muted-foreground">{formatSize(x.size)}</span>
-          </li>
-        ))}
-        {rest > 0 && <li className="px-3 py-2 text-xs text-muted-foreground">y {rest} más</li>}
-      </ul>
-      <LineList lines={s.lines} />
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+      {conversationsText(n)} de <ToolLabel tool={tool} size="sm" className="align-middle" /> · {formatSize(s.sessions.reduce((t, x) => t + x.size, 0))}
+    </span>
+  );
+}
+
+/**
+ * Resumen de InspectBundle en llano, antes de traer nada: de dónde viene, qué trae y si está íntegro
+ * (InspectBundle ya lo verificó: si estuviera dañado habría fallado). Las líneas del backend, tal cual.
+ */
+export function BundleSummaryView({ summary: s }: { summary: BundleSummary }) {
+  const ok = s.lines.filter((l) => l.kind === "ok");
+  const extras = [s.hasMemory ? "memoria del proyecto" : "", s.hasCheckpoints ? "puntos de restauración" : ""].filter(Boolean);
+  return (
+    <section className="flex flex-col gap-4" aria-label="Contenido del archivo">
+      <dl className="flex flex-col divide-y divide-border">
+        <Fact term="Viene de"><strong className="font-medium">{s.sourceHost}</strong> ({osName(s.sourceOS)}) · creado {formatRelative(s.createdAt)}</Fact>
+        <Fact term="Trae"><BundleContents summary={s} /></Fact>
+        <Fact term="Además">{extras.length ? `Incluye ${extras.join(" y ")}.` : "Solo las conversaciones."}</Fact>
+        <Fact term="Comprobación">
+          <span className="flex items-start gap-1.5 text-success"><ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{ok.map((l) => l.text).join(" ") || "Íntegro: verificado al abrirlo."}</span></span>
+        </Fact>
+      </dl>
+      <SessionTitles sessions={s.sessions} shown={4} label="Conversaciones del archivo" />
+      <LineList lines={s.lines.filter((l) => l.kind !== "ok")} label="Avisos del archivo" />
     </section>
   );
 }

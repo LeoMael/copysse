@@ -32,6 +32,25 @@ const (
 	// WarnLaunchPath: el comando con el que el usuario abre la cuenta no
 	// usará (o todavía no puede usar) lo que se acaba de instalar.
 	WarnLaunchPath = "launch_path"
+	// WarnLossy: al traducir una extensión a otra herramienta se pierde algo
+	// que el destino no tiene.
+	WarnLossy = "lossy"
+	// WarnSecrets: la extensión lleva o puede llevar secretos.
+	WarnSecrets = "secrets"
+	// WarnRunsCode: la extensión ejecuta código al usarse (hooks, MCP stdio,
+	// scripts).
+	WarnRunsCode = "runs_code"
+	// WarnInfoOnly: la extensión solo se muestra; no se puede copiar.
+	WarnInfoOnly = "info_only"
+	// WarnMachineScope: lo que se instala queda en el equipo, compartido por
+	// todas las cuentas de la herramienta, y no en la cuenta elegida.
+	WarnMachineScope = "machine_scope"
+	// WarnShared: la extensión es del equipo y la comparten todas las cuentas
+	// de la herramienta; no pertenece a la cuenta elegida.
+	WarnShared = "shared"
+	// WarnDiscarded: la herramienta descartaría esta extensión en silencio
+	// (o la dejaría sin efecto) tal como está.
+	WarnDiscarded = "discarded"
 )
 
 // Confirmation es una pregunta que hay que contestar antes de seguir.
@@ -60,6 +79,11 @@ const (
 	ConfirmExperimental = "experimental"
 	// ConfirmLogoutCred: cerrar una credencial nativa de una cuenta.
 	ConfirmLogoutCred = "logout_credential"
+	// ConfirmRunsCode: instalar una extensión que ejecuta código.
+	ConfirmRunsCode = "runs_code"
+	// ConfirmWithSecrets: exportar o instalar los valores secretos de unas
+	// extensiones (tokens de un MCP…).
+	ConfirmWithSecrets = "with_secrets"
 )
 
 // ImportItem es algo que acompaña a las sesiones al importarlas (memoria,

@@ -1,5 +1,6 @@
 // Guiones simulados de cuentas: añadir, quitar y usar.
 import { defaultCommand } from "../../lib/accounts";
+import { countText } from "../../lib/format";
 import type { AddAccountReq, Line } from "../types";
 import type { Step } from "./runner";
 import type { MockState } from "./state";
@@ -27,13 +28,19 @@ export function addAccountSteps(st: MockState, req: AddAccountReq): Step[] {
   ];
 }
 
+/** " con su sesión" / " con sus 3 sesiones" / "" (sin sesiones). */
+function sessionsText(n: number): string {
+  if (n === 0) return "";
+  return n === 1 ? " con su sesión" : ` con sus ${countText(n, "sesión", "sesiones")}`;
+}
+
 export function removeAccountSteps(st: MockState, tool: string, name: string, logout: boolean): Step[] {
   const acc = st.findAccount(tool, name);
   if (!acc) throw { message: `No existe la cuenta «${name}».` };
   if (acc.main) return [{ kind: "error", lines: [{ kind: "error", text: "La cuenta principal no se puede quitar." }] }];
   return [
     { kind: "review", lines: [
-      { kind: "danger", text: `Se borrará ${acc.home} con sus ${st.accountsOf(tool).find((a) => a.name === name)?.sessions ?? 0} sesiones.` },
+      { kind: "danger", text: `Se borrará ${acc.home}${sessionsText(st.accountsOf(tool).find((a) => a.name === name)?.sessions ?? 0)}.` },
       info(logout ? "Antes se cerrará la sesión en el proveedor." : "No se cierra la sesión en el proveedor."),
     ] },
     { kind: "confirm", question: { kind: "danger", text: `¿Quitar la cuenta «${name}»?` }, danger: true },

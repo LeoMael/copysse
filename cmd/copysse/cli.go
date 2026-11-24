@@ -25,6 +25,9 @@ type cli struct {
 	flagOut io.Writer
 	// notify da el contexto de un comando, que se cancela con Ctrl-C o SIGTERM.
 	notify func(context.Context) (context.Context, context.CancelFunc)
+	// extWire, si no es nil, da los casos de uso de `copysse ext` en lugar de
+	// construir el grafo real (lo usan las pruebas con herramientas falsas).
+	extWire func(context.Context) (*extEnv, error)
 }
 
 // newCLI es la CLI con la entrada estándar del proceso y las señales reales.

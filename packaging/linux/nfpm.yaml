@@ -1,0 +1,57 @@
+# nfpm.yaml: paquetes .deb y .rpm de la app de escritorio (lo usa
+# scripts/package-linux.sh, que exporta PKG_VERSION y ejecuta nfpm desde la
+# raíz del repo; nfpm expande ${...} con el entorno).
+name: copysse
+arch: amd64
+platform: linux
+version: ${PKG_VERSION}
+version_schema: none
+release: "1"
+section: utils
+priority: optional
+maintainer: copysse <https://github.com/LeoMael/copysse>
+vendor: copysse
+homepage: https://github.com/LeoMael/copysse
+license: Proprietary
+description: |-
+  Lleva sesiones y cuentas de agentes de programación entre equipos
+  Lleva sesiones, inicios de sesión y cuentas de agentes de programación
+  de un equipo a otro. Incluye la app de escritorio (copysse-desktop) y la
+  CLI (copysse).
+
+contents:
+  - src: ./desktop/build/bin/copysse-desktop
+    dst: /usr/bin/copysse-desktop
+    file_info: { mode: 0755 }
+  - src: ./desktop/build/bin/copysse
+    dst: /usr/bin/copysse
+    file_info: { mode: 0755 }
+  - src: ./packaging/linux/copysse.desktop
+    dst: /usr/share/applications/copysse.desktop
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/copysse.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/copysse.svg
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/copysse-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/copysse.png
+    file_info: { mode: 0644 }
+
+# WebKitGTK 4.1 y GTK 3 (la app se compila con -tags webkit2_41).
+overrides:
+  deb:
+    depends:
+      - libwebkit2gtk-4.1-0
+      - libgtk-3-0t64 | libgtk-3-0
+  rpm:
+    # Por soname: valen igual en Fedora/RHEL (webkit2gtk4.1, gtk3) que en
+    # openSUSE (libwebkit2gtk-4_1-0, libgtk-3-0), que llaman distinto al paquete.
+    depends:
+      - libwebkit2gtk-4.1.so.0()(64bit)
+      - libgtk-3.so.0()(64bit)
+
+deb:
+  fields:
+    Bugs: https://github.com/LeoMael/copysse/issues
+
+rpm:
+  group: Applications/System

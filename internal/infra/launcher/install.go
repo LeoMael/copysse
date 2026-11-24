@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"sort"
 
@@ -117,6 +118,7 @@ func (i *Installer) wanted(accs []domain.Account, binDir string) ([]Entry, error
 			continue
 		}
 		out = append(out, Entry{Command: f.Command, Tool: f.Bin, Account: f.Account.Name, Home: f.Home,
+			Launch: f.Launch,
 			EnvVar: f.HomeVar, TokenVar: f.TokenVar, TokenFile: f.TokenFile,
 			Path: filepath.Join(binDir, fileName(i.os(), f.Command))})
 	}
@@ -137,16 +139,19 @@ func (i *Installer) LauncherStatus(ctx context.Context, accs []domain.Account) (
 	for _, e := range p.want {
 		rep.Commands = append(rep.Commands, e.Command)
 		prev, _ := p.old.find(e.Command)
-		if p.targetErr != nil || i.state(e, prev, p.target) != stateCurrent {
+		if p.targetErr != nil || i.state(e, prev, p.target) != stateCurrent || entryChanged(prev, e) {
 			rep.Missing = append(rep.Missing, e.Command)
-		} else if prev.Path != e.Path || prev.Home != e.Home || prev.TokenFile != e.TokenFile || prev.EnvVar != e.EnvVar {
-			rep.Missing = append(rep.Missing, e.Command) // el archivo está, pero launchers.json no lo describe
 		}
 	}
 	if p.targetErr != nil && len(p.want) > 0 {
 		rep.Warnings = append(rep.Warnings, targetWarning(p.targetErr))
 	}
 	return rep, nil
+}
+
+func entryChanged(prev, e Entry) bool {
+	return prev.Path != e.Path || prev.Home != e.Home || prev.TokenFile != e.TokenFile ||
+		prev.EnvVar != e.EnvVar || !reflect.DeepEqual(prev.Launch, e.Launch)
 }
 
 func targetWarning(err error) domain.Warning {

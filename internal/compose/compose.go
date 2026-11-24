@@ -70,11 +70,13 @@ type Graph struct {
 	Doctor     *app.Doctor
 	Setup      *app.Setup
 	Files      *app.FileDetector
+	Extensions *app.Extensions
 	Prompt     *secret.Prompt
 	Shell      domain.Shell
 
 	repo     *accountsrepo.Repo
 	authDeps app.AuthDeps
+	extDeps  app.ExtensionsDeps
 }
 
 // infra son los adaptadores de infraestructura compartidos por los casos de uso.
@@ -208,6 +210,11 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 	if g.Files, err = app.NewFileDetector(in.reg, filekind.Probe{}); err != nil {
 		return err
 	}
+	g.extDeps = app.ExtensionsDeps{Tools: in.reg, Accounts: g.Resolver, Bundles: b, Output: b, FS: in.fs,
+		Vault: &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin}, Scratch: scratchDir(o.TempDir)}
+	if g.Extensions, err = app.NewExtensions(g.extDeps); err != nil {
+		return err
+	}
 	g.Doctor, err = app.NewDoctor(app.DoctorDeps{Tools: in.reg, Accounts: g.Resolver, Repo: in.repo, Registry: in.repo,
 		TokenPaths: in.tokens, Lister: in.sh, Status: in.sh, RC: in.sh, Files: sys.FilePerms{},
 		LookPath: exec.LookPath, Getenv: os.Getenv, Perms: sys.Chmoder{}, CLI: cliSource(o), FS: in.fs,
@@ -233,6 +240,27 @@ func (g *Graph) AuthWith(v app.SecretVault) (*app.Auth, error) {
 	d := g.authDeps
 	d.Vault = v
 	return app.NewAuth(d)
+}
+
+// ExtensionsWith es un Extensions igual que g.Extensions pero con otro
+// SecretVault (la app de escritorio pasa uno con la frase de paso de una
+// sola operación, como AuthWith).
+func (g *Graph) ExtensionsWith(v app.SecretVault) (*app.Extensions, error) {
+	d := g.extDeps
+	d.Vault = v
+	return app.NewExtensions(d)
+}
+
+// scratchDir crea carpetas temporales privadas (0700) bajo dir ("" = la
+// temporal del sistema) para el secreto cifrado de un paquete de extensiones.
+func scratchDir(dir string) app.ScratchDir {
+	return func() (string, func() error, error) {
+		d, err := os.MkdirTemp(dir, "copysse-ext-")
+		if err != nil {
+			return "", nil, err
+		}
+		return d, func() error { return os.RemoveAll(d) }, nil
+	}
 }
 
 // RegistryWarnings son los avisos de la carga del registro de cuentas
