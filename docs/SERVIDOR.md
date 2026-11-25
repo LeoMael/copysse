@@ -555,3 +555,23 @@ Cada fase termina con `make lint-strict` en verde, cobertura ≥ 80 % en `app` e
 3. **¿Quitar a alguien de un grupo en esta fase?** Hace falta una llave nueva, volver a cifrar todo y repartir la frase nueva. *Recomendación:* no. Por ahora, documentarlo: "crea un grupo nuevo y sube allí". La rotación queda para cuando haya un grupo real.
 4. **Si E7 o E8 fallan, ¿quitar el razonamiento cifrado o firmado al reanudar con otra cuenta?** *Recomendación:* sí, automático y con aviso. Solo en turnos cerrados y solo al importar en una cuenta distinta de la que lo escribió. El texto de la conversación no se toca.
 5. **¿Que `server check --install-copysse` suba el propio binario al servidor (`~/.local/bin/copysse`)?** *Recomendación:* sí, con confirmación y solo cuando coinciden SO y arquitectura; si no, dar el enlace de la versión publicada. Sin copysse en el servidor no hay traspaso, y pedir que lo instalen a mano rompe el flujo de un solo botón.
+
+## 13. Decisiones del usuario (2026-11-25)
+
+Las cinco preguntas de §12 se aceptan con la recomendación: frase de paso, limpieza por defecto al volver, sin quitar miembros en esta fase, quitar el razonamiento cifrado con aviso si E7/E8 fallan, y `--install-copysse` con confirmación.
+
+El usuario pide además **compartir la sesión (la cuenta) por el servidor**, no solo los chats, con la seguridad como prioridad. Normas de esta función, que entra en la **fase 1**:
+
+1. **Almacén aparte.** Las credenciales van en `credenciales/` del espacio personal. Nunca se mezclan con los chats y **nunca van a un grupo**: `push --account --team` es un error de uso.
+2. **Doble cifrado.** El paquete de la cuenta (el `SecretPayload` actual) se cifra con la identidad del espacio **y además** con una frase de paso de entrega que se pide en cada subida y en cada bajada. Esa frase no se guarda en ningún sitio, ni en el llavero: así, si alguien obtiene la frase del espacio, sigue sin poder sacar las cuentas.
+3. **Un solo uso y caducidad.** Por defecto la entrega se borra del servidor en cuanto se instala bien en otro equipo (`pull --account` la consume) y caduca a las 24 h (`--ttl` entre 1 h y 7 d). Cada orden contra el servidor borra antes lo caducado. `--keep` la deja para varios equipos, con una confirmación de peligro aparte.
+4. **Confirmación de peligro** al subir y al bajar, que explica: "quien tenga el servidor y las dos frases puede usar tu cuenta" y lo de la rotación del refresh token.
+5. **Llave de acceso recomendada.** Para Claude, la recomendación es `claude setup-token` (oficial y no rota). Si se sube "Copiar mi sesión", se avisa de que uno de los dos equipos se quedará fuera en la próxima renovación. Codex mantiene la semántica de *mover*.
+6. **Registro de entregas** dentro del índice cifrado: equipo de origen, equipo que la consumió y fecha. `copysse server ls --accounts` lo muestra. Nunca incluye valores secretos.
+7. **Los secretos nunca pasan por argv ni por el entorno de procesos hijos**, ni aparecen en `--json`, en los registros ni en los mensajes de error. Se escriben con el escritor único `secretwrite` (0600/ACL). Los buffers se ponen a cero tras usarlos donde Go lo permite.
+8. **Pruebas obligatorias:**
+   - `grep` de un token de prueba en el servidor, en los registros y en la salida `--json` no encuentra nada;
+   - la entrega consumida desaparece;
+   - la entrega caducada no se puede bajar y se borra;
+   - una frase de entrega incorrecta no revela nada;
+   - `--team` con cuenta falla.
