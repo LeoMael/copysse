@@ -1,0 +1,557 @@
+# Servidor propio: chats, grupo y pasar el trabajo
+
+Documento normativo, complemento de `ARQUITECTURA.md` (mismas reglas medibles de §4). Desarrolla las decisiones de `HOJA_DE_RUTA.md` §2, que no se reabren aquí.
+Fecha: 2026-11-24. Versiones vistas en este equipo: claude 2.1.332, codex-cli 0.172.0, agy 1.5.16.
+Etiquetas: **[DOC]** documentación o `--help` oficial; **[LOCAL]** observado aquí; **[?]** sin verificar, con su prueba en §11.
+
+**Vocabulario.** En copysse "equipo" ya significa *ordenador* ("Entre equipos", "este equipo"). Por eso el modo equipo se llama **grupo** en la app y en este documento; en la CLI sigue siendo `team`.
+
+## 1. Objetivo y no-objetivos
+
+**Objetivo.** Con un servidor SSH propio, que es opcional:
+1. **Chats en tu servidor:** subir y bajar conversaciones cifradas para no perder el contexto entre equipos.
+2. **Grupo:** pasarse chats entre personas, cada una con su cuenta, sin pisarse.
+3. **Pasar el trabajo:** dejar que el agente siga en el servidor (código, chat y, si hace falta, la cuenta) y traerlo de vuelta con los cambios.
+
+**No-objetivos (no se diseñan ni se aceptan como petición en esta fase):**
+- Una nube de copysse o cuentas de copysse. El servidor es del usuario y solo se habla con él por SSH.
+- Un chat centralizado o en tiempo real. El servidor guarda paquetes y nada más: no ejecuta agentes para el almacén ni mezcla conversaciones.
+- Migrar un proceso a mitad de una respuesta. Solo se pasa en un **punto de corte**, con el agente cerrado (§5.1).
+- Un demonio en el servidor. Todo son órdenes `ssh` cortas. El almacén no necesita copysse en el servidor; pasar el trabajo sí (§5.4).
+- Instalar runtimes en el servidor. copysse dice qué falta y no instala nada salvo, si se le pide, su propio binario.
+
+## 2. Modelo de datos en el servidor
+
+### 2.1 Carpetas
+
+```
+~/.copysse-hub/                      0700; todo lo de dentro 0600/0700 (umask 077 en cada orden remota)
+  hub.json                           {"format":1,"created_at":…}; sin secretos
+  spaces/<espacio>/                  "personal" o el nombre del grupo ([a-z0-9-]{1,32})
+    space.json                       {"format":1,"kind":"personal|team","name","recipient":"age1…","created_at"}
+    key.age                          identidad del espacio, cifrada con la frase de paso (age scrypt)
+    HEAD                             "<rev> <sha256 de index/<rev>.age>"; se reemplaza con mv (atómico)
+    index/<rev>.age                  índice cifrado e inmutable; se guardan los 10 últimos
+    objects/<sha256>.age             paquete .copysse cifrado; el nombre es el sha256 del cifrado (inmutable)
+    tmp/                             subidas a medias (se borran tras 1 h)
+    lock/owner                       candado de escritura (mkdir); "equipo pid unix-time operación"
+  repos/<proyecto>-<h6>.git          repositorio desnudo de un traspaso (§5)
+  handoffs/<id>.json                 estado de un traspaso (sin secretos)
+~/copysse-work/<proyecto>-<h6>/      carpeta de trabajo del traspaso; 0700
+```
+
+`<h6>` son los 6 primeros caracteres hexadecimales del sha256 del remoto git normalizado, o de la ruta raíz si no hay remoto. Así, dos proyectos que se llaman igual no chocan.
+
+### 2.2 Cifrado: el servidor nunca descifra
+
+- Cada espacio tiene una **identidad age X25519** (`filippo.io/age`, ya en el proyecto). Los objetos y el índice se cifran con un solo destinatario, el `recipient` del espacio.
+- La identidad viaja **envuelta con la frase de paso del espacio** en `key.age`. Es la misma ruta scrypt de `SecretVault`, con un mínimo de 12 caracteres.
+  - El primer equipo crea el espacio.
+  - Los demás, al conectarse, escriben la frase una vez y guardan la identidad en `<config>/hub/<servidor>/<espacio>.key` (0600, con `secretwrite`).
+  - La frase no se guarda nunca.
+- Así el servidor ve nombres opacos, tamaños y horas, y nada más: ni títulos, ni proyectos, ni autores.
+- Se descarta scrypt por objeto: age no permite combinarlo con otros destinatarios y cada operación costaría un segundo.
+
+### 2.3 Índice (dentro de `index/<rev>.age`)
+
+```json
+{"format":1,"rev":18,"space":"personal",
+ "chats":{"claude:7f3c…":{"tool":"claude","id":"7f3c…","title":"Arreglar el login",
+   "project":{"name":"copysse","remote":"github.com/leo/copysse","subdir":"cmd/copysse"},
+   "author":{"name":"mael","device":"fedora-pc"},"parent":null,
+   "revs":[{"n":4,"object":"9be1…","size":812345,"log_size":3456789,"log_sha":"c0a4…",
+            "by":{"name":"mael","device":"fedora-pc"},"pushed_at":"2026-11-24T18:02:11Z",
+            "tool_version":"2.1.332","with_memory":false}]}},
+ "members":[{"name":"mael","device":"fedora-pc","joined_at":"…"}]}
+```
+
+- La clave es `<herramienta>:<id>`.
+- `log_size` y `log_sha` son el tamaño y el sha256 del **registro principal** de la conversación en esa versión: el `.jsonl` de Claude o el rollout de Codex. Los dos solo crecen.
+- `project.remote` va sin credenciales (`user:token@` se quita) y no hay rutas absolutas.
+- `author` es quien creó el chat; `by` es quien subió cada versión. Se guardan 5 versiones por chat y los objetos que ya no salen en los 10 últimos índices se borran al confirmar (§2.5).
+
+### 2.4 Versiones y detección de cambios
+
+El estado local (`<config>/hub/<servidor>/<espacio>.state.json`, 0600) guarda, por chat, la **base**: la última versión sincronizada, con su `log_size` y su `log_sha`.
+
+Al comparar se miran tres cosas:
+- **L**, el registro local. *Extiende* la base si sus primeros `log_size` bytes tienen el sha `log_sha`.
+- **B**, la base.
+- **H**, la última versión del servidor.
+
+| Local | Servidor | Resultado |
+|---|---|---|
+| = B | = B | al día |
+| extiende B | = B | `push` sube una versión nueva (avance rápido) |
+| = B | H > B | `pull` instala H (avance rápido, con respaldo de fsx) |
+| extiende B, o no la extiende | H > B | **se separaron**: lo local pasa a ser una **rama** (§4.2) y se instala H en el id original |
+| no está | — | `pull` lo instala como nuevo |
+| — | no está | `push` lo sube como nuevo |
+
+No hace falta mirar las fechas: la prueba de prefijo es exacta y barata, porque solo se lee el registro principal.
+
+### 2.5 Leer y escribir sin pisarse
+
+- **Leer no bloquea.** Una sola llamada `ssh` devuelve `HEAD` y el índice al que apunta. Ese índice es inmutable, así que lo que se lee siempre es coherente.
+- **Escribir:**
+  1. Se sube el tar con los objetos nuevos, el índice nuevo y la lista de objetos que sobran, en **una sola llamada `ssh`**. Primero va a `tmp/<aleatorio>`.
+  2. Después se toma el candado con `mkdir lock` (atómico en POSIX). Si está ocupado, se reintenta durante 15 s; si sigue ocupado, sale con el código 7.
+  3. Con el candado, se comprueba que `HEAD` siga en la `rev` leída (compare-and-swap). Si cambió, `ErrHubStale`: se suelta el candado, se vuelve a leer, se recalcula la tabla de §2.4 y se reintenta como mucho 3 veces.
+  4. Si sigue en esa `rev`, se mueven los objetos, se escribe `index/<rev+1>.age`, se hace `mv HEAD.tmp HEAD`, se borran los objetos que sobran (solo nombres `^[0-9a-f]{64}\.age$`) y se suelta el candado.
+- **Candado abandonado:** si `lock/owner` tiene más de 120 s, se da por abandonado. Con el candado solo se hacen `mv`, así que nunca dura tanto.
+- **Índice más antiguo:** el cliente recuerda la `rev` más alta que vio. Si el servidor devuelve una menor, es un error de integridad (código 8).
+- **Órdenes remotas:** son un único script POSIX `sh` embebido (`//go:embed hub.sh`), que se ejecuta como `sh -c '<script>' hub <orden> <args>`.
+  - Los argumentos están validados (`rev` numérica, sha hexadecimal, nombres de espacio) y se citan con `remoteQuote`.
+  - Los datos van **solo por stdin o stdout**.
+  - En el servidor no se instala nada y el script no puede quedarse desfasado.
+  - Necesita `sh`, `mkdir`, `mv`, `rm`, `cat`, `tar`, `df` y `date`.
+
+## 3. Chat sin cuenta
+
+**Modelo.** `domain.ChatRef{Tool, ID, Project, Title, Author}` no tiene cuenta. La cuenta solo aparece al instalar: `pull` elige la cuenta local de destino con el `AccountResolver` de siempre (`--account`, y si no, la principal), e `ImportSessions` ya recibe un `Target`. En el servidor un chat no pertenece a ninguna cuenta.
+
+| Herramienta | Dónde vive el chat | Reanudar con otra cuenta | Rama (§4.2) |
+|---|---|---|---|
+| Claude Code | `<Home>/projects/<cwd codificado>/<id>.jsonl` y la carpeta `<id>/` [LOCAL] | Sí: son archivos locales y `claude --resume <id>` no comprueba la cuenta [DOC/LOCAL, acordado]. Cada línea lleva el `accountUuid` de quien la escribió, que se conserva; las nuevas llevan el de la cuenta nueva. Queda por probar que los bloques de razonamiento firmados de otra cuenta se acepten (**E7**) [?] | Nativa: `claude --resume <id> --fork-session` [DOC]. Sin conexión: copia con `sessionId` nuevo |
+| Codex | `$CODEX_HOME/sessions/AAAA/MM/DD/rollout-…-<id>.jsonl` y su línea de `session_index.jsonl`; el SQLite lo reconstruye Codex [LOCAL] | Sí para los archivos [LOCAL, acordado]. Riesgo: los elementos `reasoning` con `encrypted_content` pueden estar ligados a la cuenta y que el servidor los rechace (**E8**) [?] | Nativa: `codex fork <id>` [DOC, `codex fork --help`]. Sin conexión: rollout nuevo con `session_meta.payload.id` nuevo |
+| Antigravity | `conversations/<id>.db` (+`-wal`), `brain/<id>/` y `annotations/` [LOCAL] | **[?]** La CLI consulta al servidor que la conversación existe [DOC], así que probablemente esté ligada a la cuenta de Google | No se sabe |
+| OpenCode | export e import nativos | Fuera de esta fase | — |
+
+- **Mitigación de E7 y E8.** Si una prueba falla, el adaptador declara la transformación `DropForeignReasoning`: quitar el razonamiento cifrado o firmado de turnos ya cerrados, nunca el texto. Se aplica con `pathmap.JSONL` al importar en otra cuenta, con aviso. No se activa sin la prueba.
+- **Plan para Antigravity (E4b).** En el VPS, con dos cuentas aisladas (`--gemini_dir`):
+  1. Exportar de la cuenta A, importar en la B y lanzar `agy --conversation <id>`.
+  2. Lo mismo con la cuenta A en otro equipo.
+  3. Anotar si abre, si el servidor la rechaza y con qué mensaje.
+
+  Hasta entonces, `push` acepta chats de agy con el aviso `WarnExperimental`, `pull` avisa de "solo con la misma cuenta de Google" y `handoff` no admite agy.
+
+## 4. Grupo (`team`)
+
+### 4.1 Autor y acceso
+
+- Un grupo es un espacio con `kind: team` en un servidor al que todos los miembros entran por SSH, cada uno con su usuario o con uno compartido.
+- La frase del grupo da la identidad del espacio: quien la tiene lee todo el grupo.
+- `author` y `by` son nombre y equipo **declarados**, no una firma. Sirven para no pisarse, no para autenticar. El control de acceso real es SSH.
+
+### 4.2 Bifurcar en vez de pisar
+
+Una rama solo se crea cuando dos líneas se separaron (§2.4). La primera subida avanza la línea; la segunda se convierte en rama:
+
+1. **Rama sin conexión, al subir o bajar (siempre disponible).** El adaptador implementa `SessionForker.PlanFork(acc, id, newID)` y devuelve un `fsplan.Plan`:
+   - en Claude, un `Put` del `.jsonl` y de su carpeta con `Transform: pathmap.JSONL([["sessionId"]], idMapper)`;
+   - en Codex, un rollout con el nombre y el `session_meta.payload.id` nuevos, más la línea de `session_index` con `AppendMissingLines`.
+
+   `newID` es un UUID v4 de `internal/ids`. Lo ejecuta el `Installer`: nada se escribe fuera de `fsx` y el original no se toca. En el índice entra como chat nuevo, con `parent: {id, rev}` y el título "<título> · rama de <nombre>".
+2. **Rama nativa, al retomar un chat ajeno.** `pull` de un chat cuyo último `by` no soy yo muestra como orden para continuar la del puerto `ForkResumer.ForkArgs` (`claude --resume <id> --fork-session`, `codex fork <id>`), no la de reanudar.
+   - La herramienta elige el id nuevo. copysse lo descubre en el siguiente `push` como chat nuevo del mismo proyecto.
+   - El `parent` se rellena si la herramienta lo anota y, si no, queda vacío.
+   - Probar si `--fork-session` acepta además `--session-id <uuid>` (**E9**) [?]. Si lo acepta, copysse fija el id.
+
+### 4.3 Privacidad
+
+- **Consentimiento una vez por grupo.** Lo pide `team join` y `team init`, con una confirmación de peligro `domain.ConfirmTeamShare`: "Las personas del grupo podrán leer las conversaciones completas, incluidas las salidas de comandos y los archivos que el agente leyó". Se guarda en el estado local. Sin él, `push --team` falla.
+- **Vista previa en cada subida al grupo** (`present.HubPushPreview`):
+  - por chat: título, proyecto, tamaño, fecha y primer mensaje recortado;
+  - **posibles secretos**: líneas que casan con los detectores de `infra/secretscan` (`sk-ant-`, `sk-`, `ghp_`, `AKIA`, `-----BEGIN`, `xox[bp]-`, asignaciones `*_TOKEN=`/`*_KEY=` y lecturas de `.env`), solo con el recuento y el tipo, nunca el valor;
+  - que el chat lleva rutas de este equipo y el `accountUuid` de la cuenta.
+- **Lo que no sale por defecto:**
+  - la memoria personal (`memory/` del proyecto en Claude), que va solo con `--with-memory` y otra confirmación;
+  - nunca `CLAUDE.md` ni `AGENTS.md` de usuario, credenciales o extensiones;
+  - el espacio personal sigue la misma regla que `session export`.
+
+## 5. Pasar el trabajo (handoff)
+
+### 5.1 Secuencia
+
+1. **Punto de corte.** Si el chat está abierto (`Session.Running`, en Claude `sessions/<pid>.json`), se rechaza: "Cierra Claude Code en este equipo cuando termine su respuesta". La exportación ya corta una última línea a medias (`CutPartialLine`). Se anotan `log_size` y `log_sha` como base del chat.
+2. **Comprobación del entorno remoto** (§5.4). Un error bloquea; un aviso se muestra y se sigue.
+3. **Foto del proyecto** (§5.2): el commit temporal `S`, enviado al repositorio desnudo del servidor.
+4. **Chat:** el `.copysse` del chat va por stdin de `ssh` a `copysse handoff accept`, una orden oculta que corre en el servidor. Allí se importa con `--cwd ~/copysse-work/<proyecto>-<h6>/<subdir>` en la cuenta `--remote-account`; las rutas se reescriben como siempre, también de Windows a Linux. Con la memoria del proyecto, porque es la misma persona.
+5. **Cuenta, opcional** (§5.3).
+6. **Arranque en tmux** (§5.5).
+7. **Estado local** en `<config>/handoffs.json`: id `h-AAAAMMDD-HHMM-xxxx`, servidor, proyecto, herramienta, chat, `S`, la base del chat, la sesión tmux y lo que se instaló. Ese chat sale como "en el servidor" en `session list` y en la app.
+
+### 5.2 Foto del proyecto: git por defecto
+
+**Decisión:** un commit temporal enviado con `git push` **al servidor, nunca al `origin`**. La alternativa es `--snapshot rsync`, solo para carpetas sin git o cuando se quiere llevar todo.
+
+- **Cómo:**
+  1. Se usa un índice temporal (`GIT_INDEX_FILE` en un temporal), `git add -A` (incluye los archivos sin seguimiento que no están ignorados), `write-tree` y `commit-tree -p HEAD`. No se tocan ni el índice ni la rama del usuario.
+  2. `git push <destino>:.copysse-hub/repos/<proyecto>-<h6>.git S:refs/copysse/handoff/<id>`, con `GIT_SSH_COMMAND` de `infra/remote` y el git endurecido de `infra/sys`.
+  3. En el servidor, `copysse handoff accept` clona o actualiza `~/copysse-work/<proyecto>-<h6>` y deja la rama `copysse/handoff` en `S`.
+- **Por qué git:**
+  1. Lleva lo que no tiene commit sin arrastrar `node_modules`, entornos virtuales ni binarios de otra plataforma, que en el servidor hay que instalar de todos modos.
+  2. Funciona en Windows, que no trae rsync.
+  3. Al volver da una **base exacta** (`S`) para una fusión a tres bandas real.
+  4. No ensucia el remoto compartido ni la historia del usuario.
+- **Lo que no lleva:** los archivos ignorados. `.env` y similares solo van con `--with-file RUTA` (repetible), con una confirmación de peligro. Viajan dentro del mismo stdin, se escriben con 0600 y se borran al volver. Los submódulos y LFS se avisan y no se llevan en esta fase.
+- **rsync:** solo en Linux y macOS, si los dos lados lo tienen. Lleva el árbol entero salvo `.git`, con un manifiesto de sha256 por archivo para poder volver (§5.7).
+
+### 5.3 La cuenta en el servidor
+
+`--auth auto|none|token|creds`, con `auto` por defecto:
+
+- **auto:**
+  - si la cuenta remota ya tiene sesión (`copysse auth status --json` allí), `none`;
+  - si aquí hay una llave guardada, `token`;
+  - si no, pregunta (`domain.ChoiceHandoffAuth`), con la recomendada marcada.
+- **Opciones, en este orden:**
+  1. **Llave de acceso (recomendada):** dura un año, no rota y no deja fuera a nadie. Se autoriza una vez en el navegador de este equipo.
+  2. **Copiar mi sesión:** sin navegador, pero con el aviso `WarnCredsShared` reforzado: "mientras dure, uno de los dos equipos puede quedarse fuera".
+  3. **"Iniciaré sesión yo allí".**
+- Se envía con el `Auth.Send` que ya existe (carga por stdin). Al volver, lo instalado se olvida (`auth forget` remoto), salvo con `--keep-auth`.
+
+### 5.4 Comprobación previa (`server check`; `handoff` la ejecuta siempre)
+
+Devuelve `[]app.DoctorCheck` (`CheckOK`, `CheckWarn`, `CheckFail`), el mismo tipo que Diagnóstico:
+
+| Id | Qué mira | Nivel si falla |
+|---|---|---|
+| `ssh` | conecta con `BatchMode=yes` (sin pedir nada) | fallo, código 5 |
+| `os` | `uname -sm`: Linux o macOS | fallo |
+| `copysse` | versión remota ≥ versión menor local; si no, `--install-copysse` sube el binario propio cuando coinciden SO y arquitectura y, si no, da el enlace de la versión publicada | fallo |
+| `tmux` | `tmux -V` ≥ 2.0 | fallo |
+| `git` | remoto ≥ 2.20 y local ≥ 2.38 (`merge-tree --write-tree`) | fallo |
+| `agent` | `$SHELL -lc '<herramienta> --version'` (el PATH de una shell de login) y la misma versión menor que aquí | fallo si falta; aviso si es más antigua |
+| `account` | sesión de `--remote-account` en el servidor | aviso (§5.3 lo resuelve) |
+| `runtime.*` | según el proyecto: `package.json`/`.nvmrc` → node, `go.mod` → go, `pyproject.toml`/`requirements.txt` → python3, `Cargo.toml` → cargo, `Gemfile` → ruby; se compara la versión mayor | aviso |
+| `space` | `df -Pk ~` ≥ máx(2 × tamaño de la foto + el chat, 1 GiB) | fallo |
+| `ignored` | `.env*` u otros ignorados conocidos que no se envían | aviso |
+| `busy` | ya existe la sesión tmux o la carpeta de trabajo de ese proyecto | fallo, código 7 (salvo `--replace`) |
+| `perms` | `~/.copysse-hub` y la carpeta de trabajo con 0700 | aviso con arreglo (`chmod`) |
+
+### 5.5 Arranque en tmux
+
+- **Socket propio:** `tmux -L copysse -f /dev/null`. No toca la configuración ni las sesiones del usuario, ni las de SSHorus.
+- **Nombre estable:** `copysse-<herramienta>-<proyecto>-<h6>`, saneado con `SafeFileBase`, de 48 caracteres como mucho. El mismo proyecto da siempre el mismo nombre.
+- **Orden:** `new-session -d -s <nombre> -c <carpeta> -x 200 -y 50 -- <copysse> launch <comando> -- <ResumeArgs sin argv[0]>`.
+  - `copysse launch` reutiliza el lanzador: carpeta de la cuenta y llave leída al arrancar.
+  - Después se ejecuta `set-option remain-on-exit on` para poder ver el código de salida.
+- **Para engancharse:** `ssh -t <destino> tmux -L copysse attach -t <nombre>`. Va en el JSON (`attach`).
+
+### 5.6 Estado
+
+`handoff status` hace una sola llamada `ssh` y devuelve:
+- `state`: `running` si el agente está vivo en el panel, `stopped` si el panel terminó (con `exit_code`) o `missing` si no hay sesión;
+- `last_activity` (`#{window_activity}`);
+- `changes`: archivos distintos de `S`, según `git status --porcelain` en la carpeta de trabajo;
+- el tamaño del chat y `attach`.
+
+### 5.7 Traer de vuelta
+
+1. Si `state = running`, se rechaza. Con `--stop` se espera a que el panel lleve 20 s sin actividad y se envían las teclas de `AgentQuitter.QuitKeys()`: en Claude `C-c C-c` [LOCAL]; en Codex, por verificar (**E10**) [?].
+2. En el servidor, `copysse handoff pack <id>` crea `B`, un commit temporal de la carpeta de trabajo sobre su `HEAD` (con los commits que hiciera el agente encima de `S`), lo publica en `refs/copysse/back/<id>` y saca el `.copysse` del chat por stdout.
+3. Aquí, `git fetch` de ese ref, y la rama local `copysse/vuelta-<id>` apunta a `B` para conservar la historia.
+4. **Fusión sin perder nada:**
+   1. `L` es un commit temporal del árbol actual y se guarda como `refs/copysse/antes-de-volver/<id>` (respaldo).
+   2. `git merge-tree --write-tree --merge-base=S L B` da el árbol `T` y la lista de conflictos.
+   3. Se escribe `T` en el árbol de trabajo (añadidos, cambios y borrados respecto a `L`) **sin mover `HEAD` ni el índice**. Los cambios quedan sin commit, para que el usuario los revise.
+   4. Los conflictos quedan con marcas en sus archivos y se listan; salida con el código 4.
+   5. Con rsync se hace lo mismo archivo por archivo con el manifiesto: si un archivo cambió en los dos lados, se queda el local y la versión del servidor se guarda como `<archivo>.servidor`.
+5. **Chat:** si el local sigue igual que la base, se instala el del servidor con `Force` (respaldo de fsx). Si cambió aquí también, el local pasa a ser una rama (§4.2) y el del servidor ocupa el id original.
+6. **Limpieza remota por defecto:** se cierra la sesión tmux y se borran la carpeta de trabajo, el repositorio desnudo, los `--with-file` y la cuenta instalada. `--keep-remote` y `--keep-auth` lo evitan.
+
+```mermaid
+sequenceDiagram
+  participant U as Usuario (este equipo)
+  participant C as copysse local
+  participant S as Servidor (ssh)
+  U->>C: copysse handoff vps
+  C->>C: punto de corte (chat cerrado, base del registro)
+  C->>S: server check (una llamada ssh, BatchMode)
+  S-->>C: comprobaciones (DoctorCheck[])
+  C->>U: vista previa y confirmación (y --with-file si hay)
+  C->>C: commit temporal S (índice temporal)
+  C->>S: git push S → repos/<p>.git refs/copysse/handoff/<id>
+  C->>S: ssh copysse handoff accept < paquete del chat (+ archivos)
+  S->>S: clonar en ~/copysse-work, importar el chat (--cwd)
+  C->>S: auth send (llave), si hace falta
+  S->>S: tmux -L copysse new-session copysse-<h>-<p> … --resume <id>
+  C->>C: handoffs.json (en el servidor)
+  Note over U,S: … el agente trabaja; status y attach por SSHorus …
+  U->>C: copysse handoff back
+  C->>S: ssh copysse handoff pack <id> (commit B + chat por stdout)
+  C->>S: git fetch refs/copysse/back/<id>
+  C->>C: merge-tree S/L/B → árbol de trabajo; conflictos → código 4
+  C->>C: importar el chat (o rama si también cambió aquí)
+  C->>S: limpieza (tmux, carpeta, repositorio, cuenta)
+```
+
+## 6. Puertos y paquetes nuevos
+
+```go
+package app // ports_hub.go, ports_handoff.go
+
+type ServerRepo interface { // infra/serverrepo: servers.json en sys.ConfigDir(), 0600
+    ListServers(ctx context.Context) ([]domain.Server, error)
+    SaveServer(ctx context.Context, s domain.Server) error
+    RemoveServer(ctx context.Context, name string) error
+}
+type RemoteExec interface { // infra/remote: el ÚNICO sitio que lanza ssh
+    Exec(ctx context.Context, s domain.Server, argv []string, in io.Reader, out io.Writer) (exit int, err error)
+}
+type HubReader interface { // infra/hub
+    Head(ctx context.Context, s domain.Server, space string) (domain.HubHead, []byte, error) // índice cifrado
+    Fetch(ctx context.Context, s domain.Server, space string, objs []string, put func(obj string, r io.Reader) error) error
+}
+type HubWriter interface {
+    Commit(ctx context.Context, s domain.Server, space string, c HubCommit) (rev int, err error) // ErrHubStale, ErrHubLocked
+}
+type HubAdmin interface {
+    Spaces(ctx context.Context, s domain.Server) ([]domain.SpaceInfo, error)
+    InitSpace(ctx context.Context, s domain.Server, info domain.SpaceInfo, wrappedKey []byte) error
+    SpaceKey(ctx context.Context, s domain.Server, space string) (wrapped []byte, err error)
+}
+type SpaceCipher interface { // infra/secret (age X25519)
+    NewSpaceKey() (identity, recipient string, err error)
+    Seal(recipient string, src io.Reader, dst io.Writer) error
+    Open(identity string, src io.Reader, dst io.Writer) error
+}
+type HubState interface { // infra/hubstate: estado (§2.4), llaves 0600 y consentimiento
+    Load(ctx context.Context, server, space string) (domain.SyncState, error)
+    Save(ctx context.Context, server, space string, st domain.SyncState) error
+}
+// Opcionales del adaptador (app.As):
+type SessionLogger interface{ SessionLog(ctx context.Context, acc domain.Account, id string) (string, error) }
+type SessionForker interface{ PlanFork(ctx context.Context, acc domain.Account, id, newID string) (*ForkPlan, error) }
+type ForkResumer interface{ ForkArgs(acc domain.Account, id string) (argv, env []string) }
+type AgentQuitter interface{ QuitKeys() []string }
+// Traspaso:
+type Snapshotter interface { // infra/gitsnap (git o rsync)
+    Snapshot(ctx context.Context, root string) (domain.Snapshot, error)
+    Push(ctx context.Context, root string, snap domain.Snapshot, dst GitRemote) error
+    FetchBack(ctx context.Context, root string, src GitRemote, ref string) (string, error)
+    Merge3(ctx context.Context, root, base, ours, theirs string) (domain.MergeResult, error)
+}
+type RemoteProbe interface { // infra/remote, una sola llamada ssh
+    Probe(ctx context.Context, s domain.Server, req ProbeRequest) ([]DoctorCheck, error)
+}
+```
+
+**Casos de uso:**
+- `app.Servers`: `Add`, `List`, `Remove` y `Check`.
+- `app.Hub`: `Push`, `Pull` y `List`. La tabla de §2.4 está en `hub_sync.go`, que es pura y sin E/S.
+- `app.Team`: `Init`, `Join` y `List`.
+- `app.Handoff`: `Start`, `Status`, `Back`, y `Accept` y `Pack` para el lado remoto.
+
+Se construyen con `NewX(deps)`, que devuelve `ErrMisconfig` si falta algo, y reciben el `Confirmer` por llamada (§6.3). Los tipos puros van en `domain/hub.go` y `domain/handoff.go`.
+
+**Lo que se reutiliza, sin copiar nada:**
+- **Empaquetar e importar:** `Sessions.ExportSessions` e `ImportSessions`, con `--cwd`, `pathmap`, respaldo y rollback. Un objeto del almacén es exactamente un `.copysse` cifrado.
+- **Escribir:** solo `Installer`/`fsx`, también las ramas sin conexión (`PlanFork` devuelve `fsplan`).
+- **ssh:** `infra/remote` sale de `transport.SSH`, y `Send` y `Receive` pasan a usarlo. `remoteQuote` y el `--` delante del destino siguen en un único sitio. Fuera de Windows usa `ControlMaster=auto`, `ControlPersist=60` y `ControlPath` en la carpeta de ejecución de copysse; en Windows, sin multiplexar.
+- **Cifrado:** `SecretVault` envuelve la identidad con la frase de paso; `secretwrite` escribe las llaves locales.
+- **Varios:** git endurecido y `Runner` de `infra/sys`; `launcher` para arrancar en tmux; `present` para todo el texto.
+
+**Archivos:**
+- `internal/infra/{remote,hub,hubstate,serverrepo,gitsnap,secretscan}`;
+- `internal/app/{servers,hub_*,team,handoff_*}.go`;
+- `internal/present/{hub,handoff,team}*.go`;
+- `internal/present/jsonv1/`: los tipos JSON estables y su codificador, sin lógica;
+- `cmd/copysse/{server,hub,team,handoff}.go`, finos;
+- `internal/desktop/bindings_hub.go`.
+
+`archcheck` cubre los paquetes nuevos y `contracttest` añade los contratos de `SessionForker` (ida y vuelta: la rama abre con el id nuevo y el original no cambia) y `SessionLogger`.
+
+## 7. CLI primero
+
+**Reglas comunes:**
+- `--json` imprime **un solo objeto** en stdout y nunca pregunta. Implica `BatchMode=yes` y que no hay terminal.
+- `-y` acepta las confirmaciones normales. Las de peligro (`team_share`, `with_file`, `creds_shared`, `replace`) necesitan `--accept ID[,ID]` en cualquier modo, para que SSHorus las enseñe antes.
+- Cada elección tiene su opción; en `--json` sin ella se toma la recomendada y se informa en `chosen`.
+- La frase de paso se pide en la terminal o, con `--passphrase-stdin`, se lee de la entrada estándar.
+- El servidor es `--server NOMBRE`: si se omite, se usa el único configurado o el marcado por defecto.
+
+```json
+{"v":1,"ok":true,"cmd":"push","data":{…},"warnings":[{"code":"creds_shared","text":"…"}]}
+{"v":1,"ok":false,"cmd":"push","error":{"code":"needs_confirmation","text":"…"},"preview":{…},"confirm":[{"id":"team_share","danger":true,"text":"…"}]}
+```
+
+| Código | Significa |
+|---|---|
+| 0 | hecho (las ramas automáticas salen como aviso `forked`) |
+| 1 | error general |
+| 2 | uso incorrecto (opciones) |
+| 3 | falta confirmación: el JSON trae `preview` y `confirm` |
+| 4 | hecho, pero con conflictos que resolver a mano (`handoff back`) |
+| 5 | no se pudo conectar (ssh 255, huella del servidor o autenticación) |
+| 6 | entorno remoto incompleto (comprobaciones con fallo) |
+| 7 | servidor ocupado (candado) o traspaso ya en marcha |
+| 8 | integridad (sha, descifrado o índice más antiguo) |
+| 130 | cancelado |
+
+**`copysse server add NOMBRE DESTINO [--hub-dir RUTA] [--bin RUTA] [--default] [--passphrase-stdin] [--json]`.** `DESTINO` es `usuario@host` o un alias de `~/.ssh/config`. Comprueba, crea el almacén si no existe y crea o abre el espacio personal.
+```json
+{"v":1,"ok":true,"cmd":"server add","data":{"name":"vps","target":"leo@vps.example","default":true,"space":"personal","created":false}}
+```
+**`copysse server ls [--json]`**
+```json
+{"v":1,"ok":true,"cmd":"server ls","data":{"servers":[{"name":"vps","target":"leo@vps.example","default":true,"spaces":["personal","acme"]}]}}
+```
+**`copysse server rm NOMBRE [--purge] [-y] [--json]`.** Con `--purge` borra también `~/.copysse-hub` del servidor, con confirmación de peligro.
+```json
+{"v":1,"ok":true,"cmd":"server rm","data":{"name":"vps","purged":false,"local_keys_removed":2}}
+```
+**`copysse server check NOMBRE [--project DIR] [-t H] [--remote-account C] [--install-copysse] [--json]`**
+```json
+{"v":1,"ok":false,"cmd":"server check","error":{"code":"env_incomplete","text":"falta tmux en el servidor"},"data":{"checks":[{"id":"tmux","level":"fail","text":"tmux no está instalado","fix":"sudo apt install tmux"},{"id":"runtime.node","level":"warn","text":"node 18 allí, 22 aquí"}]}}
+```
+**`copysse push [ID...] [--all] [--project DIR] [--team EQUIPO] [-t H] [--account C] [--with-memory] [--dry-run] [-y] [--accept IDS] [--json]`.** Sin ID sube los chats del proyecto que cambiaron desde la última sincronización; `--all`, los de todos los proyectos.
+```json
+{"v":1,"ok":true,"cmd":"push","data":{"server":"vps","space":"personal","rev":19,"pushed":[{"tool":"claude","id":"7f3c…","title":"Arreglar el login","rev":5,"size":812345}],"forked":[],"unchanged":3}}
+```
+**`copysse pull [ID...] [--list] [--from AUTOR] [--team EQUIPO] [--project DIR] [--cwd DIR] [-t H] [--account C] [--dry-run] [-y] [--json]`.** Por defecto, los chats del proyecto actual. El proyecto se reconoce por el remoto git o, si no hay, por el nombre, y la carpeta es la raíz local más `subdir`. `--list` no descarga nada.
+```json
+{"v":1,"ok":true,"cmd":"pull","data":{"installed":[{"tool":"codex","id":"0193…","account":"default","by":"ana@ana-mbp","resume":["codex","fork","0193…"]}],"forked":[{"id":"7f3c…","new_id":"a1b2…","reason":"diverged"}]}}
+```
+**`copysse handoff SERVIDOR [ID] [--project DIR] [-t H] [--account C] [--remote-account C] [--auth auto|none|token|creds] [--snapshot git|rsync] [--with-file RUTA]... [--replace] [--dry-run] [-y] [--accept IDS] [--json]`.** Sin ID, el chat más reciente del proyecto.
+```json
+{"v":1,"ok":true,"cmd":"handoff","data":{"id":"h-20261124-1830-9f2e","server":"vps","tool":"claude","chat":"7f3c…","snapshot":"3c9d1e0","workdir":"~/copysse-work/copysse-4be2a1","tmux":"copysse-claude-copysse-4be2a1","attach":["ssh","-t","--","vps","tmux","-L","copysse","attach","-t","copysse-claude-copysse-4be2a1"],"auth":"token"}}
+```
+**`copysse handoff status [SERVIDOR] [--project DIR | --all] [--json]`**
+```json
+{"v":1,"ok":true,"cmd":"handoff status","data":{"handoffs":[{"id":"h-20261124-1830-9f2e","project":"copysse","state":"running","last_activity":"2026-11-24T19:41:02Z","changes":5,"chat_size":4012334,"attach":["ssh","-t","--","vps","tmux","-L","copysse","attach","-t","copysse-claude-copysse-4be2a1"]}]}}
+```
+**`copysse handoff back [SERVIDOR] [--project DIR] [--stop] [--keep-remote] [--keep-auth] [-y] [--json]`**
+```json
+{"v":1,"ok":false,"cmd":"handoff back","error":{"code":"conflicts","text":"2 archivos con conflictos"},"data":{"applied":7,"conflicts":["cmd/copysse/cli.go","go.sum"],"branch":"copysse/vuelta-h-20261124-1830-9f2e","backup_ref":"refs/copysse/antes-de-volver/h-20261124-1830-9f2e","chat":"replaced","cleaned":true}}
+```
+**`copysse team init EQUIPO [--server S] [--name TU_NOMBRE] [--passphrase-stdin] [--accept team_share] [--json]`**
+```json
+{"v":1,"ok":true,"cmd":"team init","data":{"team":"acme","server":"vps","member":{"name":"mael","device":"fedora-pc"}}}
+```
+**`copysse team join EQUIPO [--server S] [--name TU_NOMBRE] [--passphrase-stdin] [--accept team_share] [--json]`**
+```json
+{"v":1,"ok":true,"cmd":"team join","data":{"team":"acme","server":"vps","members":3,"chats":12}}
+```
+**`copysse team ls [--server S] [--json]`**
+```json
+{"v":1,"ok":true,"cmd":"team ls","data":{"teams":[{"team":"acme","server":"vps","members":["mael","ana","luis"],"chats":12,"consent":true}]}}
+```
+
+## 8. App de escritorio
+
+Nuevo grupo en la barra lateral, **"Tu servidor"**, con las pantallas siguientes. Siguen los principios de UX_DESKTOP.md: palabras del usuario, apartados numerados, un botón que dice lo que hace y un panel "Qué pasará después".
+
+- **Mi servidor:** tarjetas de servidores y "Conectar un servidor". Apartados:
+  1. "Dónde está": `usuario@equipo` o el nombre de `~/.ssh/config`.
+  2. "Comprobación": se hace sola, con la lista al estilo de Diagnóstico.
+  3. "Frase de tu espacio": dos veces si es nuevo, una si ya existe, con "No se guarda: la necesitarás en cada equipo nuevo".
+
+  Botón: "Conectar servidor".
+- **Conversaciones en tu servidor:** una lista con insignias en palabras del usuario: "Solo aquí", "Solo en el servidor", "Más nueva aquí", "Más nueva en el servidor", "Al día" y "Se separaron: se guardará como copia aparte". La barra de acciones lleva "Subir 3" y "Bajar 2", y el selector "Dónde: Mi espacio · Grupo acme". Nunca se dice "fork" ni "rev".
+- **Pasar el trabajo al servidor:**
+  1. Proyecto y conversación. Si está "abierta ahora", sale desactivada con "Ciérrala cuando termine su respuesta".
+  2. Servidor, con la comprobación automática. Lo que falla dice qué instalar allí.
+  3. Tu cuenta allí: "Ya tiene sesión" · "Llave de acceso (recomendado)" · "Copiar mi sesión (uno de los dos puede quedarse fuera)" · "Iniciaré sesión yo".
+  4. Qué se lleva: "Tu código, con N cambios sin guardar en git", "La conversación «…»" y "No se lleva: .env — Añadir…", esto último con confirmación de peligro.
+
+  Botón: "Pasar el trabajo al servidor". Éxito: "El trabajo sigue en vps", con "Abrir en SSHorus" (si está instalado) o "Copiar comando para verlo".
+- **Inicio** gana la tarjeta "En el servidor": proyecto, herramienta, "en marcha desde hace 2 h · 5 archivos cambiados", y "Traer de vuelta".
+- **Traer de vuelta:** un diálogo con "Lo que va a pasar": "Se traen 7 cambios y la conversación. Lo que cambiaste aquí se conserva; si los dos tocasteis lo mismo, lo marcamos para que elijas". Con conflictos, el éxito los lista con "Abrir carpeta".
+- **Grupo:** "Crear grupo" o "Unirme a un grupo" (servidor, nombre, frase y tu nombre). La primera vez sale el consentimiento de peligro con "Entiendo el riesgo". Después, los miembros y cuántas conversaciones hay.
+
+**Puente** (DESKTOP_BRIDGE.md):
+- `Servers()`, `HubList(server, space)`, `TeamList()` y `HandoffStatus()`;
+- `StartServerAdd`, `StartServerCheck`, `StartPush`, `StartPull`, `StartHandoff`, `StartHandoffBack`, `StartTeamInit` y `StartTeamJoin`, con la frase de paso en un campo de contraseña;
+- un evento nuevo, `op:progress {opId, step, total, text}`, para los pasos del traspaso.
+
+Los DTO salen de los mismos tipos que `jsonv1`.
+
+## 9. Integración con SSHorus
+
+- **Qué consume** (siempre `--json` y comprobando `v == 1`):
+  - `copysse version --json`, que hay que añadir;
+  - `server ls`;
+  - `server check --project`;
+  - `handoff` en dos fases: sin `-y`, que da código 3 con `preview` y `confirm`; SSHorus lo muestra y repite con `-y --accept …`;
+  - `handoff status --all`;
+  - `handoff back`.
+- **Cómo encuentra el servidor:** casa `server ls[].target` con su alias de `~/.ssh/config` o con `usuario@host:puerto`. Si copysse no lo tiene, ofrece "Conectar con copysse" (`server add … --passphrase-stdin`).
+- **Botón "Pasar este proyecto al servidor"**, en la pestaña local de un asistente (SSHorus sabe la carpeta y la herramienta):
+  1. Si el asistente sigue abierto, ofrece "Cerrar al terminar y pasar", que escribe `/exit` en su propia pestaña.
+  2. Llama a `handoff`.
+  3. Abre una pestaña del servidor enganchada con el `attach` del JSON.
+- **En esa pestaña:** "Traer de vuelta" llama a `handoff back` y muestra los conflictos.
+- **Cambio en SSHorus:** su tmux usa el socket `-L sshorus`, con nombres `sshorus-<id>`. Hace falta un modo "enganchar sesión externa" que acepte **solo** `-L copysse` y nombres `^copysse-[a-z0-9-]{1,48}$`.
+- **Reparto:** SSHorus no lee los archivos de copysse ni los de las herramientas. copysse lleva el estado; SSHorus conecta y muestra.
+
+## 10. Seguridad y riesgos
+
+- **Rotación del refresh token.** Con "Copiar mi sesión", la misma sesión está en dos sitios y la primera renovación deja fuera al otro.
+  - Por eso el traspaso recomienda la llave de acceso.
+  - Al volver se olvida lo instalado.
+  - Mis cuentas ya marca "sesión cerrada" y Diagnóstico da la pista para volver a copiarla.
+- **Secretos en los chats.** Las conversaciones contienen salidas de comandos y archivos leídos.
+  - En el almacén van siempre cifradas.
+  - En el grupo, con la vista previa de §4.3.
+  - Durante un traspaso, el código, el chat y la cuenta están **en claro en el servidor**, porque el agente corre allí. El servidor tiene que ser de confianza: un usuario propio, el disco cifrado si se puede, y la limpieza por defecto al volver.
+- **`.env`:** nunca sale por defecto. Con `--with-file` se pide una confirmación de peligro, se escribe con 0600 y se borra al volver.
+- **Permisos en el servidor:** `umask 077` en cada orden, 0700 en las carpetas y 0600 en los archivos. `server check` los revisa y ofrece `chmod`. Nada en `/tmp`.
+- **SSH:** se usa el `ssh` del sistema, con su `known_hosts`. Nunca se pasa `StrictHostKeyChecking=no`. Con `--json`, `BatchMode=yes`: si haría falta preguntar algo, sale con el código 5 y la pista.
+- **Inyección:** el script remoto es fijo, los argumentos están validados y citados, los datos van solo por stdin y hay `--` delante del destino.
+- **Integridad:**
+  - los objetos se verifican por sha256 antes de descifrarlos;
+  - age autentica el contenido;
+  - el paquete revalida sus sha256 al extraer;
+  - un índice con una `rev` menor que la vista es un error (código 8).
+- **Grupo:** la llave es compartida y no hay permisos por chat. Quien sale del grupo conserva la frase (pregunta 3). El autor es declarado.
+- **Repositorio:** la foto nunca va al `origin` ni toca la rama ni el índice del usuario. Antes de volver se guarda una referencia de respaldo.
+
+## 11. Plan de implementación por fases
+
+**Prueba de base (`make test-ssh`, etiqueta `sshit`):**
+- un contenedor `lscr.io/linuxserver/openssh-server`, como en SSHorus, con `tmux` y `git` instalados;
+- `claude` y `codex` **falsos** en el PATH remoto, que anotan su argv y escriben un `.jsonl` o un rollout;
+- dos HOME locales que simulan dos equipos;
+- sin contenedor, los tests se saltan con un mensaje.
+
+Cada fase termina con `make lint-strict` en verde, cobertura ≥ 80 % en `app` e `infra`, revisión de arquitectura y la prueba real en el VPS (con SSHorus por MCP).
+
+**Fase 1, servidor y chats personales (CLI y después app; 2-3 h).** `infra/remote` (con `transport.SSH` migrado), `serverrepo`, `hub`, `hubstate`, X25519 en `secret`, `server add|ls|rm|check`, `push` y `pull` (con `--list`), `jsonv1` y los códigos de salida. En la app, Mi servidor y Conversaciones en tu servidor.
+- **Aceptación:**
+  - subir en A, bajar en B y reanudar con el `claude` falso;
+  - dos subidas a la vez desde A y B: una avanza y la otra queda como rama, sin perder líneas;
+  - `grep` del título y del proyecto en `~/.copysse-hub` no encuentra nada;
+  - permisos 0700 y 0600;
+  - matar el proceso a mitad de la confirmación deja `HEAD` coherente;
+  - un `HEAD` más antiguo da el código 8;
+  - con el candado ocupado más de 15 s, el código 7;
+  - Vitest de las dos pantallas.
+- **VPS:** subir desde este equipo y bajar desde Windows (rutas reescritas).
+
+**Fase 2, chat sin cuenta y grupo (2-3 h).** `SessionForker` y `ForkResumer` en Claude y Codex, `team init|join|ls`, consentimiento, `secretscan` y la vista previa. En la app, la pantalla Grupo.
+- **Aceptación:**
+  - contrato de rama: el id nuevo abre y el original no cambia;
+  - `pull` de un chat ajeno da la orden de rama;
+  - sin consentimiento, `push --team` falla;
+  - la memoria no sale sin `--with-memory`;
+  - los detectores encuentran los secretos de las fixtures sin mostrarlos.
+- **Pruebas reales:**
+  - **E7:** Claude, reanudar con otra cuenta un chat con razonamiento;
+  - **E8:** Codex, lo mismo con `encrypted_content`;
+  - **E9:** `--fork-session` junto con `--session-id`;
+  - **E4b:** agy (§3).
+
+**Fase 3, pasar el trabajo (3-4 h).** `gitsnap` (git y rsync), `RemoteProbe`, `handoff`, `status` y `back`, `handoff accept|pack` en remoto y `AgentQuitter`. En la app, el asistente, la tarjeta de Inicio y Traer de vuelta.
+- **Aceptación en el contenedor:**
+  - la foto lleva los archivos sin seguimiento y no los ignorados;
+  - el índice y la rama locales no cambian;
+  - la sesión tmux tiene el nombre estable y el `claude` falso recibe `--resume <id>` en la carpeta de trabajo;
+  - cambios en los dos lados dan el código 4 con las marcas, y el respaldo `antes-de-volver` existe;
+  - la limpieza deja el servidor sin carpeta, sin repositorio y sin cuenta;
+  - un chat abierto aquí se rechaza;
+  - los `--with-file` llegan con 0600.
+- **Prueba real E10:** `--stop` con Codex.
+- **VPS:** traspaso real con Claude y una llave de acceso, verlo con SSHorus y traerlo de vuelta.
+
+**Fase 4, SSHorus (1-2 h, en su repositorio).** `copysse version --json`, el modo de enganche externo, los tres botones y las pruebas con un `copysse` falso que devuelve los JSON de §7.
+- **Aceptación:** el flujo de dos fases muestra la vista previa y las confirmaciones de peligro antes de `--accept`.
+
+## 12. Preguntas abiertas
+
+1. **¿La identidad del espacio, envuelta con una frase de paso en el servidor (§2.2)?** La alternativa son llaves por dispositivo, con aprobación desde otro equipo. *Recomendación:* la frase de paso. Reutiliza `SecretVault`, añadir un equipo es escribirla una vez y el servidor solo podría atacarla sin conexión contra scrypt con 12 caracteres o más.
+2. **¿Limpiar el servidor por defecto al traer de vuelta** (carpeta, repositorio y cuenta)? *Recomendación:* sí. Menos tiempo con el código y la cuenta expuestos. Se pierde la ventaja de que el siguiente traspaso suba solo lo nuevo; `--keep-remote` la conserva.
+3. **¿Quitar a alguien de un grupo en esta fase?** Hace falta una llave nueva, volver a cifrar todo y repartir la frase nueva. *Recomendación:* no. Por ahora, documentarlo: "crea un grupo nuevo y sube allí". La rotación queda para cuando haya un grupo real.
+4. **Si E7 o E8 fallan, ¿quitar el razonamiento cifrado o firmado al reanudar con otra cuenta?** *Recomendación:* sí, automático y con aviso. Solo en turnos cerrados y solo al importar en una cuenta distinta de la que lo escribió. El texto de la conversación no se toca.
+5. **¿Que `server check --install-copysse` suba el propio binario al servidor (`~/.local/bin/copysse`)?** *Recomendación:* sí, con confirmación y solo cuando coinciden SO y arquitectura; si no, dar el enlace de la versión publicada. Sin copysse en el servidor no hay traspaso, y pedir que lo instalen a mano rompe el flujo de un solo botón.
