@@ -1,0 +1,70 @@
+# Hoja de ruta de copysse
+
+Estado del proyecto y decisiones ya tomadas para lo que viene. Si se pierde el contexto de una sesión, se retoma desde aquí.
+
+Fecha: 2026-11-24.
+
+## 1. Estado actual (v0.2.0)
+
+- **Herramientas:** Claude Code (completo), Codex, Antigravity CLI y OpenCode. Para cada una: cuentas múltiples, inicio de sesión, conversaciones y extensiones, según lo que permita.
+- **App de escritorio:** rediseñada. No hay selector global de herramienta: hay un selector de cuenta agrupado por herramienta. Inicio muestra las cuentas, Mis cuentas tiene vista de lista o de tarjetas, los asistentes van por secciones numeradas y tienen un panel lateral de resumen. Ver [UX_DESKTOP.md](UX_DESKTOP.md).
+- **Marca:** isotipo «C de capas» (violeta y azul sobre azul noche). Ver [EMPAQUETADO.md](EMPAQUETADO.md) §5.
+- **Licencia:** MIT.
+- **Instalables:** `make package` genera, para Linux, tar.gz, AppImage, deb y rpm, y para Windows, zip e instalador NSIS. macOS solo se compila en CI (`.github/workflows/release.yml`). La prueba manual del workflow (`workflow_dispatch`) pasó en los tres sistemas. Ver [EMPAQUETADO.md](EMPAQUETADO.md).
+
+### Pendiente inmediato
+
+- [ ] Crear y empujar la etiqueta `v0.2.0` (`git tag -a v0.2.0 -m "copysse 0.2.0" && git push origin v0.2.0`). CI compila los tres sistemas y deja el release en **borrador**, que hay que revisar y publicar a mano.
+- [ ] Probar en un Windows y un macOS reales. No están firmados: Windows mostrará «editor desconocido» y macOS pedirá abrir con clic derecho → Abrir.
+
+## 2. Próxima fase: servidor propio, opcional
+
+Decisiones acordadas con el usuario. Antes de programar se escribe el diseño detallado en `docs/SERVIDOR.md` y el usuario lo revisa.
+
+### Principios
+
+1. **El servidor es tuyo, no de copysse.** Es un VPS o una máquina propia a la que se accede por SSH. No hay nube ni cuentas de copysse. Es opcional: quien no tenga servidor sigue usando un archivo o SSH directo.
+2. **Primero la CLI.** Cada función existe como comando con `--json` estable antes de aparecer en la app. La app no tiene nada que la CLI no tenga.
+3. **El chat no depende de la cuenta.** En Claude Code y Codex las conversaciones son archivos locales y cualquier cuenta puede retomarlas (`claude --resume`). En Antigravity está **sin verificar**. Llevar la cuenta es opcional y va por separado.
+4. **Se reutiliza lo existente:** formato de paquete, cifrado age, transporte SSH, reescritura de rutas Windows↔Linux, e importación con respaldo y vuelta atrás.
+
+### Funciones
+
+| Función | Qué hace |
+|---|---|
+| **Chats en tu servidor** | Sube y baja conversaciones cifradas a una carpeta del servidor, para no perder el contexto entre equipos. El servidor no puede leerlas. |
+| **Pasar el trabajo** (handoff) | En el corte de un turno sube el proyecto (con lo que no tiene commit) y el chat, y arranca `claude --resume` en tmux en el servidor. «Traer de vuelta» baja el chat y los cambios. Un proceso a mitad de una respuesta **no** se puede migrar. |
+| **Modo equipo** | Varias personas se pasan solo chats, cada una con su cuenta. Cada paquete lleva autor y equipo de origen. Si dos personas continúan el mismo chat, el segundo trabaja en una rama (fork) en vez de pisar al primero. Hay que confirmar la privacidad antes de compartir, y la memoria personal no se comparte por defecto. |
+
+### Borrador de comandos
+
+```
+copysse server add <nombre> usuario@host
+copysse push   [--chats <ids>|--all] [--project]
+copysse pull   [--from <autor>]
+copysse handoff <servidor>
+copysse handoff back
+copysse team   init|join|ls
+```
+
+### Riesgos conocidos
+
+- **Misma sesión copiada en dos sitios a la vez** (PC y servidor): Claude rota la llave al renovarla y uno de los dos se queda fuera. En el servidor es mejor usar una llave de acceso (`claude setup-token`).
+- **Entorno del proyecto:** el servidor necesita las mismas herramientas (Node, Go…) y las variables de `.env`. copysse puede avisar de lo que falta, pero no instalarlo todo.
+- **Secretos:** mientras el trabajo está en el servidor, la cuenta y el código están allí, así que tiene que ser un servidor de confianza.
+
+### Integración con SSHorus
+
+SSHorus (`/home/mael/LEO/Projects/SSHorus`, cliente SSH/SFTP del mismo autor, con tmux persistente y MCP) **conecta**: con él ves y controlas desde cualquier PC el agente que corre en el servidor. copysse **lleva el estado**: cuenta, chats y proyecto. SSHorus usa la CLI `copysse … --json` y añade un botón «Pasar este proyecto al servidor».
+
+### Orden y estimación
+
+| Paso | Estimación |
+|---|---|
+| Diseño `docs/SERVIDOR.md` + revisión | 30-45 min |
+| Chats en el servidor (CLI y después la app) | 2-3 h |
+| Chat sin cuenta y modo equipo | 2-3 h |
+| Pasar el trabajo (handoff) | 3-4 h |
+| Integración con SSHorus | 1-2 h |
+
+Las pruebas reales se hacen en el VPS del usuario, al que se accede con SSHorus (MCP).
