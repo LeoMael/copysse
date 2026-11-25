@@ -5,7 +5,8 @@ Unicode true
 ## Parte de la plantilla de Wails v2.17.0 con estos cambios:
 ##   - el ejecutable es copysse-desktop.exe (Wails lo llamaría copysse.exe,
 ##     que es el nombre de la CLI);
-##   - instala también la CLI copysse.exe al lado (la app la busca ahí);
+##   - instala también la CLI copysse.exe al lado (la app la busca ahí) y la
+##     licencia (LICENSE.txt);
 ##   - la versión X.Y.Z sale de version.nsh, que escribe
 ##     scripts/package-windows.sh a partir de git describe (sin él, la de
 ##     wails.json);
@@ -19,6 +20,7 @@ Unicode true
 !ifndef COPYSSE_CLI_BINARY
     !define COPYSSE_CLI_BINARY "..\..\bin\copysse.exe"
 !endif
+!define COPYSSE_LICENSE "..\..\..\..\LICENSE"
 
 !include "wails_tools.nsh"
 
@@ -84,6 +86,7 @@ Section
 
     !insertmacro wails.files
     File "/oname=copysse.exe" "${COPYSSE_CLI_BINARY}"
+    File "/oname=LICENSE.txt" "${COPYSSE_LICENSE}"
 
     CreateShortcut "$SMPROGRAMS\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"
     CreateShortCut "$DESKTOP\${INFO_PRODUCTNAME}.lnk" "$INSTDIR\${PRODUCT_EXECUTABLE}"

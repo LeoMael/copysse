@@ -5,6 +5,7 @@
 # deja en dist/desktop/:
 #   copysse-<versión>-macos-universal.zip   copysse.app (ditto)
 #   copysse-<versión>-macos-universal.dmg   copysse.app + enlace a Aplicaciones
+# El .app lleva la licencia en Contents/Resources/LICENSE.
 # Sin firma de Apple ni notarización: solo firma ad hoc (la exige arm64).
 set -euo pipefail
 
@@ -28,6 +29,11 @@ add_cli() {
 	lipo -create -output "$APP/Contents/MacOS/copysse" \
 		"$BIN_DIR/copysse-darwin-amd64" "$BIN_DIR/copysse-darwin-arm64"
 	chmod 0755 "$APP/Contents/MacOS/copysse"
+}
+
+# add_license: LICENSE en Contents/Resources (va en el zip y en el dmg).
+add_license() {
+	install -m 0644 "$ROOT/LICENSE" "$APP/Contents/Resources/LICENSE"
 }
 
 # sign_adhoc: firma ad hoc del paquete entero tras añadir la CLI.
@@ -58,6 +64,7 @@ main() {
 	rm -f "$OUT_DIR"/copysse-*-macos-universal.*
 	log "versión de paquete: $PKG_VERSION (git: $VERSION)"
 	add_cli
+	add_license
 	sign_adhoc
 	build_zip
 	build_dmg

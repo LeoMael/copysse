@@ -112,7 +112,7 @@ desktop-clean:
 # de NSIS) se descargan con versión fija a ~/.cache/copysse-build.
 PACKAGE_ENV := GO="$(GO)" VERSION="$(VERSION)" MAKE="$(MAKE)"
 
-## icons: regenera appicon.png, icon.ico y el PNG de Linux desde packaging/icon/copysse.svg
+## icons: regenera appicon.png, icon.ico, los PNG de Linux (hicolor y ventana) y el favicon desde packaging/icon/
 icons:
 	./scripts/make-icons.sh
 

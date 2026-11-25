@@ -1,6 +1,6 @@
 # Empaquetado de la app de escritorio
 
-Cómo se generan los instalables y portables de la app de escritorio (`copysse-desktop`, Wails v2) y qué lleva cada uno. **Todos llevan la CLI `copysse` al lado**: la app la busca junto a su ejecutable y desde Diagnóstico la instala en la carpeta de binarios del usuario.
+Cómo se generan los instalables y portables de la app de escritorio (`copysse-desktop`, Wails v2) y qué lleva cada uno. **Todos llevan la CLI `copysse` al lado**: la app la busca junto a su ejecutable y desde Diagnóstico la instala en la carpeta de binarios del usuario. **Y todos llevan la licencia** (MIT, `LICENSE` en la raíz del repo).
 
 Fecha: 2026-11-24.
 
@@ -13,7 +13,7 @@ Fecha: 2026-11-24.
 | `make package` | Linux | los dos anteriores, en serie |
 | `make package-macos` | solo macOS (CI) | `copysse-<v>-macos-universal.zip` y `.dmg` |
 | `make package-clean` | | borra `dist/desktop/` |
-| `make icons` | con Inkscape + ImageMagick | regenera los iconos (§5) |
+| `make icons` | con Inkscape (o rsvg-convert) | regenera los iconos (§5) |
 
 Cada script reescribe `dist/desktop/SHA256SUMS` con todo lo que haya en la carpeta. `dist/desktop/.work/` es temporal.
 
@@ -36,18 +36,18 @@ El instalador de Windows solo admite `X.Y.Z` numérico: lo toma de esa misma ver
 
 **Linux** (binario dinámico contra WebKitGTK 4.1 y GTK 3 del sistema; ningún formato los incluye):
 
-- **tar.gz portable**: carpeta `copysse-<v>-linux-amd64/` con `copysse-desktop`, `copysse`, `copysse.desktop`, `copysse.png`, `install-menu.sh` (lo añade al menú del usuario apuntando a esa carpeta) y `README.txt`.
-- **AppImage**: `usr/bin/copysse-desktop` y `usr/bin/copysse`, `.desktop` e iconos; `AppRun` enlaza a la app. Usa el runtime estático de AppImage (no necesita libfuse2). Se construye igual que appimagetool: runtime + squashfs (zstd) del AppDir.
-- **.deb / .rpm** (nfpm, `packaging/linux/nfpm.yaml`): `/usr/bin/copysse-desktop`, `/usr/bin/copysse`, `/usr/share/applications/copysse.desktop`, iconos en `hicolor` (256 px y SVG). Dependencias:
+- **tar.gz portable**: carpeta `copysse-<v>-linux-amd64/` con `copysse-desktop`, `copysse`, `copysse.desktop`, `copysse.png`, `install-menu.sh` (lo añade al menú del usuario apuntando a esa carpeta), `README.txt` y `LICENSE`.
+- **AppImage**: `usr/bin/copysse-desktop` y `usr/bin/copysse`, `.desktop`, iconos `hicolor` (16–512 px y SVG) y `usr/share/licenses/copysse/LICENSE`; `AppRun` enlaza a la app. Usa el runtime estático de AppImage (no necesita libfuse2). Se construye igual que appimagetool: runtime + squashfs (zstd) del AppDir.
+- **.deb / .rpm** (nfpm, `packaging/linux/nfpm.yaml`): `/usr/bin/copysse-desktop`, `/usr/bin/copysse`, `/usr/share/applications/copysse.desktop`, iconos en `hicolor` (16–512 px y SVG) y la licencia donde la busca cada formato: `/usr/share/doc/copysse/copyright` (deb) y `/usr/share/licenses/copysse/LICENSE` (rpm, `%license`). Dependencias:
   - deb: `libwebkit2gtk-4.1-0`, `libgtk-3-0t64 | libgtk-3-0`.
   - rpm: por soname, `libwebkit2gtk-4.1.so.0()(64bit)` y `libgtk-3.so.0()(64bit)`: valen en Fedora/RHEL (`webkit2gtk4.1`, `gtk3`) y en openSUSE (`libwebkit2gtk-4_1-0`, `libgtk-3-0`).
 
 **Windows** (WebView2):
 
-- **zip portable**: carpeta con `copysse-desktop.exe`, `copysse.exe` y `README.txt`.
-- **Instalador NSIS** (`desktop/build/windows/installer/project.nsi`, plantilla de Wails adaptada): instala los dos `.exe` en `Archivos de programa\copysse`, accesos directos en el menú Inicio y el escritorio, desinstalador, y el runtime WebView2 si falta. Sin firmar.
+- **zip portable**: carpeta con `copysse-desktop.exe`, `copysse.exe`, `README.txt` y `LICENSE.txt`.
+- **Instalador NSIS** (`desktop/build/windows/installer/project.nsi`, plantilla de Wails adaptada): instala los dos `.exe` y `LICENSE.txt` en `Archivos de programa\copysse`, accesos directos en el menú Inicio y el escritorio, desinstalador, y el runtime WebView2 si falta. Sin firmar.
 
-**macOS** (solo CI): `copysse.app` universal (amd64 + arm64) con la CLI universal en `Contents/MacOS/copysse`, firmado solo ad hoc; en `.zip` (ditto) y `.dmg` (con enlace a Aplicaciones). Sin notarizar: Gatekeeper lo bloquea la primera vez (clic derecho > Abrir, o `xattr -dr com.apple.quarantine`).
+**macOS** (solo CI): `copysse.app` universal (amd64 + arm64) con la CLI universal en `Contents/MacOS/copysse` y la licencia en `Contents/Resources/LICENSE`, firmado solo ad hoc; en `.zip` (ditto) y `.dmg` (con enlace a Aplicaciones). Sin notarizar: Gatekeeper lo bloquea la primera vez (clic derecho > Abrir, o `xattr -dr com.apple.quarantine`).
 
 ## 4. Herramientas que no trae el sistema
 
@@ -63,11 +63,24 @@ Si hay un `makensis` nativo en el `PATH`, se usa ese. Sin makensis ni contenedor
 
 ## 5. Iconos
 
-La fuente es `packaging/icon/copysse.svg` (el logo de la barra lateral: cuadrado azul redondeado con las flechas de intercambio). `make icons` genera y se versionan, porque en CI no hay Inkscape ni ImageMagick:
+El isotipo es la **"C de capas"**: una C hexagonal (de trazo grueso y esquinas en inglete) partida en dos capas desplazadas a 30°, violeta arriba (degradado `#A47BFF` → `#7148FF`) y azul abajo (`#3B5BFF` → `#2F8DFF`). Es la misma configuración, copiada de un sitio a otro. Todas las versiones comparten la rejilla de 100 del isotipo. Fuentes en `packaging/icon/`:
 
-- `desktop/build/appicon.png` (1024 px): Wails lo usa para el `.icns` de macOS.
-- `desktop/build/windows/icon.ico` (16–256 px): `.exe` e instalador.
-- `packaging/icon/copysse-256.png`: Linux (tar.gz, AppImage, deb, rpm), junto al SVG.
+- `copysse.svg`: icono de app. Superelipse azul noche (`#1A1846` → `#0B0B24`) con un filo blanco al 10 % y la C a dos tonos con una sombra suave; margen del 10 % según la rejilla de macOS (cuerpo de 824 px en 1024). Es también el favicon. Solo usa degradados, `clipPath` y un filtro de sombra con primitivas básicas (`feGaussianBlur`, `feOffset`, `feFlood`, `feComposite`, `feMerge`), que Inkscape y rsvg-convert pintan igual.
+- `copysse-16.svg`: dibujado a mano para 16 px (no es la reducción del grande): sin margen, trazo más grueso y colores planos (`#A27DFF`, `#3F8BFF`) en vez de degradados. Solo se usa a 16 px.
+- `copysse-mark.svg`: isotipo plano en `currentColor`, para usar sobre cualquier fondo.
+- `copysse-mark-color.svg`: isotipo a dos tonos (los degradados de las capas), sin fondo.
+
+En la app lo pinta `desktop/frontend/src/components/brand/Logo.tsx`: la variante `mark` en `currentColor` y la `badge` (barra lateral) como el icono de la app, la C a dos tonos sobre el cuadrado azul noche, igual en claro y en oscuro (el filo claro lo separa de la barra oscura). El primario de la interfaz (`--primary` en `styles/globals.css`) es el violeta-azul de la marca, `oklch(0.5 0.23 276)` en claro y `oklch(0.55 0.22 276)` en oscuro.
+
+`make icons` (`scripts/make-icons.sh`) genera, de forma reproducible (mismas fuentes, mismos bytes), y se versionan porque en CI no hay Inkscape:
+
+- `desktop/build/appicon.png` (1024 px): Wails crea con él el `.icns` del `.app` de macOS.
+- `desktop/build/windows/icon.ico` (16–256 px, cada tamaño como PNG dentro del `.ico`): icono del `.exe` (y de su ventana) e instalador.
+- `desktop/build/linux/icon.png` (256 px): icono de la ventana en Linux (`desktop/main.go` lo embebe y lo pasa en `options.Linux.Icon`).
+- `packaging/icon/hicolor/<N>x<N>/apps/copysse.png` (16–512 px): Linux (tar.gz, AppImage, deb, rpm).
+- `desktop/frontend/public/favicon.svg`: copia de `copysse.svg`.
+
+Si cambia el dibujo, se cambia en los cuatro SVG y en `Logo.tsx` (comparten la rejilla de 100; el de 16 px se redibuja a mano).
 
 ## 6. Release en GitHub (`.github/workflows/release.yml`)
 
@@ -88,5 +101,4 @@ go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 .github/workflows/rele
 ## 7. Pendiente
 
 - Firma de código (Authenticode en Windows; Developer ID y notarización en macOS).
-- Licencia: los paquetes dicen `Proprietary` hasta que el proyecto elija una.
 - Linux arm64 y Windows arm64 (Wails y NSIS lo admiten; falta un runner o compilación cruzada con cgo).

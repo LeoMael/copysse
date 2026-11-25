@@ -29,6 +29,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/logger"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 
 	"copysse/internal/compose"
 	"copysse/internal/desktop"
@@ -39,6 +40,13 @@ var Version = "0.1.0-dev"
 
 //go:embed all:frontend/dist
 var assets embed.FS
+
+// windowIcon es el icono de la ventana en Linux (256 px; lo genera `make
+// icons`). En Windows la ventana usa el del .exe (build/windows/icon.ico) y
+// en macOS el del .app (Wails lo crea desde build/appicon.png).
+//
+//go:embed build/linux/icon.png
+var windowIcon []byte
 
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "version") {
@@ -72,6 +80,7 @@ func run() error {
 		OnShutdown:  func(context.Context) { desktop.Shutdown(api) },
 		Bind:        []interface{}{api},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
+		Linux:       &linux.Options{Icon: windowIcon},
 		// Los mensajes del runtime pueden llevar los argumentos de una
 		// llamada (un token, una frase de paso): no se registran.
 		Logger:             quietLogger{},

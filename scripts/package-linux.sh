@@ -20,13 +20,16 @@ NFPM_MODULE=github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0
 
 PKG_VERSION=$(pkg_version "$VERSION")
 LINUX_WORK="$WORK_DIR/linux"
+HICOLOR="$PACKAGING/icon/hicolor"
+ICON_256="$HICOLOR/256x256/apps/copysse.png"
 
 # check_inputs: binarios compilados y archivos de empaquetado presentes.
 check_inputs() {
 	need_file "$BIN_DIR/copysse-desktop" "make desktop-build"
 	need_file "$BIN_DIR/copysse" "make desktop-build"
 	need_file "$PACKAGING/linux/copysse.desktop"
-	need_file "$PACKAGING/icon/copysse-256.png" "make icons"
+	need_file "$ICON_256" "make icons"
+	need_file "$ROOT/LICENSE" "es la licencia"
 }
 
 # clean_previous: borra solo lo que genera este script (no lo de Windows).
@@ -36,15 +39,15 @@ clean_previous() {
 	fresh_dir "$LINUX_WORK"
 }
 
-# build_tarball: carpeta portable con los dos programas, .desktop, icono y README.
+# build_tarball: carpeta portable con los dos programas, .desktop, icono, README y LICENSE.
 build_tarball() {
 	local name="copysse-$PKG_VERSION-linux-amd64"
 	local dir="$LINUX_WORK/$name"
 	mkdir -p "$dir"
 	install -m 0755 "$BIN_DIR/copysse-desktop" "$BIN_DIR/copysse" \
 		"$PACKAGING/linux/install-menu.sh" "$dir/"
-	install -m 0644 "$PACKAGING/linux/copysse.desktop" "$dir/"
-	install -m 0644 "$PACKAGING/icon/copysse-256.png" "$dir/copysse.png"
+	install -m 0644 "$PACKAGING/linux/copysse.desktop" "$ROOT/LICENSE" "$dir/"
+	install -m 0644 "$ICON_256" "$dir/copysse.png"
 	cat "$PACKAGING/README-portable.txt" "$PACKAGING/linux/README-extra.txt" >"$dir/README.txt"
 	tar -C "$LINUX_WORK" --owner=0 --group=0 -czf "$OUT_DIR/$name.tar.gz" "$name"
 	log "portable: $name.tar.gz"
@@ -53,12 +56,13 @@ build_tarball() {
 # make_appdir DIR: estructura de AppDir (AppRun -> usr/bin/copysse-desktop).
 make_appdir() {
 	local dir=$1
-	mkdir -p "$dir/usr/bin" "$dir/usr/share/applications" \
-		"$dir/usr/share/icons/hicolor/256x256/apps" "$dir/usr/share/icons/hicolor/scalable/apps"
+	mkdir -p "$dir/usr/bin" "$dir/usr/share/applications" "$dir/usr/share/icons" \
+		"$dir/usr/share/licenses/copysse"
 	install -m 0755 "$BIN_DIR/copysse-desktop" "$BIN_DIR/copysse" "$dir/usr/bin/"
 	install -m 0644 "$PACKAGING/linux/copysse.desktop" "$dir/usr/share/applications/"
-	install -m 0644 "$PACKAGING/icon/copysse-256.png" "$dir/usr/share/icons/hicolor/256x256/apps/copysse.png"
-	install -m 0644 "$PACKAGING/icon/copysse.svg" "$dir/usr/share/icons/hicolor/scalable/apps/copysse.svg"
+	install -m 0644 "$ROOT/LICENSE" "$dir/usr/share/licenses/copysse/"
+	cp -R "$HICOLOR" "$dir/usr/share/icons/"
+	install -D -m 0644 "$PACKAGING/icon/copysse.svg" "$dir/usr/share/icons/hicolor/scalable/apps/copysse.svg"
 	ln -s usr/share/applications/copysse.desktop "$dir/copysse.desktop"
 	ln -s usr/share/icons/hicolor/256x256/apps/copysse.png "$dir/copysse.png"
 	ln -s copysse.png "$dir/.DirIcon"

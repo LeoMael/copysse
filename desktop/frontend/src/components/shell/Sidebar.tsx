@@ -1,14 +1,12 @@
-import { ArrowLeftRight } from "lucide-react";
 import { cn } from "../../lib/cn";
+import { Logo } from "../brand/Logo";
 import type { ScreenId } from "../../screens/types";
 import { NAV_GROUPS, type NavItem } from "./nav";
 
 function Brand() {
   return (
     <div className="flex items-center gap-2.5 px-2 pb-5 pt-1">
-      <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
-        <ArrowLeftRight className="size-4" aria-hidden="true" />
-      </span>
+      <Logo variant="badge" className="size-7 shrink-0" />
       <span className="text-[15px] font-semibold tracking-[-0.01em]">copysse</span>
     </div>
   );

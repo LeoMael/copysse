@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # package-windows.sh: compila y empaqueta la app de escritorio para
 # Windows amd64. Deja en dist/desktop/:
-#   copysse-<versión>-windows-amd64.zip         portable (los dos .exe + README)
+#   copysse-<versión>-windows-amd64.zip         portable (los dos .exe + README y LICENSE)
 #   copysse-<versión>-windows-amd64-setup.exe   instalador NSIS (si hay makensis)
 # Lo usa `make package-windows`, en Linux (compilación cruzada) o en Windows
 # (CI). A diferencia de package-linux.sh, compila él mismo (make
@@ -62,7 +62,8 @@ zip_dir() {
 	fi
 }
 
-# build_zip: carpeta portable con copysse-desktop.exe, copysse.exe y README.
+# build_zip: carpeta portable con copysse-desktop.exe, copysse.exe, README y
+# LICENSE (los .txt con CRLF).
 build_zip() {
 	local name="copysse-$PKG_VERSION-windows-amd64"
 	local dir="$WIN_WORK/$name"
@@ -70,6 +71,7 @@ build_zip() {
 	cp "$BIN_DIR/copysse-desktop.exe" "$BIN_DIR/copysse.exe" "$dir/"
 	cat "$PACKAGING/README-portable.txt" "$PACKAGING/windows/README-extra.txt" |
 		sed 's/$/\r/' >"$dir/README.txt"
+	sed 's/$/\r/' "$ROOT/LICENSE" >"$dir/LICENSE.txt"
 	zip_dir "$dir" "$OUT_DIR/$name.zip"
 	log "portable: $name.zip"
 }

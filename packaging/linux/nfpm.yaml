@@ -12,7 +12,7 @@ priority: optional
 maintainer: copysse <https://github.com/LeoMael/copysse>
 vendor: copysse
 homepage: https://github.com/LeoMael/copysse
-license: Proprietary
+license: MIT
 description: |-
   Lleva sesiones y cuentas de agentes de programación entre equipos
   Lleva sesiones, inicios de sesión y cuentas de agentes de programación
@@ -29,11 +29,45 @@ contents:
   - src: ./packaging/linux/copysse.desktop
     dst: /usr/share/applications/copysse.desktop
     file_info: { mode: 0644 }
+  # Iconos hicolor (los genera `make icons`). Uno por tamaño, sin "tree",
+  # para no adueñarse de las carpetas del tema.
   - src: ./packaging/icon/copysse.svg
     dst: /usr/share/icons/hicolor/scalable/apps/copysse.svg
     file_info: { mode: 0644 }
-  - src: ./packaging/icon/copysse-256.png
+  - src: ./packaging/icon/hicolor/16x16/apps/copysse.png
+    dst: /usr/share/icons/hicolor/16x16/apps/copysse.png
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/hicolor/24x24/apps/copysse.png
+    dst: /usr/share/icons/hicolor/24x24/apps/copysse.png
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/hicolor/32x32/apps/copysse.png
+    dst: /usr/share/icons/hicolor/32x32/apps/copysse.png
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/hicolor/48x48/apps/copysse.png
+    dst: /usr/share/icons/hicolor/48x48/apps/copysse.png
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/hicolor/64x64/apps/copysse.png
+    dst: /usr/share/icons/hicolor/64x64/apps/copysse.png
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/hicolor/128x128/apps/copysse.png
+    dst: /usr/share/icons/hicolor/128x128/apps/copysse.png
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/hicolor/256x256/apps/copysse.png
     dst: /usr/share/icons/hicolor/256x256/apps/copysse.png
+    file_info: { mode: 0644 }
+  - src: ./packaging/icon/hicolor/512x512/apps/copysse.png
+    dst: /usr/share/icons/hicolor/512x512/apps/copysse.png
+    file_info: { mode: 0644 }
+  # Licencia donde la busca cada formato: deb en /usr/share/doc/<paquete>/copyright,
+  # rpm en /usr/share/licenses/<paquete>/ (%license).
+  - src: ./LICENSE
+    dst: /usr/share/doc/copysse/copyright
+    packager: deb
+    file_info: { mode: 0644 }
+  - src: ./LICENSE
+    dst: /usr/share/licenses/copysse/LICENSE
+    type: license
+    packager: rpm
     file_info: { mode: 0644 }
 
 # WebKitGTK 4.1 y GTK 3 (la app se compila con -tags webkit2_41).

@@ -216,6 +216,8 @@ jobs:
           | Windows | \`-setup.exe\` (instalador) o \`.zip\` portable |
           | macOS (Intel y Apple Silicon) | \`.dmg\` o \`.zip\` con \`copysse.app\` |
 
+          Licencia: MIT (cada paquete incluye \`LICENSE\`).
+
           **Avisos**
           - En Linux hacen falta WebKitGTK 4.1 y GTK 3 del sistema (el AppImage tampoco los incluye).
           - Nada está firmado. **macOS** bloqueará la app la primera vez: clic derecho > Abrir, o

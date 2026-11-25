@@ -48,14 +48,16 @@ user_flags() {
 }
 
 # write_shim ENGINE TAG: el "makensis" del PATH. Monta el repo en la misma
-# ruta, porque Wails le pasa rutas absolutas a los binarios.
+# ruta, porque Wails le pasa rutas absolutas a los binarios. Con locale UTF-8:
+# en el locale C, makensis revienta (SIGSEGV) al leer una carpeta con nombres
+# de archivo no ASCII (p. ej. "Presentación….png" junto a LICENSE).
 write_shim() {
 	mkdir -p "$SHIM_DIR"
 	cat >"$SHIM_DIR/makensis" <<EOF
 #!/bin/sh
 # Generado por scripts/makensis.sh: makensis dentro de un contenedor.
 exec $1 run --rm --security-opt label=disable $(user_flags "$1") \\
-	-v "$ROOT:$ROOT" -w "\$PWD" "$2" "\$@"
+	-e LC_ALL=C.UTF-8 -v "$ROOT:$ROOT" -w "\$PWD" "$2" "\$@"
 EOF
 	chmod 0755 "$SHIM_DIR/makensis"
 }

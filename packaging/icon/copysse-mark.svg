@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
+  <!-- Isotipo plano de copysse ("C de capas") en un solo color, currentColor,
+       para usar sobre cualquier fondo. Misma geometría (rejilla de 100) que
+       copysse.svg y copysse-mark-color.svg; en la app lo pinta
+       desktop/frontend/src/components/brand/Logo.tsx. -->
+  <defs>
+    <!-- Corte en diagonal (30°) donde se separan las dos capas, en el trazo vertical. -->
+    <clipPath id="corte-arriba"><path d="M-50 -50H150V150H31.23V38.79L-50 85.68Z"/></clipPath>
+    <clipPath id="corte-abajo"><path d="M-50 150H150V-50H31.23V43.39L-50 90.28Z"/></clipPath>
+  </defs>
+  <!-- Capa de arriba (desplazada a la izquierda) y capa de abajo (a la derecha). -->
+  <g transform="translate(-4.33 2.5)">
+    <path d="M75.85 34.5L49 19L22.15 34.5L22.15 81" stroke="currentColor" fill="none" stroke-width="16.5" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="round" clip-path="url(#corte-arriba)"/>
+  </g>
+  <g transform="translate(4.33 -2.5)">
+    <path d="M22.15 19L22.15 65.5L49 81L75.85 65.5" stroke="currentColor" fill="none" stroke-width="16.5" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="round" clip-path="url(#corte-abajo)"/>
+  </g>
+</svg>
