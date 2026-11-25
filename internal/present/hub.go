@@ -1,0 +1,163 @@
+package present
+
+import (
+	"fmt"
+	"strings"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+	"copysse/internal/infra/text"
+)
+
+// statusLabels son los estados de un chat con las palabras del usuario
+// (las mismas de la app de escritorio; nunca "fork" ni "rev").
+var statusLabels = map[app.SyncStatus]string{
+	app.SyncUpToDate:    "Al día",
+	app.SyncLocalOnly:   "Solo aquí",
+	app.SyncServerOnly:  "Solo en el servidor",
+	app.SyncLocalNewer:  "Más nueva aquí",
+	app.SyncServerNewer: "Más nueva en el servidor",
+	app.SyncDiverged:    "Se separaron: se guardará como copia aparte",
+}
+
+// StatusLabel es el estado de un chat en palabras del usuario.
+func StatusLabel(s app.SyncStatus) string { return statusLabels[s] }
+
+func chatLines(ls []app.HubChatLine) Lines {
+	var out Lines
+	for _, l := range ls {
+		title := text.Trunc(san(l.Title), 60)
+		if title == "" {
+			title = "(sin título)"
+		}
+		line := fmt.Sprintf("  %-7s %s  «%s»  %s · %s", l.Tool, shortID(l.ID), title, StatusLabel(l.Status), text.HumanSize(l.Size))
+		if l.Project.Name != "" {
+			line += " · " + san(l.Project.Name)
+		}
+		out = append(out, Line{Kind: KindInfo, Text: line})
+	}
+	return out
+}
+
+func shortID(id string) string {
+	if len(id) > 8 {
+		return id[:8]
+	}
+	return id
+}
+
+// HubPushPreview dibuja lo que va a subir push.
+func HubPushPreview(pv *app.HubPushPreview) Lines {
+	out := info(fmt.Sprintf("Servidor %s (%s), espacio %s", san(pv.Server.Name), san(pv.Server.Target), pv.Space))
+	if len(pv.Chats) == 0 {
+		out = out.add(KindOK, "No hay nada que subir: todo está al día.")
+	} else {
+		out = out.add(KindInfo, "Se subirán (cifradas; el servidor no puede leerlas):")
+		out = append(out, chatLines(pv.Chats)...)
+	}
+	if len(pv.Behind) > 0 {
+		out = out.add(KindWarn, "Más nuevas en el servidor (bájalas con «copysse pull»):")
+		out = append(out, chatLines(pv.Behind)...)
+	}
+	if pv.Unchanged > 0 {
+		out = out.add(KindInfo, text.Pluralf(pv.Unchanged, "%d conversación al día.", "%d conversaciones al día."))
+	}
+	return out
+}
+
+// HubPullPreview dibuja lo que va a instalar pull.
+func HubPullPreview(pv *app.HubPullPreview) Lines {
+	out := info(fmt.Sprintf("Servidor %s (%s), espacio %s", san(pv.Server.Name), san(pv.Server.Target), pv.Space))
+	if len(pv.Chats) == 0 {
+		out = out.add(KindOK, "No hay nada que bajar.")
+	} else {
+		out = out.add(KindInfo, "Se instalarán (con respaldo de lo que se reemplace):")
+		out = append(out, chatLines(pv.Chats)...)
+	}
+	if len(pv.LocalNewer) > 0 {
+		out = out.add(KindWarn, "Más nuevas aquí (súbelas con «copysse push»):")
+		out = append(out, chatLines(pv.LocalNewer)...)
+	}
+	return out
+}
+
+// PushResult dibuja el resultado de push.
+func PushResult(r *app.PushResult) Lines {
+	if r.DryRun {
+		return info("(simulación: no se subió nada)")
+	}
+	var out Lines
+	for _, p := range r.Pushed {
+		out = out.add(KindOK, fmt.Sprintf("✓ Subida %s «%s» (versión %d, %s)", shortID(p.ID), text.Trunc(san(p.Title), 60), p.Rev, text.HumanSize(p.Size)))
+	}
+	out = append(out, forkLines(r.Forked)...)
+	if len(r.Pushed) == 0 && len(r.Forked) == 0 {
+		out = out.add(KindOK, "Nada que subir.")
+	}
+	return out
+}
+
+// PullResult dibuja el resultado de pull, con cómo reanudar.
+func PullResult(r *app.PullResult, sh domain.Shell) Lines {
+	if r.DryRun {
+		return info("(simulación: no se instaló nada)")
+	}
+	var out Lines
+	for _, p := range r.Installed {
+		out = out.add(KindOK, fmt.Sprintf("✓ Instalada %s «%s» de %s en la cuenta %s", shortID(p.ID), text.Trunc(san(p.Title), 60), san(p.By.Label()), san(p.Account)))
+		for _, h := range p.Resume {
+			out = out.add(KindInfo, "  Para seguir: "+ResumeLine(h.Cwd, h.Argv, h.Env, sh))
+		}
+	}
+	out = append(out, forkLines(r.Forked)...)
+	if len(r.Installed) == 0 {
+		out = out.add(KindOK, "Nada que bajar.")
+	}
+	return out
+}
+
+func forkLines(fs []app.ForkedChat) Lines {
+	var out Lines
+	for _, f := range fs {
+		out = out.add(KindWarn, fmt.Sprintf("! %s cambió aquí y en el servidor: lo de este equipo sigue entero como %s, "+
+			"y %s tiene ahora la versión del servidor.", shortID(f.ID), f.NewID, shortID(f.ID)))
+	}
+	return out
+}
+
+// HubList dibuja `pull --list`.
+func HubList(r *app.HubListResult) Lines {
+	out := info(fmt.Sprintf("Conversaciones en %s (espacio %s, índice %d):", san(r.Server), r.Space, r.Rev))
+	if len(r.Chats) == 0 {
+		return out.add(KindInfo, "  (ninguna)")
+	}
+	return append(out, chatLines(r.Chats)...)
+}
+
+// NeedsConfirmation explica qué falta aceptar (código 3).
+func NeedsConfirmation(nc *app.NeedsConfirmation) Lines {
+	var out Lines
+	var danger, normal []string
+	for _, c := range nc.Missing {
+		out = append(out, Line{Kind: kindFor(c.Danger), Text: "  " + Confirmation(c)})
+		if c.Danger {
+			danger = append(danger, c.ID)
+		} else {
+			normal = append(normal, c.ID)
+		}
+	}
+	if len(danger) > 0 {
+		out = out.add(KindDanger, "Para seguir, repite la orden con --accept "+strings.Join(danger, ","))
+	}
+	if len(normal) > 0 {
+		out = out.add(KindInfo, "Las confirmaciones normales ("+strings.Join(normal, ", ")+") se aceptan con -y.")
+	}
+	return out
+}
+
+func kindFor(danger bool) Kind {
+	if danger {
+		return KindDanger
+	}
+	return KindInfo
+}

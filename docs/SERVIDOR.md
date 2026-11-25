@@ -575,3 +575,97 @@ El usuario pide además **compartir la sesión (la cuenta) por el servidor**, no
    - la entrega caducada no se puede bajar y se borra;
    - una frase de entrega incorrecta no revela nada;
    - `--team` con cuenta falla.
+
+## 14. Usuario dedicado en el servidor
+
+Requisito del usuario (2026-11-25): en el servidor, copysse trabaja con un **usuario Unix dedicado**, nunca con el usuario personal ni con el administrador.
+
+**`copysse server setup ADMIN@HOST [--user copysse] [--name NOMBRE] [--key RUTA] [--hub-dir RUTA] [--default] [--passphrase-stdin] [-y] [--accept IDS] [--json]`**
+
+1. **Llave local.** Usa `--key`, o `~/.ssh/copysse_ed25519`, o la primera de las de ssh por defecto (`id_ed25519`, `id_ecdsa`, `id_rsa`…). Si no hay ninguna, ofrece crear `~/.ssh/copysse_ed25519` (ed25519, `ssh-keygen`), con la confirmación normal `create_key`. El comentario de la llave pública se sustituye por `copysse`: viaja como argumento y no debe llevar nada del usuario.
+2. **Una sola conexión como administrador** para saber cómo hacerse root (`setup sudomode`: `root`, `nopasswd`, `password` o `none`; con `--json`, con `BatchMode`).
+3. **Vista previa y confirmación de peligro `server_setup`**, que solo se acepta con `--accept server_setup`. La vista previa muestra la orden como root (`ssh -- ADMIN@HOST sudo -S -p '' sh -c '<script>' setup provision copysse .copysse-hub '<llave>'`).
+4. **Contraseña de sudo:** se pide en la terminal o, con `--passphrase-stdin`, es la primera línea de la entrada estándar (la segunda, la frase del espacio). Viaja **solo por la entrada estándar de ssh** a `sudo -S -p ''`: nunca en argv ni en el entorno. SSHorus puede dársela igual, por stdin.
+5. **Como root** (`internal/infra/hub/setup.sh`, embebido; argumentos validados en Go y otra vez en el script):
+   - crea el usuario (`useradd -m` o `adduser -D`) con `/bin/bash` o `/bin/sh`;
+   - le deja la contraseña en `*`: no se puede entrar con contraseña, y la llave sí funciona (con `!`, algunos sshd sin PAM rechazan también la llave);
+   - lo saca de `sudo`, `wheel` y `admin`, y comprueba con `sudo -l -U` que no tenga sudo;
+   - carpeta personal 0700, `~/.ssh` 0700, `authorized_keys` 0600 con la llave (sin duplicarla) y `~/.copysse-hub` 0700, todo del usuario;
+   - **nunca sigue un enlace simbólico como root**: si la carpeta, `.ssh`, `authorized_keys` o el almacén son enlaces, para (código 25);
+   - `loginctl enable-linger` si existe (para que tmux sobreviva en la fase 3); si no puede, avisa;
+   - es **idempotente**: si el usuario ya existe, solo revisa y repara permisos, la llave y los grupos, y lo dice.
+6. **Registra el servidor** como `copysse@HOST` con esa llave (`Server.Identity`, que se pasa a ssh con `-i` e `IdentitiesOnly=yes`) mediante `server add`, que comprueba que la llave entra y crea o abre el espacio personal. Si ya estaba registrado con el mismo destino, no hace nada más.
+7. **Resumen** (también en `--json`): usuario creado o no, llave añadida, contraseña bloqueada, sudo, linger, carpeta y si se registró.
+
+A partir de ahí `push`, `pull`, las cuentas y, después, `handoff` usan `copysse@HOST`. `server add` sigue existiendo para servidores ya preparados.
+
+**`server check`** comprueba además que el usuario del servidor no pueda hacerse root: uid 0, grupos `sudo`/`wheel`/`admin`/`root` o `sudo -n -l` con privilegios. Si puede, sale un **aviso de peligro** (`"danger":true`), porque un agente que corra allí podría usarlo. Límite conocido: un sudo que pide contraseña no se distingue de «sin sudo» sin la contraseña; un usuario sin contraseña, como el dedicado, nunca podría usarlo.
+
+**Grupos (fase 2, solo diseño).** Un usuario dedicado por grupo, `copysse-<grupo>`, con la llave de cada miembro en su `authorized_keys` limitada con `restrict,command="sh -c '<hub.sh>' hub \"$SSH_ORIGINAL_COMMAND\"…"` (el script del almacén se instala allí y la orden original se valida dentro): un miembro solo puede usar el almacén del grupo, sin shell, sin reenvíos y sin pty. Añadir o quitar un miembro es añadir o quitar su línea (con el mismo `server setup`, en modo grupo). La frase del grupo sigue siendo la que da la identidad del espacio (§4).
+
+## 15. Estado de la fase 1 (2026-11-25)
+
+Hecho: backend y CLI. La app de escritorio (Mi servidor y Conversaciones en tu servidor) queda para otro agente, sobre esta API (`app.Servers`, `app.Hub`, `present`, `present/jsonv1`).
+
+**Órdenes:** `server setup|add|ls [--accounts]|rm [--purge]|check`, `push` y `pull` (con `--list`, `--dry-run`, `--all`, `--from`, `--cwd`), `push --account` y `pull --account`. Todas con `--json` (un solo objeto `v:1`), `-y`, `--accept` y los códigos de §7 (0, 1, 2, 3, 5, 6, 7, 8 y 130; el 4 llega con `handoff back`).
+
+**Paquetes:**
+- `internal/infra/remote` (ssh: el único que lo lanza; `transport.SSH` lo usa, y `auth send` no cambia), `infra/hub` (`hub.sh`, `setup.sh`, cliente, objetos locales), `infra/hubstate` (llaves, estado y medida de registros), `infra/serverrepo` y `sys.Projects`;
+- `secret.Space` (X25519 y envoltura scrypt) y `secret.Passphrases`;
+- en `app`: `Servers` (`servers*.go`), `Hub` (`hub*.go`) y `ConfirmGate`; puertos en `ports_hub.go` y `ports_setup.go`;
+- en los adaptadores: `SessionLogger` y `SessionForker` de Claude y Codex;
+- `present/hub.go`, `present/servers.go` y `present/jsonv1`;
+- en `cmd/copysse`: `server.go`, `hub.go` y `hub_run.go`;
+- pruebas: `internal/sshit` (`make test-ssh`) y pruebas con un ssh falso en `make test`.
+
+**Decisiones que cambian el diseño:**
+- **Índice autenticado.** age con destinatario X25519 no autentica a quien cifra, y el destinatario es público (`space.json`): el propio servidor podría fabricar un índice y objetos que se descifrarían bien. Dentro de `index/<rev>.age` va el índice con un HMAC-SHA256 cuya llave sale de la identidad del espacio; el índice fija el sha256 de cada objeto y de cada entrega. Además, el índice lleva su `rev` y su espacio, que tienen que coincidir con HEAD: así no se puede reutilizar un índice viejo con otro número.
+- **La base se mide en este equipo** (§2.4): al instalar se reescriben las rutas, así que la prueba «extiende la base» se hace con los bytes locales. Con eso, «extiende» y «se reescribió» llevan a lo mismo, y basta comparar tamaño y sha256 (`LogStatter.LogStat(path)`, sin prefijo). Un chat que está en los dos lados sin base local se da por igual si los bytes coinciden con los que subió el servidor; si no, se separaron.
+- **Ramas desde la fase 1.** Lo exige la aceptación (dos subidas a la vez). `SessionForker` ya está en Claude y Codex. La rama se crea **antes** de confirmar: copia con id nuevo, instalación de H en el id original (con respaldo) y estado guardado; después se sube como chat nuevo con `parent`. Si la subida falla, el siguiente `push` sube la rama sin crear otra.
+- **Objetos que sobran:** se borran los que el índice nuevo ya no nombra (las versiones más allá de las 5 de cada chat), no los que faltan en los 10 últimos índices. Nadie baja versiones antiguas, solo la última.
+- **Puertos:** `RemoteExec` está definido donde se consume (`infra/hub.Exec`), no en `app`. `RemoteProbe` es `HubProber` y devuelve hechos (`ServerFacts`); los niveles los decide `app`. `Fetch` deja los objetos ya verificados en una carpeta, en lugar de un callback. Hay además `HubCreds`, `ObjectFiles`, `SpaceKeys`, `Passphrases`, `ProjectProber`, `LocalSSHKeys` y `ServerProvisioner`.
+- **Formato de las órdenes remotas:** cada respuesta empieza tras la marca `@@copysse-hub-1@@`, para descartar lo que imprima un `.bashrc` ruidoso. `fetch` devuelve `"<sha> <tamaño>"` y los bytes (sin tar), y `commit` sube un tar plano (nombres validados al crearlo y al moverlos). `init` recibe la llave envuelta por stdin y el destinatario como argumento. Las órdenes necesitan una shell de login de la familia sh (sh, bash, zsh o fish): con csh no funcionan.
+- **Candado:** además de los 120 s, un candado sin `owner` durante 5 s se da por abandonado (quien lo crea escribe el dueño enseguida). La espera de 15 s es `hub.Client.LockWait`.
+- **Entregas de cuenta:** `credenciales/<caducidad unix>-<sha256>.age`. El servidor solo sabe la caducidad por el nombre, y cada orden borra antes lo caducado y las subidas a medias de más de 1 h. `pull --account` **aparta** la entrega con un `mv` atómico antes de bajarla, así que solo un equipo puede tomarla; si algo falla (frase incorrecta, instalación cancelada), vuelve a su sitio, y al instalarla bien se borra. Una entrega que el servidor ya borró se marca como caducada en el registro.
+- **Modo de la entrega:** por defecto, la llave de acceso si la cuenta tiene una guardada y, si no, «Copiar mi sesión» (con `creds_shared`, de peligro). `--mode` lo fuerza.
+- **`--account` en push y pull:** sin valor (al final o antes de otra opción) significa «llevar la cuenta» (§13). Con valor sigue eligiendo la cuenta local (§7). Para llevar la sesión de una cuenta que no es la principal se usa `--share-account --account NOMBRE`.
+- **Confirmaciones:** las de peligro **solo** se aceptan con `--accept`, en cualquier modo, también en la terminal (§7 literal). Las normales se aceptan con `-y` o en la terminal. Con `--json` y sin `-y`, código 3. `ConfirmGate` reúne todas las que faltan y las devuelve juntas.
+- **`server check`, en esta fase:** lo imprescindible para el almacén (ssh, sistema, órdenes, espacio libre de al menos 100 MiB) es un fallo, y sale con el código 6. Lo que solo necesita pasar el trabajo (tmux, git, copysse y los agentes allí, o menos de 1 GiB libre) es un aviso. Si `perms` falla, ofrece `chmod -R go-rwx` con `fix_perms`.
+- **Ruta del almacén:** nunca en `/tmp`, `/var/tmp` ni `/dev/shm`, y nunca con `..`. `server rm --purge` solo borra una carpeta que tenga `hub.json`.
+
+**Huecos de seguridad cerrados:**
+- índice falsificable por el servidor (MAC);
+- índice viejo reutilizado con otro número (`rev` dentro del índice);
+- `ssh` heredaba del entorno variables con secretos (`CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_*`, `OPENAI_API_KEY`, `GITHUB_TOKEN`…), que con un `SendEnv` llegarían al servidor: ahora nunca las hereda;
+- una misma entrega bajada por dos equipos a la vez (mv atómico);
+- root siguiendo enlaces simbólicos al preparar el usuario;
+- `purge` de una carpeta que no es un almacén;
+- comentarios de llave con texto del usuario en argv;
+- permisos `drwx------.` (SELinux) leídos como abiertos.
+
+Los textos en claro (cargas, llaves, entregas) se ponen a cero tras usarlos donde Go lo permite: no se puede con las frases de paso, que son `string`, como en `SecretVault`.
+
+**Pruebas:**
+- `make test-ssh` (contenedor `lscr.io/linuxserver/openssh-server` con un segundo sshd como root, porque el de la imagen solo deja entrar a su usuario; tmux y git con apk; claude falso) cubre:
+  - `setup`: el usuario creado no tiene contraseña (`*`) ni sudo, la llave entra y la operación es idempotente;
+  - `check`, con aviso de peligro si el usuario tiene sudo, `chmod` y `purge`;
+  - subir en A, bajar en B (con las rutas reescritas) y reanudar con el claude falso;
+  - `grep` del título, el proyecto, el remoto y el token en el servidor, sin resultados;
+  - 0700 y 0600, y nada en `/tmp`;
+  - dos subidas a la vez: una rama y ninguna línea perdida;
+  - matar la subida en 5 momentos deja HEAD coherente;
+  - un HEAD antiguo da el código 8;
+  - el candado ocupado más de 15 s da el código 7;
+  - las cuentas (§13.8): sin `--accept`, código 3; `--team`, código 2; una frase incorrecta da el código 8, no revela nada y la entrega vuelve a su sitio; la consumida desaparece; la caducada se borra y no se baja; `--keep` vale para dos bajadas; el token no aparece en el servidor, en argv ni en el entorno de ssh, en ninguna salida `--json` ni en el estado local.
+- En `make test`, las mismas rutas con un ssh falso (sh local), además de un índice falsificado, objetos e índices cambiados, la tabla de §2.4 y `server setup` con dobles.
+
+**Pendiente:**
+- `server check --install-copysse` (fase 3, con el traspaso);
+- `runtime.*`, `account`, `busy` e `ignored` de §5.4 (fase 3);
+- grupos (fase 2: el diseño del usuario por grupo está en §14);
+- `secretscan` y la vista previa del grupo (fase 2);
+- `ForkResumer` y las pruebas E7–E10;
+- `copysse version --json` (fase 4);
+- la app de escritorio;
+- la prueba real en el VPS y desde Windows;
+- Codex se prueba con dobles (`PlanFork`, `SessionLog`), no con el contenedor.

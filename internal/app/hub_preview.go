@@ -1,0 +1,86 @@
+package app
+
+import "copysse/internal/domain"
+
+// HubChatLine es un chat en una vista previa o en un listado del servidor.
+type HubChatLine struct {
+	Tool    domain.ToolID
+	ID      string
+	Title   string
+	Project domain.HubProject
+	Status  SyncStatus
+	Size    int64
+	By      string // quién subió la última versión ("" si solo está aquí)
+	Rev     int    // última versión en el servidor (0 si no está)
+}
+
+// HubPushPreview es lo que va a subir Push.
+type HubPushPreview struct {
+	Server     domain.Server
+	Space      string
+	Chats      []HubChatLine // se suben (o se separan y se suben como rama)
+	Behind     []HubChatLine // más nuevas en el servidor: no se tocan
+	Unchanged  int
+	WithMemory bool
+	DryRun     bool
+}
+
+// HubPullPreview es lo que va a instalar Pull.
+type HubPullPreview struct {
+	Server     domain.Server
+	Space      string
+	Chats      []HubChatLine // se instalan (o se separan)
+	LocalNewer []HubChatLine
+	UpToDate   int
+	DryRun     bool
+}
+
+func (*HubPushPreview) isPreview() {}
+func (*HubPullPreview) isPreview() {}
+
+func pushPreview(v *view, items []pushItem, req PushRequest) *HubPushPreview {
+	pv := &HubPushPreview{Server: v.srv, Space: v.space, WithMemory: req.WithMemory, DryRun: req.DryRun}
+	for _, it := range items {
+		line := localLine(it)
+		switch it.status {
+		case SyncLocalOnly, SyncLocalNewer, SyncDiverged:
+			pv.Chats = append(pv.Chats, line)
+		case SyncServerNewer:
+			pv.Behind = append(pv.Behind, line)
+		default:
+			pv.Unchanged++
+		}
+	}
+	return pv
+}
+
+func localLine(it pushItem) HubChatLine {
+	l := HubChatLine{Tool: it.lc.tool.ID(), ID: it.lc.session.ID, Title: it.lc.session.Label(), Status: it.status, Size: it.stat.Size}
+	if it.chat != nil {
+		head := it.chat.Head()
+		l.Project, l.By, l.Rev = it.chat.Project, head.By.Label(), head.N
+	}
+	return l
+}
+
+func pullPreview(v *view, items []pullItem, req PullRequest) *HubPullPreview {
+	pv := &HubPullPreview{Server: v.srv, Space: v.space, DryRun: req.DryRun}
+	for _, it := range items {
+		line := chatLine(it.chat, it.status)
+		switch {
+		case pullWork(it.status):
+			pv.Chats = append(pv.Chats, line)
+		case it.status == SyncLocalNewer:
+			pv.LocalNewer = append(pv.LocalNewer, line)
+		default:
+			pv.UpToDate++
+		}
+	}
+	return pv
+}
+
+func chatLine(ch *domain.HubChat, st SyncStatus) HubChatLine {
+	head := ch.Head()
+	return HubChatLine{Tool: ch.Tool, ID: ch.ID, Title: ch.Title, Project: ch.Project, Status: st,
+		Size: head.Size, By: head.By.Label(), Rev: head.N}
+}

@@ -8,7 +8,7 @@ LDFLAGS := -s -w -X main.Version=$(VERSION)
 # Plataformas de vet-all y dist (GOOS/GOARCH).
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
-.PHONY: build test vet vet-all fmt-check lint lint-strict dist clean \
+.PHONY: build test test-ssh vet vet-all fmt-check lint lint-strict dist clean \
 	desktop-deps desktop-frontend desktop-dev desktop-build desktop-windows desktop-macos \
 	desktop-vet desktop-clean icons package package-linux package-windows package-macos package-clean
 
@@ -20,6 +20,11 @@ build:
 RACE ?= -race
 test:
 	$(GO) test $(RACE) -count=1 ./...
+
+## test-ssh: pruebas de punta a punta del servidor propio contra un contenedor
+## openssh-server con podman (etiqueta sshit; sin podman se saltan)
+test-ssh:
+	$(GO) test -tags sshit -count=1 -timeout 20m -v ./internal/sshit/
 
 ## vet: go vet para este sistema
 vet:

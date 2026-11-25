@@ -22,23 +22,6 @@ func payload() domain.SecretPayload {
 		Account: "default", CreatedAt: time.Date(2026, 11, 13, 0, 0, 0, 0, time.UTC), SourceHost: "pc", Data: tok}
 }
 
-func TestRemoteQuote(t *testing.T) {
-	cases := map[string]string{
-		"copysse":            "copysse",
-		"/usr/bin/copysse":   "/usr/bin/copysse",
-		"~/bin/copysse":      "~/bin/copysse",
-		"a b":                "'a b'",
-		"it's":               `'it'\''s'`,
-		"$(rm -rf x)":        `'$(rm -rf x)'`,
-		"~/dir con espacios": "~/'dir con espacios'",
-	}
-	for in, want := range cases {
-		if got := remoteQuote(in); got != want {
-			t.Errorf("remoteQuote(%q) = %q, se esperaba %q", in, got, want)
-		}
-	}
-}
-
 func TestDescribe(t *testing.T) {
 	r := app.Remote{Host: "user@otro", Account: "work", Bin: "~/bin/my copysse"}
 	want := "ssh -- user@otro ~/'bin/my copysse' auth receive --account work"

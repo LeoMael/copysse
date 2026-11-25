@@ -1,7 +1,12 @@
 // Package ids valida identificadores que los adaptadores usan como nombre de
-// archivo o argumento (UUID de sesión de Claude, Codex y agy). Es puro: solo
-// biblioteca estándar y sin E/S, así que cualquier paquete puede usarlo.
+// archivo o argumento (UUID de sesión de Claude, Codex y agy) y crea UUID v4
+// nuevos. Solo biblioteca estándar y sin E/S de archivos.
 package ids
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+)
 
 // uuidLen es la longitud de un UUID canónico (8-4-4-4-12).
 const uuidLen = 36
@@ -42,4 +47,16 @@ func isHex(c byte, lower bool) bool {
 		return !lower
 	}
 	return false
+}
+
+// NewUUID devuelve un UUID v4 nuevo en minúsculas (crypto/rand).
+func NewUUID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		panic("ids: crypto/rand no da bytes: " + err.Error())
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	h := hex.EncodeToString(b[:])
+	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }

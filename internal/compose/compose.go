@@ -55,6 +55,11 @@ type Options struct {
 	// CLIBeside ofrece en Doctor instalar en ~/.local/bin el `copysse` que
 	// está junto al ejecutable (la app de escritorio lo lleva al lado).
 	CLIBeside bool
+	// Batch (--json): ssh nunca pregunta (BatchMode) y las frases de paso
+	// solo llegan por la entrada estándar (PassphraseStdin).
+	Batch bool
+	// PassphraseStdin lee cada frase de paso como una línea de stdin.
+	PassphraseStdin bool
 }
 
 // Graph son los casos de uso ya construidos y lo que comparten.
@@ -71,6 +76,8 @@ type Graph struct {
 	Setup      *app.Setup
 	Files      *app.FileDetector
 	Extensions *app.Extensions
+	Servers    *app.Servers
+	Hub        *app.Hub
 	Prompt     *secret.Prompt
 	Shell      domain.Shell
 
@@ -111,6 +118,9 @@ func New(o Options) (*Graph, error) {
 		return nil, err
 	}
 	if err := g.wireUseCases(in, o); err != nil {
+		return nil, err
+	}
+	if err := g.wireHub(in, o); err != nil {
 		return nil, err
 	}
 	return g, nil

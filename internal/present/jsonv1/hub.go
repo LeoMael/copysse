@@ -1,0 +1,170 @@
+package jsonv1
+
+import (
+	"time"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+)
+
+// Project es el proyecto de un chat (sin rutas absolutas).
+type Project struct {
+	Name   string `json:"name"`
+	Remote string `json:"remote,omitempty"`
+	Subdir string `json:"subdir,omitempty"`
+}
+
+// ChatLine es un chat con su estado frente al servidor.
+type ChatLine struct {
+	Tool    string  `json:"tool"`
+	ID      string  `json:"id"`
+	Title   string  `json:"title"`
+	Project Project `json:"project"`
+	Status  string  `json:"status"`
+	Size    int64   `json:"size"`
+	By      string  `json:"by,omitempty"`
+	Rev     int     `json:"rev"`
+}
+
+// Pushed es una versión subida.
+type Pushed struct {
+	Tool  string `json:"tool"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	Rev   int    `json:"rev"`
+	Size  int64  `json:"size"`
+}
+
+// Forked es una rama creada.
+type Forked struct {
+	Tool   string `json:"tool"`
+	ID     string `json:"id"`
+	NewID  string `json:"new_id"`
+	Reason string `json:"reason"`
+}
+
+// PushData es `push`.
+type PushData struct {
+	Server    string     `json:"server"`
+	Space     string     `json:"space"`
+	Rev       int        `json:"rev"`
+	Pushed    []Pushed   `json:"pushed"`
+	Forked    []Forked   `json:"forked"`
+	Behind    []ChatLine `json:"behind"`
+	Unchanged int        `json:"unchanged"`
+	DryRun    bool       `json:"dry_run,omitempty"`
+	Plan      []ChatLine `json:"plan,omitempty"`
+}
+
+// Push traduce Hub.Push. Las ramas automáticas son también avisos "forked".
+func Push(r *app.PushResult) (PushData, []Warning) {
+	d := PushData{Server: r.Server, Space: r.Space, Rev: r.Rev, Pushed: []Pushed{}, Forked: forked(r.Forked),
+		Behind: lines(r.Behind), Unchanged: r.Unchanged, DryRun: r.DryRun}
+	for _, p := range r.Pushed {
+		d.Pushed = append(d.Pushed, Pushed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Rev: p.Rev, Size: p.Size})
+	}
+	if r.DryRun && r.Preview != nil {
+		d.Plan = lines(r.Preview.Chats)
+	}
+	return d, forkWarnings(r.Forked)
+}
+
+// Installed es un chat instalado.
+type Installed struct {
+	Tool    string   `json:"tool"`
+	ID      string   `json:"id"`
+	Title   string   `json:"title"`
+	Account string   `json:"account"`
+	By      string   `json:"by"`
+	Rev     int      `json:"rev"`
+	Resume  []string `json:"resume,omitempty"`
+	Cwd     string   `json:"cwd,omitempty"`
+}
+
+// PullData es `pull`.
+type PullData struct {
+	Server     string      `json:"server"`
+	Space      string      `json:"space"`
+	Rev        int         `json:"rev"`
+	Installed  []Installed `json:"installed"`
+	Forked     []Forked    `json:"forked"`
+	LocalNewer []ChatLine  `json:"local_newer"`
+	UpToDate   int         `json:"up_to_date"`
+	DryRun     bool        `json:"dry_run,omitempty"`
+	Plan       []ChatLine  `json:"plan,omitempty"`
+}
+
+// Pull traduce Hub.Pull.
+func Pull(r *app.PullResult) (PullData, []Warning) {
+	d := PullData{Server: r.Server, Space: r.Space, Rev: r.Rev, Installed: []Installed{}, Forked: forked(r.Forked),
+		LocalNewer: lines(r.LocalNewer), UpToDate: r.UpToDate, DryRun: r.DryRun}
+	for _, p := range r.Installed {
+		in := Installed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Account: p.Account, By: san(p.By.Label()), Rev: p.Rev}
+		if len(p.Resume) > 0 {
+			in.Resume, in.Cwd = sanAll(p.Resume[0].Argv), san(p.Resume[0].Cwd)
+		}
+		d.Installed = append(d.Installed, in)
+	}
+	if r.DryRun && r.Preview != nil {
+		d.Plan = lines(r.Preview.Chats)
+	}
+	return d, forkWarnings(r.Forked)
+}
+
+// ListData es `pull --list`.
+type ListData struct {
+	Server string     `json:"server"`
+	Space  string     `json:"space"`
+	Rev    int        `json:"rev"`
+	Chats  []ChatLine `json:"chats"`
+}
+
+// List traduce Hub.List.
+func List(r *app.HubListResult) ListData {
+	return ListData{Server: r.Server, Space: r.Space, Rev: r.Rev, Chats: lines(r.Chats)}
+}
+
+func lines(ls []app.HubChatLine) []ChatLine {
+	out := []ChatLine{}
+	for _, l := range ls {
+		out = append(out, ChatLine{Tool: string(l.Tool), ID: l.ID, Title: san(l.Title), Project: project(l.Project),
+			Status: string(l.Status), Size: l.Size, By: san(l.By), Rev: l.Rev})
+	}
+	return out
+}
+
+func project(p domain.HubProject) Project {
+	return Project{Name: san(p.Name), Remote: san(p.Remote), Subdir: san(p.Subdir)}
+}
+
+func forked(fs []app.ForkedChat) []Forked {
+	out := []Forked{}
+	for _, f := range fs {
+		out = append(out, Forked{Tool: string(f.Tool), ID: f.ID, NewID: f.NewID, Reason: f.Reason})
+	}
+	return out
+}
+
+func forkWarnings(fs []app.ForkedChat) []Warning {
+	var out []Warning
+	for _, f := range fs {
+		out = append(out, Warning{Code: domain.WarnForked, Text: "la conversación " + f.ID +
+			" cambió aquí y en el servidor: lo de este equipo sigue entero como " + f.NewID})
+	}
+	return out
+}
+
+func sanAll(ss []string) []string {
+	out := make([]string, len(ss))
+	for i, s := range ss {
+		out[i] = san(s)
+	}
+	return out
+}
+
+func stamp(t time.Time) string {
+	if t.IsZero() {
+		return ""
+	}
+	return t.UTC().Format(time.RFC3339)
+}

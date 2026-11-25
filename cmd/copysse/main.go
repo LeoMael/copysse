@@ -53,6 +53,9 @@ Uso:
 {{EXTSYNOPSIS}}
                          (mira "copysse ext help")
 
+  copysse server ...     tu servidor SSH propio: setup, add, ls, rm, check (mira "copysse server help")
+  copysse push / pull    sube y baja conversaciones cifradas (y, con --account, la sesión de una cuenta)
+
   copysse doctor         revisa herramientas, cuentas, permisos, tokens y el shell
   copysse setup          [-y]  prepara el equipo (PATH, comandos, PowerShell…) con una sola confirmación
   copysse ui             [--account NOMBRE] [--project DIR | --all] [-t HERRAMIENTA]
@@ -98,6 +101,9 @@ var commands = map[string]command{
 	"doctor":     (*cli).cmdDoctor,
 	"setup":      (*cli).cmdSetup,
 	"ui":         (*cli).cmdUI,
+	"server":     (*cli).cmdServer,
+	"push":       (*cli).cmdPush,
+	"pull":       (*cli).cmdPull,
 }
 
 // main ejecuta el comando con un contexto que se cancela con Ctrl-C o
@@ -113,6 +119,13 @@ func (c *cli) main(args []string) int {
 
 // exitCode traduce el error del comando al código de salida y lo muestra.
 func (c *cli) exitCode(ctx context.Context, err error) int {
+	var ce *codedError
+	if errors.As(err, &ce) {
+		if !ce.printed {
+			fmt.Fprintln(c.errOut, "error:", sanitizeLines(ce.err.Error()))
+		}
+		return ce.code
+	}
 	switch {
 	case err == nil || errors.Is(err, flag.ErrHelp):
 		return 0

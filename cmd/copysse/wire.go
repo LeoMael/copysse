@@ -26,6 +26,8 @@ type env struct {
 	doctor     *app.Doctor
 	setup      *app.Setup
 	extensions *app.Extensions
+	servers    *app.Servers
+	hub        *app.Hub
 	prompt     *secret.Prompt
 	shell      domain.Shell
 }
@@ -34,13 +36,16 @@ type env struct {
 type wireOpts struct {
 	tempDir string // carpeta donde se extraen los paquetes ("" = la temporal)
 	quiet   bool   // no imprimir los avisos del registro (TUI, doctor: los muestran ellos)
+	batch   bool   // --json: ssh sin preguntas y frases solo por stdin
+	stdin   bool   // --passphrase-stdin
 }
 
 // wire construye el grafo con compose. Sin quiet, muestra una vez en errOut
 // los avisos del registro de cuentas (entradas omitidas).
 func (c *cli) wire(ctx context.Context, o wireOpts) (*env, error) {
 	g, err := compose.New(compose.Options{Version: Version, TempDir: o.tempDir,
-		Prompt: &secret.Prompt{In: c.promptIn, Out: c.promptOut}, Stdin: c.stdin, Stdout: c.out})
+		Prompt: &secret.Prompt{In: c.promptIn, Out: c.promptOut}, Stdin: c.stdin, Stdout: c.out,
+		Batch: o.batch, PassphraseStdin: o.stdin})
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +54,7 @@ func (c *cli) wire(ctx context.Context, o wireOpts) (*env, error) {
 	}
 	return &env{tools: g.Tools, sessions: g.Sessions, resolver: g.Resolver, accounts: g.Accounts,
 		shellSetup: g.ShellSetup, creds: g.Creds, overview: g.Overview, auth: g.Auth, doctor: g.Doctor, setup: g.Setup,
-		extensions: g.Extensions, prompt: g.Prompt, shell: g.Shell}, nil
+		extensions: g.Extensions, servers: g.Servers, hub: g.Hub, prompt: g.Prompt, shell: g.Shell}, nil
 }
 
 // runDoctor ejecuta las comprobaciones y devuelve el informe (líneas

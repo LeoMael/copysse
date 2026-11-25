@@ -37,6 +37,9 @@ type DoctorCheck struct {
 	// (p. ej. una directiva de grupo); "" = no está bloqueada. copysse
 	// nunca lo intenta.
 	Blocked string
+	// Danger marca un aviso de peligro (p. ej. el usuario del servidor
+	// puede usar sudo).
+	Danger bool
 }
 
 // DoctorReport es el resultado de Doctor.Run.

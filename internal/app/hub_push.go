@@ -1,0 +1,241 @@
+package app
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+
+	"copysse/internal/domain"
+	"copysse/internal/infra/text"
+)
+
+// maxCommitTries es cuántas veces se reintenta si HEAD cambió (§2.5).
+const maxCommitTries = 3
+
+// PushRequest es `copysse push`.
+type PushRequest struct {
+	Hub        HubTarget
+	Local      Target // herramienta ("" = todas las que admiten el servidor) y cuenta
+	IDs        []string
+	All        bool
+	ProjectDir string
+	WithMemory bool
+	DryRun     bool
+}
+
+// PushedChat es una versión subida.
+type PushedChat struct {
+	Tool  domain.ToolID
+	ID    string
+	Title string
+	Rev   int
+	Size  int64
+}
+
+// PushResult es el resultado de Push.
+type PushResult struct {
+	Server    string
+	Space     string
+	Rev       int
+	Pushed    []PushedChat
+	Forked    []ForkedChat
+	Behind    []HubChatLine // más nuevas en el servidor: se bajan con pull
+	Unchanged int
+	DryRun    bool
+	Preview   *HubPushPreview
+}
+
+// pushItem es un chat local clasificado.
+type pushItem struct {
+	lc     localChat
+	stat   *LogStat
+	chat   *domain.HubChat
+	status SyncStatus
+}
+
+// Push sube los chats de la selección que cambiaron desde la última
+// sincronización. Si el servidor avanzó a la vez, lo local se guarda como
+// rama (nunca se pisa nada) y el id original recibe la versión del servidor.
+func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *PushResult, err error) {
+	if c == nil {
+		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
+	}
+	v, err := h.open(ctx, req.Hub)
+	if err != nil {
+		return nil, err
+	}
+	sel, err := h.selection(ctx, req.Local, req.IDs, req.All, req.ProjectDir)
+	if err != nil {
+		return nil, err
+	}
+	chats, err := h.localChats(ctx, sel)
+	if err != nil {
+		return nil, err
+	}
+	items, err := h.classifyAll(v, chats)
+	if err != nil {
+		return nil, err
+	}
+	pv := pushPreview(v, items, req)
+	res = &PushResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
+		Unchanged: pv.Unchanged, Behind: pv.Behind}
+	if req.DryRun || len(pv.Chats) == 0 {
+		return res, review(ctx, c, pv)
+	}
+	ask := domain.Confirmation{ID: domain.ConfirmHubPush, Text: "¿Subir " + text.Pluralf(len(pv.Chats), "%d conversación", "%d conversaciones") + " a " + v.srv.Name + "?"}
+	if err := gateAsk(ctx, c, pv, ask); err != nil {
+		return nil, err
+	}
+	dir, done, err := h.scratch()
+	if err != nil {
+		return nil, err
+	}
+	defer done(&err)
+	return res, gated(c, pv, h.pushLoop(ctx, v, req, chats, dir, c, res))
+}
+
+// pushLoop reintenta si HEAD cambió entre leer y confirmar (otro equipo
+// subió a la vez): se vuelve a leer y a clasificar.
+func (h *Hub) pushLoop(ctx context.Context, v *view, req PushRequest, chats []localChat, dir string, c Confirmer, res *PushResult) error {
+	cache := map[string]*preparedRev{}
+	for try := 1; ; try++ {
+		err := h.pushOnce(ctx, v, req, &chats, dir, c, res, cache)
+		if !errors.Is(err, ErrHubStale) {
+			return err
+		}
+		if try == maxCommitTries {
+			return fmt.Errorf("%w: el servidor cambió %d veces mientras subías", ErrHubLocked, try)
+		}
+		if err := h.reload(ctx, v); err != nil {
+			return err
+		}
+	}
+}
+
+func (h *Hub) pushOnce(ctx context.Context, v *view, req PushRequest, chats *[]localChat, dir string, c Confirmer,
+	res *PushResult, cache map[string]*preparedRev) error {
+	items, err := h.classifyAll(v, *chats)
+	if err != nil {
+		return err
+	}
+	var ups []pushItem
+	for _, it := range items {
+		switch it.status {
+		case SyncDiverged:
+			branch, err := h.fork(ctx, v, it, dir, c, res)
+			if err != nil {
+				return err
+			}
+			*chats = append(*chats, *branch)
+			ups = append(ups, pushItem{lc: *branch, status: SyncLocalOnly})
+		case SyncLocalOnly, SyncLocalNewer:
+			ups = append(ups, it)
+		}
+	}
+	res.Unchanged = countStatus(items, SyncUpToDate)
+	if len(ups) == 0 {
+		return nil
+	}
+	return h.commitPush(ctx, v, req, ups, dir, res, cache)
+}
+
+func (h *Hub) fork(ctx context.Context, v *view, it pushItem, dir string, c Confirmer, res *PushResult) (*localChat, error) {
+	if err := h.fetchHeads(ctx, v, []*domain.HubChat{it.chat}, dir); err != nil {
+		return nil, err
+	}
+	branch, fk, err := h.resolveDiverged(ctx, v, it.lc, it.chat, dir, c)
+	if err != nil {
+		return nil, err
+	}
+	res.Forked = append(res.Forked, fk)
+	return branch, nil
+}
+
+// commitPush prepara los objetos, arma el índice siguiente y confirma.
+func (h *Hub) commitPush(ctx context.Context, v *view, req PushRequest, ups []pushItem, dir string,
+	res *PushResult, cache map[string]*preparedRev) error {
+	var preps []*preparedRev
+	for _, it := range ups {
+		p, err := h.prepare(ctx, v, it.lc, req.WithMemory, dir, cache)
+		if err != nil {
+			return err
+		}
+		preps = append(preps, p)
+	}
+	next, objs, err := h.nextIndex(v, preps)
+	if err != nil {
+		return err
+	}
+	rev, err := h.commit(ctx, v, next, HubCommit{Objects: objs, Drop: unreferenced(v.index, next)})
+	if err != nil {
+		return err
+	}
+	res.Rev = rev
+	for _, p := range preps {
+		n := next.Chats[p.lc.key()].Head().N
+		v.state.Chats[p.lc.key()] = &domain.SyncBase{Rev: n, LogSize: p.stat.Size, LogSHA: p.stat.SHA}
+		res.Pushed = append(res.Pushed, PushedChat{Tool: p.lc.tool.ID(), ID: p.lc.session.ID, Title: p.title, Rev: n, Size: p.size})
+	}
+	return h.saveState(ctx, v)
+}
+
+// commit cifra el índice next y lo confirma sobre la revisión leída; si
+// sale bien, la vista pasa a ser la nueva.
+func (h *Hub) commit(ctx context.Context, v *view, next *domain.HubIndex, cm HubCommit) (int, error) {
+	next.Rev = v.head.Rev + 1
+	enc, err := encodeIndex(h.d.Cipher, v.identity, v.recipient, next)
+	if err != nil {
+		return 0, err
+	}
+	sum := sha256.Sum256(enc)
+	cm.BaseRev, cm.Index, cm.IndexSHA = v.head.Rev, enc, hex.EncodeToString(sum[:])
+	rev, err := h.d.Writer.Commit(ctx, v.srv, v.space, cm)
+	if err != nil {
+		return 0, err
+	}
+	v.head, v.index = domain.HubHead{Rev: rev, SHA: cm.IndexSHA}, next
+	return rev, nil
+}
+
+// prepare exporta y cifra lc, o reutiliza lo preparado en un intento
+// anterior si el registro no cambió.
+func (h *Hub) prepare(ctx context.Context, v *view, lc localChat, withMemory bool, dir string, cache map[string]*preparedRev) (*preparedRev, error) {
+	st, err := h.stat(lc)
+	if err != nil {
+		return nil, err
+	}
+	if p := cache[lc.key()+st.SHA]; p != nil {
+		return p, nil
+	}
+	p, err := h.exportChat(ctx, v, lc, withMemory, dir)
+	if err != nil {
+		return nil, err
+	}
+	cache[lc.key()+p.stat.SHA] = p
+	return p, nil
+}
+
+func (h *Hub) classifyAll(v *view, chats []localChat) ([]pushItem, error) {
+	out := make([]pushItem, 0, len(chats))
+	for _, lc := range chats {
+		st, err := h.stat(lc)
+		if err != nil {
+			return nil, err
+		}
+		chat := v.index.Chats[lc.key()]
+		out = append(out, pushItem{lc: lc, stat: st, chat: chat, status: classify(st, v.state.Chats[lc.key()], chat.Head())})
+	}
+	return out, nil
+}
+
+func countStatus(items []pushItem, st SyncStatus) int {
+	n := 0
+	for _, it := range items {
+		if it.status == st {
+			n++
+		}
+	}
+	return n
+}

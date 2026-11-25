@@ -26,6 +26,7 @@ internal/compose/         ÚNICA raíz de composición (registro, infra, servici
 internal/desktop/         Puente Go↔JS según docs/DESKTOP_BRIDGE.md (DTOs, ops con eventos, Confirmer); no importa Wails
 internal/ui/              TUI (Bubble Tea v2): solo app + present
 internal/present/         Render único (present.Lines tipadas): planes, avisos, tablas, ResumeLine, Doctor
+  jsonv1/                 tipos JSON estables de --json ("v":1) y códigos de salida (docs/SERVIDOR.md §7)
 internal/app/             Casos de uso y puertos
   ports*.go               puertos de adaptador y de infraestructura
   sessions*.go, import_dest.go   listar, exportar, inspeccionar e importar (destino resuelto y confirmado aquí)
@@ -52,7 +53,10 @@ internal/infra/
   launcher/               lanzadores de las cuentas extra en ~/.local/bin (claude2, claude2.exe) y su ejecución (multi-call)
   accountsrepo/           registro de cuentas (JSON) y carpetas de cuenta
   setupmark/              marca de "equipo preparado" (app.SetupMarker)
-  transport/              ssh con payload por stdin
+  transport/              ssh con payload por stdin (sobre infra/remote)
+  remote/                 el único que lanza ssh: Quote, "--" ante el destino, BatchMode, multiplexado, llaves locales
+  hub/                    almacén del servidor propio (hub.sh y setup.sh embebidos) y objetos cifrados locales
+  hubstate/ serverrepo/   llaves y estado de cada espacio; servidores registrados (docs/SERVIDOR.md)
   sys/                    rutas por SO, git endurecido, Runner único de procesos, procesos vivos, permisos, prompts
   text/                   Sanitize, Trunc, HumanSize, Quote*, Plural
 internal/devtools/archcheck/  verificador de las reglas de §4 (make lint / lint-strict)

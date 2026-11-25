@@ -1,0 +1,201 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"copysse/internal/domain"
+)
+
+// Acciones de autenticación del servidor (docs/SERVIDOR.md §13).
+const (
+	AuthHubPush AuthAction = "hub_push"
+	AuthHubPull AuthAction = "hub_pull"
+)
+
+// AccountPushRequest es `copysse push --account`.
+type AccountPushRequest struct {
+	Hub   HubTarget
+	Local Target          // herramienta y cuenta cuya sesión se entrega
+	Mode  domain.AuthMode // "" = la llave si hay una guardada; si no, Copiar mi sesión
+	TTL   time.Duration   // 0 = 24 h
+	Keep  bool            // no se borra al instalarla (varios equipos)
+	Team  string          // siempre es un error: las cuentas nunca van a un grupo
+}
+
+// HubAccountPreview es una entrega de cuenta antes de confirmarla.
+type HubAccountPreview struct {
+	Action   AuthAction
+	Server   domain.Server
+	Space    string
+	Account  domain.Account // cuenta local (origen al subir; destino al bajar, si se sabe)
+	Payload  PayloadInfo    // al subir
+	Delivery *domain.HubDelivery
+	Warnings []domain.Warning
+}
+
+func (*HubAccountPreview) isPreview() {}
+
+// AccountPushResult es el resultado de PushAccount.
+type AccountPushResult struct {
+	Server   string
+	Rev      int
+	Delivery domain.HubDelivery
+	Preview  *HubAccountPreview
+}
+
+// accountConfirmations son las confirmaciones de peligro de una entrega.
+func accountConfirmations(pv *HubAccountPreview, mode domain.AuthMode, keep bool) []domain.Confirmation {
+	out := []domain.Confirmation{{ID: domain.ConfirmAccountShare, Danger: true, Text: "Quien tenga el servidor y las dos " +
+		"frases (la del espacio y la de entrega) puede usar tu cuenta. ¿Seguir?"}}
+	if mode == domain.AuthCreds {
+		out = append(out, domain.Confirmation{ID: domain.ConfirmCredsShared, Danger: true, Text: "Es «Copiar mi sesión»: " +
+			"cuando uno de los dos equipos renueve la sesión, el otro se quedará fuera. La llave de acceso " +
+			"(claude setup-token) no tiene ese problema. ¿Seguir?"})
+	}
+	if keep {
+		out = append(out, domain.Confirmation{ID: domain.ConfirmKeepDelivery, Danger: true, Text: "Con --keep la entrega " +
+			"no se borra al instalarla: podrá usarse en varios equipos hasta que caduque. ¿Seguir?"})
+	}
+	return out
+}
+
+// PushAccount deja la sesión de una cuenta en el espacio personal, con
+// doble cifrado: dentro, la frase de entrega (que se pide ahora y nunca se
+// guarda); fuera, la identidad del espacio. Caduca y, por defecto, solo se
+// puede instalar una vez.
+func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirmer) (*AccountPushResult, error) {
+	ttl, err := checkAccountRequest(req.Team, req.Hub.Space, req.TTL)
+	if err != nil {
+		return nil, err
+	}
+	v, err := h.open(ctx, req.Hub)
+	if err != nil {
+		return nil, err
+	}
+	mode := h.accountMode(ctx, req)
+	acc, p, ws, err := h.d.Auth.payload(ctx, req.Local, mode)
+	if err != nil {
+		return nil, err
+	}
+	now := h.now()
+	d := &domain.HubDelivery{ID: "d-" + h.d.NewID()[:8], Tool: p.Tool, Account: acc.Name, Mode: p.Mode,
+		From: h.d.Me(), CreatedAt: now, ExpiresAt: now.Add(ttl), Keep: req.Keep}
+	pv := &HubAccountPreview{Action: AuthHubPush, Server: v.srv, Space: v.space, Account: acc, Payload: payloadInfo(p),
+		Delivery: d, Warnings: ws}
+	if err := gateAsk(ctx, c, pv, accountConfirmations(pv, p.Mode, req.Keep)...); err != nil {
+		return nil, err
+	}
+	pass, err := h.d.Phrases.Passphrase(ctx, PassDelivery, true)
+	if err != nil {
+		return nil, err
+	}
+	inner, err := h.d.Pass.LockPayload(p, pass)
+	if err != nil {
+		return nil, err
+	}
+	rev, err := h.storeDelivery(ctx, v, d, inner)
+	if err != nil {
+		return nil, err
+	}
+	return &AccountPushResult{Server: v.srv.Name, Rev: rev, Delivery: *d, Preview: pv}, nil
+}
+
+func checkAccountRequest(team, space string, ttl time.Duration) (time.Duration, error) {
+	if team != "" {
+		return 0, usageError("las cuentas nunca van a un grupo: --account no se puede usar con --team")
+	}
+	if space != "" && space != domain.PersonalSpace {
+		return 0, usageError("las cuentas solo van al espacio personal")
+	}
+	if ttl == 0 {
+		ttl = domain.DefaultDeliveryTTL
+	}
+	if err := domain.ValidDeliveryTTL(ttl); err != nil {
+		return 0, fmt.Errorf("%w: %v", ErrUsage, err)
+	}
+	return ttl, nil
+}
+
+// accountMode: la llave de acceso si la cuenta tiene una guardada (no rota
+// y no deja fuera a nadie); si no, Copiar mi sesión.
+func (h *Hub) accountMode(ctx context.Context, req AccountPushRequest) domain.AuthMode {
+	if req.Mode != "" {
+		return req.Mode
+	}
+	if ok, err := h.d.Auth.d.Tokens.HasToken(ctx, req.Local.Tool, accountName(req.Local.Account)); err == nil && ok {
+		return domain.AuthToken
+	}
+	return domain.AuthCreds
+}
+
+func accountName(name string) string {
+	if name == "" {
+		return domain.DefaultAccount
+	}
+	return name
+}
+
+// storeDelivery cifra la entrega para el espacio y la confirma en el
+// índice (con reintentos si HEAD cambió). inner se pone a cero.
+func (h *Hub) storeDelivery(ctx context.Context, v *view, d *domain.HubDelivery, inner []byte) (rev int, err error) {
+	dir, done, err := h.scratch()
+	if err != nil {
+		clear(inner)
+		return 0, err
+	}
+	defer done(&err)
+	name, path, err := h.d.Objects.SealBytes(v.recipient, inner, dir, strconv.FormatInt(d.ExpiresAt.Unix(), 10)+"-")
+	clear(inner)
+	if err != nil {
+		return 0, err
+	}
+	d.Object = name
+	return h.retryCommit(ctx, v, func(next *domain.HubIndex) HubCommit {
+		next.Accounts = pruneDeliveries(append(next.Accounts, d), h.now())
+		return HubCommit{Creds: []HubUpload{{Name: name, Path: path}}}
+	})
+}
+
+// retryCommit aplica change sobre una copia del índice y confirma; si HEAD
+// cambió, vuelve a leer y lo intenta otra vez (como mucho maxCommitTries).
+func (h *Hub) retryCommit(ctx context.Context, v *view, change func(*domain.HubIndex) HubCommit) (int, error) {
+	for try := 1; ; try++ {
+		next, err := cloneIndex(v.index)
+		if err != nil {
+			return 0, err
+		}
+		rev, err := h.commit(ctx, v, next, change(next))
+		if err == nil {
+			return rev, h.saveState(ctx, v)
+		}
+		if !errors.Is(err, ErrHubStale) {
+			return 0, err
+		}
+		if try == maxCommitTries {
+			return 0, fmt.Errorf("%w: el servidor cambió %d veces mientras subías", ErrHubLocked, try)
+		}
+		if err := h.reload(ctx, v); err != nil {
+			return 0, err
+		}
+	}
+}
+
+// pruneDeliveries deja el registro en KeepDeliveries entradas, quitando
+// primero las ya usadas o caducadas (nunca una pendiente).
+func pruneDeliveries(list []*domain.HubDelivery, now time.Time) []*domain.HubDelivery {
+	for extra := len(list) - domain.KeepDeliveries; extra > 0; extra-- {
+		i := 0
+		for i < len(list) && list[i].State(now) == domain.DeliveryPending {
+			i++
+		}
+		if i == len(list) {
+			break
+		}
+		list = append(list[:i], list[i+1:]...)
+	}
+	return list
+}

@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"time"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/remote"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/sys"
 )
@@ -33,25 +33,25 @@ const sendTimeout = 10 * time.Minute
 
 var _ app.Transport = SSH{}
 
-func (s SSH) bin() string {
-	if s.Bin == "" {
-		return "ssh"
-	}
-	return s.Bin
-}
-
 // Describe es la línea de comandos que ejecutará Send (sin el secreto).
 func (s SSH) Describe(r app.Remote) string {
-	return strings.Join(append([]string{s.bin()}, sshArgs(r)...), " ")
+	return s.remote().Describe(r.Host, remoteArgv(r))
+}
+
+// remote es el ssh de infra/remote (el único que cita y lanza ssh), sin
+// opciones: la contraseña de ssh se puede escribir en la terminal.
+func (s SSH) remote() remote.SSH {
+	return remote.SSH{Bin: s.Bin, Runner: s.Runner, Stderr: orDefault(s.Stderr, os.Stderr), Timeout: sendTimeout}
 }
 
 // sshArgs es el argv de ssh tras el binario: "--" delante del equipo, para
 // que ssh nunca lo lea como una opción (app.Auth.Send ya lo valida; esto es
-// defensa en profundidad), y después la orden remota ya citada. Con "--"
-// delante, ssh no vuelve a buscar opciones tras el equipo, así que no hace
-// falta otro.
-func sshArgs(r app.Remote) []string {
-	return append([]string{"--", r.Host}, remoteArgs(r)...)
+// defensa en profundidad), y después la orden remota ya citada.
+func sshArgs(r app.Remote) []string { return remote.SSH{}.Args(r.Host, remoteArgv(r)) }
+
+// remoteArgv es la orden que se ejecuta en el otro equipo, sin citar.
+func remoteArgv(r app.Remote) []string {
+	return []string{r.Bin, "auth", "receive", "--account", r.Account}
 }
 
 // Send ejecuta `copysse auth receive` en r.Host por ssh y le pasa la carga
@@ -65,14 +65,15 @@ func (s SSH) Send(ctx context.Context, r app.Remote, p domain.SecretPayload) err
 	if err != nil {
 		return fmt.Errorf("preparar la carga: %w", err)
 	}
-	out, err := s.Runner.Run(ctx, sys.Cmd{Bin: s.bin(), Args: sshArgs(r),
-		Stdin: bytes.NewReader(append(plain, '\n')), Stdout: orDefault(s.Stdout, os.Stdout),
-		Stderr: orDefault(s.Stderr, os.Stderr), Timeout: sendTimeout})
-	switch {
-	case err != nil:
-		return fmt.Errorf("no se pudo ejecutar ssh: %w", err)
-	case out.ExitCode != 0:
-		return sendError(out.ExitCode, r)
+	in := append(plain, '\n')
+	defer clear(in)
+	code, err := s.remote().Exec(ctx, domain.Server{Target: r.Host}, remoteArgv(r), bytes.NewReader(in),
+		orDefault(s.Stdout, os.Stdout))
+	if err != nil {
+		return err
+	}
+	if code != 0 {
+		return sendError(code, r)
 	}
 	return nil
 }

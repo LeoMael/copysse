@@ -25,5 +25,22 @@ func PreviewWith(p app.Preview, o PlanOptions) Lines {
 	case *app.SetupPreview:
 		return SetupPlan(v.Items)
 	}
+	return hubPreview(p)
+}
+
+// hubPreview dibuja las vistas previas del servidor.
+func hubPreview(p app.Preview) Lines {
+	switch v := p.(type) {
+	case *app.HubPushPreview:
+		return HubPushPreview(v)
+	case *app.HubPullPreview:
+		return HubPullPreview(v)
+	case *app.HubAccountPreview:
+		return HubAccountPreview(v)
+	case *app.ServerPreview:
+		return ServerPreview(v)
+	case *app.ServerSetupPreview:
+		return ServerSetupPreview(v)
+	}
 	return nil
 }
