@@ -17,6 +17,13 @@ Fecha: 2026-11-24.
 - [ ] Crear y empujar la etiqueta `v0.2.0` (`git tag -a v0.2.0 -m "copysse 0.2.0" && git push origin v0.2.0`). CI compila los tres sistemas y deja el release en **borrador**, que hay que revisar y publicar a mano.
 - [ ] Probar en un Windows y un macOS reales. No están firmados: Windows mostrará «editor desconocido» y macOS pedirá abrir con clic derecho → Abrir.
 
+### Servidor propio: estado a 2026-11-25
+
+- [x] Fase 1, en el motor y en la CLI (commit `15c0bc4`) y en la app (commit `063efad`). **Solo en local, sin push.**
+- [ ] **Corregir la auditoría de seguridad** ([AUDITORIA_FASE1.md](AUDITORIA_FASE1.md)). Hay un hallazgo ALTO (A1: el usuario copysse puede hacerse root al repetir el setup), dos MEDIOS y varios BAJOS. Hay que hacerlo antes de subir a GitHub. La tarea se lanzó y se detuvo a petición del usuario, sin cambios.
+- [ ] Prueba real en el VPS. Requisito: conectar SSHorus por MCP (emparejamiento de la beta.4 o token).
+- [ ] Fases 2, 3 y 4 ([SERVIDOR.md](SERVIDOR.md) §11).
+
 ### Pruebas rápidas (pedido del usuario, 2026-11-25)
 
 - [ ] `make test` rápido (< 1 min) para iterar: sin `-race`, con coste de scrypt bajo solo en tests y sin contenedor SSH.

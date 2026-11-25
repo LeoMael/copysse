@@ -605,7 +605,7 @@ A partir de ahí `push`, `pull`, las cuentas y, después, `handoff` usan `copyss
 
 ## 15. Estado de la fase 1 (2026-11-25)
 
-Hecho: backend y CLI. La app de escritorio (Mi servidor y Conversaciones en tu servidor) queda para otro agente, sobre esta API (`app.Servers`, `app.Hub`, `present`, `present/jsonv1`).
+Hecho: backend, CLI y app de escritorio (Mi servidor, Conversaciones en tu servidor, «Por mi servidor» en Llevar mi cuenta y «Desde mi servidor» en Traer mi cuenta; UX_DESKTOP.md y DESKTOP_BRIDGE.md, «Ampliación: servidor propio»), sobre esta API (`app.Servers`, `app.Hub`, `present`, `present/jsonv1`).
 
 **Órdenes:** `server setup|add|ls [--accounts]|rm [--purge]|check`, `push` y `pull` (con `--list`, `--dry-run`, `--all`, `--from`, `--cwd`), `push --account` y `pull --account`. Todas con `--json` (un solo objeto `v:1`), `-y`, `--accept` y los códigos de §7 (0, 1, 2, 3, 5, 6, 7, 8 y 130; el 4 llega con `handoff back`).
 
@@ -666,6 +666,6 @@ Los textos en claro (cargas, llaves, entregas) se ponen a cero tras usarlos dond
 - `secretscan` y la vista previa del grupo (fase 2);
 - `ForkResumer` y las pruebas E7–E10;
 - `copysse version --json` (fase 4);
-- la app de escritorio;
+- en la app de escritorio: grupos, pasar el trabajo y la ruta de destino al traer una conversación nueva (hoy, la del paquete, confirmada);
 - la prueba real en el VPS y desde Windows;
 - Codex se prueba con dobles (`PlanFork`, `SessionLog`), no con el contenedor.
