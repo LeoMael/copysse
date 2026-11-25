@@ -97,6 +97,9 @@ type Deps struct {
 	Doctor   DoctorService
 	Setup    SetupService
 	Files    FilesService
+	// Server es el servidor propio (docs/SERVIDOR.md): Mi servidor,
+	// Conversaciones en tu servidor y las entregas de cuenta.
+	Server   HubDeps
 	Shell    domain.Shell
 	Events   Events
 	Dialogs  Dialogs
@@ -115,6 +118,9 @@ func (d *Deps) check() error {
 	if d.AuthWith == nil {
 		return errors.New("desktop: falta AuthWith")
 	}
+	if !d.Server.ok() {
+		return errors.New("desktop: faltan las dependencias del servidor propio")
+	}
 	if d.Clock == nil {
 		d.Clock = time.Now
 	}
@@ -130,7 +136,8 @@ func (d *Deps) check() error {
 // FromGraph son las dependencias reales, del grafo de internal/compose.
 func FromGraph(g *compose.Graph, ev Events, dl Dialogs) Deps {
 	return Deps{Tools: g.Tools, Sessions: g.Sessions, Accounts: g.Accounts, Overview: g.Overview,
-		Resolver: g.Resolver, Auth: g.Auth, Doctor: g.Doctor, Setup: g.Setup, Files: g.Files, Shell: g.Shell, Events: ev, Dialogs: dl,
+		Resolver: g.Resolver, Auth: g.Auth, Doctor: g.Doctor, Setup: g.Setup, Files: g.Files, Server: hubFromGraph(g),
+		Shell: g.Shell, Events: ev, Dialogs: dl,
 		AuthWith: func(pass string) (AuthService, error) {
 			v, err := compose.NewPassphraseVault(pass)
 			if err != nil {

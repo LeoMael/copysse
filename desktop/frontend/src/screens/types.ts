@@ -1,4 +1,5 @@
-export type ScreenId = "home" | "importFile" | "sendAccount" | "receiveAccount" | "sendChats" | "receiveChats" | "accounts" | "doctor" | "setup";
+export type ScreenId = "home" | "importFile" | "sendAccount" | "receiveAccount" | "sendChats" | "receiveChats" | "accounts" | "doctor" | "setup"
+  | "server" | "hubChats";
 
 /** A dónde ir, con lo que ya se sabe (p. ej., la cuenta elegida en Mis cuentas). */
 export interface NavTarget {
@@ -8,6 +9,8 @@ export interface NavTarget {
   account?: string;
   /** Archivo ya elegido (p. ej., soltado en Inicio): la pantalla empieza con él. */
   path?: string;
+  /** De dónde viene lo que se trae o a dónde se lleva (p. ej., «Traer mi cuenta → Desde mi servidor»). */
+  via?: "server";
 }
 
 export type Navigate = (to: NavTarget) => void;
@@ -22,5 +25,7 @@ export interface WizardProps {
   account?: string;
   /** Archivo ya elegido y reconocido. */
   path?: string;
+  /** Empezar por el servidor propio (Llevar o Traer mi cuenta). */
+  via?: "server";
   onNavigate: Navigate;
 }

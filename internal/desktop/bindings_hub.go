@@ -1,0 +1,132 @@
+package desktop
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"copysse/internal/app"
+	"copysse/internal/domain"
+	"copysse/internal/present"
+)
+
+// Conversaciones en tu servidor y entregas de cuenta (DESKTOP_BRIDGE.md,
+// "Ampliación: servidor propio"). Sin carpeta actual, la app mira todos los
+// proyectos: el destino de una conversación nueva sale de su paquete y se
+// confirma, como al traer un archivo.
+
+// HubList compara el espacio personal con este equipo sin bajar nada.
+func (a *API) HubList(req PullReq) (HubList, error) {
+	res, err := a.d.Server.Hub.List(a.base, pullRequest(req))
+	if err != nil {
+		return HubList{}, userError(err)
+	}
+	return hubListOf(res), nil
+}
+
+// Deliveries es el registro de entregas de cuenta del espacio personal.
+func (a *API) Deliveries(server string) ([]Delivery, error) {
+	list, err := a.d.Server.Hub.Deliveries(a.base, app.HubTarget{Server: server})
+	if err != nil {
+		return nil, userError(err)
+	}
+	out := make([]Delivery, 0, len(list))
+	for _, l := range list {
+		out = append(out, deliveryOf(l))
+	}
+	return out, nil
+}
+
+// StartPush sube, cifradas, las conversaciones req.IDs (vacío = todas las
+// que cambiaron aquí). Si el servidor también avanzó, lo de aquí se guarda
+// como copia aparte: nunca se pisa nada.
+func (a *API) StartPush(req PushReq) (string, error) {
+	r := app.PushRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account),
+		IDs: append([]string(nil), req.IDs...), All: len(req.IDs) == 0, WithMemory: req.WithMemory}
+	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
+		res, err := a.d.Server.Hub.Push(ctx, r, c)
+		if err != nil {
+			return outcome{}, err
+		}
+		return outcome{lines: present.PushResult(res)}, nil
+	}), nil
+}
+
+// StartPull trae las conversaciones req.IDs (vacío = todas las nuevas en el
+// servidor) y da el comando para continuar cada una (op:done.resume).
+func (a *API) StartPull(req PullReq) (string, error) {
+	r := pullRequest(req)
+	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
+		res, err := a.d.Server.Hub.Pull(ctx, r, c)
+		if err != nil {
+			return outcome{}, err
+		}
+		return a.pullOutcome(res), nil
+	}), nil
+}
+
+// StartAccountPush deja la sesión de una cuenta en el espacio personal,
+// cifrada dos veces: con la llave del espacio y con la frase de entrega,
+// que llega aquí y nunca se guarda. Caduca y, sin keep, sirve una sola vez.
+func (a *API) StartAccountPush(req AccountPushReq, deliveryPassphrase string) (string, error) {
+	m := domain.AuthMode(req.Mode)
+	if m != domain.AuthToken && m != domain.AuthCreds {
+		return "", errors.New("elige el modo: token o creds")
+	}
+	if err := checkNewPhrase(deliveryPassphrase); err != nil {
+		return "", err
+	}
+	ttl := time.Duration(req.TTLHours) * time.Hour
+	if req.TTLHours == 0 {
+		ttl = domain.DefaultDeliveryTTL
+	}
+	if err := domain.ValidDeliveryTTL(ttl); err != nil {
+		return "", errors.New("la caducidad debe estar entre 1 hora y 7 días")
+	}
+	r := app.AccountPushRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account), Mode: m,
+		TTL: ttl, Keep: req.Keep}
+	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
+		_, hub, err := a.hubWith(c, &opPhrases{delivery: deliveryPassphrase})
+		if err != nil {
+			return outcome{}, err
+		}
+		res, err := hub.PushAccount(ctx, r, c)
+		if err != nil {
+			return outcome{}, err
+		}
+		return outcome{lines: present.AccountPushResult(res)}, nil
+	}), nil
+}
+
+// StartAccountPull instala una entrega de cuenta con su frase de entrega.
+// Una frase incorrecta no revela nada y la entrega vuelve a su sitio.
+func (a *API) StartAccountPull(req AccountPullReq, deliveryPassphrase string) (string, error) {
+	if deliveryPassphrase == "" {
+		return "", errors.New("escribe la frase de entrega")
+	}
+	if err := checkPhraseLine(deliveryPassphrase); err != nil {
+		return "", err
+	}
+	r := app.AccountPullRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account),
+		Delivery: req.Delivery}
+	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
+		_, hub, err := a.hubWith(c, &opPhrases{delivery: deliveryPassphrase})
+		if err != nil {
+			return outcome{}, err
+		}
+		res, err := hub.PullAccount(ctx, r, c)
+		if err != nil {
+			return outcome{}, err
+		}
+		// La instalación con las pistas de la app; lo de la entrega (borrada
+		// o no), como en la terminal.
+		ls := present.AuthInstallResultWith(res.Install, desktopOpts)
+		ls = append(ls, present.AccountPullResult(&app.AccountPullResult{Delivery: res.Delivery})...)
+		return outcome{lines: ls}, nil
+	}), nil
+}
+
+func pullRequest(req PullReq) app.PullRequest {
+	return app.PullRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account),
+		IDs: append([]string(nil), req.IDs...), All: len(req.IDs) == 0, Cwd: req.Cwd}
+}

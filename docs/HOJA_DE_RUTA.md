@@ -17,6 +17,13 @@ Fecha: 2026-11-24.
 - [ ] Crear y empujar la etiqueta `v0.2.0` (`git tag -a v0.2.0 -m "copysse 0.2.0" && git push origin v0.2.0`). CI compila los tres sistemas y deja el release en **borrador**, que hay que revisar y publicar a mano.
 - [ ] Probar en un Windows y un macOS reales. No están firmados: Windows mostrará «editor desconocido» y macOS pedirá abrir con clic derecho → Abrir.
 
+### Pruebas rápidas (pedido del usuario, 2026-11-25)
+
+- [ ] `make test` rápido (< 1 min) para iterar: sin `-race`, con coste de scrypt bajo solo en tests y sin contenedor SSH.
+- [ ] `make test-full` con `-race` y `test-ssh`: se ejecuta una vez antes del commit y en CI.
+- [ ] El candado de las pruebas SSH, configurable (1 s en tests en lugar de 15 s).
+- [ ] `make test` limitado a 2-3 paquetes en paralelo para no disparar la RAM.
+
 ## 2. Próxima fase: servidor propio, opcional
 
 Decisiones acordadas con el usuario. Antes de programar se escribe el diseño detallado en `docs/SERVIDOR.md` y el usuario lo revisa.

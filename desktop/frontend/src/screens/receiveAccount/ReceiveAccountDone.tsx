@@ -20,13 +20,16 @@ interface Props {
   result: Line[];
   onHome: () => void;
   homeLabel?: string;
+  /** Con qué se trajo, en una línea (por omisión, el archivo y su frase). */
+  description?: string;
 }
 
 /**
  * Terminado: con quién quedó iniciada la herramienta, qué pasó con el archivo, cómo abrirla y, si falta,
  * preparar el equipo para que su comando funcione en cualquier terminal. «Ver estado» si se eligió la cuenta.
  */
-export function ReceiveAccountDone({ dest, result, onHome, homeLabel = "Volver al inicio" }: Props) {
+export function ReceiveAccountDone({ dest, result, onHome, homeLabel = "Volver al inicio",
+  description = "Sin navegador ni iniciar sesión: solo con el archivo y su frase de paso." }: Props) {
   const accounts = useAllAccounts().data?.filter((a) => a.tool === dest?.tool);
   const acc = dest ? accounts?.find((a) => a.name === dest.account) ?? accounts?.find((a) => a.main) : undefined;
   const auth = useAuthStatus(dest?.tool ?? "", dest?.account ?? "");
@@ -34,7 +37,7 @@ export function ReceiveAccountDone({ dest, result, onHome, homeLabel = "Volver a
   const open = acc ? <>Abre una terminal nueva y escribe <code className="rounded bg-surface-muted px-1 py-0.5">{acc.command}</code>, como siempre.</>
     : "Abre una terminal nueva y usa la herramienta como siempre (arriba dice con qué comando).";
   return (
-    <SuccessPanel title={title} description="Sin navegador ni iniciar sesión: solo con el archivo y su frase de paso." next={[open]}
+    <SuccessPanel title={title} description={description} next={[open]}
       actions={<><Button variant="primary" onClick={onHome}>{homeLabel}</Button>{dest && <Button onClick={auth.check}>Ver estado</Button>}</>}>
       <LineList lines={result} />
       {auth.status && <AuthStatusView lines={auth.status} />}

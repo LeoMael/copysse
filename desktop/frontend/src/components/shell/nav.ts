@@ -1,4 +1,5 @@
-import { ArrowDownToLine, ArrowUpFromLine, FileInput, House, KeyRound, MessagesSquare, Stethoscope, Users, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, FileInput, House, KeyRound, MessageSquareShare, MessagesSquare, Server, Stethoscope, Users, Wrench,
+  type LucideIcon } from "lucide-react";
 import type { ScreenId } from "../../screens/types";
 
 export interface NavItem {
@@ -22,6 +23,10 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
     { id: "accounts", label: "Mis cuentas", icon: Users },
     { id: "doctor", label: "Diagnóstico", icon: Stethoscope },
     { id: "setup", label: "Preparar este equipo", icon: Wrench },
+  ] },
+  { label: "Tu servidor", items: [
+    { id: "server", label: "Mi servidor", icon: Server },
+    { id: "hubChats", label: "Conversaciones en tu servidor", icon: MessageSquareShare },
   ] },
 ];
 

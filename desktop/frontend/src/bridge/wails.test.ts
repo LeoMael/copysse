@@ -81,6 +81,37 @@ describe("puente Wails", () => {
     expect(api.Input).toHaveBeenCalledWith("op-7", "in1", "codigo");
   });
 
+  it("expone el servidor propio con los mismos nombres y argumentos (las frases, sueltas)", async () => {
+    const api = {
+      Servers: vi.fn(async () => []), ServerChecks: vi.fn(async () => []), HubList: vi.fn(async () => ({ server: "vps", space: "personal", chats: [] })),
+      Deliveries: vi.fn(async () => []), StartServerSetup: vi.fn(async () => "op-1"), StartServerAdd: vi.fn(async () => "op-2"),
+      StartServerRemove: vi.fn(async () => "op-3"), StartServerCheck: vi.fn(async () => "op-4"), StartPush: vi.fn(async () => "op-5"),
+      StartPull: vi.fn(async () => "op-6"), StartAccountPush: vi.fn(async () => "op-7"), StartAccountPull: vi.fn(async () => "op-8"),
+    };
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge();
+    const pull = { server: "vps", tool: "", account: "", ids: [], cwd: "" };
+    const setup = { admin: "root@vps", name: "", user: "", default: false };
+    const push = { server: "vps", tool: "claude", account: "", mode: "token" as const, ttlHours: 24, keep: false };
+    await b.Servers();
+    await b.ServerChecks("vps");
+    await b.HubList(pull);
+    await b.Deliveries("vps");
+    await b.StartServerSetup(setup, "frase del espacio");
+    await b.StartServerAdd("vps", "copysse@vps", "frase del espacio");
+    await b.StartServerRemove("vps", true);
+    await b.StartServerCheck("vps");
+    await b.StartPush({ server: "vps", tool: "claude", account: "", ids: ["a"], withMemory: false });
+    await b.StartPull(pull);
+    await b.StartAccountPush(push, "frase de entrega");
+    await b.StartAccountPull({ server: "vps", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
+    expect(api.StartServerSetup).toHaveBeenCalledWith(setup, "frase del espacio");
+    expect(api.StartServerRemove).toHaveBeenCalledWith("vps", true);
+    expect(api.HubList).toHaveBeenCalledWith(pull);
+    expect(api.StartAccountPush).toHaveBeenCalledWith(push, "frase de entrega");
+    expect(api.StartAccountPull).toHaveBeenCalledWith({ server: "vps", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
+  });
+
   it("openURL usa runtime.BrowserOpenURL solo con https:// y sin runtime no falla", () => {
     const BrowserOpenURL = vi.fn();
     window.runtime = { EventsOn: vi.fn(), OnFileDrop: vi.fn(), OnFileDropOff: vi.fn(), BrowserOpenURL };

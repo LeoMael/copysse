@@ -183,3 +183,41 @@ interface Account { /* … */ sessionClosed: boolean }
 - `Account.sessionClosed`: la cuenta usa una sesión copiada ("Copiar mi sesión", `authMode` creds) y la herramienta confirma que ya no hay sesión en este equipo (`authMode creds && !loggedIn`, solo con el estado verificado y sin error). `auth` vale entonces "sesión cerrada". La cuenta (fila o tarjeta de Mis cuentas) dice "Sesión cerrada en este equipo" y su acción visible "Volver a copiar mi sesión" llama a `PickFile(…, "*.copysse-auth")` y navega a "Traer mi cuenta" con la cuenta y el archivo.
 - Diagnóstico: check `account.session` (`level: "warn"`, `fixId: ""`) por cada cuenta con la sesión cerrada, con la pista "en el otro equipo, Llevar mi cuenta → Copiar mi sesión; aquí, Traer mi cuenta".
 - El modo creds se llama "Copiar mi sesión" en todas partes; `StartAuthExport`/`StartAuthSend` no cambian (el frontend ya elige creds de antemano), y la CLI usa `--mode creds` por defecto.
+
+## Ampliación: servidor propio, fase 1 (2026-11-25, docs/SERVIDOR.md §8, §13–§15)
+
+```ts
+interface Server   { name: string; target: string /* usuario@equipo con el que entra copysse */; hubDir: string; default: boolean; spaces: string[] }
+type SyncStatus    = "up_to_date" | "local_only" | "server_only" | "local_newer" | "server_newer" | "diverged";
+interface HubChat  { tool: string; id: string; title: string; project: string /* "" si solo está aquí */; status: SyncStatus;
+                     statusLabel: string /* present.StatusLabel: «Más nueva en el servidor»… */; size: number; by: string /* nombre@equipo */ }
+interface HubList  { server: string; space: string; chats: HubChat[] }
+interface Delivery { id: string; tool: string; account: string; mode: "token" | "creds"; from: string; createdAt: string; expiresAt: string;
+                     keep: boolean; state: "pending" | "consumed" | "expired"; usedBy: string /* equipos, separados por comas */ }
+interface ServerSetupReq { admin: string; name: string /* "" = el del equipo */; user: string /* "" = copysse */; default: boolean }
+interface PushReq  { server: string; tool: string; account: string; ids: string[] /* [] = todas las que cambiaron */; withMemory: boolean }
+interface PullReq  { server: string; tool: string /* "" = todas */; account: string; ids: string[] /* [] = todas las nuevas */; cwd: string }
+interface AccountPushReq { server: string; tool: string; account: string; mode: "token" | "creds"; ttlHours: number /* 1–168; 0 = 24 */; keep: boolean }
+interface AccountPullReq { server: string; delivery: string /* "" = la más reciente pendiente */; tool: string; account: string }
+```
+
+| Método | Devuelve / Notas |
+|---|---|
+| `Servers()` | `Server[]`: `app.Servers.List`, sin conectarse |
+| `ServerChecks(name)` | `Check[]` con el mismo tipo que Diagnóstico (`tool` y `account` vacíos). Una conexión, sin cambiar nada (`Check(ctx, name, nil)`). Una revisión con fallos **no** rechaza la promesa: las comprobaciones dicen qué falta; sí la rechaza no poder conectar. Un aviso de peligro (`Danger`, p. ej. el usuario puede usar sudo) llega con `level: "error"`; las correctas, sin `detail`. El arreglo de permisos llega con `fixId: "fix-perms"` y `fixLabel` |
+| `HubList(req: PullReq)` | `HubList`: `pull --list`. Sin ids mira **todos los proyectos** (la app no tiene carpeta actual) y también lo que solo está aquí |
+| `Deliveries(server)` | `Delivery[]`: `server ls --accounts`. Nunca lleva el nombre del objeto ni el secreto |
+| `StartServerSetup(req, spacePassphrase)` | `server setup`: `op:review` con la orden como root, `op:confirm` normal `create_key` si no hay llave y `op:confirm` **de peligro** `server_setup`. La contraseña de sudo, solo si el servidor la pide, llega con `op:input` (`secret: true`) y la responde `Input` |
+| `StartServerAdd(name, target, spacePassphrase)` | `server add` de un servidor ya preparado: comprueba, crea o abre el espacio personal |
+| `StartServerRemove(name, purge)` | `server rm`: `op:confirm` normal y, con `purge`, otro **de peligro** |
+| `StartServerCheck(name)` | `server check` con arreglo: `op:review` con la revisión y, si los permisos están abiertos, `op:confirm` `fix_perms`. "No" no es un fallo |
+| `StartPush(req)` | `push`: `op:review` y `op:confirm` `hub_push`. Lo que se separó se sube como copia aparte |
+| `StartPull(req)` | `pull`: `op:review`, `op:confirm` `hub_pull` y, si la carpeta sale de la conversación, la confirmación de peligro de siempre. `op:done.resume` lleva el comando para continuar cada una (fuera de `lines`) |
+| `StartAccountPush(req, deliveryPassphrase)` | `push --account`: confirmaciones **de peligro** `account_share`, `creds_shared` (si es «Copiar mi sesión») y `keep_delivery` (si `keep`) |
+| `StartAccountPull(req, deliveryPassphrase)` | `pull --account`: `account_share` (y `creds_shared`) de peligro, después el flujo de instalar de siempre (`op:choose` si la cuenta ya tiene sesión). Una frase incorrecta termina en `op:error` sin revelar nada y la entrega vuelve a su sitio |
+
+Reglas:
+- **Confirmaciones.** El puente es el `Confirmer` de estas operaciones, nunca un `ConfirmGate`: lo que en la CLI pide `--accept ID` aquí es un `op:confirm` con `danger: true` (botón rojo y «Entiendo el riesgo»), y lo que pide `-y`, un `op:confirm` normal. Nunca llega `NeedsConfirmation`.
+- **Frases de paso.** La del espacio y la de entrega entran como argumento suelto de `Start*`, como la de `StartAuthExport`, y se validan antes de lanzar nada (12 caracteres como mínimo y sin saltos de línea; la de bajar una entrega, solo que no esté vacía). Viven en la goroutine de la operación (`opPhrases`, un `app.Passphrases` de una sola operación) y llegan al caso de uso con `compose.Graph.HubWith(p)`, que da un `Servers` y un `Hub` iguales a los del grafo con esas frases. La de sudo solo cruza `Input`. Ninguna sale en un evento, un error ni un registro.
+- **ssh sin preguntas.** La app de escritorio construye el grafo con `compose.Options.Batch`: el ssh del servidor propio va con `BatchMode=yes` y nunca pregunta (no hay terminal). Una huella que no está en `known_hosts` es un error que dice cómo aceptarla en una terminal; copysse nunca la acepta.
+- **Textos.** Los resultados y planes salen de `present` (`ServerSetupResult`, `ServerChecks`, `PushResult`, `PullResult`, `AccountPushResult`…). Los que aún nombran órdenes de la CLI (p. ej. «copysse pull --account») van en «Detalles», plegados; la pantalla de éxito da los pasos con nombres de pantallas.

@@ -1,0 +1,92 @@
+package desktop
+
+// Tipos del servidor propio (DESKTOP_BRIDGE.md, "Ampliación: servidor
+// propio"), con los mismos campos JSON que desktop/frontend/src/bridge/
+// serverTypes.ts. Ninguno lleva secretos: las frases de paso entran como
+// argumentos sueltos de Start* y la de sudo solo por op:input.
+
+// Server es un servidor registrado en este equipo (sin conectarse).
+type Server struct {
+	Name    string   `json:"name"`
+	Target  string   `json:"target"` // usuario@equipo con el que entra copysse
+	HubDir  string   `json:"hubDir"`
+	Default bool     `json:"default"`
+	Spaces  []string `json:"spaces"` // espacios con llave en este equipo
+}
+
+// HubChat es una conversación del servidor o de este equipo con su estado.
+type HubChat struct {
+	Tool        string `json:"tool"`
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Project     string `json:"project"` // "" si solo está aquí
+	Status      string `json:"status"`  // up_to_date | local_only | server_only | local_newer | server_newer | diverged
+	StatusLabel string `json:"statusLabel"`
+	Size        int64  `json:"size"`
+	By          string `json:"by"` // quién subió la última versión ("" si solo está aquí)
+}
+
+// HubList es lo que hay en el espacio personal frente a este equipo.
+type HubList struct {
+	Server string    `json:"server"`
+	Space  string    `json:"space"`
+	Chats  []HubChat `json:"chats"`
+}
+
+// Delivery es una entrega de cuenta del registro (nunca el secreto).
+type Delivery struct {
+	ID        string `json:"id"`
+	Tool      string `json:"tool"`
+	Account   string `json:"account"`
+	Mode      string `json:"mode"` // token | creds
+	From      string `json:"from"` // nombre@equipo que la subió
+	CreatedAt string `json:"createdAt"`
+	ExpiresAt string `json:"expiresAt"`
+	Keep      bool   `json:"keep"`
+	State     string `json:"state"`  // pending | consumed | expired
+	UsedBy    string `json:"usedBy"` // equipos que la instalaron, separados por comas
+}
+
+// ServerSetupReq es la petición de StartServerSetup.
+type ServerSetupReq struct {
+	Admin   string `json:"admin"` // administrador@equipo (con sudo)
+	Name    string `json:"name"`  // "" = el del equipo
+	User    string `json:"user"`  // "" = copysse
+	Default bool   `json:"default"`
+}
+
+// PushReq es la petición de StartPush.
+type PushReq struct {
+	Server     string   `json:"server"` // "" = el único o el de por defecto
+	Tool       string   `json:"tool"`
+	Account    string   `json:"account"`
+	IDs        []string `json:"ids"` // vacío = todas las que cambiaron (de todos los proyectos)
+	WithMemory bool     `json:"withMemory"`
+}
+
+// PullReq es la petición de HubList y StartPull.
+type PullReq struct {
+	Server  string   `json:"server"`
+	Tool    string   `json:"tool"` // "" = todas
+	Account string   `json:"account"`
+	IDs     []string `json:"ids"` // vacío = todas las nuevas en el servidor (de todos los proyectos)
+	Cwd     string   `json:"cwd"` // "" = la del paquete (se confirma)
+}
+
+// AccountPushReq es la petición de StartAccountPush.
+type AccountPushReq struct {
+	Server   string `json:"server"`
+	Tool     string `json:"tool"`
+	Account  string `json:"account"`
+	Mode     string `json:"mode"`     // token | creds
+	TTLHours int    `json:"ttlHours"` // 1–168; 0 = 24
+	Keep     bool   `json:"keep"`
+}
+
+// AccountPullReq es la petición de StartAccountPull.
+type AccountPullReq struct {
+	Server   string `json:"server"`
+	Delivery string `json:"delivery"` // "" = la más reciente pendiente
+	Tool     string `json:"tool"`     // "" = la de la entrega
+	Account  string `json:"account"`  // "" = la de la entrega si existe aquí; si no, la principal
+}

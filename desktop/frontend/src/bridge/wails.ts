@@ -18,6 +18,9 @@ const METHODS = {
   StartUseAccount: true, StartTokenInstall: true, StartAuthExport: true, StartAuthImport: true,
   StartAuthSend: true, StartFix: true, StartTokenSetup: true,
   StartAccountLogin: true, StartAddAccounts: true, StartLiveCheck: true, StartSetup: true,
+  Servers: true, ServerChecks: true, HubList: true, Deliveries: true, StartServerSetup: true, StartServerAdd: true,
+  StartServerRemove: true, StartServerCheck: true, StartPush: true, StartPull: true, StartAccountPush: true,
+  StartAccountPull: true,
   Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 

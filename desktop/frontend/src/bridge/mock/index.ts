@@ -5,6 +5,7 @@
 // importarlo en una cuenta con sesión iniciada pregunta (op:choose) si agregarla como nueva o reemplazar.
 // DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts. Iniciar sesión,
 // crear varias cuentas y la comprobación real: ver loginOps.ts (la llave de «trabajo» la rechaza el servicio).
+// Servidor propio: ver serverOps.ts y hubOps.ts (por omisión ya hay un VPS preparado; sin él, `noServer`).
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
@@ -16,6 +17,7 @@ import { exportSteps, importSteps } from "./sessionOps";
 import { MockState } from "./state";
 import { accountLoginSteps, addAccountsSteps, liveCheckSteps } from "./loginOps";
 import { initSetup, setupSteps } from "./setupOps";
+import { serverOpsFor } from "./bridgeServer";
 import { tokenSetupSteps, type TokenSetupMode } from "./tokenSetupOps";
 
 export interface MockOptions {
@@ -27,6 +29,8 @@ export interface MockOptions {
   firstRun?: boolean;
   /** El equipo ya está listo: nada de SetupPlan hace falta (ni bloqueado). */
   setupReady?: boolean;
+  /** Sin servidor propio registrado (Mi servidor abre «Preparar mi servidor»). */
+  noServer?: boolean;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -47,6 +51,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
   const delayMs = opts.delayMs ?? 400;
   const st = new MockState();
   initSetup(st, opts.firstRun ?? false, opts.setupReady ?? false);
+  if (opts.noServer) st.servers = [];
   const emitter = new OpEmitter();
   const runner = new OpRunner(emitter, delayMs);
   const later = <T>(fn: () => T): Promise<T> =>
@@ -71,6 +76,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     StartExport: (req) => op(() => exportSteps(st, req)),
     StartImport: (req) => op(() => importSteps(st, req)),
     ...accountOpsFor(st, op),
+    ...serverOpsFor(st, op, later),
     SetupPlan: () => later(() => st.setup),
     FirstRun: () => later(() => st.firstRun),
     StartSetup: (ids) => op(() => setupSteps(st, ids)),

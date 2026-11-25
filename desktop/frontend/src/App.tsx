@@ -11,6 +11,8 @@ import { ReceiveChatsScreen } from "./screens/receiveChats/ReceiveChatsScreen";
 import { SendAccountScreen } from "./screens/sendAccount/SendAccountScreen";
 import { SendChatsScreen } from "./screens/sendChats/SendChatsScreen";
 import { SetupScreen } from "./screens/setup/SetupScreen";
+import { HubChatsScreen } from "./screens/hubChats/HubChatsScreen";
+import { ServerScreen } from "./screens/server/ServerScreen";
 import type { NavTarget, WizardProps } from "./screens/types";
 
 function Screen({ nav, props }: { nav: NavTarget; props: WizardProps }) {
@@ -24,6 +26,8 @@ function Screen({ nav, props }: { nav: NavTarget; props: WizardProps }) {
     case "accounts": return <AccountsScreen {...props} />;
     case "doctor": return <DoctorScreen {...props} />;
     case "setup": return <SetupScreen {...props} />;
+    case "server": return <ServerScreen {...props} />;
+    case "hubChats": return <HubChatsScreen {...props} />;
   }
 }
 
@@ -44,7 +48,7 @@ export function App() {
   const onNavigate = (to: NavTarget) => setNav((cur) => ({ to, n: cur.n + 1 }));
   const go = (screen: NavTarget["screen"]) => onNavigate({ screen });
   useFirstRun(() => setNav((cur) => (cur.n === 0 ? { to: { screen: "setup" }, n: 1 } : cur)));
-  const props: WizardProps = { tool: nav.to.tool, account: nav.to.account, path: nav.to.path, onNavigate };
+  const props: WizardProps = { tool: nav.to.tool, account: nav.to.account, path: nav.to.path, via: nav.to.via, onNavigate };
 
   return (
     <div className="flex h-full overflow-hidden bg-background">

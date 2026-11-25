@@ -26,16 +26,31 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	space := secret.Space{}
 	phrases := &secret.Passphrases{Prompt: g.Prompt, FromStdin: o.PassphraseStdin, NoPrompt: o.Batch && !o.PassphraseStdin}
 	repo := serverrepo.Repo{}
-	g.Servers, err = app.NewServers(app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store,
-		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}})
-	if err != nil {
-		return err
-	}
-	g.Hub, err = app.NewHub(app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
+	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store,
+		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}}
+	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
 		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space}, Logs: hubstate.Logs{},
 		Phrases: phrases, Tools: in.reg, Accounts: g.Resolver, Sessions: g.Sessions, Auth: g.Auth, FS: in.fs,
-		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Me: me, NewID: ids.NewUUID})
+		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Me: me, NewID: ids.NewUUID}
+	g.Servers, g.Hub, err = g.HubWith(phrases)
 	return err
+}
+
+// HubWith son un Servers y un Hub iguales que g.Servers y g.Hub pero con
+// otras frases de paso (la app de escritorio pasa las de una sola
+// operación, que llegan de sus campos de contraseña; como AuthWith).
+func (g *Graph) HubWith(p app.Passphrases) (*app.Servers, *app.Hub, error) {
+	sd, hd := g.serversDeps, g.hubDeps
+	sd.Passphrases, hd.Phrases = p, p
+	srv, err := app.NewServers(sd)
+	if err != nil {
+		return nil, nil, err
+	}
+	h, err := app.NewHub(hd)
+	if err != nil {
+		return nil, nil, err
+	}
+	return srv, h, nil
 }
 
 // controlDir es la carpeta privada de los sockets de ssh ("" = sin

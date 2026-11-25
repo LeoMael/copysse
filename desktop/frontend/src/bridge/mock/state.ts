@@ -1,8 +1,10 @@
 // Estado en memoria del puente simulado. Nunca guarda secretos.
-import type { Account, Session, SessionList, Tool } from "../types";
+import type { Account, Check, Session, SessionList, Tool } from "../types";
 import { initialAccounts, initialSessions, initialTools, SESSION_WARNINGS } from "./data";
 import { initialChecks } from "./checks";
 import { initialSetup } from "./setupOps";
+import type { Delivery, HubChat, Server } from "../serverTypes";
+import { initialDeliveries, initialHubChats, initialServerChecks, MOCK_SERVER } from "./serverData";
 
 export class MockState {
   tools: Tool[] = initialTools();
@@ -14,6 +16,18 @@ export class MockState {
   firstRun = false;
   /** Cuentas con llave guardada ("herramienta/cuenta"). Solo el hecho, nunca la llave. */
   tokens = new Set<string>(["claude/trabajo"]);
+  /** Servidor propio: registrados aquí, su revisión, lo que hay en el espacio y las entregas de cuenta. */
+  servers: Server[] = [structuredClone(MOCK_SERVER)];
+  serverChecks: Record<string, Check[]> = { vps: initialServerChecks() };
+  hubChats: HubChat[] = initialHubChats();
+  deliveries: Delivery[] = initialDeliveries();
+
+  /** El servidor nombrado o, con "", el de por defecto (o el único). */
+  server(name: string): Server {
+    const s = this.servers.find((x) => x.name === name) ?? (name ? undefined : this.servers.find((x) => x.default) ?? this.servers[0]);
+    if (!s) throw { message: this.servers.length ? `No hay ningún servidor «${name}».` : "No hay servidores: prepara uno en Mi servidor." };
+    return s;
+  }
 
   accountsOf(tool: string): Account[] {
     return this.accounts

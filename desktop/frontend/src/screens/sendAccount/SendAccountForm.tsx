@@ -22,13 +22,15 @@ import { useSendAccount } from "./useSendAccount";
  * «Llevar mi cuenta» en apartados numerados: 1 Cuenta, 2 Cómo (plegado con su resumen), 3 la llave (solo
  * con «Llave de acceso») y el destino. Lo que aún no toca sale en gris; el botón dice lo que hará.
  */
-export function SendAccountForm({ choice, onNavigate }: { choice: AccountChoice; onNavigate: Navigate }) {
-  const s = useSendAccount(choice);
+export function SendAccountForm({ choice, via, onNavigate }: { choice: AccountChoice; via?: "server"; onNavigate: Navigate }) {
+  const s = useSendAccount(choice, via);
   const formId = useId();
   const { tool, form, mode, op, send } = s;
   const name = toolName(tool.id, tool.name);
   const home = () => onNavigate({ screen: "home" });
-  if (op.state.phase === "done" && mode) return <SendAccountDone form={form} out={s.out} toolName={name} mode={mode} result={op.state} onHome={home} />;
+  if (op.state.phase === "done" && mode) {
+    return <SendAccountDone form={form} out={s.out} toolName={name} mode={mode} server={s.server?.name} result={op.state} onHome={home} />;
+  }
   const ssh = form.via === "ssh";
   const login = s.method === "login";
   const destN = mode === "token" ? 4 : 3;
@@ -44,11 +46,11 @@ export function SendAccountForm({ choice, onNavigate }: { choice: AccountChoice;
         {login && <LoginElsewhere n={3} toolName={name} />}
         {mode === "token" && <KeyStep key={`${tool.id}:${choice.account}`} n={3} setup={s.setup} tool={tool.id} account={choice.account} who={who} />}
         {mode && (
-          <DestinationSection n={destN} status={s.needsKey ? "pending" : ready ? "done" : "active"} form={form} patch={s.patch} out={s.out}
-            p1={send.p1} p2={send.p2} onPassphrase={send.onPassphrase} error={send.error} formId={formId} onSubmit={() => send.submit(mode)} />
+          <DestinationSection n={destN} status={s.needsKey ? "pending" : ready ? "done" : "active"} s={s} mode={mode}
+            formId={formId} onSubmit={() => send.submit(mode)} />
         )}
       </div>
-      <SendActions hint={sendHint({ login, needsKey: s.needsKey, ssh, host: form.host, pass: send.pass })} login={login} ssh={ssh}
+      <SendActions hint={sendHint({ login, needsKey: s.needsKey, via: form.via, host: form.host, pass: send.pass })} login={login} via={form.via}
         disabled={s.needsKey || op.state.phase !== "idle" || (ssh && !form.host.trim())} formId={formId} onHome={home} />
       <SendAccountAside choice={choice} s={s} />
       <OpDialog title="Llevar mi cuenta" op={op} inlineDone errorHint={ssh ? <SshFailHint /> : undefined} />

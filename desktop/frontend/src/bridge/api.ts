@@ -15,6 +15,7 @@ import type {
   Tool,
 } from "./types";
 import type { SetupItem } from "./setupTypes";
+import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq } from "./serverTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
 export interface BridgeMethods {
@@ -62,6 +63,30 @@ export interface BridgeMethods {
   StartLiveCheck(tool: string, account: string): Promise<string>;
   /** Prepara los elementos elegidos de SetupPlan con una sola confirmación al principio. */
   StartSetup(ids: string[]): Promise<string>;
+
+  // Servidor propio (DESKTOP_BRIDGE.md, «Ampliación: servidor propio»).
+  /** Los servidores registrados en este equipo (no se conecta). */
+  Servers(): Promise<Server[]>;
+  /** Revisa el servidor con una conexión, sin cambiar nada ("" = el de por defecto). */
+  ServerChecks(name: string): Promise<Check[]>;
+  /** Lo que hay en el espacio personal frente a este equipo, sin bajar nada (pull --list). */
+  HubList(req: PullReq): Promise<HubList>;
+  /** Registro de entregas de cuenta del espacio personal (sin secretos). */
+  Deliveries(server: string): Promise<Delivery[]>;
+  /** Usuario dedicado sin contraseña ni sudo (confirmación de peligro); la de sudo llega por op:input secreto. */
+  StartServerSetup(req: ServerSetupReq, spacePassphrase: string): Promise<string>;
+  /** Registra un servidor ya preparado (usuario@equipo de copysse) y crea o abre su espacio. */
+  StartServerAdd(name: string, target: string, spacePassphrase: string): Promise<string>;
+  /** Lo olvida en este equipo; con purge borra antes su almacén (confirmación de peligro). */
+  StartServerRemove(name: string, purge: boolean): Promise<string>;
+  /** Revisa y, si los permisos del almacén están abiertos, ofrece corregirlos. */
+  StartServerCheck(name: string): Promise<string>;
+  StartPush(req: PushReq): Promise<string>;
+  /** op:done.resume trae el comando para continuar cada conversación. */
+  StartPull(req: PullReq): Promise<string>;
+  /** Doble cifrado; la frase de entrega viaja una vez y no se guarda. Confirmaciones de peligro. */
+  StartAccountPush(req: AccountPushReq, deliveryPassphrase: string): Promise<string>;
+  StartAccountPull(req: AccountPullReq, deliveryPassphrase: string): Promise<string>;
 
   Answer(opId: string, confirmId: string, yes: boolean): Promise<void>;
   /** Responde a op:choose. Cancelar la elección es Cancel(opId). */

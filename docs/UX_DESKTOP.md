@@ -1,6 +1,6 @@
 # UX de la app de escritorio
 
-Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-11-24.
+Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-11-25.
 
 Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta de Claude Code a otro equipo, "Sesiones" se entendía como inicio de sesión (eran chats) y la pantalla de Estado era ruidosa. Después la vio "poco profesional, con demasiados pasos y lenta". De ahí salen los principios.
 
@@ -27,10 +27,11 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
 
 ## Estructura de la ventana
 
-- **Barra lateral**, en tres grupos:
+- **Barra lateral**, en cuatro grupos:
   - arriba: Inicio e Importar archivo;
   - "Entre equipos": Llevar mi cuenta, Traer mi cuenta, Llevar conversaciones y Traer conversaciones;
-  - "Este equipo": Mis cuentas, Diagnóstico y Preparar este equipo.
+  - "Este equipo": Mis cuentas, Diagnóstico y Preparar este equipo;
+  - "Tu servidor": Mi servidor y Conversaciones en tu servidor (docs/SERVIDOR.md §8).
 - **Barra superior:** dónde estás (icono y nombre de la pantalla) y, a la derecha, el botón de Diagnóstico con su estado ("Todo bien" / "3 avisos"), que lleva a Diagnóstico. **No hay selector global de herramienta.**
 - **La herramienta sale de la cuenta.** Cada pantalla que necesita una cuenta tiene un `AccountPicker`:
   - un desplegable con las cuentas de todas las herramientas detectadas que pueden hacer esa tarea, agrupadas por herramienta (cabecera con su icono y nombre);
@@ -56,7 +57,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
   - `form`: formularios y asistentes en una columna legible de unos 768 px (el resto de pantallas).
 - **Panel lateral.** Con ≥ 960 px de contenido, una pantalla `form` que declara un panel (`PageAside`, en la práctica `WizardAside`) lo muestra a la derecha de la columna, fijo al desplazarse (sticky).
   - El panel tiene "Resumen" (lo elegido hasta ahora: la cuenta con su icono, el método, el destino, cuántas conversaciones y cuánto ocupan) y "Qué pasará después" (o "En el otro equipo"), con los mismos pasos que dirá la pantalla de éxito.
-  - Lo tienen Llevar mi cuenta, Llevar conversaciones, Traer mi cuenta, Traer conversaciones e Importar archivo.
+  - Lo tienen Llevar mi cuenta, Llevar conversaciones, Traer mi cuenta (también «Desde mi servidor»), Traer conversaciones, Importar archivo y Preparar mi servidor.
   - Repite lo que dice el formulario, nunca añade nada imprescindible: en una ventana estrecha desaparece sin que falte nada.
   - **Sin panel** (Preparar este equipo, pantallas de éxito) **o sin sitio, la columna se centra**: no queda un hueco vacío a la derecha.
 - **`ActionBar`:** en los formularios largos, el botón principal va en una barra pegada abajo, siempre visible, con a la izquierda qué falta o qué va a pasar ("Falta la frase de paso.", "Antes lo confirmas."). El botón dice lo que hace: "Crear archivo cifrado", "Crear archivo con 2 conversaciones", "Instalar mi cuenta", "Traer 2 conversaciones".
@@ -81,7 +82,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
    - En la cabecera de la sección, cuántas piden algo ("2 cuentas sin sesión") y "Ver todas (N)".
    - Pulsar una cuenta (o "y N más") abre Mis cuentas filtrada por su herramienta.
    - Sin herramientas con cuentas lo dice; sin cuentas, ofrece ir a Mis cuentas.
-4. **Este equipo:** Diagnóstico y Preparar este equipo, cada uno con su resumen y su estado a la derecha ("3 avisos", "Falta 1 paso", "Listo"). Van en dos columnas si hay sitio.
+4. **Este equipo:** Diagnóstico, Preparar este equipo y Mi servidor, cada uno con su resumen y su estado a la derecha ("3 avisos", "Falta 1 paso", "Listo"). Mi servidor dice "Sin preparar", "Sin conexión" o lo que diga su revisión ("2 avisos", "Todo bien"), que se guarda unos minutos. Van en tres columnas si hay sitio.
 
 ## Apartados numerados (`FlowSection`)
 
@@ -105,7 +106,8 @@ Apartados:
    - con "Iniciar sesión en el otro equipo", **"En el otro equipo"**: los pasos allí y el botón "Entendido".
 4. **Destino:**
    - **"Archivo cifrado y frase de paso":** la ruta por defecto (`PathField`: nombre destacado, carpeta debajo y "Cambiar…") y la frase de paso dos veces, con medidor de longitud (mínimo 12) y aviso de si coinciden;
-   - o **"Envío directo por SSH"** (`usuario@equipo`), con "Enviar directo por SSH, sin archivo".
+   - si hay servidor, **"Por tu servidor y frase de entrega"** (conmutador "Archivo cifrado · Por mi servidor (vps)"; desde Mi servidor llega ya elegido): "Caduca en" (1 h, 6 h, 24 h recomendado, 3 días, 7 días), el aviso "Un solo uso" (se borra al instalarla, va cifrada dos veces y la frase de entrega no se guarda) y la frase de entrega dos veces. Con "Copiar mi sesión" avisa de que, al renovar la sesión, uno de los dos equipos se quedará fuera, y recomienda la llave de acceso con el botón "Usar la llave de acceso"; con la llave, lo confirma. El botón es "Dejarla en mi servidor" y antes llegan las confirmaciones de peligro del backend (quien tenga el servidor y las dos frases puede usar tu cuenta; la rotación de "Copiar mi sesión");
+   - o **"Envío directo por SSH"** (`usuario@equipo`), con "Enviar directo por SSH, sin archivo" (no con el servidor).
 
 Panel lateral: cuenta, cómo, archivo o equipo de destino, y "En el otro equipo".
 
@@ -113,6 +115,8 @@ Al terminar, la pantalla de éxito:
 - dónde quedó el archivo, con "Copiar ruta";
 - los pasos en el otro equipo: "Abre copysse → Traer mi cuenta → elige el archivo → escribe la frase";
 - recordar borrar el archivo del USB o del correo.
+
+Por el servidor: "Tu sesión te espera en vps", cuándo caduca y que sirve una sola vez, y en el otro equipo "Traer mi cuenta → Desde mi servidor", la misma frase de entrega y, si aún no tiene el servidor, prepararlo allí con la misma frase del espacio.
 
 `authModes` de Claude es `["creds", "token"]` en todos los sistemas.
 
@@ -133,6 +137,12 @@ Las tres empiezan igual (`ImportFlow`, apartado común `FileSection`):
 
 2. **"Ábrelo con su frase de paso":** campo de contraseña. "No necesitas navegador ni iniciar sesión: solo esta frase."
 3. **"En qué cuenta se instala":** plegado en **"Según el archivo"** (recomendado: la cuenta que dice el archivo o, si aquí no existe, la principal). La alternativa es "Elegir la cuenta" (`AccountPicker`). Desde Mis cuentas llega ya con "Elegir la cuenta" y esa cuenta.
+
+**Desde mi servidor** (conmutador "De un archivo · Desde mi servidor (vps)", solo si hay servidor; desde Mi servidor llega ya elegido):
+
+1. **"La entrega":** las pendientes (nunca las usadas ni las caducadas), la más reciente ya elegida e insignia "Recomendado": herramienta y cuenta, desde qué equipo y cuándo, si es llave o "Copiar mi sesión" y cuándo caduca. Sin ninguna, qué hacer en el otro equipo.
+2. **"Frase de entrega":** un campo de contraseña. Si no es la buena, el error lo dice y la entrega sigue en el servidor.
+3. **"En qué cuenta se instala":** como con el archivo, "Según la entrega" o "Elegir la cuenta" (solo cuentas de la herramienta de la entrega).
 
 Botón: "Instalar mi cuenta". Si la cuenta de destino ya tiene sesión, el backend pregunta con una **elección** (`op:choose`), no con un sí/no:
 - "Reemplazar `claudeN` (email)", una opción por cada cuenta de la herramienta;
@@ -178,6 +188,29 @@ Es la única tarea con **asistente de dos pasos**, porque elegir de una lista la
    - "Dónde se guarda" (`PathField`).
 
 La barra de acciones dice "N conversaciones marcadas · 3.3 MB" y el botón "Crear archivo con N conversaciones". Panel lateral: cuenta, conversaciones y tamaño, archivo y "En el otro equipo".
+
+## Mi servidor
+
+Sin servidor, **"Preparar mi servidor"**, en apartados numerados (`FlowSection`) y con panel lateral:
+
+1. **"Dónde está tu servidor":** el administrador (`usuario@equipo` o un nombre de `~/.ssh/config`), "un usuario con sudo, o root; copysse lo usa una sola vez". En "Opciones avanzadas", el nombre en copysse (por defecto, el del equipo) y "Ya creé el usuario de copysse en el servidor" (entonces se escribe ese usuario, no hay paso 2 y el botón es "Conectar mi servidor").
+2. **"Qué hará copysse":** crea el usuario `copysse` sin contraseña ni sudo (solo entra con la llave de este equipo, y un agente que trabaje allí no puede hacerse administrador); el administrador se usa una vez y, si sudo pide contraseña, se pide en un campo de contraseña que no se guarda; desde entonces copysse entra como `copysse@equipo`; la huella del servidor se acepta antes en una terminal, porque copysse nunca la acepta por ti.
+3. **"Frase de tu espacio"** dos veces: cifra lo que guardas en el servidor; si ya lo preparaste desde otro equipo, la misma.
+
+Botón: "Preparar mi servidor". El diálogo enseña la orden como root y la confirmación de peligro; la contraseña de sudo llega como dato pedido secreto. Éxito: "Tu servidor está listo", con qué usuario entra y lo siguiente (subir conversaciones, prepararlo en tu otro equipo con la misma frase, llevar la cuenta por el servidor).
+
+Con servidor:
+- Cabecera con "Preparar otro servidor" y "Volver a comprobar"; con varios, un conmutador para elegir cuál ver.
+- La tarjeta del servidor: nombre, "Por defecto", con qué usuario entra copysse, "Quitar de este equipo…" y, plegado en "Detalles", el almacén y los espacios. Quitar abre un diálogo con "Borrar también todo lo que hay en el servidor"; después, las confirmaciones del backend (de peligro si se borra). Si era el último, vuelve "Preparar mi servidor" y un aviso dice que se quitó.
+- **"Qué puedes hacer":** Conversaciones en tu servidor, "Compartir mi sesión por el servidor" (Llevar mi cuenta → Por mi servidor) y "Traer mi cuenta desde el servidor" (Traer mi cuenta → Desde mi servidor).
+- **"Estado":** `server check` como Diagnóstico, con los mismos componentes: el resumen ("2 avisos que revisar." o "copysse funciona bien en tu servidor"), "Requiere atención" (el aviso de peligro del sudo, en rojo) con "Corregir permisos", que vuelve a revisar y lo confirma, y lo correcto plegado. Sin conexión, el error con "Qué hacer".
+
+## Conversaciones en tu servidor
+
+- La cuenta de este equipo (`AccountPicker`) y la lista de lo que hay en el servidor y aquí, de todos los proyectos, primero lo que pide algo: título, herramienta, proyecto, tamaño, desde qué equipo se subió y el estado con las palabras de `present` ("Solo aquí", "Solo en el servidor", "Más nueva aquí", "Más nueva en el servidor", "Al día", "Se separaron: se guardará como copia aparte"). Nunca "fork" ni "rev".
+- Cada fila, "Subir" o "Traer" si toca (las dos si se separaron), con el título en su nombre accesible. La barra de acciones: "3 conversaciones para subir · 2 para traer", "Subir 3" y "Traer 2".
+- Subir: el plan y una confirmación en el diálogo. Traer: el plan, la confirmación y, si la carpeta sale de la conversación, la de peligro; el éxito es el de Traer conversaciones, con el comando para continuar cada una y "Copiar".
+- Sin servidor: lo dice y ofrece "Preparar mi servidor".
 
 ## Diálogos de operación
 

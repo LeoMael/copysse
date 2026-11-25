@@ -272,15 +272,23 @@ type harness struct {
 	files *fakeFiles
 	accts *fakeAccounts
 	setup *fakeSetup
+	srv   *fakeServers
+	hub   *fakeHub
+	// phrases son las frases con las que se construyó el último Servers/Hub.
+	phrases app.Passphrases
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}, files: &fakeFiles{},
-		accts: &fakeAccounts{}, setup: &fakeSetup{}}
+		accts: &fakeAccounts{}, setup: &fakeSetup{}, srv: &fakeServers{}, hub: &fakeHub{}}
 	d := Deps{Tools: fakeTools{tools: []app.Tool{fakeTool{id: "claude"}, fakeTool{id: "agy", exp: true}}},
 		Sessions: h.sess, Accounts: h.accts, Overview: fakeOverview{}, Resolver: fakeResolver{},
 		Auth: h.auth, Doctor: fakeDoctor{}, Setup: h.setup, Files: h.files, Events: h.ev, Dialogs: fakeDialogs{path: "/elegido"},
+		Server: HubDeps{Servers: h.srv, Hub: h.hub, With: func(p app.Passphrases) (ServersService, HubService, error) {
+			h.phrases = p
+			return h.srv, h.hub, nil
+		}},
 		AuthWith: func(pass string) (AuthService, error) {
 			h.auth.gotPass = pass
 			return h.auth, nil

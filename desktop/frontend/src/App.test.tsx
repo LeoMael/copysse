@@ -55,6 +55,17 @@ describe("Inicio y la barra superior", () => {
     expect(screen.getByRole("heading", { name: "Llevar conversaciones a otro equipo" })).toBeInTheDocument();
   });
 
+  it("«Tu servidor» en la barra lateral: Mi servidor y sus tareas llevan a cada pantalla con el servidor ya elegido", async () => {
+    const { user } = renderWithBridge(<App />);
+    await user.click(nav().getByRole("button", { name: "Mi servidor" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Mi servidor" })).toBeInTheDocument();
+    expect(topBar().getByText("Mi servidor")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /^Traer mi cuenta desde el servidor/ }));
+    expect(await screen.findByRole("button", { name: "Desde mi servidor (vps)" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(nav().getByRole("button", { name: "Conversaciones en tu servidor" }));
+    expect(await screen.findByRole("heading", { name: "Conversaciones en tu servidor" })).toBeInTheDocument();
+  });
+
   it("Mis cuentas → «Llevar a otro equipo» abre «Llevar mi cuenta» con esa cuenta", async () => {
     const { user } = renderWithBridge(<App />);
     await user.click(nav().getByRole("button", { name: "Mis cuentas" }));

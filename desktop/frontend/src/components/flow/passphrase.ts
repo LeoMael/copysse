@@ -16,11 +16,11 @@ export function passphraseOk(s: PassphraseState): boolean {
   return s.length >= MIN_PASSPHRASE && s.match;
 }
 
-/** Qué le falta a la frase, en una frase ("" si nada). */
-export function passphraseProblem(s: PassphraseState): string {
-  if (s.length === 0) return "Falta la frase de paso.";
-  if (s.length < MIN_PASSPHRASE) return `La frase de paso necesita ${MIN_PASSPHRASE} caracteres como mínimo.`;
-  if (!s.match) return "Las dos frases de paso no coinciden.";
+/** Qué le falta a la frase, en una frase ("" si nada). `what`: cómo se llama («frase de entrega»). */
+export function passphraseProblem(s: PassphraseState, what = "frase de paso"): string {
+  if (s.length === 0) return `Falta la ${what}.`;
+  if (s.length < MIN_PASSPHRASE) return `La ${what} necesita ${MIN_PASSPHRASE} caracteres como mínimo.`;
+  if (!s.match) return `Las dos ${what.replace(/^frase/, "frases")} no coinciden.`;
   return "";
 }
 

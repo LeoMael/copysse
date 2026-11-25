@@ -1,0 +1,30 @@
+import type { Line } from "../../bridge/types";
+import { SuccessPanel } from "../../components/SuccessPanel";
+import { Button } from "../../components/ui/button";
+import type { Navigate } from "../types";
+
+interface Props {
+  dedicated: string;
+  name: string;
+  result: Line[];
+  onDone: () => void;
+  onNavigate: Navigate;
+}
+
+/** Terminado: con qué usuario entra copysse y qué hacer ahora (aquí y en tus otros equipos). */
+export function ServerSetupDone({ dedicated, name, result, onDone, onNavigate }: Props) {
+  return (
+    <SuccessPanel title="Tu servidor está listo" details={result}
+      description={`copysse entra en ${name} como ${dedicated}, sin contraseña ni sudo; tu administrador ya no se usa.`}
+      next={[
+        <>Sube tus conversaciones: <strong>Conversaciones en tu servidor</strong> → <strong>Subir</strong>.</>,
+        <>En tu otro equipo: abre copysse → <strong>Mi servidor</strong> → <strong>Preparar mi servidor</strong>, con el mismo servidor y la
+          misma frase de tu espacio.</>,
+        <>Para llevar tu cuenta sin archivo: <strong>Llevar mi cuenta</strong> → <strong>Por mi servidor</strong>.</>,
+      ]}
+      actions={<>
+        <Button variant="primary" onClick={onDone}>Ver mi servidor</Button>
+        <Button onClick={() => onNavigate({ screen: "hubChats" })}>Conversaciones en tu servidor</Button>
+      </>} />
+  );
+}

@@ -10,14 +10,19 @@ export type Method = "creds" | "token" | "login";
 export interface SendForm {
   /** null = el recomendado (methodOf). */
   method: Method | null;
-  via: "file" | "ssh";
+  /** Archivo cifrado, entrega por tu servidor (docs/SERVIDOR.md §13) o envío directo por SSH. */
+  via: Via;
   /** null = la ruta por defecto (DefaultAuthExportPath). */
   out: string | null;
   host: string;
   remote: string;
+  /** Caducidad de la entrega por el servidor, en horas (1–168). */
+  ttl: number;
 }
 
-export const EMPTY_SEND: SendForm = { method: null, via: "file", out: null, host: "", remote: "" };
+export type Via = "file" | "server" | "ssh";
+
+export const EMPTY_SEND: SendForm = { method: null, via: "file", out: null, host: "", remote: "", ttl: 24 };
 
 /** Aviso honesto y breve de «Copiar mi sesión» (aquí y en la pantalla de éxito). */
 export const SHARED_NOTE = "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y la vuelves a copiar.";

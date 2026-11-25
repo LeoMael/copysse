@@ -81,9 +81,11 @@ type Graph struct {
 	Prompt     *secret.Prompt
 	Shell      domain.Shell
 
-	repo     *accountsrepo.Repo
-	authDeps app.AuthDeps
-	extDeps  app.ExtensionsDeps
+	repo        *accountsrepo.Repo
+	authDeps    app.AuthDeps
+	extDeps     app.ExtensionsDeps
+	serversDeps app.ServersDeps
+	hubDeps     app.HubDeps
 }
 
 // infra son los adaptadores de infraestructura compartidos por los casos de uso.

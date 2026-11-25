@@ -60,7 +60,9 @@ func main() {
 }
 
 func run() error {
-	g, err := compose.New(compose.Options{Version: Version, CLIBeside: true})
+	// Batch: el ssh del servidor propio nunca pregunta (no hay terminal; las
+	// frases de paso llegan del puente, nunca del Prompt de la terminal).
+	g, err := compose.New(compose.Options{Version: Version, CLIBeside: true, Batch: true})
 	if err != nil {
 		return err
 	}

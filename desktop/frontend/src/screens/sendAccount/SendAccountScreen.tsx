@@ -11,7 +11,7 @@ import { SendAccountForm } from "./SendAccountForm";
  * Llevar mi cuenta a otro equipo: una pantalla con apartados numerados (cuenta, «Copiar mi sesión» ya
  * elegido, destino y frase) y un botón. Preparar el equipo no hace falta para llevar una cuenta: no se avisa.
  */
-export function SendAccountScreen({ tool, account, onNavigate }: WizardProps) {
+export function SendAccountScreen({ tool, account, via, onNavigate }: WizardProps) {
   const choice = useAccountChoice("auth", { tool, account });
   const noModes = choice.tool && choice.tool.authModes.length === 0;
   return (
@@ -20,7 +20,7 @@ export function SendAccountScreen({ tool, account, onNavigate }: WizardProps) {
       <AccountGate choice={choice} what="llevar la cuenta a otro equipo">
         {noModes && choice.tool
           ? <ErrorNote message={`${toolName(choice.tool.id, choice.tool.name)} no permite llevar el inicio de sesión a otro equipo.`} />
-          : <SendAccountForm choice={choice} onNavigate={onNavigate} />}
+          : <SendAccountForm choice={choice} via={via} onNavigate={onNavigate} />}
       </AccountGate>
     </Page>
   );

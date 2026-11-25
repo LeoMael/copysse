@@ -6,12 +6,13 @@ interface Props {
   /** Explicación del grupo, en una línea. */
   hint?: string;
   checks: Check[];
-  nameOf: (tool: string) => string;
+  /** De qué herramienta es cada una; sin él no se dice (p. ej., las del servidor). */
+  nameOf?: (tool: string) => string;
   onFix: (fixId: string) => void;
   busy: boolean;
 }
 
-/** Un grupo de comprobaciones (avisos u opcionales), cada una con de qué herramienta es. */
+/** Un grupo de comprobaciones (avisos u opcionales), cada una con de qué herramienta es (si se sabe). */
 export function CheckSection({ title, hint, checks, nameOf, onFix, busy }: Props) {
   if (checks.length === 0) return null;
   return (
@@ -21,7 +22,7 @@ export function CheckSection({ title, hint, checks, nameOf, onFix, busy }: Props
         {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
       </div>
       <ul className="divide-y divide-border rounded-lg border border-border bg-surface shadow-xs">
-        {checks.map((c) => <CheckItem key={c.id} check={c} toolName={nameOf(c.tool)} onFix={onFix} busy={busy} />)}
+        {checks.map((c) => <CheckItem key={c.id} check={c} toolName={nameOf?.(c.tool)} onFix={onFix} busy={busy} />)}
       </ul>
     </section>
   );
