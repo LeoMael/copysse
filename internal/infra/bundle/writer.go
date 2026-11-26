@@ -79,8 +79,9 @@ func (w *tarWriter) writeEntry(name string, data []byte, perm fs.FileMode) error
 }
 
 // addFile añade un archivo del disco. Con cut (JSONL de una sesión que puede
-// estar abierta) descarta una última línea a medio escribir.
-func (w *tarWriter) addFile(name, src string, cut bool) error {
+// estar abierta) descarta una última línea a medio escribir; filter, si no
+// es nil, transforma cada línea (app.ExportEntry.Filter).
+func (w *tarWriter) addFile(name, src string, cut bool, filter func([]byte) []byte) error {
 	fi, err := os.Stat(src)
 	if err != nil {
 		return err
@@ -92,7 +93,7 @@ func (w *tarWriter) addFile(name, src string, cut bool) error {
 	if cut {
 		data = cutPartialLine(data)
 	}
-	return w.addBytes(name, data, fi.Mode())
+	return w.addBytes(name, filterLines(data, filter), fi.Mode())
 }
 
 // cutPartialLine trata data como JSONL: el tramo tras el último '\n' (o todo
@@ -110,8 +111,9 @@ func cutPartialLine(data []byte) []byte {
 // addTree añade recursivamente la carpeta src bajo el prefijo interno y
 // corta los *.jsonl. Omite, con un aviso en w.skipped, los enlaces
 // simbólicos, los archivos especiales y lo que desaparece mientras se
-// recorre (una sesión abierta puede borrar temporales).
-func (w *tarWriter) addTree(prefix, src string) error {
+// recorre (una sesión abierta puede borrar temporales). filter, si no es
+// nil, transforma cada línea de los *.jsonl.
+func (w *tarWriter) addTree(prefix, src string, filter func([]byte) []byte) error {
 	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) && p != src {
@@ -131,7 +133,12 @@ func (w *tarWriter) addTree(prefix, src string) error {
 		if err != nil {
 			return err
 		}
-		err = w.addFile(path.Join(prefix, filepath.ToSlash(rel)), p, strings.HasSuffix(p, ".jsonl"))
+		jsonl := strings.HasSuffix(p, ".jsonl")
+		f := filter
+		if !jsonl {
+			f = nil
+		}
+		err = w.addFile(path.Join(prefix, filepath.ToSlash(rel)), p, jsonl, f)
 		if errors.Is(err, fs.ErrNotExist) {
 			w.skip(p, "desapareció mientras se empaquetaba")
 			return nil

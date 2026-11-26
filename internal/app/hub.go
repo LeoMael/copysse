@@ -122,6 +122,9 @@ func (h *Hub) reload(ctx context.Context, v *view) error {
 	idx := newIndex(v.space)
 	if head.Rev > 0 {
 		if idx, err = decodeIndex(h.d.Cipher, v.identity, enc); err != nil {
+			if v.team {
+				return fmt.Errorf("%w; si lo rompió otro miembro del grupo, se repara con «copysse team repair %s»", err, v.space)
+			}
 			return err
 		}
 		if idx.Rev != head.Rev || idx.Space != v.space {

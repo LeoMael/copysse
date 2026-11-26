@@ -6,7 +6,8 @@
 // DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts. Iniciar sesión,
 // crear varias cuentas y la comprobación real: ver loginOps.ts (la llave de «trabajo» la rechaza el servicio).
 // Servidor propio: ver serverOps.ts y hubOps.ts (por omisión ya hay un VPS preparado; sin él, `noServer`).
-// Grupos: ver teamOps.ts, teamHubOps.ts y teamSetupOps.ts (ya estás en «acme»; «diseno» está sin unirte).
+// Grupos: ver teamOps.ts, teamHubOps.ts y teamSetupOps.ts (ya estás en «acme»; «diseno» está sin unirte); tu llave ssh
+// y salir de un grupo, memberOps.ts.
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
@@ -37,6 +38,8 @@ export interface MockOptions {
   noTeams?: boolean;
   /** Este equipo está en «acme» pero sin su consentimiento (no puede subir). */
   noConsent?: boolean;
+  /** Este equipo aún no tiene llave ssh (Unirme a un grupo ofrece crearla). */
+  noSshKey?: boolean;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -60,6 +63,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
   if (opts.noServer) st.servers = st.servers.filter((s) => s.team);
   if (opts.noTeams) { st.servers = st.servers.filter((s) => !s.team); st.teams = []; }
   if (opts.noConsent) st.team("acme").consent = false;
+  if (opts.noSshKey) st.sshKey = { found: false, path: "", public: "", type: "" };
   const emitter = new OpEmitter();
   const runner = new OpRunner(emitter, delayMs);
   const later = <T>(fn: () => T): Promise<T> =>

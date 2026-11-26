@@ -28,6 +28,9 @@ export function PreviewChatItem({ chat: c, toolName }: { chat: PreviewChat; tool
       {c.secrets && (
         <p className="pl-8 text-xs text-danger">Posibles secretos: {c.secrets}. Nunca se muestra el valor: revisa esta conversación antes de compartirla.</p>
       )}
+      {c.scrubbed && <p className="pl-8 text-xs text-muted-foreground">Se tapó antes de subirla: {c.scrubbed}.</p>}
+      {c.keptMemory > 0 && <p className="pl-8 text-xs text-danger">Van tus instrucciones del agente y la memoria que guarda esta conversación.</p>}
+      {c.unchecked && <p className="pl-8 text-xs text-danger">copysse no sabe revisar esta conversación: viaja tal cual, quizá con tus instrucciones o datos de tu cuenta.</p>}
     </li>
   );
 }

@@ -1,6 +1,7 @@
 package bundle
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -31,10 +32,10 @@ func TestRoundTrip(t *testing.T) {
 	if err := w.addBytes("datos/bin", []byte{0, 1, 2, 255}, 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.addFile("sesiones/abc.jsonl", filepath.Join(src, "sesion.jsonl"), true); err != nil {
+	if err := w.addFile("sesiones/abc.jsonl", filepath.Join(src, "sesion.jsonl"), true, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.addTree("memoria", tree); err != nil {
+	if err := w.addTree("memoria", tree, nil); err != nil {
 		t.Fatal(err)
 	}
 	if runtime.GOOS != "windows" && (len(w.skipped) != 1 || !strings.Contains(w.skipped[0].Text, "enlace")) {
@@ -115,10 +116,10 @@ func TestAddFileCut(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := w.addFile("cortado", p, true); err != nil {
+		if err := w.addFile("cortado", p, true, nil); err != nil {
 			t.Fatal(err)
 		}
-		if err := w.addFile("entero", p, false); err != nil {
+		if err := w.addFile("entero", p, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.close(newDisk()); err != nil {
@@ -226,5 +227,24 @@ func TestCheckNamePortable(t *testing.T) {
 		if err := checkName(name); err != nil {
 			t.Errorf("checkName(%q) = %v", name, err)
 		}
+	}
+}
+
+// TestFilterLines: el filtro de un grupo se aplica a cada línea y conserva
+// los saltos ("\n" y "\r\n") y la ausencia del salto final.
+func TestFilterLines(t *testing.T) {
+	up := func(l []byte) []byte { return bytes.ToUpper(l) }
+	for in, want := range map[string]string{
+		"a\nb\r\nc": "A\nB\r\nC",
+		"a\n":       "A\n",
+		"":          "",
+		"\n\n":      "\n\n",
+	} {
+		if got := string(filterLines([]byte(in), up)); got != want {
+			t.Errorf("filterLines(%q) = %q, quiero %q", in, got, want)
+		}
+	}
+	if got := string(filterLines([]byte("x\n"), nil)); got != "x\n" {
+		t.Errorf("sin filtro: %q", got)
 	}
 }

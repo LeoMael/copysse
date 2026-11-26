@@ -702,7 +702,7 @@ Los textos en claro (cargas, llaves, entregas) se ponen a cero tras usarlos dond
 
 ## 16. Estado de la fase 2 (2026-11-26)
 
-Hecho en el motor y en la CLI (commit `a84cbc8`). La app y la auditoría independiente (`AUDITORIA_FASE2.md`) están en curso.
+Hecho en el motor y en la CLI (commit `a84cbc8`) y en la app (`863fbfd`). La auditoría independiente (`AUDITORIA_FASE2.md`) está corregida; el resumen de las correcciones va al final de esta sección.
 
 **Órdenes** (todas con `--json` `v:1` y los códigos de §7):
 - `team init|join EQUIPO [--server S] [--name TU_NOMBRE] [--passphrase-stdin] [--accept team_share]` → `{team, server, member:{name,device}, created, members, chats}`.
@@ -750,3 +750,46 @@ Hecho en el motor y en la CLI (commit `a84cbc8`). La app y la auditoría indepen
 - `codex fork`, que solo se ha probado con dobles.
 - macOS como servidor de grupo, porque la preparación necesita useradd o adduser.
 - Al actualizar copysse, la puerta se actualiza repitiendo `server setup --team`.
+
+**Correcciones de la auditoría de la fase 2** (el detalle está en `AUDITORIA_FASE2.md`):
+- **Lo que se tapa al compartir con el grupo** (A1, el ALTO): el puerto `app.ShareScrubber` (`tools/claude/share.go`, `tools/codex/share.go`) usa una lista blanca de tipos de registro.
+  - En Claude se tapan las instrucciones, la memoria y los system-reminder, y se quitan el email, `accountUuid` y `organizationUuid`.
+  - En Codex se tapan el AGENTS.md y los mensajes `developer`, y se quitan `base_instructions` y `creator_*`.
+  - Lo que se tapa queda como «[omitido al compartir con el grupo]»; la línea no se borra y la cadena `parentUuid` sigue intacta.
+  - Con `--with-memory` y `team_memory` sí viaja.
+  - La vista previa dice qué se tapó en cada chat (`team_scrub`) y quiénes lo leerán, también quien entre después.
+  - **Pendiente (E7/E8 en el VPS):** comprobar que `claude --resume` abre un chat filtrado. El binario 2.1.332 trata un registro sin `accountUuid` como «sin dueño».
+- **M1:** `text.StripRemoteCredentials` quita las credenciales del remoto en todo manifiesto, también en el personal. El detector mira además el manifiesto.
+- **M2:** una conversación sin base aquí cuenta siempre como nueva (`team_new`). Si su id ya está en el grupo, sale el aviso `team_id_clash`.
+- **M3:**
+  - reserva de disco bajo candado, sumando las subidas en curso (código 19);
+  - tope por grupo con `--max-store`, de 10 GiB por defecto (código 20);
+  - `push` borra los objetos huérfanos de más de 1 h (`hub objects`);
+  - `setup --team` recomienda poner una cuota.
+  - La subida en tar del modo personal no tiene reserva.
+- **Preparación del grupo:**
+  - se aparta `authorized_keys2`;
+  - en cada preparación se quitan linger, crontab y sesiones;
+  - `/bin/sh` es obligatoria (37) y `sshd -T` avisa;
+  - `--adopt` no va con `--team`;
+  - cambiar la llave de un miembro también corta sus sesiones;
+  - quitar a un miembro lo quita del índice;
+  - `--list-members` enseña los nombres de las llaves.
+- **Detector:** tapa también la cola de un secreto que el recorte dejó cortado, tapa todos los títulos del grupo y no sube nada si el paquete tiene más secretos que la vista previa.
+- **Otros cambios:**
+  - «Propio» lo decide el estado de este equipo (`SyncBase.Mine`), no el autor declarado: sustituye a la decisión 4.
+  - `pull` avisa con `foreign_chat` de que una conversación ajena trae las instrucciones de otra persona.
+  - `server add --team` exige `copysse-<grupo>@` y `gate=1`.
+  - La sonda que pasa por la puerta ya no usa sudo.
+  - Para subir agy a un grupo hay que confirmar `experimental`.
+- **Órdenes nuevas:**
+  - `team repair EQUIPO --accept team_repair`, para un índice estropeado; nunca baja `MaxRev`;
+  - `server key [--create]`, que muestra o crea tu llave pública para unirte a un grupo;
+  - `setup --team --list-members`;
+  - `team ls` con un `error` para cada grupo que no responde.
+- **En la app:** «Ver sus llaves…», «Mostrar mi llave pública» y «Salir…» de un grupo. Este último nunca borra el almacén.
+- **Pendiente:**
+  - `--max-store` en la app;
+  - neutralizar al importar las instrucciones ajenas (ahora solo se quitan al subir y se avisa al bajar);
+  - las versiones ya subidas sin filtrar salen del índice solo cuando las desplazan 5 nuevas.
+- **§14:** root lee hasta 128 bytes del script del usuario, y 16 KiB con `--list-members`.

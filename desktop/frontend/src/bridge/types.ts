@@ -171,13 +171,9 @@ export interface OpOpenUrlPayload { opId: string; url: string }
  * `secret`: campo de contraseña; el valor viaja una sola vez y no se guarda.
  */
 export interface OpInputPayload { opId: string; inputId: string; prompt: Line; secret: boolean }
-export interface OpDonePayload {
-  opId: string;
-  lines: Line[];
-  resume: string[];
-  /** En paralelo a resume (StartPull): de quién es si es de otra persona del grupo (el comando es de rama); "" si es tuya. */
-  resumeFork?: string[];
-}
+/** resumeFork va en paralelo a resume (StartPull): de quién es si es de otra persona del grupo ("" si es tuya); memberKeys,
+ * solo en StartTeamMembers: los nombres de las llaves del grupo (con los que se quita a alguien). */
+export interface OpDonePayload { opId: string; lines: Line[]; resume: string[]; resumeFork?: string[]; memberKeys?: string[] }
 export interface OpErrorPayload {
   opId: string;
   lines: Line[];

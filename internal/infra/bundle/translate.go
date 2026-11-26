@@ -14,7 +14,7 @@ const (
 	// (Session.Cwd es la primera).
 	ExtraCwds = "cwds"
 	// ExtraAccountUUID es la cuenta de la herramienta que escribió la sesión.
-	ExtraAccountUUID = "account_uuid"
+	ExtraAccountUUID = domain.ExtraAccountUUID
 	// ExtraProjectDir es el nombre de la carpeta de proyecto en el origen
 	// (project.encoded). Se toma de la primera sesión al escribir y se copia
 	// en todas al leer.

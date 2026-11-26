@@ -269,3 +269,25 @@ func TestPullForkFromTeam(t *testing.T) {
 		t.Error("resumeFork tiene que ser un array, no null")
 	}
 }
+
+// A1 e I7 en la app: la vista previa de una subida al grupo dice qué se tapó
+// en cada conversación, quiénes la leerán y qué pasa con la memoria, sin
+// nombrar opciones de la CLI.
+func TestPushPreviewScrub(t *testing.T) {
+	pv := &app.HubPushPreview{Server: domain.Server{Name: "vps-acme"}, Space: "acme", Team: true, Members: []string{"ana"},
+		Chats: []app.HubChatLine{{Tool: "claude", ID: "x", Share: &app.ShareStats{Memory: 2, Identity: 1, Unchecked: true}}}}
+	got := pushPreviewOf(pv)
+	c := got.Chats[0]
+	if !strings.Contains(c.Scrubbed, "2 registros con tus instrucciones") || !strings.Contains(c.Scrubbed, "1 dato de tu cuenta") ||
+		!c.Unchecked {
+		t.Fatalf("chat: %+v", c)
+	}
+	var notes []string
+	for _, l := range got.Notes {
+		notes = append(notes, l.Text)
+	}
+	all := strings.Join(notes, "\n")
+	if !strings.Contains(all, "Lo leerán: ana") || !strings.Contains(all, "se tapan") || strings.Contains(all, "--") {
+		t.Fatalf("notas: %s", all)
+	}
+}

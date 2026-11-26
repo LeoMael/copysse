@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -27,22 +28,36 @@ type Scanner struct{}
 var _ app.SecretScanner = Scanner{}
 
 // ScanSecrets cuenta, por tipo, las líneas con posibles secretos de las
-// entradas de una exportación: los archivos y carpetas de origen (sin
-// seguir enlaces) y el contenido en línea. Nunca devuelve el texto.
+// entradas de una exportación: los archivos y carpetas de origen y el
+// contenido en línea, cada línea después de su filtro. Mira lo mismo que
+// empaqueta infra/bundle (B2 de la fase 2): una entrada que es un enlace a
+// un archivo se sigue, y dentro de una carpeta los enlaces se saltan. Nunca
+// devuelve el texto.
 func (Scanner) ScanSecrets(ctx context.Context, entries []app.ExportEntry) ([]domain.SecretCount, error) {
 	c := counter{}
 	for _, e := range entries {
-		var err error
-		if e.Src == "" {
-			err = c.read(ctx, bytes.NewReader(e.Data))
-		} else {
-			err = c.walk(ctx, e.Src)
-		}
-		if err != nil {
+		if err := c.entry(ctx, e); err != nil {
 			return nil, err
 		}
 	}
 	return c.result(), nil
+}
+
+func (c counter) entry(ctx context.Context, e app.ExportEntry) error {
+	if e.Src == "" {
+		return c.read(ctx, bytes.NewReader(e.Data), e.Filter)
+	}
+	fi, err := os.Stat(e.Src)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("buscar secretos en %s: %w", e.Src, err)
+	}
+	if !fi.IsDir() {
+		return c.file(ctx, e.Src, e.Filter)
+	}
+	return c.walk(ctx, e.Src, e.Filter)
 }
 
 // Redact (app.SecretScanner) tapa los posibles secretos de un texto.
@@ -51,7 +66,9 @@ func (Scanner) Redact(s string) string { return Redact(s) }
 // counter suma las líneas de cada tipo.
 type counter map[string]int
 
-func (c counter) walk(ctx context.Context, root string) error {
+// walk mira los archivos normales de root; filter solo se aplica a los
+// *.jsonl, como al empaquetar.
+func (c counter) walk(ctx context.Context, root string, filter func([]byte) []byte) error {
 	return filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
@@ -62,21 +79,29 @@ func (c counter) walk(ctx context.Context, root string) error {
 		if !d.Type().IsRegular() {
 			return nil
 		}
-		return c.file(ctx, p)
+		f := filter
+		if !strings.HasSuffix(p, ".jsonl") {
+			f = nil
+		}
+		return c.file(ctx, p, f)
 	})
 }
 
-func (c counter) file(ctx context.Context, p string) error {
+func (c counter) file(ctx context.Context, p string, filter func([]byte) []byte) error {
 	f, err := os.Open(p)
 	if err != nil {
 		return fmt.Errorf("buscar secretos en %s: %w", p, err)
 	}
 	defer f.Close()
-	return c.read(ctx, f)
+	return c.read(ctx, f, filter)
 }
 
-// read mira r línea a línea (las muy largas, por trozos).
-func (c counter) read(ctx context.Context, r io.Reader) error {
+// read mira r línea a línea (las muy largas, por trozos). Con filter, cada
+// línea se lee entera y se mira después de filtrarla.
+func (c counter) read(ctx context.Context, r io.Reader, filter func([]byte) []byte) error {
+	if filter != nil {
+		return c.readFiltered(ctx, r, filter)
+	}
 	br := bufio.NewReaderSize(r, segment)
 	line := map[string]bool{}
 	for {
@@ -93,6 +118,29 @@ func (c counter) read(ctx context.Context, r io.Reader) error {
 		case errors.Is(err, io.EOF):
 			return nil
 		default:
+			return err
+		}
+	}
+}
+
+// readFiltered lee cada línea entera, sin su salto, y mira lo que deja el
+// filtro.
+func (c counter) readFiltered(ctx context.Context, r io.Reader, filter func([]byte) []byte) error {
+	br := bufio.NewReaderSize(r, segment)
+	line := map[string]bool{}
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		raw, err := br.ReadBytes('\n')
+		if len(raw) > 0 {
+			kinds(filter(bytes.TrimRight(raw, "\r\n")), func(k string) { line[k] = true })
+			c.close(line)
+		}
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
 	}

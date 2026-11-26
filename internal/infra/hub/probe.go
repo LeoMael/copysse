@@ -45,6 +45,7 @@ var probeSetters = map[string]func(*app.ServerFacts, string){
 	"uid":    func(f *app.ServerFacts, v string) { f.UID = v },
 	"groups": func(f *app.ServerFacts, v string) { f.Groups = strings.Fields(v) },
 	"sudo":   func(f *app.ServerFacts, v string) { f.Sudo = v == "1" },
+	"gate":   func(f *app.ServerFacts, v string) { f.Gate = v == "1" },
 	"open":   func(f *app.ServerFacts, v string) { f.OpenPerms, _ = strconv.Atoi(strings.TrimSpace(v)) },
 }
 

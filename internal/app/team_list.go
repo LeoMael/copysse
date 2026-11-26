@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/text"
 )
 
 // TeamEntry es una fila de `team ls`.
@@ -17,11 +18,15 @@ type TeamEntry struct {
 	Members []string // nombres declarados en el índice, sin repetir
 	Chats   int
 	Consent bool // consentimiento guardado aquí (push --team lo exige)
+	// Error: no se pudo leer este grupo (servidor caído, índice ilegible…);
+	// los demás se listan igual (B4 de la fase 2). Va saneado.
+	Error string
 }
 
 // List son los grupos de los servidores de grupo registrados (o del
 // nombrado). De los que este equipo tiene la llave lee el índice (miembros
-// y conversaciones); de los demás, solo dice que falta unirse.
+// y conversaciones); de los demás, solo dice que falta unirse. Un grupo que
+// no se puede leer no hace fallar la lista: sale con su Error.
 func (t *Team) List(ctx context.Context, server string) ([]TeamEntry, error) {
 	h := t.d.Hub
 	list, err := h.d.Servers.ListServers(ctx)
@@ -35,7 +40,7 @@ func (t *Team) List(ctx context.Context, server string) ([]TeamEntry, error) {
 		}
 		e, err := t.entry(ctx, srv)
 		if err != nil {
-			return nil, fmt.Errorf("grupo %s en %s: %w", srv.Team, srv.Name, err)
+			e = TeamEntry{Team: srv.Team, Server: srv.Name, Joined: e.Joined, Error: text.Sanitize(err.Error())}
 		}
 		out = append(out, e)
 	}

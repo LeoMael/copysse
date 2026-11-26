@@ -25,11 +25,24 @@ type preparedRev struct {
 	withMemory  bool
 }
 
-// exportChat exporta lc con el flujo de siempre (Sessions.ExportSessions,
-// sin preguntar: el plan ya se aceptó) y cifra el paquete en dir. El paquete
-// en claro vive en una carpeta temporal propia que se borra en cuanto está
+// exportSpec es lo que se exporta de un chat: con o sin la memoria y, en
+// un grupo, los posibles secretos que enseñó la vista previa (el paquete no
+// puede llevar más: B2 de la fase 2).
+type exportSpec struct {
+	lc         localChat
+	withMemory bool
+	expect     []domain.SecretCount
+}
+
+// exportChat exporta el chat con el flujo de siempre (Sessions.ExportSessions,
+// sin preguntar: el plan ya se aceptó) y cifra el paquete en dir. En un
+// grupo, los registros pasan por el filtro del adaptador y, antes de cifrar,
+// se cuentan los posibles secretos del paquete en claro: si hay más que en
+// la vista previa (el agente siguió escribiendo), no se sube. El paquete en
+// claro vive en una carpeta temporal propia que se borra en cuanto está
 // cifrado, también si algo falla o se cancela.
-func (h *Hub) exportChat(ctx context.Context, v *view, lc localChat, withMemory bool, dir string) (_ *preparedRev, err error) {
+func (h *Hub) exportChat(ctx context.Context, v *view, sp exportSpec, dir string) (_ *preparedRev, err error) {
+	lc := sp.lc
 	st, err := h.stat(lc)
 	if err != nil {
 		return nil, err
@@ -40,10 +53,16 @@ func (h *Hub) exportChat(ctx context.Context, v *view, lc localChat, withMemory 
 	}
 	defer done(&err)
 	out := filepath.Join(plainDir, string(lc.tool.ID())+"-"+lc.session.ID+BundleExt)
-	req := ExportRequest{IDs: []string{lc.session.ID}, ProjectCwd: lc.session.Cwd, WithMemory: withMemory, Output: out}
+	req := ExportRequest{IDs: []string{lc.session.ID}, ProjectCwd: lc.session.Cwd, WithMemory: sp.withMemory, Output: out,
+		ForTeam: v.team}
 	res, err := h.d.Sessions.ExportSessions(ctx, Target{Tool: lc.tool.ID(), Account: lc.acc.Name}, req, approved{})
 	if err != nil {
 		return nil, fmt.Errorf("empaquetar %s: %w", lc.session.ID, err)
+	}
+	if v.team {
+		if err := h.checkSecrets(ctx, out, lc.session.ID, sp.expect); err != nil {
+			return nil, err
+		}
 	}
 	sha, size, err := h.d.Objects.SealFile(v.recipient, out, dir)
 	if err != nil {
@@ -52,6 +71,31 @@ func (h *Hub) exportChat(ctx context.Context, v *view, lc localChat, withMemory 
 	return &preparedRev{lc: lc, stat: *st, object: sha, size: size, path: filepath.Join(dir, sha+".age"),
 		project: hubProject(res.Preview.Plan.Project), title: lc.session.Label(),
 		toolVersion: res.Preview.ToolVersion, withMemory: res.Bundle.Manifest.WithMemory}, nil
+}
+
+// checkSecrets cuenta los posibles secretos del paquete en claro que se va a
+// cifrar y falla si de algún tipo hay más que en la vista previa.
+func (h *Hub) checkSecrets(ctx context.Context, bundle, id string, expect []domain.SecretCount) error {
+	var found []domain.SecretCount
+	err := h.d.Sessions.ScanBundle(ctx, bundle, func(es []ExportEntry) error {
+		var err error
+		found, err = h.d.Secrets.ScanSecrets(ctx, es)
+		return err
+	})
+	if err != nil {
+		return fmt.Errorf("buscar posibles secretos en %s: %w", id, err)
+	}
+	want := map[string]int{}
+	for _, c := range expect {
+		want[c.Kind] = c.Count
+	}
+	for _, c := range found {
+		if c.Count > want[c.Kind] {
+			return fmt.Errorf("la conversación %s cambió después de la vista previa y ahora tiene más posibles "+
+				"secretos (%s): no se subió; revísala y vuelve a subirla", id, c.Kind)
+		}
+	}
+	return nil
 }
 
 // importChat descifra el objeto (ya bajado y comprobado en dir) e instala

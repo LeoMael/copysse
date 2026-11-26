@@ -21,7 +21,7 @@ interface Props {
   onCancel: () => void;
 }
 
-const MEMORY_HINT = "Lo que el agente recuerda de cada proyecto es tuyo: todas las personas del grupo podrán leerlo. Antes de subir te lo volveremos a preguntar.";
+const MEMORY_HINT = "Tus instrucciones del agente (CLAUDE.md, AGENTS.md) y lo que recuerda de cada proyecto son tuyos: todas las personas del grupo podrán leerlos. Antes de subir te lo volveremos a preguntar.";
 
 /**
  * Antes de subir a un grupo, lo que verá: cada conversación con cómo empieza y sus posibles secretos, los avisos
@@ -43,10 +43,10 @@ export function TeamPushDialog({ req, toolName, onShare, onCancel }: Props) {
             {chats.map((c) => <PreviewChatItem key={`${c.tool}/${c.id}`} chat={c} toolName={toolName} />)}
           </ul></Card>
         )}
+        {preview.data && preview.data.notes.length > 0 && <LineList lines={preview.data.notes} label="Qué se comparte" />}
         {preview.data && <LineList lines={preview.data.warnings} label="Avisos" />}
-        <CheckField label="Subir también la memoria de cada proyecto" checked={withMemory} onChange={setWithMemory} hint={MEMORY_HINT} />
-        {withMemory && <Callout tone="danger">Con la memoria: el grupo podrá leer lo que el agente recuerda de cada proyecto.</Callout>}
-        <p className="text-xs text-muted-foreground">Nunca van tus instrucciones globales del agente, tus credenciales ni tus extensiones.</p>
+        <CheckField label="Subir también mis instrucciones del agente y la memoria de cada proyecto" checked={withMemory} onChange={setWithMemory} hint={MEMORY_HINT} />
+        {withMemory && <Callout tone="danger">Con la memoria: el grupo podrá leer tus instrucciones del agente y lo que recuerda de cada proyecto.</Callout>}
         <DialogFooter>
           <Button onClick={onCancel} data-autofocus>Cancelar</Button>
           <Button variant="primary" disabled={chats.length === 0 || preview.fetching} onClick={() => onShare(withMemory)}>

@@ -50,6 +50,19 @@ function memberDone(req: ServerSetupReq): Line[] {
   ];
 }
 
+/** StartTeamMembers: las llaves del grupo (las de sus miembros declarados, como etiquetas), sin cambiar nada. */
+export function teamMembersSteps(st: MockState, req: ServerSetupReq): Step[] {
+  const admin = req.admin.trim();
+  if (!TARGET_RE.test(admin)) throw { message: "escribe el administrador del servidor (usuario@equipo)" };
+  const team = st.teams.find((t) => t.team === req.team);
+  if (!team) throw { message: `no hay ningún servidor para el grupo ${req.team}` };
+  const keys = team.members.map((m) => m.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "miembro");
+  const host = admin.slice(admin.lastIndexOf("@") + 1);
+  const lines: Line[] = keys.length === 0 ? [info(`El grupo ${req.team} (copysse-${req.team}@${host}) no tiene ninguna llave.`)]
+    : [info(`Llaves del grupo ${req.team} (copysse-${req.team}@${host}), ${keys.length} miembros:`), ...keys.map((k) => info(`  • ${k}`))];
+  return sudoStep(admin, [{ kind: "done", lines: [...lines, info("Tope del almacén: 10.0 GB.")], memberKeys: keys }]);
+}
+
 /** StartServerSetup con team: añadir (con su llave pública) o quitar un miembro. */
 export function teamSetupSteps(st: MockState, req: ServerSetupReq): Step[] {
   const admin = req.admin.trim();

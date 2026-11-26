@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"copysse/internal/domain"
 	"copysse/internal/infra/text"
@@ -29,33 +31,47 @@ func requireConsent(v *view) error {
 // pushAsks son las confirmaciones de push: subir; en un grupo, la de
 // peligro team_new si van por primera vez conversaciones que no se eligieron
 // por su id (con -y no bastaría para que todo el proyecto acabe en el
-// grupo), y team_memory si va la memoria personal.
-func pushAsks(v *view, pv *HubPushPreview, byID bool) []domain.Confirmation {
+// grupo), team_memory si van las instrucciones y la memoria, y experimental
+// si va una conversación que copysse no sabe revisar (I4).
+func (h *Hub) pushAsks(v *view, pv *HubPushPreview, byID bool) []domain.Confirmation {
 	asks := []domain.Confirmation{{ID: domain.ConfirmHubPush, Text: "¿Subir " +
 		text.Pluralf(len(pv.Chats), "%d conversación", "%d conversaciones") + " a " + v.srv.Name + "?"}}
+	if !v.team {
+		return asks
+	}
 	if n := newToTeam(v, pv); n > 0 && !byID {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmTeamNew, Danger: true, Text: fmt.Sprintf(
 			"%s aún no %s en el grupo %s y se compartirán ahora con todas sus personas (arriba, cuáles). Para subir solo "+
-				"algunas, nómbralas por su id. ¿Compartirlas?", text.Pluralf(n, "%d conversación", "%d conversaciones"),
+				"algunas, elígelas una a una. ¿Compartirlas?", text.Pluralf(n, "%d conversación", "%d conversaciones"),
 			text.Plural(n, "está", "están"), v.space)})
 	}
-	if v.team && pv.WithMemory {
+	if pv.WithMemory {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmTeamMemory, Danger: true, Text: fmt.Sprintf(
-			"--with-memory sube también la memoria de cada proyecto (memory/), que es tuya: todas las personas del "+
-				"grupo %s podrán leerla. ¿Subirla?", v.space)})
+			"Se suben también tus instrucciones del agente (CLAUDE.md, AGENTS.md) y la memoria de cada proyecto, que "+
+				"son tuyas: todas las personas del grupo %s podrán leerlas. ¿Subirlas?", v.space)})
+	}
+	if names := h.uncheckedTools(pv); len(names) > 0 {
+		asks = append(asks, domain.Confirmation{ID: domain.ConfirmExperimental, Danger: true, Text: fmt.Sprintf(
+			"copysse no sabe revisar las conversaciones de %s (no puede tapar tus instrucciones ni los datos de tu "+
+				"cuenta, y apenas busca secretos en ellas): el grupo %s las recibirá tal cual. ¿Subirlas?",
+			strings.Join(names, ", "), v.space)})
 	}
 	return asks
 }
 
 // newToTeam cuenta las conversaciones que irían al grupo por primera vez
-// (no están en el índice ni son una rama que copysse hizo de una que sí).
+// desde este equipo: toda la que no tiene base aquí, aunque su id ya esté
+// en el índice (otra persona pudo subir una con el mismo id para que la
+// tuya salga como rama sin team_new: M2), y la que no está en el índice ni
+// es una rama que copysse hizo de una que sí.
 func newToTeam(v *view, pv *HubPushPreview) int {
 	if !v.team {
 		return 0
 	}
 	n := 0
 	for _, l := range pv.Chats {
-		if b := v.state.Chats[domain.ChatKey(l.Tool, l.ID)]; l.Status == SyncLocalOnly && (b == nil || b.Parent == nil) {
+		b := v.state.Chats[domain.ChatKey(l.Tool, l.ID)]
+		if b == nil || (l.Status == SyncLocalOnly && b.Parent == nil) {
 			n++
 		}
 	}
@@ -63,30 +79,41 @@ func newToTeam(v *view, pv *HubPushPreview) int {
 }
 
 // completePush añade a la vista previa los avisos de las herramientas
-// experimentales y, en un grupo, el detalle de §4.3.
+// experimentales y, en un grupo, el detalle de §4.3: quiénes lo verán, y
+// por chat la fecha, el primer mensaje, los posibles secretos y lo que se
+// tapó, todo sobre lo que saldría de verdad (con el filtro del grupo).
 func (h *Hub) completePush(ctx context.Context, v *view, pv *HubPushPreview, items []pushItem) error {
 	pv.Warnings = append(pv.Warnings, h.experimentalWarnings(chatTools(pv.Chats), "push")...)
 	if !v.team || len(pv.Chats) == 0 {
 		return nil
 	}
 	pv.Team = true
+	pv.Members = memberNames(v.index)
+	h.redactLines(v, pv.Behind)
 	i := 0
 	for _, it := range items {
 		if !uploads(it.status) {
 			continue
 		}
-		l := &pv.Chats[i]
-		i++
-		l.Modified = it.lc.session.ModTime.UTC()
-		l.Title = h.d.Secrets.Redact(l.Title)
-		l.FirstPrompt = text.Trunc(h.d.Secrets.Redact(it.lc.session.FirstPrompt), firstPromptLen)
-		found, err := h.scanChat(ctx, it.lc, pv.WithMemory)
-		if err != nil {
-			return fmt.Errorf("buscar posibles secretos en %s: %w", it.lc.session.ID, err)
+		if err := h.teamLine(ctx, it, &pv.Chats[i], pv.WithMemory); err != nil {
+			return err
 		}
-		l.Secrets = found
+		i++
 	}
-	pv.Warnings = append(pv.Warnings, shareWarnings(v, pv, items)...)
+	pv.Warnings = append(pv.Warnings, h.shareWarnings(v, pv, items)...)
+	return nil
+}
+
+// teamLine completa la línea de un chat que va a un grupo.
+func (h *Hub) teamLine(ctx context.Context, it pushItem, l *HubChatLine, withMemory bool) error {
+	l.Modified = it.lc.session.ModTime.UTC()
+	l.Title = h.d.Secrets.Redact(l.Title)
+	l.FirstPrompt = text.Trunc(h.d.Secrets.Redact(it.lc.session.FirstPrompt), firstPromptLen)
+	found, share, err := h.scanChat(ctx, it.lc, withMemory)
+	if err != nil {
+		return fmt.Errorf("buscar posibles secretos en %s: %w", it.lc.session.ID, err)
+	}
+	l.Secrets, l.Share = found, share
 	return nil
 }
 
@@ -100,41 +127,26 @@ func (h *Hub) shown(v *view, title string) string {
 }
 
 // scanChat cuenta los posibles secretos de lo que llevaría el paquete del
-// chat (el mismo plan de exportación que se subirá).
-func (h *Hub) scanChat(ctx context.Context, lc localChat, withMemory bool) ([]domain.SecretCount, error) {
+// chat en un grupo (el mismo plan de exportación, con el filtro del grupo y
+// el manifiesto) y devuelve lo que el filtro tapó.
+func (h *Hub) scanChat(ctx context.Context, lc localChat, withMemory bool) ([]domain.SecretCount, *ShareStats, error) {
 	var out []domain.SecretCount
-	req := ExportRequest{IDs: []string{lc.session.ID}, ProjectCwd: lc.session.Cwd, WithMemory: withMemory}
-	err := h.d.Sessions.ScanExport(ctx, Target{Tool: lc.tool.ID(), Account: lc.acc.Name}, req, func(es []ExportEntry) error {
+	req := ExportRequest{IDs: []string{lc.session.ID}, ProjectCwd: lc.session.Cwd, WithMemory: withMemory, ForTeam: true}
+	st, err := h.d.Sessions.ScanExport(ctx, Target{Tool: lc.tool.ID(), Account: lc.acc.Name}, req, func(es []ExportEntry) error {
 		var err error
 		out, err = h.d.Secrets.ScanSecrets(ctx, es)
 		return err
 	})
-	return out, err
+	return out, st, err
 }
 
-// shareWarnings dicen lo que viaja además del texto: rutas de este equipo,
-// el identificador de la cuenta y, si los hay, cuántos posibles secretos.
-func shareWarnings(v *view, pv *HubPushPreview, items []pushItem) []domain.Warning {
-	where := ""
-	for _, it := range items {
-		if uploads(it.status) && it.lc.session.Cwd != "" {
-			where = " (como " + it.lc.session.Cwd + ")"
-			break
+// memberNames son los miembros declarados del grupo, sin repetir.
+func memberNames(idx *domain.HubIndex) []string {
+	var out []string
+	for _, m := range idx.Members {
+		if !slices.Contains(out, m.Name) {
+			out = append(out, m.Name)
 		}
-	}
-	out := []domain.Warning{{Code: domain.WarnTeamShare, Text: fmt.Sprintf("%s. Las conversaciones llevan rutas de "+
-		"este equipo%s y el identificador de la cuenta con la que se escribieron, y el grupo %s las verá.",
-		domain.TeamShareText, where, v.space)}}
-	total, chats := 0, 0
-	for _, l := range pv.Chats {
-		if n := domain.SecretTotal(l.Secrets); n > 0 {
-			total, chats = total+n, chats+1
-		}
-	}
-	if total > 0 {
-		out = append(out, domain.Warning{Code: domain.WarnSecrets, Text: fmt.Sprintf("%s con posibles secretos en %s "+
-			"(arriba, el tipo de cada uno; nunca se muestra el valor): revísalas antes de subirlas al grupo",
-			text.Pluralf(total, "%d línea", "%d líneas"), text.Pluralf(chats, "%d conversación", "%d conversaciones"))})
 	}
 	return out
 }

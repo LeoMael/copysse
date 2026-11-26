@@ -65,7 +65,7 @@ func addEntry(w *tarWriter, e app.ExportEntry) error {
 		if e.CutPartialLine {
 			data = cutPartialLine(data)
 		}
-		return w.addBytes(e.Dst, data, 0o600)
+		return w.addBytes(e.Dst, filterLines(data, e.Filter), 0o600)
 	}
 	fi, err := os.Stat(e.Src)
 	if err != nil {
@@ -75,7 +75,7 @@ func addEntry(w *tarWriter, e app.ExportEntry) error {
 		if err := checkName(e.Dst); err != nil {
 			return err
 		}
-		return w.addTree(e.Dst, e.Src)
+		return w.addTree(e.Dst, e.Src, e.Filter)
 	}
-	return w.addFile(e.Dst, e.Src, e.CutPartialLine)
+	return w.addFile(e.Dst, e.Src, e.CutPartialLine, e.Filter)
 }

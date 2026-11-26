@@ -99,7 +99,7 @@ func (a *API) runTeamInit(ctx context.Context, c app.Confirmer, setup *app.Serve
 		if err != nil {
 			return outcome{lines: hubFailure(err)}, err
 		}
-		out.lines, tr.Server = present.ServerSetupResult(res), res.Server.Name
+		out.lines, tr.Server = present.ServerSetupResultWith(res, desktopOpts), res.Server.Name
 	}
 	team, err := a.teamWith(c, p)
 	if err != nil {
@@ -109,7 +109,7 @@ func (a *API) runTeamInit(ctx context.Context, c app.Confirmer, setup *app.Serve
 	if err != nil {
 		return out, teamError(err, tr.Team)
 	}
-	out.lines = append(present.TeamResult(res), out.lines...)
+	out.lines = append(present.TeamResultWith(res, desktopOpts), out.lines...)
 	return out, nil
 }
 
@@ -150,7 +150,7 @@ func (a *API) StartTeamJoin(req TeamJoinReq, groupPassphrase string) (string, er
 		if err != nil {
 			return outcome{}, teamError(err, tr.Team)
 		}
-		return outcome{lines: present.TeamResult(res)}, nil
+		return outcome{lines: present.TeamResultWith(res, desktopOpts)}, nil
 	}), nil
 }
 

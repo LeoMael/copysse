@@ -16,42 +16,73 @@ import (
 // sin shell, pty ni reenvíos. Añadir o quitar un miembro es añadir o quitar
 // su línea. Con la llave de este equipo, el servidor queda registrado como
 // el del grupo; con --member-key (la de otra persona) o --remove-member, no.
+// Quitar a un miembro lo quita también de la lista de miembros del índice
+// si este equipo tiene la llave del grupo (forgetMember).
 func (s *Servers) setupTeam(ctx context.Context, req ServerSetupRequest, c Confirmer) (*ServerSetupResult, error) {
 	admin, srv, err := teamTargets(req)
 	if err != nil {
 		return nil, err
 	}
 	member := s.memberLabel(req)
-	if err := domain.ValidKeyLabel(member); err != nil {
-		return nil, usageError("%v", err)
+	preq, err := teamProvision(req, srv, member)
+	if err != nil {
+		return nil, err
 	}
 	local := req.MemberKey == "" && req.RemoveMember == ""
 	key, err := s.teamKey(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	sudo, err := s.d.Provisioner.SudoMode(ctx, admin)
-	if err != nil {
+	if preq.Sudo, err = s.adminSudo(ctx, admin); err != nil {
 		return nil, err
 	}
-	if sudo == SudoNone {
-		return nil, fmt.Errorf("%w: %s no es root ni tiene sudo", ErrEnvIncomplete, admin.Target)
-	}
-	preq := ProvisionRequest{User: domain.TeamUser(req.Team), HubDir: hubRel(srv.Hub()), Sudo: sudo, Adopt: req.Adopt,
-		Team: req.Team, Member: member, Remove: req.RemoveMember != "", PublicKey: "ssh-ed25519 …"}
-	if key != nil {
+	if key != nil && !preq.Remove {
 		preq.PublicKey = key.Public
 	}
-	if preq.Remove {
-		preq.PublicKey = ""
-	}
 	pv := &ServerSetupPreview{Admin: admin.Target, Target: srv.Target, User: preq.User, Key: key, CreateKey: local && key == nil,
-		Sudo: sudo, Command: s.d.Provisioner.Describe(admin, preq), Team: req.Team, Member: member, Remove: preq.Remove}
-	if err := gateAsk(ctx, c, pv, setupConfirmations(pv, req.Adopt)...); err != nil {
+		Sudo: preq.Sudo, Command: s.d.Provisioner.Describe(admin, preq), Team: req.Team, Member: member, Remove: preq.Remove,
+		Warnings: teamPreviewWarnings(preq)}
+	if err := gateAsk(ctx, c, pv, setupConfirmations(pv, false)...); err != nil {
 		return nil, err
 	}
 	res, err := s.runSetup(ctx, admin, srv, preq, pv, local)
+	if err == nil && preq.Remove {
+		s.forgetMember(ctx, srv, member, res)
+	}
 	return res, userAccountError(err, req.Admin, preq.User)
+}
+
+// teamProvision es lo que se hará como root en un grupo (sin la llave ni
+// el modo de sudo): el tope del almacén sale de --max-store.
+func teamProvision(req ServerSetupRequest, srv domain.Server, member string) (ProvisionRequest, error) {
+	if err := domain.ValidKeyLabel(member); err != nil {
+		return ProvisionRequest{}, usageError("%v", err)
+	}
+	preq := ProvisionRequest{User: domain.TeamUser(req.Team), HubDir: hubRel(srv.Hub()), Team: req.Team, Member: member,
+		Remove: req.RemoveMember != "", MaxStore: domain.DefaultTeamMaxStore}
+	if !preq.Remove {
+		preq.PublicKey = "ssh-ed25519 …"
+	}
+	if req.MaxStore != "" {
+		n, err := domain.ParseStoreSize(req.MaxStore)
+		if err != nil {
+			return preq, usageError("--max-store: %v", err)
+		}
+		preq.MaxStore, preq.MaxStoreSet = n, true
+	}
+	return preq, nil
+}
+
+// adminSudo pregunta cómo se hace root el administrador (sin contraseña).
+func (s *Servers) adminSudo(ctx context.Context, admin domain.Server) (string, error) {
+	sudo, err := s.d.Provisioner.SudoMode(ctx, admin)
+	if err != nil {
+		return "", err
+	}
+	if sudo == SudoNone {
+		return "", fmt.Errorf("%w: %s no es root ni tiene sudo", ErrEnvIncomplete, admin.Target)
+	}
+	return sudo, nil
 }
 
 // teamTargets valida el grupo y deriva el administrador y el servidor del
@@ -66,6 +97,10 @@ func teamTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) {
 	}
 	if req.MemberKey != "" && req.RemoveMember != "" {
 		return domain.Server{}, domain.Server{}, usageError("--member-key añade un miembro y --remove-member lo quita: elige uno")
+	}
+	if req.Adopt {
+		return domain.Server{}, domain.Server{}, usageError("--adopt no va con --team: la cuenta de un grupo la crea " +
+			"siempre copysse, y una que ya existía solo vale si es suya")
 	}
 	r := req
 	r.User = user

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"io"
+	"time"
 
 	"copysse/internal/domain"
 	"copysse/internal/fsplan"
@@ -34,6 +35,17 @@ type HubReader interface {
 	FetchObjects(ctx context.Context, s domain.Server, space string, objs []HubObject, dir string) error
 	// SpaceKey devuelve key.age: la identidad envuelta con la frase del espacio.
 	SpaceKey(ctx context.Context, s domain.Server, space string) ([]byte, error)
+	// ListObjects son los objetos que hay en el espacio, nombre los nombre
+	// el índice o no (para borrar al confirmar los que ninguno nombra).
+	ListObjects(ctx context.Context, s domain.Server, space string) ([]HubObjectInfo, error)
+}
+
+// HubObjectInfo es un objeto que hay en el servidor, con la fecha de su
+// subida (cero si el servidor no la sabe).
+type HubObjectInfo struct {
+	Name     string // sha256 del cifrado
+	Size     int64
+	Uploaded time.Time
 }
 
 // HubUpload es un archivo local que se sube con su nombre en el servidor.
@@ -92,6 +104,9 @@ type ServerFacts struct {
 	UID       string
 	Groups    []string
 	Sudo      bool // `sudo -n -l` lista privilegios sin pedir contraseña
+	// Gate: la orden llegó por la puerta de un grupo (hub.sh con
+	// COPYSSE_GATE): el usuario de un grupo solo se registra así (I2).
+	Gate bool
 }
 
 // HubProber observa el servidor (infra/hub).

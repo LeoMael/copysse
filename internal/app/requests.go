@@ -26,6 +26,9 @@ type ExportRequest struct {
 	WithCheckpoints bool
 	NoSubagents     bool
 	Output          string // "" = <proyecto>-<fecha>.copysse en la carpeta actual
+	// ForTeam: el paquete va a un grupo. Los registros pasan por el filtro
+	// del adaptador (ShareScrubber) y el manifiesto no lleva la cuenta.
+	ForTeam bool
 }
 
 // ImportRequest pide importar un paquete.

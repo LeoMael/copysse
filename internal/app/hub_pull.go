@@ -75,7 +75,11 @@ func (h *Hub) Pull(ctx context.Context, req PullRequest, c Confirmer) (res *Pull
 		return nil, err
 	}
 	pv := pullPreview(v, items, req)
-	pv.Warnings = h.experimentalWarnings(chatTools(pv.Chats), "pull")
+	h.redactLines(v, pv.Chats, pv.LocalNewer)
+	for i := range pv.Skipped {
+		pv.Skipped[i].Chat.Title = h.shown(v, pv.Skipped[i].Chat.Title)
+	}
+	pv.Warnings = append(h.experimentalWarnings(chatTools(pv.Chats), "pull"), h.foreignWarning(v, items)...)
 	res = &PullResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
 		UpToDate: pv.UpToDate, LocalNewer: pv.LocalNewer, Skipped: pv.Skipped}
 	if req.DryRun || len(pv.Chats) == 0 {
@@ -126,12 +130,14 @@ func (h *Hub) pullOne(ctx context.Context, v *view, req PullRequest, it pullItem
 	}
 	spec := installSpec{chat: it.chat, tg: Target{Tool: it.chat.Tool, Account: req.Local.Account}, destCwd: it.dest,
 		force: it.status == SyncServerNewer}
+	foreign := h.foreign(v, it.chat) // antes de instalar: instalar cambia la base
 	ir, err := h.installChat(ctx, v, spec, dir, c)
 	if err != nil {
 		return err
 	}
 	p := pulled(it.chat, ir.Preview.Account.Name, ir.Resume)
-	p.Resume, p.Fork = h.continueHints(v, it.chat, ir.Preview.Account, ir.Resume)
+	p.Title = h.shown(v, p.Title)
+	p.Resume, p.Fork = h.continueHints(it.chat, foreign, ir.Preview.Account, ir.Resume)
 	res.Installed = append(res.Installed, p)
 	return nil
 }
@@ -170,7 +176,10 @@ func (h *Hub) pullItem(ctx context.Context, v *view, req PullRequest, ch *domain
 	it := pullItem{chat: ch}
 	t, err := lookupTool(h.d.Tools, ch.Tool)
 	if err != nil || !hubTool(t) {
-		return it, fmt.Errorf("la conversación %s es de %s, que este equipo no admite", ch.ID, ch.Tool)
+		// Otro equipo pudo subirla con una herramienta que esta versión no
+		// admite: se salta esa y sigue con las demás (B4).
+		it.status, it.skip = SyncServerOnly, fmt.Sprintf("es de %s, que este equipo no admite", text.Sanitize(string(ch.Tool)))
+		return it, nil
 	}
 	acc, err := h.d.Accounts.Resolve(ctx, ch.Tool, req.Local.Account)
 	if err != nil {

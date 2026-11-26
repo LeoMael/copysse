@@ -16,6 +16,8 @@ type TeamEntry struct {
 	// Consent: el consentimiento de este equipo para compartir con el grupo
 	// (sin él, subir al grupo falla con ErrNoConsent).
 	Consent bool `json:"consent"`
+	// Error: no se pudo leer este grupo; los demás se listan igual.
+	Error string `json:"error"`
 }
 
 // TeamInitReq es la petición de StartTeamInit (crear un grupo).
@@ -50,6 +52,9 @@ type PushPreview struct {
 	Behind     int           `json:"behind"` // más nuevas en el servidor: no se suben
 	Unchanged  int           `json:"unchanged"`
 	WithMemory bool          `json:"withMemory"`
+	// Notes (solo en un grupo): quiénes lo leerán (los miembros declarados
+	// hoy) y qué pasa con tus instrucciones y la memoria.
+	Notes []Line `json:"notes"`
 	// Warnings son los avisos ya dibujados: lo que verá el grupo y los
 	// posibles secretos (danger) y las herramientas experimentales (warn).
 	Warnings []Line `json:"warnings"`
@@ -66,4 +71,21 @@ type PreviewChat struct {
 	// (present.SecretCounts): solo el tipo y el recuento. "" = ninguno.
 	Secrets     string `json:"secrets"`
 	SecretLines int    `json:"secretLines"` // líneas con posibles secretos
+	// Scrubbed es lo que se tapó en sus registros antes de subirla al grupo
+	// («3 registros con tus instrucciones o la memoria, 2 datos de tu
+	// cuenta»); "" = nada. Unchecked: copysse no sabe revisarla y viaja tal
+	// cual. KeptMemory: van sus instrucciones y memoria (con la memoria).
+	Scrubbed   string `json:"scrubbed"`
+	Unchecked  bool   `json:"unchecked"`
+	KeptMemory int    `json:"keptMemory"`
+}
+
+// SSHKeyInfo es la llave pública ssh que usaría copysse en este equipo
+// (server key): la que un miembro pasa a quien administra el servidor del
+// grupo. La privada nunca cruza el puente.
+type SSHKeyInfo struct {
+	Found  bool   `json:"found"`  // false: este equipo no tiene ninguna
+	Path   string `json:"path"`   // el archivo .pub
+	Public string `json:"public"` // "ssh-ed25519 AAAA… copysse", como viaja al servidor
+	Type   string `json:"type"`   // "ssh-ed25519", "ssh-rsa"…
 }

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"copysse/internal/domain"
@@ -21,6 +22,12 @@ type ServersDeps struct {
 	// Provisioner y SSHKeys, opcionales, permiten `server setup`.
 	Provisioner ServerProvisioner
 	SSHKeys     LocalSSHKeys
+	// TeamKeys, opcional, lista las llaves de un grupo (server setup --team
+	// --list-members).
+	TeamKeys TeamKeyLister
+	// Members, opcional, quita del índice de un grupo a quien se le quitó
+	// la llave (server setup --team --remove-member).
+	Members MemberForgetter
 	// Me, opcional, da la etiqueta por defecto de la llave de este equipo
 	// en un grupo (server setup --team).
 	Me    func() domain.Member
@@ -71,11 +78,15 @@ func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResu
 			return nil, usageError("ya hay un servidor %s; quítalo antes con «copysse server rm %s»", srv.Name, srv.Name)
 		}
 	}
-	if err := s.requireBasics(ctx, srv); err != nil {
+	if err := checkTeamTarget(srv); err != nil {
+		return nil, err
+	}
+	f, err := s.requireBasics(ctx, srv)
+	if err != nil {
 		return nil, err
 	}
 	if srv.Team != "" {
-		return s.addTeam(ctx, srv)
+		return s.addTeam(ctx, srv, f)
 	}
 	created, identity, err := s.connectSpace(ctx, srv, domain.PersonalSpace)
 	if err != nil {
@@ -93,7 +104,13 @@ func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResu
 
 // addTeam registra el usuario de un grupo (copysse-<grupo>@host): no tiene
 // espacio personal; el del grupo se crea o se abre con team init o join.
-func (s *Servers) addTeam(ctx context.Context, srv domain.Server) (*ServerAddResult, error) {
+// Tiene que entrar por la puerta de un grupo (la sonda dice gate=1: I2).
+func (s *Servers) addTeam(ctx context.Context, srv domain.Server, f *ServerFacts) (*ServerAddResult, error) {
+	if !f.Gate {
+		return nil, &CheckFailed{Checks: serverChecks(f, srv), First: fmt.Sprintf("%s no entra por la puerta de un "+
+			"grupo: no es el usuario de un grupo preparado con «copysse server setup ADMIN@HOST --team %s»",
+			srv.Target, srv.Team)}
+	}
 	srv.Default = false
 	if err := s.d.Repo.SaveServer(ctx, srv); err != nil {
 		return nil, err
@@ -101,17 +118,32 @@ func (s *Servers) addTeam(ctx context.Context, srv domain.Server) (*ServerAddRes
 	return &ServerAddResult{Server: srv, Space: srv.Team}, nil
 }
 
-// requireBasics falla con CheckFailed si faltan las órdenes del almacén.
-func (s *Servers) requireBasics(ctx context.Context, srv domain.Server) error {
+// requireBasics falla con CheckFailed si faltan las órdenes del almacén;
+// si no, devuelve lo que se vio.
+func (s *Servers) requireBasics(ctx context.Context, srv domain.Server) (*ServerFacts, error) {
 	f, err := s.d.Prober.Probe(ctx, srv)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	checks := serverChecks(f, srv)
 	for _, c := range checks {
 		if c.Level == CheckFail {
-			return &CheckFailed{Checks: checks, First: c.Msg}
+			return nil, &CheckFailed{Checks: checks, First: c.Msg}
 		}
+	}
+	return f, nil
+}
+
+// checkTeamTarget exige que el servidor de un grupo sea su usuario,
+// copysse-<grupo>@… (I2): registrar otro usuario como grupo no debe depender
+// de que allí falte una orden «hub».
+func checkTeamTarget(srv domain.Server) error {
+	if srv.Team == "" {
+		return nil
+	}
+	user, _, ok := strings.Cut(srv.Target, "@")
+	if !ok || user != domain.TeamUser(srv.Team) {
+		return usageError("el servidor del grupo %s es %s@EQUIPO, no %s", srv.Team, domain.TeamUser(srv.Team), srv.Target)
 	}
 	return nil
 }

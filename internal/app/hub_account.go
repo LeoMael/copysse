@@ -57,8 +57,8 @@ func accountConfirmations(pv *HubAccountPreview, mode domain.AuthMode, keep bool
 			"(claude setup-token) no tiene ese problema. ¿Seguir?"})
 	}
 	if keep {
-		out = append(out, domain.Confirmation{ID: domain.ConfirmKeepDelivery, Danger: true, Text: "Con --keep la entrega " +
-			"no se borra al instalarla: podrá usarse en varios equipos hasta que caduque. ¿Seguir?"})
+		out = append(out, domain.Confirmation{ID: domain.ConfirmKeepDelivery, Danger: true, Text: "La entrega " +
+			"se conserva: no se borra al instalarla: podrá usarse en varios equipos hasta que caduque. ¿Seguir?"})
 	}
 	return out
 }

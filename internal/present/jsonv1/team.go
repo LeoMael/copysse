@@ -32,6 +32,7 @@ type TeamEntry struct {
 	Members []string `json:"members"`
 	Chats   int      `json:"chats"`
 	Consent bool     `json:"consent"`
+	Error   string   `json:"error,omitempty"`
 }
 
 // TeamListData es `team ls`.
@@ -48,7 +49,21 @@ func TeamList(list []app.TeamEntry) TeamListData {
 			members = append(members, san(m))
 		}
 		out.Teams = append(out.Teams, TeamEntry{Team: e.Team, Server: e.Server, Joined: e.Joined, Members: members,
-			Chats: e.Chats, Consent: e.Consent})
+			Chats: e.Chats, Consent: e.Consent, Error: san(e.Error)})
 	}
 	return out
+}
+
+// TeamRepairData es `team repair`.
+type TeamRepairData struct {
+	Team   string     `json:"team"`
+	Server string     `json:"server"`
+	Rev    int        `json:"rev"`
+	Member MemberJSON `json:"member"`
+}
+
+// TeamRepair traduce Team.Repair.
+func TeamRepair(r *app.TeamRepairResult) TeamRepairData {
+	return TeamRepairData{Team: r.Team, Server: r.Server.Name, Rev: r.Rev,
+		Member: MemberJSON{Name: san(r.Member.Name), Device: san(r.Member.Device)}}
 }

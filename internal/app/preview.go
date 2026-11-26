@@ -21,6 +21,9 @@ type ExportPreview struct {
 	// OutputExists: ya hay algo en Output; ExportSessions no lo pisa y
 	// termina con error tras mostrar el plan, sin preguntar.
 	OutputExists bool
+	// Share es lo que el filtro de un grupo tapó (solo con ForTeam; se
+	// llena al escribir o al recorrer las entradas).
+	Share *ShareStats
 }
 
 // ImportPreview es lo que se va a instalar.

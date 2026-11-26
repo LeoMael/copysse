@@ -103,4 +103,4 @@ export class QueryCache {
  * al terminar cualquier operación: es barato (stale-while-revalidate) y nunca deja datos viejos.
  */
 export const MUTABLE_QUERIES = ["accounts", "sessions", "tokenSetup", "checks", "setupPlan", "authStatus", "authPath", "exportPath",
-  "servers", "serverChecks", "hubList", "deliveries", "teams", "pushPreview"] as const;
+  "servers", "serverChecks", "hubList", "deliveries", "teams", "pushPreview", "sshKey"] as const;

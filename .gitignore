@@ -16,3 +16,6 @@
 /desktop/build/windows/installer/wails_tools.nsh
 /desktop/build/windows/installer/version.nsh
 /desktop/build/windows/installer/tmp/
+
+# worktrees de agentes
+.claude/worktrees/

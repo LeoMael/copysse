@@ -13,10 +13,10 @@ import (
 
 // Claves de domain.Session.Extra que rellena este adaptador.
 const (
-	ExtraProjectDir  = "project_dir"  // nombre de la carpeta en projects/
-	ExtraLastPrompt  = "last_prompt"  // último mensaje del usuario
-	ExtraAccountUUID = "account_uuid" // cuenta de claude.ai que la escribió
-	ExtraBadLines    = "bad_lines"    // líneas ilegibles (si hay)
+	ExtraProjectDir  = "project_dir"           // nombre de la carpeta en projects/
+	ExtraLastPrompt  = "last_prompt"           // último mensaje del usuario
+	ExtraAccountUUID = domain.ExtraAccountUUID // cuenta de claude.ai que la escribió
+	ExtraBadLines    = "bad_lines"             // líneas ilegibles (si hay)
 )
 
 // ListSessions lista las sesiones del proyecto q.Cwd o, con q.All, de todos.

@@ -52,6 +52,9 @@ type pushItem struct {
 	stat   *LogStat
 	chat   *domain.HubChat
 	status SyncStatus
+	// previewKey es la clave del chat en la vista previa: la suya o, en una
+	// rama recién hecha, la del chat del que sale.
+	previewKey string
 }
 
 // Push sube los chats de la selección que cambiaron desde la última
@@ -89,7 +92,7 @@ func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *Push
 	if req.DryRun || len(pv.Chats) == 0 {
 		return res, review(ctx, c, pv)
 	}
-	if err := gateAsk(ctx, c, pv, pushAsks(v, pv, len(req.IDs) > 0)...); err != nil {
+	if err := gateAsk(ctx, c, pv, h.pushAsks(v, pv, len(req.IDs) > 0)...); err != nil {
 		return nil, err
 	}
 	dir, done, err := h.scratch()
@@ -133,7 +136,7 @@ func (h *Hub) pushOnce(ctx context.Context, v *view, req PushRequest, chats *[]l
 				return err
 			}
 			*chats = append(*chats, *branch)
-			ups = append(ups, pushItem{lc: *branch, status: SyncLocalOnly})
+			ups = append(ups, pushItem{lc: *branch, status: SyncLocalOnly, previewKey: it.lc.key()})
 		case SyncLocalOnly, SyncLocalNewer:
 			ups = append(ups, it)
 		}
@@ -162,7 +165,8 @@ func (h *Hub) commitPush(ctx context.Context, v *view, req PushRequest, ups []pu
 	res *PushResult, cache map[string]*preparedRev) error {
 	var preps []*preparedRev
 	for _, it := range ups {
-		p, err := h.prepare(ctx, v, it.lc, req.WithMemory, dir, cache)
+		sp := exportSpec{lc: it.lc, withMemory: req.WithMemory, expect: previewSecrets(res.Preview, it)}
+		p, err := h.prepare(ctx, v, sp, dir, cache)
 		if err != nil {
 			return err
 		}
@@ -172,14 +176,15 @@ func (h *Hub) commitPush(ctx context.Context, v *view, req PushRequest, ups []pu
 	if err != nil {
 		return err
 	}
-	rev, err := h.commit(ctx, v, next, HubCommit{Objects: objs, Drop: unreferenced(v.index, next)})
+	drop := unreferenced(v.index, next)
+	rev, err := h.commit(ctx, v, next, HubCommit{Objects: objs, Drop: append(drop, h.orphans(ctx, v, next, drop)...)})
 	if err != nil {
 		return err
 	}
 	res.Rev = rev
 	for _, p := range preps {
 		n := next.Chats[p.lc.key()].Head().N
-		v.state.Chats[p.lc.key()] = &domain.SyncBase{Rev: n, LogSize: p.stat.Size, LogSHA: p.stat.SHA}
+		v.state.Chats[p.lc.key()] = &domain.SyncBase{Rev: n, LogSize: p.stat.Size, LogSHA: p.stat.SHA, Mine: true}
 		res.Pushed = append(res.Pushed, PushedChat{Tool: p.lc.tool.ID(), ID: p.lc.session.ID, Title: h.shown(v, p.title), Rev: n,
 			Size: p.size})
 	}
@@ -206,20 +211,38 @@ func (h *Hub) commit(ctx context.Context, v *view, next *domain.HubIndex, cm Hub
 
 // prepare exporta y cifra lc, o reutiliza lo preparado en un intento
 // anterior si el registro no cambió.
-func (h *Hub) prepare(ctx context.Context, v *view, lc localChat, withMemory bool, dir string, cache map[string]*preparedRev) (*preparedRev, error) {
-	st, err := h.stat(lc)
+func (h *Hub) prepare(ctx context.Context, v *view, sp exportSpec, dir string, cache map[string]*preparedRev) (*preparedRev, error) {
+	st, err := h.stat(sp.lc)
 	if err != nil {
 		return nil, err
 	}
-	if p := cache[lc.key()+st.SHA]; p != nil {
+	if p := cache[sp.lc.key()+st.SHA]; p != nil {
 		return p, nil
 	}
-	p, err := h.exportChat(ctx, v, lc, withMemory, dir)
+	p, err := h.exportChat(ctx, v, sp, dir)
 	if err != nil {
 		return nil, err
 	}
-	cache[lc.key()+p.stat.SHA] = p
+	cache[sp.lc.key()+p.stat.SHA] = p
 	return p, nil
+}
+
+// previewSecrets son los posibles secretos que la vista previa enseñó del
+// chat de it (de su chat de origen, si es una rama recién hecha).
+func previewSecrets(pv *HubPushPreview, it pushItem) []domain.SecretCount {
+	key := it.previewKey
+	if key == "" {
+		key = it.lc.key()
+	}
+	if pv == nil {
+		return nil
+	}
+	for _, l := range pv.Chats {
+		if domain.ChatKey(l.Tool, l.ID) == key {
+			return l.Secrets
+		}
+	}
+	return nil
 }
 
 func (h *Hub) classifyAll(v *view, chats []localChat) ([]pushItem, error) {

@@ -94,7 +94,7 @@ func (c Client) Describe(admin domain.Server, req app.ProvisionRequest) string {
 		action, key = "rm", "''"
 	}
 	parts = append(parts, "setup", "team", req.User, req.HubDir, adoptArg(req.Adopt), "'<script del usuario del grupo>'",
-		req.Team, req.Member, action, key)
+		req.Team, req.Member, action, maxStoreArg(req), key)
 	return strings.Join(parts, " ")
 }
 
@@ -157,6 +157,9 @@ var setupErrors = map[int]error{
 		"(¿hay otro proceso suyo en marcha?)"),
 	36: errors.New("hay otra preparación de este usuario en marcha (o se cortó hace menos de 2 minutos): " +
 		"espera un poco y repítela"),
+	37: errors.New("la cuenta del grupo no tiene /bin/sh como shell y no se pudo cambiar (falta usermod): con otra " +
+		"shell, sshd le haría leer sus archivos de arranque. Cámbiala en el servidor con «sudo usermod -s /bin/sh» y repite"),
+	38: fmt.Errorf("%w: el usuario de ese grupo (prepáralo antes)", app.ErrHubMissing),
 
 	exitUsage: fmt.Errorf("%w: el servidor rechazó los datos de la preparación", app.ErrMisconfig),
 }
@@ -178,7 +181,7 @@ func provisionError(err error) error {
 }
 
 func parseFacts(out string) *app.ProvisionFacts {
-	f := &app.ProvisionFacts{}
+	f := &app.ProvisionFacts{MaxStore: -1}
 	for _, line := range strings.Split(out, "\n") {
 		k, v, _ := strings.Cut(line, "=")
 		v = text.Sanitize(v)
@@ -194,7 +197,7 @@ func parseFacts(out string) *app.ProvisionFacts {
 		case "sudo":
 			f.HasSudo = v == "1"
 		case "linger":
-			f.Linger = v
+			f.Linger, f.LingerOffFailed = v, v == "off_failed"
 		case "home":
 			f.Home = v
 		case "shell":
@@ -217,5 +220,23 @@ func teamFact(f *app.ProvisionFacts, k, v string) {
 		f.Dropped, _ = strconv.Atoi(v)
 	case "cut":
 		f.Uncut = v == "0"
+	case "replaced":
+		f.Replaced = v == "1"
+	case "keys2":
+		f.Keys2Moved = v == "1"
+	case "sshd":
+		f.SSHD = v
+	case "max_store":
+		f.MaxStore = parseMaxStore(v)
 	}
+}
+
+// parseMaxStore es el tope que dice el servidor (-1 si no hay ninguno o
+// no se entiende).
+func parseMaxStore(v string) int64 {
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n < 0 {
+		return -1
+	}
+	return n
 }

@@ -53,8 +53,57 @@ func shareLines(ls []app.HubChatLine) Lines {
 		if len(l.Secrets) > 0 {
 			out = out.add(KindDanger, "      ! posibles secretos: "+SecretCounts(l.Secrets))
 		}
+		out = append(out, scrubLines(l.Share)...)
 	}
 	return out
+}
+
+// scrubLines dicen lo que el filtro del grupo tapó en una conversación, lo
+// que deja viajar con --with-memory y si no la pudo revisar.
+func scrubLines(st *app.ShareStats) Lines {
+	if st.Empty() {
+		return nil
+	}
+	var out Lines
+	if s := ShareSummary(st); s != "" {
+		out = out.add(KindInfo, "      se taparon: "+s)
+	}
+	if st.KeptMemory > 0 {
+		out = out.add(KindDanger, "      ! "+text.Pluralf(st.KeptMemory, "va %d registro con tus instrucciones o la memoria",
+			"van %d registros con tus instrucciones o la memoria"))
+	}
+	if st.Unchecked {
+		out = out.add(KindDanger, "      ! copysse no sabe revisar esta conversación: viaja tal cual")
+	}
+	return out
+}
+
+// ShareSummary es lo que el filtro del grupo tapó en una conversación, en
+// palabras del usuario ("" si nada). Lo usa también la app de escritorio.
+func ShareSummary(st *app.ShareStats) string {
+	if st == nil {
+		return ""
+	}
+	var hidden []string
+	if st.Memory > 0 {
+		hidden = append(hidden, text.Pluralf(st.Memory, "%d registro con tus instrucciones o la memoria",
+			"%d registros con tus instrucciones o la memoria"))
+	}
+	if st.Identity > 0 {
+		hidden = append(hidden, text.Pluralf(st.Identity, "%d dato de tu cuenta", "%d datos de tu cuenta"))
+	}
+	if n := otherTotal(st); n > 0 {
+		hidden = append(hidden, text.Pluralf(n, "%d registro de contexto del agente", "%d registros de contexto del agente"))
+	}
+	return strings.Join(hidden, ", ")
+}
+
+func otherTotal(st *app.ShareStats) int {
+	n := 0
+	for _, c := range st.Other {
+		n += c
+	}
+	return n
 }
 
 // HubWarnings dibuja los avisos de una vista previa del servidor: lo que
@@ -73,26 +122,48 @@ func HubWarnings(ws []domain.Warning) Lines {
 }
 
 // TeamPreview dibuja lo que se va a hacer al crear un grupo o unirse.
-func TeamPreview(pv *app.TeamPreview) Lines {
+func TeamPreview(pv *app.TeamPreview) Lines { return TeamPreviewWith(pv, PlanOptions{}) }
+
+// TeamPreviewWith es TeamPreview con opciones (NoCLIHints).
+func TeamPreviewWith(pv *app.TeamPreview, o PlanOptions) Lines {
+	if pv.Action == app.TeamActionRepair {
+		return info(fmt.Sprintf("Reparar el grupo %s en %s (%s): se confirma un índice vacío, con %s como único miembro.",
+			san(pv.Team), san(pv.Server.Name), san(pv.Server.Target), san(pv.Member.Label())),
+			"  Las conversaciones que cada uno tiene en su equipo no se tocan: tendrá que volver a subirlas.")
+	}
 	what := "Unirte al grupo %s en %s (%s) como %s."
 	if pv.Action == app.TeamActionInit {
 		what = "Crear el grupo %s en %s (%s), con %s como primer miembro."
 	}
 	return info(fmt.Sprintf(what, san(pv.Team), san(pv.Server.Name), san(pv.Server.Target), san(pv.Member.Label())),
 		"  La frase del grupo da acceso a todo lo que hay en él: compártela solo con sus miembros.",
-		"  Lo que subas con «copysse push --team "+san(pv.Team)+"» lo leerán todos; antes de cada subida verás qué va.")
+		"  Lo que subas"+cliHint(o, " con «copysse push --team "+san(pv.Team)+"»", " al grupo")+
+			" lo leerán todos; antes de cada subida verás qué va.")
 }
 
 // TeamResult dibuja `team init` y `team join`.
-func TeamResult(r *app.TeamResult) Lines {
+func TeamResult(r *app.TeamResult) Lines { return TeamResultWith(r, PlanOptions{}) }
+
+// TeamResultWith es TeamResult con opciones (NoCLIHints: sin las órdenes
+// para subir y bajar).
+func TeamResultWith(r *app.TeamResult, o PlanOptions) Lines {
 	out := Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Estás en el grupo %s (%s) como %s: %s y %s.", san(r.Team),
 		san(r.Server.Name), san(r.Member.Label()), text.Pluralf(r.Members, "%d miembro", "%d miembros"),
 		text.Pluralf(r.Chats, "%d conversación", "%d conversaciones"))}}
 	if r.Created {
 		out = out.add(KindInfo, "La frase del grupo no se guarda: dásela a cada miembro por un canal seguro.")
 	}
+	if o.NoCLIHints {
+		return out
+	}
 	return out.add(KindInfo, fmt.Sprintf("Sube con «copysse push --team %s» y baja con «copysse pull --team %s».",
 		san(r.Team), san(r.Team)))
+}
+
+// TeamRepairResult dibuja `team repair`.
+func TeamRepairResult(r *app.TeamRepairResult) Lines {
+	return Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Grupo %s reparado: índice nuevo %d, vacío. Cada miembro tiene que "+
+		"volver a subir sus conversaciones.", san(r.Team), r.Rev)}}
 }
 
 // TeamList dibuja `team ls`.
@@ -102,6 +173,10 @@ func TeamList(list []app.TeamEntry) Lines {
 	}
 	var out Lines
 	for _, e := range list {
+		if e.Error != "" {
+			out = out.add(KindWarn, fmt.Sprintf("! %s  en %s  no se pudo leer: %s", san(e.Team), san(e.Server), san(e.Error)))
+			continue
+		}
 		if !e.Joined {
 			out = out.add(KindInfo, fmt.Sprintf("%s  en %s  (aún no te has unido: «copysse team join %s»)",
 				san(e.Team), san(e.Server), san(e.Team)))
@@ -134,25 +209,32 @@ func teamSetupPreview(pv *app.ServerSetupPreview) Lines {
 	if pv.Sudo == app.SudoPassword {
 		out = out.add(KindInfo, "  La contraseña de sudo se pide aquí y viaja por la entrada de ssh: nunca en la línea de órdenes.")
 	}
+	out = append(out, Warnings(pv.Warnings)...)
 	return out.add(KindDanger, "Orden como root: "+san(pv.Command))
 }
 
 // teamSetupResult dibuja el resumen de `server setup --team`.
-func teamSetupResult(r *app.ServerSetupResult) Lines {
+func teamSetupResult(r *app.ServerSetupResult, o PlanOptions) Lines {
 	pv, f := r.Preview, r.Facts
 	out := Lines{{Kind: KindOK, Text: setupUserLine(pv.User, f)}}
 	switch {
 	case pv.Remove && f.Removed:
-		out = out.add(KindOK, fmt.Sprintf("✓ %s ya no puede entrar (se cortaron las sesiones abiertas)", san(pv.Member)))
+		out = out.add(KindOK, fmt.Sprintf("✓ %s ya no puede entrar%s", san(pv.Member), cutNote(f)))
 	case pv.Remove:
 		out = out.add(KindOK, fmt.Sprintf("✓ %s no tenía llave en el grupo", san(pv.Member)))
+	case f.Replaced:
+		out = out.add(KindOK, fmt.Sprintf("✓ Llave de %s cambiada: la anterior ya no entra%s", san(pv.Member), cutNote(f)))
 	case f.KeyAdded:
 		out = out.add(KindOK, fmt.Sprintf("✓ Llave de %s añadida, limitada a la puerta del grupo", san(pv.Member)))
 	default:
 		out = out.add(KindOK, fmt.Sprintf("✓ La llave de %s ya estaba", san(pv.Member)))
 	}
 	out = out.add(KindInfo, fmt.Sprintf("El grupo tiene %s con acceso.", text.Pluralf(f.Members, "%d llave", "%d llaves")))
+	out = append(out, forgottenLines(r.Forgotten)...)
 	out = append(out, Warnings(r.Warnings)...)
+	if o.NoCLIHints {
+		return append(out, teamSetupNext(r)...)
+	}
 	if r.Registered != nil || r.Existing {
 		return out.add(KindInfo, fmt.Sprintf("Registrado como %s (%s). Crea el grupo con «copysse team init %s --accept %s» "+
 			"o únete con «copysse team join %s --accept %s».", san(r.Server.Name), san(r.Server.Target), san(pv.Team),
@@ -163,4 +245,19 @@ func teamSetupResult(r *app.ServerSetupResult) Lines {
 			"«copysse team join %s --accept %s».", san(pv.Member), san(pv.Target), san(pv.Team), san(pv.Team), domain.ConfirmTeamShare))
 	}
 	return out
+}
+
+// teamSetupNext son los pasos siguientes de `server setup --team` para la
+// app, sin órdenes de la CLI.
+func teamSetupNext(r *app.ServerSetupResult) Lines {
+	pv := r.Preview
+	switch {
+	case r.Registered != nil || r.Existing:
+		return info(fmt.Sprintf("Registrado como %s (%s): ya puedes crear el grupo %s o unirte a él.",
+			san(r.Server.Name), san(r.Server.Target), san(pv.Team)))
+	case !pv.Remove:
+		return info(fmt.Sprintf("%s tiene que registrar %s en su equipo y unirse al grupo %s con su frase.",
+			san(pv.Member), san(pv.Target), san(pv.Team)))
+	}
+	return nil
 }

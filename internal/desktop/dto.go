@@ -191,6 +191,9 @@ type DoneEvent struct {
 	// subió la conversación (nombre@equipo) si es de otra persona del grupo,
 	// y entonces el comando la sigue como rama; "" si es tuya.
 	ResumeFork []string `json:"resumeFork"`
+	// MemberKeys (solo StartTeamMembers): las llaves del grupo, con el
+	// nombre con el que se quita a cada uno. Siempre un array.
+	MemberKeys []string `json:"memberKeys"`
 }
 
 // ErrorEvent es el final con fallo o cancelación (también los fallos a

@@ -47,7 +47,11 @@ func shortID(id string) string {
 }
 
 // HubPushPreview dibuja lo que va a subir push.
-func HubPushPreview(pv *app.HubPushPreview) Lines {
+func HubPushPreview(pv *app.HubPushPreview) Lines { return HubPushPreviewWith(pv, PlanOptions{}) }
+
+// HubPushPreviewWith es HubPushPreview con opciones (NoCLIHints: sin
+// nombrar órdenes ni opciones de la CLI).
+func HubPushPreviewWith(pv *app.HubPushPreview, o PlanOptions) Lines {
 	out := info(fmt.Sprintf("Servidor %s (%s), %s", san(pv.Server.Name), san(pv.Server.Target), spaceLabel(pv.Space, pv.Team)))
 	switch {
 	case len(pv.Chats) == 0:
@@ -55,14 +59,15 @@ func HubPushPreview(pv *app.HubPushPreview) Lines {
 	case pv.Team:
 		out = out.add(KindInfo, "Se subirán al grupo (cifradas; el servidor no puede leerlas, las personas del grupo sí):")
 		out = append(out, shareLines(pv.Chats)...)
-		out = append(out, memoryLine(pv.WithMemory))
+		out = append(out, membersLine(pv.Members), memoryLine(pv.WithMemory, o))
 	default:
 		out = out.add(KindInfo, "Se subirán (cifradas; el servidor no puede leerlas):")
 		out = append(out, chatLines(pv.Chats)...)
 	}
 	out = append(out, HubWarnings(pv.Warnings)...)
 	if len(pv.Behind) > 0 {
-		out = out.add(KindWarn, "Más nuevas en el servidor (bájalas con «copysse pull»):")
+		out = out.add(KindWarn, cliHint(o, "Más nuevas en el servidor (bájalas con «copysse pull»):",
+			"Más nuevas en el servidor (bájalas antes de subirlas):"))
 		out = append(out, chatLines(pv.Behind)...)
 	}
 	if pv.Unchanged > 0 {
@@ -72,7 +77,10 @@ func HubPushPreview(pv *app.HubPushPreview) Lines {
 }
 
 // HubPullPreview dibuja lo que va a instalar pull.
-func HubPullPreview(pv *app.HubPullPreview) Lines {
+func HubPullPreview(pv *app.HubPullPreview) Lines { return HubPullPreviewWith(pv, PlanOptions{}) }
+
+// HubPullPreviewWith es HubPullPreview con opciones (NoCLIHints).
+func HubPullPreviewWith(pv *app.HubPullPreview, o PlanOptions) Lines {
 	out := info(fmt.Sprintf("Servidor %s (%s), espacio %s", san(pv.Server.Name), san(pv.Server.Target), pv.Space))
 	if len(pv.Chats) == 0 {
 		out = out.add(KindOK, "No hay nada que bajar.")
@@ -81,11 +89,20 @@ func HubPullPreview(pv *app.HubPullPreview) Lines {
 		out = append(out, chatLines(pv.Chats)...)
 	}
 	if len(pv.LocalNewer) > 0 {
-		out = out.add(KindWarn, "Más nuevas aquí (súbelas con «copysse push»):")
+		out = out.add(KindWarn, cliHint(o, "Más nuevas aquí (súbelas con «copysse push»):", "Más nuevas aquí (súbelas antes):"))
 		out = append(out, chatLines(pv.LocalNewer)...)
 	}
 	out = append(out, HubWarnings(pv.Warnings)...)
 	return append(out, skippedLines(pv.Skipped)...)
+}
+
+// cliHint elige el texto con la orden de la CLI o, con NoCLIHints, el que
+// no la nombra.
+func cliHint(o PlanOptions, cli, plain string) string {
+	if o.NoCLIHints {
+		return plain
+	}
+	return cli
 }
 
 // spaceLabel es «espacio personal» o «grupo acme».
@@ -96,13 +113,33 @@ func spaceLabel(space string, team bool) string {
 	return "espacio " + san(space)
 }
 
-// memoryLine dice si la memoria del proyecto va al grupo.
-func memoryLine(with bool) Line {
+// memoryLine dice si las instrucciones del agente y la memoria del proyecto
+// van al grupo. Sin --with-memory se tapan en los registros (A1): cada
+// conversación dice cuántos.
+func memoryLine(with bool, o PlanOptions) Line {
 	if with {
-		return Line{Kind: KindDanger, Text: "! Con la memoria de cada proyecto (--with-memory): el grupo podrá leerla."}
+		return Line{Kind: KindDanger, Text: "! Van también tus instrucciones del agente y la memoria de cada proyecto" +
+			cliHint(o, " (--with-memory)", "") + ": el grupo podrá leerlas."}
 	}
-	return Line{Kind: KindInfo, Text: "  No va la memoria del proyecto (súbela con --with-memory), ni tus instrucciones " +
-		"globales del agente, credenciales o extensiones."}
+	return Line{Kind: KindInfo, Text: "  Tus instrucciones del agente (CLAUDE.md, AGENTS.md), la memoria del proyecto y los " +
+		"datos de tu cuenta se tapan en los registros (en cada conversación, cuántos), y la carpeta de memoria no se " +
+		"sube" + cliHint(o, " (súbelas con --with-memory)", "") + ". Tampoco van credenciales ni extensiones."}
+}
+
+// TeamPushNotes son las notas de una subida a un grupo: quiénes la leerán y
+// qué pasa con tus instrucciones y la memoria. Las usa también la app.
+func TeamPushNotes(pv *app.HubPushPreview, o PlanOptions) Lines {
+	return Lines{membersLine(pv.Members), memoryLine(pv.WithMemory, o)}
+}
+
+// membersLine dice quiénes leerán lo que se suba (I7).
+func membersLine(ms []string) Line {
+	who := "nadie todavía"
+	if len(ms) > 0 {
+		who = san(strings.Join(ms, ", "))
+	}
+	return Line{Kind: KindInfo, Text: "  Lo leerán: " + who + " (los miembros declarados hoy); quien entre después en el " +
+		"grupo también podrá leerlo."}
 }
 
 // skippedLines avisan de los chats que pull se salta (sigue con los demás).
@@ -140,7 +177,7 @@ func PullResult(r *app.PullResult, sh domain.Shell) Lines {
 		out = out.add(KindOK, fmt.Sprintf("✓ Instalada %s «%s» de %s en la cuenta %s", shortID(p.ID), text.Trunc(san(p.Title), 60), san(p.By.Label()), san(p.Account)))
 		next := "  Para seguir: "
 		if p.Fork {
-			next = "  Es de " + san(p.By.Label()) + ": síguela como rama tuya (la suya no cambia): "
+			next = "  Es de " + san(p.By.Label()) + " (declarado): síguela como rama tuya (la suya no cambia): "
 		}
 		for _, h := range p.Resume {
 			out = out.add(KindInfo, next+ResumeLine(h.Cwd, h.Argv, h.Env, sh))

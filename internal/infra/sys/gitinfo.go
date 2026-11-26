@@ -6,6 +6,7 @@ import (
 	"strconv"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/text"
 )
 
 // Git resume el repositorio que contiene dir para avisar antes de mover una
@@ -25,7 +26,10 @@ func Git(ctx context.Context, dir string) *domain.GitInfo {
 		filepath.Base(common) == ".git" {
 		info.Root = filepath.Dir(filepath.Clean(common))
 	}
-	info.Remote, _ = g.run("remote", "get-url", "origin")
+	// El remoto nunca lleva credenciales (https://token@host/…): viaja en el
+	// manifiesto de cada paquete (auditoría M1 de la fase 2).
+	remote, _ := g.run("remote", "get-url", "origin")
+	info.Remote = text.StripRemoteCredentials(remote)
 	info.Branch, _ = g.run("rev-parse", "--abbrev-ref", "HEAD")
 	info.Head, _ = g.run("rev-parse", "HEAD")
 	info.Dirty = g.isDirty()

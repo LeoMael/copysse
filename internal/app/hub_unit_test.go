@@ -227,12 +227,14 @@ func (a *fakeAdmin) FixPerms(context.Context, domain.Server) error { return nil 
 
 type fakeProber struct{}
 
-func (fakeProber) Probe(context.Context, domain.Server) (*ServerFacts, error) {
+// Probe: el usuario de un grupo (copysse-…) entra por la puerta.
+func (fakeProber) Probe(_ context.Context, srv domain.Server) (*ServerFacts, error) {
 	tools := map[string]bool{}
 	for _, t := range hubTools {
 		tools[t] = true
 	}
-	return &ServerFacts{OS: "Linux", Tools: tools, FreeKB: 2 << 20, Versions: map[string]string{}}, nil
+	return &ServerFacts{OS: "Linux", Tools: tools, FreeKB: 2 << 20, Versions: map[string]string{},
+		Gate: strings.HasPrefix(srv.Target, domain.TeamUserPrefix)}, nil
 }
 
 type fakeKeys struct{ keys map[string]string }

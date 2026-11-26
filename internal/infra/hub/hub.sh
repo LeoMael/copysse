@@ -1,7 +1,8 @@
 # copysse: órdenes del almacén en el servidor (docs/SERVIDOR.md §2.5).
 # Se ejecuta como: sh -c "<este script>" hub ORDEN CARPETA [ARGUMENTOS...]
-# Solo POSIX: sh, mkdir, mv, rm, cat, tar, df, date, ls, chmod, find, wc,
-# grep, head, tail, id y uname.
+# Solo POSIX: sh, mkdir, mv, rm, cat, tar, df, du, date, ls, chmod, find,
+# wc, grep, head, tail, id y uname (y stat o date -r para la fecha de un
+# objeto, si están).
 # Los datos van solo por stdin y stdout; los argumentos ya vienen validados
 # y aquí se vuelven a validar. Nada se escribe fuera de CARPETA.
 #
@@ -9,7 +10,8 @@
 # COPYSSE_GATE=<grupo>: quien llama es un miembro y no se confía en él. Solo
 # valen las órdenes del almacén de ese grupo (ni purge ni entregas de
 # cuenta), el espacio tiene que ser el del grupo y las subidas llegan en
-# piezas (unframe), nunca en un tar, y sin llenar el disco.
+# piezas (unframe), nunca en un tar, sin llenar el disco y sin pasar del
+# tope del almacén (room).
 set -u
 umask 077
 MARK=@@copysse-hub-1@@
@@ -34,13 +36,15 @@ case $dir in
 /*) ;;
 *) dir=$HOME/$dir ;;
 esac
-# Nunca la carpeta personal, una que la contenga, la raíz ni ~/.ssh o algo
-# dentro (purge haría rm -rf de ellas), tampoco a través de un enlace.
-case $dir in "$HOME/.ssh" | "$HOME/.ssh/"*) die 10 ;; esac
+# Nunca la carpeta personal, una que la contenga, la raíz, ~/.ssh ni la
+# puerta de un grupo (~/.copysse-gate) o algo dentro (purge haría rm -rf de
+# ellas), tampoco a través de un enlace. Es la misma lista que la de
+# setup.sh, setup_team.sh y gate.sh.
+case $dir in "$HOME/.ssh" | "$HOME/.ssh/"* | "$HOME/.copysse-gate" | "$HOME/.copysse-gate/"*) die 10 ;; esac
 if [ -d "$dir" ]; then
 	real=$(cd "$dir" 2>/dev/null && pwd -P) || die 10
 	home=$(cd "$HOME" 2>/dev/null && pwd -P) || die 10
-	case $real in / | "$home" | "$home/.ssh" | "$home/.ssh/"*) die 10 ;; esac
+	case $real in / | "$home" | "$home/.ssh" | "$home/.ssh/"* | "$home/.copysse-gate" | "$home/.copysse-gate/"*) die 10 ;; esac
 	case $home/ in "$real"/*) die 10 ;; esac
 fi
 now=$(date +%s)
@@ -72,24 +76,27 @@ space() {
 	sd=$dir/spaces/$1
 }
 
-# Candado: mkdir es atómico y el dueño se escribe enseguida sin pisar
-# (noclobber): el candado es de quien crea lock/owner. Uno de más de 120 s,
-# o sin dueño durante 5 s, se da por abandonado (con el candado solo se
-# hacen mv). Para romperlo se aparta con mv, que solo uno consigue, y solo se
-# borra si lo apartado es el mismo candado abandonado que se vio; si era uno
-# nuevo, se devuelve. Así dos procesos nunca rompen un candado recién hecho.
+# Candado (lock ESPERA, sobre la carpeta $lk): mkdir es atómico y el dueño
+# se escribe enseguida sin pisar (noclobber): el candado es de quien crea
+# lock/owner. Uno de más de $stale s, o sin dueño durante 5 s, se da por
+# abandonado (con el candado solo se hacen mv o cuentas cortas). Para
+# romperlo se aparta con mv, que solo uno consigue, y solo se borra si lo
+# apartado es el mismo candado abandonado que se vio; si era uno nuevo, se
+# devuelve. Así dos procesos nunca rompen un candado recién hecho. Hay dos:
+# el del espacio ($sd/lock, 120 s), para confirmar, y el de la reserva del
+# disco ($dir/reserve.lock, 30 s), para room.
 lock() {
 	waited=0
 	orphan=0
 	me="$(uname -n) $$ $(date +%s) $op"
 	while :; do
-		mkdir "$sd/lock" 2>/dev/null && claim && break
-		o=$(cat "$sd/lock/owner" 2>/dev/null)
+		mkdir "$lk" 2>/dev/null && claim && break
+		o=$(cat "$lk/owner" 2>/dev/null)
 		if abandoned "$o"; then
 			breaklock "$o"
 			continue
 		fi
-		[ "$waited" -ge "$lockwait" ] && return 1
+		[ "$waited" -ge "$1" ] && return 1
 		sleep 1
 		waited=$((waited + 1))
 	done
@@ -97,18 +104,18 @@ lock() {
 }
 
 claim() {
-	(set -C && printf '%s\n' "$me" >"$sd/lock/owner") 2>/dev/null && held
+	(set -C && printf '%s\n' "$me" >"$lk/owner") 2>/dev/null && held
 }
 
-held() { [ "$(cat "$sd/lock/owner" 2>/dev/null)" = "$me" ]; }
+held() { [ "$(cat "$lk/owner" 2>/dev/null)" = "$me" ]; }
 
-# abandoned OWNER: el dueño es de hace más de 120 s o no hay dueño (y ya van
-# más de 5 vueltas así).
+# abandoned OWNER: el dueño es de hace más de $stale s o no hay dueño (y ya
+# van más de 5 vueltas así).
 abandoned() {
 	t=$(printf '%s\n' "$1" | { read -r _ _ t _ && printf '%s' "$t"; })
 	if num "${t:-}"; then
 		orphan=0
-		[ $(($(date +%s) - t)) -gt 120 ]
+		[ $(($(date +%s) - t)) -gt "$stale" ]
 		return
 	fi
 	orphan=$((orphan + 1))
@@ -117,17 +124,17 @@ abandoned() {
 
 breaklock() {
 	orphan=0
-	aside=$sd/lock.stale.$$
+	aside=$lk.stale.$$
 	rm -rf "$aside"
-	mv "$sd/lock" "$aside" 2>/dev/null || return 0
-	if [ "$(cat "$aside/owner" 2>/dev/null)" != "$1" ] && [ ! -e "$sd/lock" ]; then
-		mv "$aside" "$sd/lock" 2>/dev/null
+	mv "$lk" "$aside" 2>/dev/null || return 0
+	if [ "$(cat "$aside/owner" 2>/dev/null)" != "$1" ] && [ ! -e "$lk" ]; then
+		mv "$aside" "$lk" 2>/dev/null
 	fi
 	rm -rf "$aside"
 }
 
 unlock() {
-	[ "${locked:-0}" = 1 ] && held && rm -rf "$sd/lock"
+	[ "${locked:-0}" = 1 ] && held && rm -rf "$lk"
 	locked=0
 }
 
@@ -147,7 +154,10 @@ op_probe() {
 	done
 	printf 'df=%s\n' "$(df -Pk "$HOME" 2>/dev/null | tail -n 1)"
 	printf 'user=%s\nuid=%s\ngroups=%s\n' "$(id -un)" "$(id -u)" "$(id -nG)"
-	canroot && printf 'sudo=1\n'
+	# Por la puerta no se mira sudo ni doas: lo comprueba root al preparar
+	# el grupo, y un miembro no tiene por qué dejar «NOT in sudoers» en el
+	# registro de root cada vez que quiera.
+	[ -z "$gate" ] && canroot && printf 'sudo=1\n'
 	if [ -d "$dir" ]; then
 		printf 'hub=1\nmode=%s\n' "$(ls -ld "$dir")"
 		printf 'open=%s\n' "$(find "$dir" ! -type l \( -perm -0004 -o -perm -0040 -o -perm -0002 -o -perm -0020 -o -perm -0001 -o -perm -0010 \) 2>/dev/null | wc -l)"
@@ -249,7 +259,8 @@ op_commit() {
 		unframe || die 15
 	fi
 	[ -f "$up/index.age" ] || die 15
-	lock || die 14
+	lk=$sd/lock stale=120
+	lock "$lockwait" || die 14
 	cur=0
 	[ -f "$sd/HEAD" ] && read -r cur _ <"$sd/HEAD"
 	[ "$cur" = "$base" ] || die 13
@@ -278,6 +289,8 @@ FRAME=100
 unframe() {
 	mkdir "$up/objects" || return 1
 	n=0
+	need=0
+	reserved=0
 	while h=$(head -c "$FRAME") && [ ${#h} -eq $((FRAME - 1)) ]; do
 		case $h in *[!A-Za-z0-9\ ./]*) return 1 ;; esac
 		set -f
@@ -304,11 +317,87 @@ upmax() {
 	esac
 }
 
-# room: después de escribir TAMAÑO bytes, el disco del almacén tiene que
-# seguir con al menos 1 GiB libre (un miembro no puede llenar el servidor).
+# room TAMAÑO reserva sitio para la pieza siguiente (o sale con 19 o 20).
+# Cada subida en piezas anota en tmp/<subida>/size cuánto tiene reservado
+# (KiB; cada pieza cuenta en bloques de 4 KiB, como du). Con el candado
+# corto del almacén (reserve.lock), la subida solo sigue si, contando lo
+# que ya ha declarado más esta pieza (need) y lo reservado por las demás
+# subidas en curso (others):
+#   df disponible + lo ya escrito en tmp/ (du) - others - need >= 1 GiB (19)
+# y, en un grupo con tope (~/.copysse-gate/max_store, en bytes; 0 = sin
+# tope), si
+#   du del almacén - lo ya escrito en tmp/ + others + need <= tope (20).
+# Así dos subidas a la vez no pasan las dos por el mismo hueco, aunque cada
+# una declare sus piezas antes de mandar los datos. Para no medir el
+# almacén con cada pieza pequeña, se reserva de una vez hasta RESERVE_STEP
+# más de lo que hace falta, si cabe; lo que sobra se libera al terminar
+# (el trap borra tmp/<subida>). Lo de una subida que se cortó sin borrar
+# su carpeta caduca con ella, en clean (1 h).
+RESERVE=$((1 << 20))
+RESERVE_STEP=$((16 << 10))
 room() {
+	need=$((need + ($1 + 4095) / 4096 * 4))
+	[ "$need" -le "$reserved" ] && return 0
+	lk=$dir/reserve.lock stale=30
+	lock 30 || die 14
+	others=$(($(declared) - reserved))
+	written=$(kbsum "$dir"/spaces/*/tmp)
 	free=$(df -Pk "$sd" 2>/dev/null | tail -n 1 | { read -r _ _ _ a _ && printf '%s' "$a"; })
-	num "${free:-}" && [ $((free - $1 / 1024)) -ge $((1 << 20)) ]
+	num "${free:-}" || { unlock; die 19; }
+	top=$((free + written - others - RESERVE))
+	[ "$need" -le "$top" ] || { unlock; die 19; }
+	cap=$(maxstore)
+	if [ "$cap" -gt 0 ]; then
+		left=$((cap - $(kbsum "$dir") + written - others))
+		[ "$need" -le "$left" ] || { unlock; die 20; }
+		[ "$left" -lt "$top" ] && top=$left
+	fi
+	reserved=$need
+	[ $((need + RESERVE_STEP)) -le "$top" ] && reserved=$((need + RESERVE_STEP))
+	printf '%s\n' "$reserved" >"$up/size" || { unlock; die 1; }
+	unlock
+}
+
+# declared suma lo reservado por todas las subidas en curso del almacén.
+declared() {
+	t=0
+	for f in "$dir"/spaces/*/tmp/*/size; do
+		[ -f "$f" ] || continue
+		read -r v <"$f" || continue
+		num "${v:-}" && t=$((t + v))
+	done
+	printf '%s' "$t"
+}
+
+# kbsum CARPETA... suma lo que ocupan (KiB, du -sk); las que no existen no
+# cuentan.
+kbsum() {
+	du -sk "$@" 2>/dev/null | {
+		t=0
+		while read -r v _; do num "$v" && t=$((t + v)); done
+		printf '%s' "$t"
+	}
+}
+
+# maxstore es el tope del almacén de un grupo en KiB (0 = sin tope). Lo
+# escribe el propio usuario del grupo al prepararlo (setup_team.sh) en
+# ~/.copysse-gate, que los miembros no pueden tocar. Fuera de la puerta no
+# hay tope. Si el archivo no se puede leer bien (o es un enlace), el tope es
+# el mínimo: mejor no subir que llenar el disco.
+maxstore() {
+	f=$HOME/.copysse-gate/max_store
+	if [ -z "$gate" ] || { [ ! -e "$f" ] && [ ! -L "$f" ]; }; then
+		printf '0'
+		return 0
+	fi
+	v=
+	[ -f "$f" ] && [ ! -L "$f" ] && read -r v <"$f"
+	if num "${v:-}"; then
+		[ "$v" -eq 0 ] && { printf '0'; return 0; }
+		printf '%s' $(((v + 1023) / 1024))
+	else
+		printf '1'
+	fi
 }
 
 move() {
@@ -333,6 +422,30 @@ drop() {
 		esac
 	done
 	return 0
+}
+
+# objects ESPACIO: una línea «<sha> <tamaño> <fecha>» por objeto del espacio;
+# la fecha (segundos desde 1970) es la de su subida, o 0 si no se sabe. Con
+# ella, los clientes borran al confirmar los objetos que ningún índice
+# nombra (los de una subida que no los necesitaba).
+op_objects() {
+	space "${1:-}"
+	[ -d "$sd" ] || die 11
+	printf '%s\n' "$MARK"
+	for f in "$sd"/objects/*.age; do
+		[ -f "$f" ] && [ ! -L "$f" ] || continue
+		n=${f##*/}
+		objname "$n" || continue
+		t=$(mtime "$f")
+		num "${t:-}" || t=0
+		printf '%s %s %s\n' "${n%.age}" "$(($(wc -c <"$f")))" "$t"
+	done
+}
+
+# mtime es la fecha de un archivo en segundos: stat de GNU o busybox, stat
+# de BSD o date -r.
+mtime() {
+	stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || date -r "$1" +%s 2>/dev/null
 }
 
 # take ESPACIO NOMBRE MANTENER: sin MANTENER, la entrega se aparta con mv
@@ -375,9 +488,9 @@ op_purge() {
 }
 
 if [ -n "$gate" ]; then
-	case $op in probe | spaces | init | key | head | fetch | commit | fixperms) ;; *) die 10 ;; esac
+	case $op in probe | spaces | init | key | head | fetch | objects | commit | fixperms) ;; *) die 10 ;; esac
 fi
 case $op in
-probe | spaces | init | key | head | fetch | commit | take | untake | fixperms | purge) "op_$op" "$@" ;;
+probe | spaces | init | key | head | fetch | objects | commit | take | untake | fixperms | purge) "op_$op" "$@" ;;
 *) die 10 ;;
 esac

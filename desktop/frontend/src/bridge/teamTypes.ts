@@ -17,6 +17,8 @@ export interface TeamEntry {
   chats: number;
   /** El consentimiento de este equipo para compartir con el grupo: sin él no se puede subir. */
   consent: boolean;
+  /** No se pudo leer este grupo (servidor caído…): los demás se listan igual. "" si se leyó. */
+  error?: string;
 }
 
 export interface TeamInitReq {
@@ -47,6 +49,12 @@ export interface PreviewChat extends HubChat {
   /** «3 llave de AWS (AKIA), 1 lectura de un .env»: solo el tipo y el recuento, nunca el valor. "" = ninguno. */
   secrets: string;
   secretLines: number;
+  /** Lo que se tapó en sus registros antes de subirla («3 registros con tus instrucciones o la memoria, 1 dato de tu cuenta»). "" = nada. */
+  scrubbed: string;
+  /** copysse no sabe revisar esta conversación: viaja tal cual. */
+  unchecked: boolean;
+  /** Registros con tus instrucciones o la memoria que viajan (solo si eliges subir la memoria). */
+  keptMemory: number;
 }
 
 /** Lo que subiría StartPush, sin subir nada (push --dry-run). */
@@ -59,6 +67,20 @@ export interface PushPreview {
   behind: number;
   unchanged: number;
   withMemory: boolean;
+  /** En un grupo: quiénes lo leerán y qué pasa con tus instrucciones y la memoria. */
+  notes: Line[];
   /** Lo que verá el grupo y los posibles secretos (danger); las herramientas experimentales (warn). */
   warnings: Line[];
+}
+
+/** Tu llave pública ssh en este equipo (la que usaría copysse): se la pasas a quien administra el servidor del grupo. Nunca la privada. */
+export interface SSHKeyInfo {
+  /** false: este equipo aún no tiene ninguna (StartSSHKeyCreate la crea). */
+  found: boolean;
+  /** El archivo .pub. */
+  path: string;
+  /** «ssh-ed25519 AAAA… copysse»: tal cual viaja al servidor. */
+  public: string;
+  /** «ssh-ed25519», «ssh-rsa»… */
+  type: string;
 }

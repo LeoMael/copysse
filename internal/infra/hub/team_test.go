@@ -224,7 +224,7 @@ func TestTeamUserKeys(t *testing.T) {
 	ak := filepath.Join(home, ".ssh", "authorized_keys")
 	mustT(t, os.WriteFile(ak, []byte("# comentario\nssh-ed25519 AAAAsinlimite intruso\n\n"), 0o600))
 	run := func(member, action, key string) string {
-		out, code := runTeamUser(t, home, home, ".copysse-hub", gateTeam, member, action, key)
+		out, code := runTeamUser(t, home, home, ".copysse-hub", gateTeam, member, action, key, "default:1000")
 		if code != 0 {
 			t.Fatalf("%s %s: código %d %s", action, member, code, out)
 		}
@@ -255,12 +255,12 @@ func TestTeamUserKeys(t *testing.T) {
 			t.Fatalf("%s: %v %v", rel, fi.Mode(), err)
 		}
 	}
-	if _, code := runTeamUser(t, home, home, ".copysse-hub", gateTeam, "Mal", "add", "ssh-ed25519 AAAA"); code != 10 {
+	if _, code := runTeamUser(t, home, home, ".copysse-hub", gateTeam, "Mal", "add", "ssh-ed25519 AAAA", "keep"); code != 10 {
 		t.Fatalf("miembro no válido: %d", code)
 	}
 	mustT(t, os.Remove(filepath.Join(home, GateDir, "hub.sh")))
 	mustT(t, os.Symlink("/etc/passwd", filepath.Join(home, GateDir, "hub.sh")))
-	if _, code := runTeamUser(t, home, home, ".copysse-hub", gateTeam, "ana", "add", "ssh-ed25519 AAAAana"); code != 25 {
+	if _, code := runTeamUser(t, home, home, ".copysse-hub", gateTeam, "ana", "add", "ssh-ed25519 AAAAana", "keep"); code != 25 {
 		t.Fatalf("un enlace en la puerta no se sigue: %d", code)
 	}
 }
@@ -272,12 +272,16 @@ func TestTeamProvisionArgv(t *testing.T) {
 		Team: gateTeam, Member: "ana"}
 	argv, err := provisionArgv(req)
 	if err != nil || argv[4] != "team" || argv[5] != "copysse-acme" || argv[8] != teamUserScript() || argv[9] != gateTeam ||
-		argv[10] != "ana" || argv[11] != "add" || argv[12] != "ssh-ed25519 AAAA" {
+		argv[10] != "ana" || argv[11] != "add" || argv[12] != "default:0" || argv[13] != "ssh-ed25519 AAAA" {
 		t.Fatalf("add: %q %q %v", argv[3:8], argv[9:], err)
 	}
-	req.Remove = true
-	if argv, err := provisionArgv(req); err != nil || argv[11] != "rm" || argv[12] != "" {
+	req.Remove, req.MaxStore, req.MaxStoreSet = true, 5<<30, true
+	if argv, err := provisionArgv(req); err != nil || argv[11] != "rm" || argv[12] != "set:5368709120" || argv[13] != "" {
 		t.Fatalf("rm: %v", err)
+	}
+	req.Adopt = true
+	if _, err := provisionArgv(req); !errors.Is(err, app.ErrUsage) {
+		t.Fatalf("un grupo nunca adopta una cuenta: %v", err)
 	}
 	for _, bad := range []app.ProvisionRequest{{User: "copysse", Team: gateTeam, Member: "ana", Sudo: app.SudoRoot},
 		{User: "copysse-acme", Team: gateTeam, Member: "Ana", Sudo: app.SudoRoot, PublicKey: "ssh-ed25519 A"},
@@ -288,11 +292,16 @@ func TestTeamProvisionArgv(t *testing.T) {
 	}
 	d := Client{}.Describe(domain.Server{Target: "admin@h"}, app.ProvisionRequest{User: "copysse-acme", HubDir: ".copysse-hub",
 		Sudo: app.SudoPassword, Team: gateTeam, Member: "ana", Remove: true})
-	if !strings.Contains(d, "setup team copysse-acme .copysse-hub 0 '<script del usuario del grupo>' acme ana rm") {
+	if !strings.Contains(d, "setup team copysse-acme .copysse-hub 0 '<script del usuario del grupo>' acme ana rm default:0") {
 		t.Fatal(d)
 	}
-	f := parseFacts("created=1\nremoved=1\nmembers=3\ndropped=2\n")
-	if !f.Created || !f.Removed || f.Members != 3 || f.Dropped != 2 {
+	f := parseFacts("created=1\nremoved=1\nmembers=3\ndropped=2\nreplaced=1\nkeys2=1\nsshd=keysfile,ca\nmax_store=0\n" +
+		"linger=off_failed\ncut=0\n")
+	if !f.Created || !f.Removed || f.Members != 3 || f.Dropped != 2 || !f.Replaced || !f.Keys2Moved || f.SSHD != "keysfile,ca" ||
+		f.MaxStore != 0 || !f.LingerOffFailed || !f.Uncut {
 		t.Fatalf("%+v", f)
+	}
+	if f := parseFacts("max_store=-\n"); f.MaxStore != -1 {
+		t.Fatalf("sin tope puesto: %+v", f)
 	}
 }

@@ -38,7 +38,9 @@ var detectors = []detector{
 		hide: regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY[\s\S]*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|$)`)},
 	{kind: domain.SecretSlack, hints: hints("xoxb-", "xoxp-"), re: regexp.MustCompile(`xox[bp]-[A-Za-z0-9-]{10,}`)},
 	{kind: domain.SecretAssignment, hints: hints("_TOKEN", "_KEY", "_SECRET", "_PASSWORD"),
-		re: regexp.MustCompile(`[A-Z][A-Z0-9_]*_(?:TOKEN|KEY|SECRET|PASSWORD)[ \t]*=[ \t]*["']?[^\s"'$\\{}<>]{8,}`)},
+		re: regexp.MustCompile(`[A-Z][A-Z0-9_]*_(?:TOKEN|KEY|SECRET|PASSWORD)[ \t]*=[ \t]*["']?[^\s"'$\\{}<>]{8,}`),
+		// Al tapar no se vuelve a tapar lo ya tapado (ALGO_KEY=[posible secreto]).
+		hide: regexp.MustCompile(`[A-Z][A-Z0-9_]*_(?:TOKEN|KEY|SECRET|PASSWORD)[ \t]*=[ \t]*["']?[^\s"'$\\{}<>\[]{8,}`)},
 	{kind: domain.SecretDotEnv, hints: hints(".env"),
 		re:    regexp.MustCompile(`(?:^|[\s/"'=(:])\.env(\.[A-Za-z0-9_-]+)?(?:$|[\s"'),;:\\])`),
 		valid: func(m [][]byte) bool { return !exampleEnv[string(m[1])] }, hide: nothing},
@@ -51,7 +53,10 @@ var nothing = regexp.MustCompile(`$^`)
 const hidden = "[posible secreto]"
 
 // Redact tapa en s los posibles secretos (para enseñar un título o el
-// primer mensaje sin su valor). Lo que queda nunca trae lo que casó.
+// primer mensaje sin su valor). Lo que queda nunca trae lo que casó. Como s
+// puede venir recortado (el primer mensaje se guarda con 200 runas), un
+// trozo del final que empieza por una pista también se tapa: un secreto
+// partido por el corte ya no casa con su expresión (B2 de la fase 2).
 func Redact(s string) string {
 	for _, d := range detectors {
 		re := d.hide
@@ -62,8 +67,14 @@ func Redact(s string) string {
 			s = re.ReplaceAllString(s, hidden)
 		}
 	}
-	return s
+	return cutTail.ReplaceAllString(s, hidden)
 }
+
+// cutTail es un posible secreto cortado al final de un texto recortado: una
+// pista de los detectores (o una asignación ALGO_TOKEN=) y lo que la sigue
+// sin espacios hasta el final.
+var cutTail = regexp.MustCompile(`(?:sk-|gh[pousr]_|github_pat_|AKIA|ASIA|xox[bp]-|-----BEGIN|` +
+	`[A-Z][A-Z0-9_]*_(?:TOKEN|KEY|SECRET|PASSWORD)[ \t]*=)[^\s]*$`)
 
 // exampleEnv son plantillas de .env, que no llevan secretos.
 var exampleEnv = map[string]bool{".example": true, ".sample": true, ".template": true, ".dist": true, ".defaults": true}

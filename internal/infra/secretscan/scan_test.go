@@ -119,3 +119,33 @@ func TestRedact(t *testing.T) {
 		t.Fatal("cambió un texto sin secretos")
 	}
 }
+
+// TestRedactAfterTrunc es la prueba de concepto de la auditoría (B2),
+// invertida: un token partido por el corte del primer mensaje (200 runas)
+// ya no casa con su expresión, pero tampoco se ve ningún trozo suyo.
+func TestRedactAfterTrunc(t *testing.T) {
+	tok := "ghp_" + "Ab1Cd2Ef3Gh4Ij5Kl6Mn7Op8Qr9St0Uv1Wx2"
+	prompt := strings.Repeat("x", 200-4-29) + " " + tok + " resto"
+	cut := []rune(strings.Join(strings.Fields(prompt), " "))[:200]
+	out := Redact(string(cut))
+	if strings.Contains(out, "ghp_") || strings.Contains(out, tok[4:12]) {
+		t.Fatalf("se ve parte del token: …%s", out[len(out)-40:])
+	}
+	if !strings.HasSuffix(out, hidden) {
+		t.Fatalf("no se tapó el final: …%s", out[len(out)-40:])
+	}
+	if got := Redact("export API_TOKEN=abc"); strings.Contains(got, "abc") {
+		t.Fatalf("asignación cortada sin tapar: %q", got)
+	}
+	if got := Redact("usa el .env de ejemplo"); got != "usa el .env de ejemplo" {
+		t.Fatalf("tapó algo que no es un valor: %q", got)
+	}
+}
+
+// Tapar dos veces (el detector y la vista previa) deja el texto igual.
+func TestRedactIdempotent(t *testing.T) {
+	once := Redact("lee el .env: ANTHROPIC_API_KEY=sk-ant-api03-PRUEBAxNOxESxREALx0123456789")
+	if twice := Redact(once); twice != once || strings.Count(once, hidden) != 1 {
+		t.Fatalf("una vez %q, dos %q", once, twice)
+	}
+}

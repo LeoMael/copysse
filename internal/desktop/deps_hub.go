@@ -18,6 +18,8 @@ type ServersService interface {
 	Setup(ctx context.Context, req app.ServerSetupRequest, c app.Confirmer) (*app.ServerSetupResult, error)
 	Add(ctx context.Context, req app.ServerAddRequest) (*app.ServerAddResult, error)
 	Remove(ctx context.Context, name string, purge bool, c app.Confirmer) (*app.ServerRemoveResult, error)
+	Key(ctx context.Context, req app.ServerKeyRequest, c app.Confirmer) (*app.ServerKeyResult, error)
+	ListTeamMembers(ctx context.Context, req app.ServerSetupRequest) (*app.TeamMembersResult, error)
 }
 
 // HubService es app.Hub.

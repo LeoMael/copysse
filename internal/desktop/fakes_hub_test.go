@@ -13,6 +13,12 @@ type fakeServers struct {
 	setup  func(context.Context, app.ServerSetupRequest, app.Confirmer) (*app.ServerSetupResult, error)
 	add    func(context.Context, app.ServerAddRequest) (*app.ServerAddResult, error)
 	remove func(context.Context, string, bool, app.Confirmer) (*app.ServerRemoveResult, error)
+	key    func(context.Context, app.ServerKeyRequest, app.Confirmer) (*app.ServerKeyResult, error)
+	keys   func(context.Context, app.ServerSetupRequest) (*app.TeamMembersResult, error)
+}
+
+func (f *fakeServers) ListTeamMembers(ctx context.Context, r app.ServerSetupRequest) (*app.TeamMembersResult, error) {
+	return f.keys(ctx, r)
 }
 
 func (f *fakeServers) List(context.Context) ([]app.ServerEntry, error) { return f.list, nil }
@@ -27,6 +33,9 @@ func (f *fakeServers) Add(ctx context.Context, r app.ServerAddRequest) (*app.Ser
 }
 func (f *fakeServers) Remove(ctx context.Context, n string, purge bool, c app.Confirmer) (*app.ServerRemoveResult, error) {
 	return f.remove(ctx, n, purge, c)
+}
+func (f *fakeServers) Key(ctx context.Context, r app.ServerKeyRequest, c app.Confirmer) (*app.ServerKeyResult, error) {
+	return f.key(ctx, r, c)
 }
 
 // fakeHub delega en funciones de cada prueba.

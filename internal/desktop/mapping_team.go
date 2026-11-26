@@ -18,7 +18,7 @@ func teamEntryOf(e app.TeamEntry, targets map[string]string) TeamEntry {
 		members = append(members, san(m))
 	}
 	return TeamEntry{Team: san(e.Team), Server: san(e.Server), Target: san(targets[e.Server]), Joined: e.Joined,
-		Members: members, Chats: e.Chats, Consent: e.Consent}
+		Members: members, Chats: e.Chats, Consent: e.Consent, Error: san(e.Error)}
 }
 
 // pushPreviewOf es la vista previa de push --dry-run. Los títulos y los
@@ -27,12 +27,19 @@ func teamEntryOf(e app.TeamEntry, targets map[string]string) TeamEntry {
 func pushPreviewOf(pv *app.HubPushPreview) PushPreview {
 	out := PushPreview{Server: san(pv.Server.Name), Chats: make([]PreviewChat, 0, len(pv.Chats)), Behind: len(pv.Behind),
 		Unchanged: pv.Unchanged, WithMemory: pv.WithMemory, Warnings: lines(present.HubWarnings(pv.Warnings))}
+	out.Notes = []Line{}
 	if pv.Team {
 		out.Team = san(pv.Space)
+		out.Notes = lines(present.TeamPushNotes(pv, desktopOpts))
 	}
 	for _, l := range pv.Chats {
-		out.Chats = append(out.Chats, PreviewChat{HubChat: hubChatOf(l), Modified: rfc3339(l.Modified),
-			FirstPrompt: san(l.FirstPrompt), Secrets: present.SecretCounts(l.Secrets), SecretLines: domain.SecretTotal(l.Secrets)})
+		c := PreviewChat{HubChat: hubChatOf(l), Modified: rfc3339(l.Modified), FirstPrompt: san(l.FirstPrompt),
+			Secrets: present.SecretCounts(l.Secrets), SecretLines: domain.SecretTotal(l.Secrets),
+			Scrubbed: present.ShareSummary(l.Share)}
+		if l.Share != nil {
+			c.Unchecked, c.KeptMemory = l.Share.Unchecked, l.Share.KeptMemory
+		}
+		out.Chats = append(out.Chats, c)
 	}
 	return out
 }

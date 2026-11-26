@@ -25,24 +25,27 @@ func PreviewWith(p app.Preview, o PlanOptions) Lines {
 	case *app.SetupPreview:
 		return SetupPlan(v.Items)
 	}
-	return hubPreview(p)
+	return hubPreview(p, o)
 }
 
-// hubPreview dibuja las vistas previas del servidor.
-func hubPreview(p app.Preview) Lines {
+// hubPreview dibuja las vistas previas del servidor (con NoCLIHints, sin
+// nombrar órdenes ni opciones de la CLI: la app las enseña tal cual).
+func hubPreview(p app.Preview, o PlanOptions) Lines {
 	switch v := p.(type) {
 	case *app.HubPushPreview:
-		return HubPushPreview(v)
+		return HubPushPreviewWith(v, o)
 	case *app.HubPullPreview:
-		return HubPullPreview(v)
+		return HubPullPreviewWith(v, o)
 	case *app.HubAccountPreview:
 		return HubAccountPreview(v)
 	case *app.ServerPreview:
 		return ServerPreview(v)
 	case *app.ServerSetupPreview:
 		return ServerSetupPreview(v)
+	case *app.ServerKeyPreview:
+		return ServerKeyPreview()
 	case *app.TeamPreview:
-		return TeamPreview(v)
+		return TeamPreviewWith(v, o)
 	}
 	return nil
 }

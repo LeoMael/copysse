@@ -21,11 +21,12 @@ function previewOf(c: HubChat, withMemory: boolean): PreviewChat {
   const d = DETAIL[c.id];
   const i = withMemory ? 1 : 0;
   return { ...c, modified: MODIFIED, firstPrompt: d?.firstPrompt ?? `Empieza con ${c.title.toLowerCase()}`, secrets: d?.secrets[i] ?? "",
-    secretLines: d?.lines[i] ?? 0 };
+    secretLines: d?.lines[i] ?? 0, scrubbed: withMemory ? "1 dato de tu cuenta" : "2 registros con tus instrucciones o la memoria, 1 dato de tu cuenta",
+    unchecked: false, keptMemory: withMemory ? 2 : 0 };
 }
 
 function shareWarnings(team: string, chats: PreviewChat[]): Line[] {
-  const out = [danger(`! Las personas del grupo podrán leer las conversaciones completas, incluidas las salidas de comandos y los archivos que el agente leyó. Las conversaciones llevan rutas de este equipo (como /home/mael/proyectos/api) y el identificador de la cuenta con la que se escribieron, y el grupo ${team} las verá.`)];
+  const out = [danger(`! Las personas del grupo podrán leer las conversaciones completas, incluidas las salidas de comandos y los archivos que el agente leyó. Las conversaciones llevan rutas de este equipo (como /home/mael/proyectos/api); tus instrucciones del agente, la memoria del proyecto y los datos de tu cuenta (email e identificadores) se tapan en los registros. El grupo ${team} las verá.`)];
   const withSecrets = chats.filter((c) => c.secretLines > 0);
   const total = withSecrets.reduce((n, c) => n + c.secretLines, 0);
   if (total > 0) out.push(danger(`! ${total} líneas con posibles secretos en ${count(withSecrets.length)} (arriba, el tipo de cada uno; nunca se muestra el valor): revísalas antes de subirlas al grupo`));
@@ -41,7 +42,9 @@ export function pushPreview(st: MockState, req: PushReq): PushPreview {
   const all = st.chatsOf(req.team).filter((c) => !req.tool || c.tool === req.tool);
   const chats = pick(st, req.team, req.tool, req.ids, PUSHABLE).map((c) => previewOf(c, req.withMemory));
   return { server: team.server, team: req.team, chats, behind: all.filter((c) => c.status === "server_newer").length,
-    unchanged: all.filter((c) => c.status === "up_to_date").length, withMemory: req.withMemory, warnings: shareWarnings(req.team, chats) };
+    unchanged: all.filter((c) => c.status === "up_to_date").length, withMemory: req.withMemory,
+    notes: [info(`  Lo leerán: ${team.members.join(", ") || "nadie todavía"} (los miembros declarados hoy); quien entre después en el grupo también podrá leerlo.`), memoryLine(req.withMemory)],
+    warnings: shareWarnings(req.team, chats) };
 }
 
 function previewLines(c: PreviewChat): Line[] {
@@ -50,17 +53,17 @@ function previewLines(c: PreviewChat): Line[] {
 }
 
 const memoryLine = (withMemory: boolean): Line => (withMemory
-  ? danger("! Con la memoria de cada proyecto: el grupo podrá leerla.")
-  : info("  No va la memoria del proyecto, ni tus instrucciones globales del agente, credenciales o extensiones."));
+  ? danger("! Van también tus instrucciones del agente y la memoria de cada proyecto: el grupo podrá leerlas.")
+  : info("  Tus instrucciones del agente (CLAUDE.md, AGENTS.md), la memoria del proyecto y los datos de tu cuenta se tapan en los registros (en cada conversación, cuántos), y la carpeta de memoria no se sube. Tampoco van credenciales ni extensiones."));
 
 function teamAsks(req: PushReq, chosen: HubChat[]): Step[] {
   const fresh = chosen.filter((c) => c.status === "local_only").length;
   const out: Step[] = [];
   if (fresh > 0 && req.ids.length === 0) {
-    out.push({ kind: "confirm", danger: true, question: danger(`${count(fresh)} aún no ${fresh === 1 ? "está" : "están"} en el grupo ${req.team} y se compartirán ahora con todas sus personas (arriba, cuáles). Para subir solo algunas, nómbralas por su id. ¿Compartirlas?`) });
+    out.push({ kind: "confirm", danger: true, question: danger(`${count(fresh)} aún no ${fresh === 1 ? "está" : "están"} en el grupo ${req.team} y se compartirán ahora con todas sus personas (arriba, cuáles). Para subir solo algunas, elígelas una a una. ¿Compartirlas?`) });
   }
   if (req.withMemory) {
-    out.push({ kind: "confirm", danger: true, question: danger(`--with-memory sube también la memoria de cada proyecto (memory/), que es tuya: todas las personas del grupo ${req.team} podrán leerla. ¿Subirla?`) });
+    out.push({ kind: "confirm", danger: true, question: danger(`Se suben también tus instrucciones del agente (CLAUDE.md, AGENTS.md) y la memoria de cada proyecto, que son tuyas: todas las personas del grupo ${req.team} podrán leerlas. ¿Subirlas?`) });
   }
   return out;
 }

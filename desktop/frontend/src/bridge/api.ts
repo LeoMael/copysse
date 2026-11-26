@@ -16,7 +16,7 @@ import type {
 } from "./types";
 import type { SetupItem } from "./setupTypes";
 import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq } from "./serverTypes";
-import type { PushPreview, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
+import type { PushPreview, SSHKeyInfo, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
 export interface BridgeMethods {
@@ -98,6 +98,14 @@ export interface BridgeMethods {
   StartTeamInit(req: TeamInitReq, groupPassphrase: string): Promise<string>;
   /** Te une con la frase del grupo; con la llave ya aquí, sin frase, solo da el consentimiento. Con host, antes lo registra. */
   StartTeamJoin(req: TeamJoinReq, groupPassphrase: string): Promise<string>;
+  /** Tu llave pública ssh (la que usaría copysse), sin crear nada; found:false si no hay ninguna. */
+  SSHKey(): Promise<SSHKeyInfo>;
+  /** Crea la llave dedicada si no hay ninguna (op:confirm); si ya hay una, no crea nada. La privada nunca cruza el puente. */
+  StartSSHKeyCreate(): Promise<string>;
+  /** Sale del grupo en este equipo: quita el servidor del grupo (nunca borra su almacén). Solo vale para un servidor de grupo. */
+  StartTeamLeave(server: string): Promise<string>;
+  /** Las llaves de un grupo (con admin y team de req), sin cambiar nada ni confirmar; op:done.memberKeys trae sus nombres. */
+  StartTeamMembers(req: ServerSetupReq): Promise<string>;
 
   Answer(opId: string, confirmId: string, yes: boolean): Promise<void>;
   /** Responde a op:choose. Cancelar la elección es Cancel(opId). */

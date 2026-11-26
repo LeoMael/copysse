@@ -10,8 +10,20 @@ import (
 	"copysse/internal/infra/text"
 )
 
-// ServerAddResult dibuja `server add`.
+// teamKeyStays es lo que queda al salir de un grupo: la llave ssh en el
+// servidor, que solo quita quien lo administra.
+const teamKeyStays = "Tu llave ssh sigue en el servidor del grupo hasta que quien lo administra la quite: pídeselo."
+
+// ServerAddResult dibuja `server add`. El servidor de un grupo no tiene
+// espacio personal: se dice el grupo y cómo unirse (la app no usa este
+// texto para un grupo: se une en la misma operación).
 func ServerAddResult(r *app.ServerAddResult) Lines {
+	if t := r.Server.Team; t != "" {
+		return Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Registrado el servidor del grupo %s: %s (%s).", san(t),
+			san(r.Server.Name), san(r.Server.Target))},
+			{Kind: KindInfo, Text: fmt.Sprintf("Únete con «copysse team join %s --accept %s» (te pedirá la frase del grupo).",
+				san(t), domain.ConfirmTeamShare)}}
+	}
 	what := "Conectado a tu espacio en"
 	if r.Created {
 		what = "Creado tu espacio en"
@@ -45,6 +57,11 @@ func ServerList(list []app.ServerEntry) Lines {
 
 // ServerRemoveResult dibuja `server rm`.
 func ServerRemoveResult(r *app.ServerRemoveResult) Lines {
+	if r.Team != "" {
+		return Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Saliste del grupo %s en este equipo: %s olvidado (%s).", san(r.Team),
+			san(r.Name), text.Pluralf(r.KeysFound, "%d llave borrada", "%d llaves borradas"))},
+			{Kind: KindInfo, Text: teamKeyStays}}
+	}
 	out := Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Servidor %s quitado de este equipo (%s).", san(r.Name),
 		text.Pluralf(r.KeysFound, "%d llave borrada", "%d llaves borradas"))}}
 	if r.Purged {
@@ -77,6 +94,11 @@ func ServerPreview(pv *app.ServerPreview) Lines {
 	if pv.Checks != nil {
 		return ServerChecks(&app.ServerCheckResult{Checks: pv.Checks})
 	}
+	if t := pv.Server.Team; t != "" {
+		return info(fmt.Sprintf("Saldrás del grupo %s en este equipo: se olvida su servidor %s (%s) y se borran la llave "+
+			"del grupo y tu consentimiento.", san(t), san(pv.Server.Name), san(pv.Server.Target)),
+			"  Las conversaciones que ya trajiste del grupo se quedan en este equipo.", "  "+teamKeyStays)
+	}
 	out := info(fmt.Sprintf("Se olvidará %s (%s) en este equipo: su registro y las llaves de sus espacios.",
 		san(pv.Server.Name), san(pv.Server.Target)))
 	if pv.Purge {
@@ -107,8 +129,14 @@ func ServerSetupPreview(pv *app.ServerSetupPreview) Lines {
 
 // ServerSetupResult dibuja el resumen de `server setup`.
 func ServerSetupResult(r *app.ServerSetupResult) Lines {
+	return ServerSetupResultWith(r, PlanOptions{})
+}
+
+// ServerSetupResultWith es ServerSetupResult con opciones (NoCLIHints: en
+// un grupo, los pasos siguientes sin órdenes de la CLI).
+func ServerSetupResultWith(r *app.ServerSetupResult, o PlanOptions) Lines {
 	if r.Preview != nil && r.Preview.Team != "" && r.Facts != nil {
-		return append(keyCreatedLines(r), teamSetupResult(r)...)
+		return append(keyCreatedLines(r), teamSetupResult(r, o)...)
 	}
 	out := keyCreatedLines(r)
 	if f := r.Facts; f != nil {

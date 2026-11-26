@@ -11,9 +11,10 @@ import (
 
 // teamActions son las acciones de `copysse team` (docs/SERVIDOR.md §7).
 var teamActions = map[string]func(*cli, context.Context, []string) error{
-	"init": (*cli).cmdTeamInit,
-	"join": (*cli).cmdTeamJoin,
-	"ls":   (*cli).cmdTeamList,
+	"init":   (*cli).cmdTeamInit,
+	"join":   (*cli).cmdTeamJoin,
+	"ls":     (*cli).cmdTeamList,
+	"repair": (*cli).cmdTeamRepair,
 }
 
 func (c *cli) cmdTeam(ctx context.Context, args []string) error {
@@ -72,5 +73,27 @@ func (c *cli) cmdTeamList(ctx context.Context, args []string) error {
 			return nil, err
 		}
 		return &hubOutput{data: jsonv1.TeamList(list), lines: present.TeamList(list)}, nil
+	})
+}
+
+// cmdTeamRepair es `team repair EQUIPO [--server S] --accept team_repair`:
+// un índice vacío encima de uno que no se puede leer (B4 de la fase 2).
+func (c *cli) cmdTeamRepair(ctx context.Context, args []string) error {
+	fs := c.newFlags("team repair")
+	hf := addHubFlags(fs, true)
+	pos, err := parse(fs, args)
+	if err != nil {
+		return usageErr(err)
+	}
+	req := app.TeamRequest{Server: hf.server}
+	if req.Team, err = onePositional(pos, "uso: copysse team repair EQUIPO --accept team_repair"); err != nil {
+		return usageErr(err)
+	}
+	return c.hubRun(ctx, "team repair", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
+		res, err := e.team.Repair(ctx, req, g)
+		if err != nil {
+			return nil, err
+		}
+		return &hubOutput{data: jsonv1.TeamRepair(res), lines: present.TeamRepairResult(res)}, nil
 	})
 }

@@ -38,8 +38,9 @@ type TeamRequest struct {
 
 // Acciones de TeamPreview.
 const (
-	TeamActionInit = "team_init"
-	TeamActionJoin = "team_join"
+	TeamActionInit   = "team_init"
+	TeamActionJoin   = "team_join"
+	TeamActionRepair = "team_repair"
 )
 
 // TeamPreview es lo que se va a hacer, con el consentimiento que se pide.
@@ -96,8 +97,8 @@ func (t *Team) connect(ctx context.Context, req TeamRequest, action string, c Co
 // teamShareAsk es la confirmación de peligro del consentimiento (§4.3).
 func teamShareAsk(team string) domain.Confirmation {
 	return domain.Confirmation{ID: domain.ConfirmTeamShare, Danger: true, Text: fmt.Sprintf(
-		"%s del grupo %s. Lo que subas con «copysse push --team %s» no se puede retirar de quien ya lo bajó. ¿Seguir?",
-		domain.TeamShareText, team, team)}
+		"%s del grupo %s. Lo que subas al grupo no se puede retirar de quien ya lo bajó. ¿Seguir?",
+		domain.TeamShareText, team)}
 }
 
 // target valida el grupo y el nombre y elige el servidor del grupo.

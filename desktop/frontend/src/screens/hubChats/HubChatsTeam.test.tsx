@@ -34,15 +34,21 @@ describe("Conversaciones en tu servidor: en un grupo", () => {
     expect(item).toHaveTextContent("Posibles secretos: 2 asignación *_TOKEN= o *_KEY=, 1 lectura de un .env. Nunca se muestra el valor");
     expect(item).toHaveTextContent("Empieza: «Pasa el login a OAuth; el cliente está en .env con OAUTH_CLIENT_KEY=[posible secreto]»");
     expect(within(share).getByRole("list", { name: "Avisos" })).toHaveTextContent(/Las personas del grupo podrán leer las conversaciones completas/);
+    // A1: la vista previa dice lo que se tapa (y no nombra opciones de la terminal); I7: quiénes lo leerán.
+    expect(item).toHaveTextContent("Se tapó antes de subirla: 2 registros con tus instrucciones o la memoria, 1 dato de tu cuenta.");
+    const notes = within(share).getByRole("list", { name: "Qué se comparte" });
+    expect(notes).toHaveTextContent(/Lo leerán: .*quien entre después/);
+    expect(notes).toHaveTextContent(/se tapan en los registros/);
+    expect(notes).not.toHaveTextContent(/--/);
     expect(preview).toHaveBeenLastCalledWith({ server: "vps-acme", team: "acme", tool: "claude", account: "personal", ids: [OAUTH], withMemory: false });
-    await user.click(within(share).getByRole("checkbox", { name: "Subir también la memoria de cada proyecto" }));
+    await user.click(within(share).getByRole("checkbox", { name: "Subir también mis instrucciones del agente y la memoria de cada proyecto" }));
     expect(await within(share).findByText(/1 token de GitHub \(ghp_\)/)).toBeInTheDocument();
-    expect(within(share).getByText(/el grupo podrá leer lo que el agente recuerda/)).toBeInTheDocument();
+    expect(within(share).getByText(/el grupo podrá leer tus instrucciones del agente y lo que recuerda/)).toBeInTheDocument();
     await user.click(within(share).getByRole("button", { name: "Compartir 1 conversación" }));
     expect(push).toHaveBeenCalledWith({ server: "vps-acme", team: "acme", tool: "claude", account: "personal", ids: [OAUTH], withMemory: true });
     const dialog = await screen.findByRole("dialog", { name: "Subir al grupo acme" });
     await user.click(await within(dialog).findByRole("button", { name: "Sí" }));
-    expect(await within(dialog).findByText(/sube también la memoria de cada proyecto/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Se suben también tus instrucciones del agente/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: "Entiendo el riesgo" }));
     await user.click(within(dialog).getByRole("button", { name: "Sí, continuar" }));
     expect(await within(dialog).findByText(/Subida 7f3c2a10 «Migrar el login a OAuth» al grupo acme/)).toBeInTheDocument();

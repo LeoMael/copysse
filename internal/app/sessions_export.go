@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/text"
 )
 
 // BundleExt es la extensión de los paquetes de sesiones.
@@ -46,15 +47,20 @@ func (s *Sessions) ExportSessions(ctx context.Context, tg Target, req ExportRequ
 }
 
 // ScanExport planifica la exportación de req con el adaptador, sin escribir
-// nada, y pasa a visit las entradas que llevaría el paquete (p. ej. para
-// buscar secretos antes de subir a un grupo). Cleanup se llama al terminar.
-func (s *Sessions) ScanExport(ctx context.Context, tg Target, req ExportRequest, visit func([]ExportEntry) error) (err error) {
+// nada, y pasa a visit las entradas que llevaría el paquete, con sus filtros
+// y el texto del manifiesto (p. ej. para buscar secretos antes de subir a un
+// grupo). Devuelve lo que los filtros taparon al recorrerlas (nil sin
+// ForTeam). Cleanup se llama al terminar.
+func (s *Sessions) ScanExport(ctx context.Context, tg Target, req ExportRequest, visit func([]ExportEntry) error) (_ *ShareStats, err error) {
 	pv, err := s.planExport(ctx, tg, req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer runCleanup(pv.Plan, &err)
-	return visit(pv.Plan.Entries)
+	if err := visit(append([]ExportEntry{manifestEntry(s.manifest(pv))}, pv.Plan.Entries...)); err != nil {
+		return nil, err
+	}
+	return pv.Share, nil
 }
 
 // checkOutput marca si la salida ya existe; en ese caso muestra el plan (con
@@ -106,7 +112,11 @@ func (s *Sessions) planExport(ctx context.Context, tg Target, req ExportRequest)
 	if out == "" {
 		out = DefaultBundleName(plan.Project.Cwd, s.now())
 	}
-	return &ExportPreview{Tool: tg.Tool, Account: acc, Plan: plan, Output: out, ToolVersion: version}, nil
+	pv := &ExportPreview{Tool: tg.Tool, Account: acc, Plan: plan, Output: out, ToolVersion: version}
+	if req.ForTeam {
+		pv.Share = shareFilters(tool, plan, req.WithMemory)
+	}
+	return pv, nil
 }
 
 // checkEntries exige al menos una entrada y que todas sean válidas.
@@ -161,12 +171,21 @@ func runCleanup(plan *ExportPlan, err *error) {
 	}
 }
 
+// manifest es el manifiesto del paquete. El remoto git nunca lleva
+// credenciales (M1 de la fase 2): el manifiesto lo lee quien reciba el
+// paquete, también un grupo entero.
 func (s *Sessions) manifest(pv *ExportPreview) Manifest {
+	proj := pv.Plan.Project
+	if proj.Git != nil {
+		g := *proj.Git
+		g.Remote = text.StripRemoteCredentials(g.Remote)
+		proj.Git = &g
+	}
 	return Manifest{
 		CreatedAt:       s.now().UTC().Truncate(time.Second),
 		Tool:            pv.Tool,
 		ToolVersion:     pv.ToolVersion,
-		Project:         pv.Plan.Project,
+		Project:         proj,
 		Sessions:        pv.Plan.Sessions,
 		WithMemory:      pv.Plan.WithMemory,
 		WithCheckpoints: pv.Plan.WithCheckpoints,

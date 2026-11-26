@@ -183,4 +183,8 @@ type SyncBase struct {
 	LogSize int64       `json:"log_size"`
 	LogSHA  string      `json:"log_sha"`
 	Parent  *ChatParent `json:"parent,omitempty"`
+	// Mine: la versión Rev la subió este equipo. Es lo único que dice que
+	// un chat es propio: el autor del índice es declarado y otro miembro
+	// puede poner el de cualquiera (auditoría B5 de la fase 2).
+	Mine bool `json:"mine,omitempty"`
 }

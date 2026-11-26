@@ -25,18 +25,24 @@ func (h *Hub) pullAsks(v *view, pv *HubPullPreview) []domain.Confirmation {
 	return asks
 }
 
-// foreign dice si la última versión del chat la subió otra persona u otro
-// equipo de un grupo (§4.2): entonces se sigue como rama, no se reanuda.
-// En el espacio personal todo es de uno mismo.
+// foreign dice si, en un grupo, la última versión del chat no la subió este
+// equipo (§4.2): entonces se sigue como rama, no se reanuda. Lo decide lo
+// que sabe este equipo (su estado: la subió él, con esa revisión), nunca el
+// autor del índice, que es declarado y otro miembro puede poner el tuyo
+// (B5). En el espacio personal todo es de uno mismo.
 func (h *Hub) foreign(v *view, ch *domain.HubChat) bool {
 	head := ch.Head()
-	return v.team && head != nil && !head.By.Same(h.member(v))
+	if !v.team || head == nil {
+		return false
+	}
+	b := v.state.Chats[domain.ChatKey(ch.Tool, ch.ID)]
+	return b == nil || !b.Mine || b.Rev != head.N
 }
 
 // continueHints cambian la orden de reanudar por la de rama nativa
 // (ForkResumer) en un chat ajeno. Sin ForkResumer se deja la de reanudar.
-func (h *Hub) continueHints(v *view, ch *domain.HubChat, acc domain.Account, hints []ResumeHint) ([]ResumeHint, bool) {
-	if !h.foreign(v, ch) {
+func (h *Hub) continueHints(ch *domain.HubChat, foreign bool, acc domain.Account, hints []ResumeHint) ([]ResumeHint, bool) {
+	if !foreign {
 		return hints, false
 	}
 	t, err := lookupTool(h.d.Tools, ch.Tool)
@@ -55,4 +61,24 @@ func (h *Hub) continueHints(v *view, ch *domain.HubChat, acc domain.Account, hin
 		out = append(out, rh)
 	}
 	return out, true
+}
+
+// foreignWarning avisa, al bajar de un grupo, de las conversaciones que no
+// subió este equipo (I1): su historial lo escribió otra persona (puede no
+// ser real) y puede traer sus instrucciones para el agente, que el tuyo
+// leerá al seguirla.
+func (h *Hub) foreignWarning(v *view, items []pullItem) []domain.Warning {
+	n := 0
+	for _, it := range items {
+		if it.work() && h.foreign(v, it.chat) {
+			n++
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	return []domain.Warning{{Code: domain.WarnForeignChat, Text: fmt.Sprintf("%s de otra persona del grupo: lo "+
+		"que dicen lo escribió ella (puede no ser real) y pueden traer sus instrucciones para el agente. Al seguirlas, "+
+		"tu agente las leerá como parte de la conversación: revísalas antes de dejarle hacer cambios.",
+		text.Pluralf(n, "%d conversación es", "%d conversaciones son"))}}
 }

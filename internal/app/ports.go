@@ -150,6 +150,11 @@ type ExportEntry struct {
 	// CutPartialLine descarta una última línea JSONL a medio escribir
 	// (sesión abierta mientras se exporta).
 	CutPartialLine bool
+	// Filter, si no es nil, transforma cada línea (sin el salto) del
+	// archivo, o de cada *.jsonl si la entrada es una carpeta, antes de
+	// empaquetarla. Lo aplican igual el escritor del paquete y el detector de
+	// secretos, para que lo que se mira sea lo que se sube (ShareScrubber).
+	Filter func(line []byte) []byte
 }
 
 // Validate exige exactamente uno de Src y Data, y Dst.

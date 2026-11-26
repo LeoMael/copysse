@@ -18,6 +18,7 @@ var serverActions = map[string]func(*cli, context.Context, []string) error{
 	"ls":    (*cli).cmdServerList,
 	"rm":    (*cli).cmdServerRemove,
 	"check": (*cli).cmdServerCheck,
+	"key":   (*cli).cmdServerKey,
 }
 
 func (c *cli) cmdServer(ctx context.Context, args []string) error {
@@ -71,6 +72,9 @@ func (c *cli) cmdServerSetup(ctx context.Context, args []string) error {
 	fs.StringVar(&req.Member, "member", "", "con --team: nombre del miembro de la llave (por defecto tu usuario)")
 	fs.StringVar(&req.MemberKey, "member-key", "", "con --team: llave pública de OTRO miembro (no registra este equipo)")
 	fs.StringVar(&req.RemoveMember, "remove-member", "", "con --team: quitar la llave de ese miembro")
+	fs.StringVar(&req.MaxStore, "max-store", "", "con --team: tope del almacén del grupo (p. ej. 10G o 500M; 0 = sin tope; "+
+		"por defecto el que tenga o 10G)")
+	list := fs.Bool("list-members", false, "con --team: listar las llaves del grupo (los nombres de --remove-member), sin cambiar nada")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -79,6 +83,9 @@ func (c *cli) cmdServerSetup(ctx context.Context, args []string) error {
 	if req.Admin, err = onePositional(pos, "uso: copysse server setup ADMIN@HOST"); err != nil {
 		return usageErr(err)
 	}
+	if *list {
+		return c.serverMembers(ctx, req, hf)
+	}
 	return c.hubRun(ctx, "server setup", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.servers.Setup(ctx, req, g)
 		if err != nil {
@@ -86,6 +93,17 @@ func (c *cli) cmdServerSetup(ctx context.Context, args []string) error {
 		}
 		return &hubOutput{data: jsonv1.ServerSetup(res), warnings: jsonv1.Warnings(res.Warnings),
 			lines: present.ServerSetupResult(res)}, nil
+	})
+}
+
+// serverMembers es `server setup ADMIN@HOST --team G --list-members`.
+func (c *cli) serverMembers(ctx context.Context, req app.ServerSetupRequest, hf *hubFlags) error {
+	return c.hubRun(ctx, "server setup", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
+		res, err := e.servers.ListTeamMembers(ctx, req)
+		if err != nil {
+			return nil, err
+		}
+		return &hubOutput{data: jsonv1.ServerMembers(res), lines: present.TeamMembersCLI(res)}, nil
 	})
 }
 
@@ -154,5 +172,30 @@ func (c *cli) cmdServerCheck(ctx context.Context, args []string) error {
 			return nil, err
 		}
 		return &hubOutput{data: jsonv1.ServerCheck(res), lines: present.ServerChecks(res)}, nil
+	})
+}
+
+// cmdServerKey muestra la llave pública ssh que usaría copysse en este
+// equipo (la que un miembro pasa al administrador del grupo) y, con
+// --create, crea la dedicada si no hay ninguna.
+func (c *cli) cmdServerKey(ctx context.Context, args []string) error {
+	fs := c.newFlags("server key")
+	req := app.ServerKeyRequest{}
+	fs.StringVar(&req.KeyPath, "key", "", "llave ssh de este equipo (por defecto ~/.ssh/copysse_ed25519 o la de ssh)")
+	fs.BoolVar(&req.Create, "create", false, "si no hay ninguna, crear ~/.ssh/copysse_ed25519 (confirmación create_key)")
+	hf := addHubFlags(fs, false)
+	pos, err := parse(fs, args)
+	if err != nil {
+		return usageErr(err)
+	}
+	if len(pos) != 0 {
+		return usageErr(errors.New("uso: copysse server key [--create] [--key RUTA]"))
+	}
+	return c.hubRun(ctx, "server key", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
+		res, err := e.servers.Key(ctx, req, g)
+		if err != nil {
+			return nil, err
+		}
+		return &hubOutput{data: jsonv1.ServerKey(res), lines: present.ServerKeyResult(res)}, nil
 	})
 }

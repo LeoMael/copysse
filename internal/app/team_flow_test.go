@@ -149,7 +149,8 @@ func testSharePreview(t *testing.T, a *flowMachine) {
 	for _, s := range pv.Chats[0].Secrets {
 		kinds[s.Kind] = s.Count
 	}
-	if kinds[domain.SecretAnthropic] != 1 || kinds[domain.SecretAssignment] != 1 {
+	// La línea del registro y la del manifiesto (el primer mensaje), que también viaja.
+	if kinds[domain.SecretAnthropic] != 2 || kinds[domain.SecretAssignment] != 2 {
 		t.Fatalf("posibles secretos: %+v", pv.Chats[0].Secrets)
 	}
 	var out bytes.Buffer
@@ -192,6 +193,10 @@ func testForeignPull(t *testing.T, b *flowMachine) {
 		gate(true))
 	if err != nil || len(pr.Installed) != 1 {
 		t.Fatalf("pull --team: %+v %v", pr, err)
+	}
+	// I1: bajar lo que escribió otra persona avisa de que trae sus instrucciones.
+	if !hasWarning(pr.Preview.Warnings, domain.WarnForeignChat, "sus instrucciones para el agente") {
+		t.Fatalf("falta el aviso del chat ajeno: %+v", pr.Preview.Warnings)
 	}
 	in := pr.Installed[0]
 	argv := strings.Join(in.Resume[0].Argv, " ")

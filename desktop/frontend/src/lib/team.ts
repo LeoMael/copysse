@@ -28,6 +28,7 @@ export function teamServerName(host: string, team: string): string {
 
 /** El estado del grupo en este equipo, en pocas palabras. */
 export function teamStatus(t: TeamEntry): Status {
+  if (t.error) return { label: "No se pudo leer", tone: "warn" };
   if (!t.joined) return { label: "Aún no te has unido", tone: "muted" };
   if (!t.consent) return { label: "Falta tu consentimiento", tone: "warn" };
   return { label: "Compartiendo", tone: "ok" };

@@ -43,6 +43,7 @@ func testTeam(t *testing.T, w *world, a, b *machine) {
 	}
 	teamPushPull(t, w, a, b)
 	testTeamAttacks(t, w, b)
+	testTeamCleanup(t, w, a, b)
 	testTeamRemove(t, w, a, b)
 }
 
@@ -83,7 +84,8 @@ func teamPushPull(t *testing.T, w *world, a, b *machine) {
 	must(t, err)
 	a.newChat(cwdA, teamChatID, "lee el .env: ANTHROPIC_API_KEY="+teamSecret)
 	r := a.run("", "push", teamChatID, "--team", "acme", "--json")
-	if r.code != 3 || !strings.Contains(r.stdout, `"kind":"anthropic_key","count":1`) || !strings.Contains(r.stdout, `"team":"acme"`) {
+	// La línea del registro y la del manifiesto (el primer mensaje), que también viaja.
+	if r.code != 3 || !strings.Contains(r.stdout, `"kind":"anthropic_key","count":2`) || !strings.Contains(r.stdout, `"team":"acme"`) {
 		t.Fatalf("vista previa del grupo: %d %s", r.code, r.stdout)
 	}
 	if strings.Contains(r.stdout+r.stderr, "PRUEBAxGRUPO") {

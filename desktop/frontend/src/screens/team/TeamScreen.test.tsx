@@ -82,6 +82,37 @@ describe("Grupo: tus grupos, su consentimiento, sus miembros y administrarlos", 
     expect(await within(dialog).findByText(/ana ya no puede entrar/)).toBeInTheDocument();
   });
 
+  it("ver sus llaves: solo el administrador y sin confirmación; después, al quitar a alguien, se elige de la lista", async () => {
+    const { user, bridge } = renderWithBridge(<TeamScreen onNavigate={() => {}} />);
+    const members = vi.spyOn(bridge, "StartTeamMembers");
+    const setup = vi.spyOn(bridge, "StartServerSetup");
+    const acme = await card("acme");
+    await user.click(within(acme).getByRole("button", { name: "Administrar miembros" }));
+    await user.click(within(acme).getByRole("button", { name: "Ver sus llaves…" }));
+    const form = await screen.findByRole("dialog", { name: "Ver las llaves del grupo acme" });
+    expect(within(form).queryByLabelText("Nombre de su llave")).toBeNull();
+    await user.click(within(form).getByRole("button", { name: "Ver las llaves…" }));
+    expect(within(form).getByRole("alert")).toHaveTextContent("Escribe el administrador como usuario@equipo.");
+    await user.type(within(form).getByLabelText("Administrador del servidor (usuario@equipo)"), "root@vps.example.com");
+    await user.click(within(form).getByRole("button", { name: "Ver las llaves…" }));
+    expect(members).toHaveBeenCalledWith({ admin: "root@vps.example.com", name: "", user: "", default: false, team: "acme", member: "",
+      memberKey: "", removeMember: "" });
+    const dialog = await screen.findByRole("dialog", { name: "Llaves del grupo" });
+    expect(await within(dialog).findByText(/• luis/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", { name: "Entiendo el riesgo" })).toBeNull();
+    expect(dialog).not.toHaveTextContent(/copysse server/);
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    await user.click(within(acme).getByRole("button", { name: "Quitar miembro…" }));
+    const rm = await screen.findByRole("dialog", { name: "Quitar a alguien del grupo acme" });
+    expect(within(rm).getByLabelText("Administrador del servidor (usuario@equipo)")).toHaveValue("root@vps.example.com");
+    expect(within(within(rm).getByRole("list", { name: "Llaves del grupo" })).getAllByRole("listitem").map((li) => li.textContent))
+      .toEqual(["mael", "ana", "luis"]);
+    await user.click(within(rm).getByRole("button", { name: "Elegir la llave ana" }));
+    expect(within(rm).getByLabelText("Nombre de su llave")).toHaveValue("ana");
+    await user.click(within(rm).getByRole("button", { name: "Quitar su llave…" }));
+    expect(setup).toHaveBeenCalledWith(expect.objectContaining({ admin: "root@vps.example.com", removeMember: "ana", memberKey: "" }), "");
+  });
+
   it("sin grupos: lo dice y ofrece crear uno o unirse", async () => {
     const { user } = renderWithBridge(<TeamScreen onNavigate={() => {}} />, createMockBridge({ delayMs: 0, noTeams: true }));
     const empty = (await screen.findByText("Aún no estás en ningún grupo.")).parentElement!;

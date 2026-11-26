@@ -72,7 +72,7 @@ func (a *API) StartServerSetup(req ServerSetupReq, spacePassphrase string) (stri
 		if err != nil {
 			return outcome{lines: hubFailure(err)}, err
 		}
-		return outcome{lines: present.ServerSetupResult(res)}, nil
+		return outcome{lines: present.ServerSetupResultWith(res, desktopOpts)}, nil
 	}), nil
 }
 

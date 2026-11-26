@@ -4,6 +4,7 @@ import (
 	_ "embed" // gate.sh, setup_team.sh
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"copysse/internal/app"
@@ -56,16 +57,16 @@ func heredocFunc(name, eof, body string) string {
 }
 
 // teamArgv es la preparación de un grupo como root: setup team USUARIO
-// ALMACÉN ADOPTAR SCRIPT GRUPO MIEMBRO add|rm [LLAVE].
+// ALMACÉN 0 SCRIPT GRUPO MIEMBRO add|rm TOPE [LLAVE]. Nunca con --adopt.
 func teamArgv(pre []string, req app.ProvisionRequest) ([]string, error) {
-	if err := domain.ValidTeamName(req.Team); err != nil {
+	if err := checkTeamUser(req); err != nil {
 		return nil, err
-	}
-	if req.User != domain.TeamUser(req.Team) {
-		return nil, fmt.Errorf("%w: el usuario de un grupo es %s", app.ErrMisconfig, domain.TeamUser(req.Team))
 	}
 	if err := domain.ValidKeyLabel(req.Member); err != nil {
 		return nil, err
+	}
+	if req.MaxStore < 0 {
+		return nil, fmt.Errorf("%w: tope del almacén negativo", app.ErrMisconfig)
 	}
 	action, key := "add", req.PublicKey
 	if req.Remove {
@@ -73,8 +74,31 @@ func teamArgv(pre []string, req app.ProvisionRequest) ([]string, error) {
 	} else if key == "" {
 		return nil, errors.New("falta la llave pública del miembro")
 	}
-	return append(pre, "sh", "-c", setupScript, "setup", "team", req.User, req.HubDir, adoptArg(req.Adopt),
-		teamUserScript(), req.Team, req.Member, action, key), nil
+	return append(pre, "sh", "-c", setupScript, "setup", "team", req.User, req.HubDir, "0",
+		teamUserScript(), req.Team, req.Member, action, maxStoreArg(req), key), nil
+}
+
+// checkTeamUser valida el grupo y su usuario (nunca una cuenta adoptada).
+func checkTeamUser(req app.ProvisionRequest) error {
+	if err := domain.ValidTeamName(req.Team); err != nil {
+		return err
+	}
+	if req.User != domain.TeamUser(req.Team) {
+		return fmt.Errorf("%w: el usuario de un grupo es %s", app.ErrMisconfig, domain.TeamUser(req.Team))
+	}
+	if req.Adopt {
+		return fmt.Errorf("%w: un grupo nunca usa una cuenta adoptada", app.ErrUsage)
+	}
+	return nil
+}
+
+// maxStoreArg es el TOPE de setup.sh: set:BYTES con --max-store y, si no,
+// default:BYTES (solo si el grupo aún no tiene tope).
+func maxStoreArg(req app.ProvisionRequest) string {
+	if req.MaxStoreSet {
+		return "set:" + strconv.FormatInt(req.MaxStore, 10)
+	}
+	return "default:" + strconv.FormatInt(req.MaxStore, 10)
 }
 
 // teamCallArgv es una orden del almacén para el usuario de un grupo: solo

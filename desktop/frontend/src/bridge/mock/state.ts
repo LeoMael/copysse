@@ -4,7 +4,8 @@ import { initialAccounts, initialSessions, initialTools, SESSION_WARNINGS } from
 import { initialChecks } from "./checks";
 import { initialSetup } from "./setupOps";
 import type { Delivery, HubChat, Server } from "../serverTypes";
-import type { TeamEntry } from "../teamTypes";
+import type { SSHKeyInfo, TeamEntry } from "../teamTypes";
+import { MOCK_SSH_KEY } from "./memberOps";
 import { initialDeliveries, initialHubChats, initialServerChecks, MOCK_SERVER } from "./serverData";
 import { initialTeamChats, initialTeams, MOCK_TEAM_SERVERS } from "./teamData";
 
@@ -26,6 +27,8 @@ export class MockState {
   /** Grupos: los registrados aquí y lo que hay en cada uno frente a este equipo. */
   teams: TeamEntry[] = initialTeams();
   teamChats: Record<string, HubChat[]> = initialTeamChats();
+  /** Tu llave pública ssh en este equipo (sin `noSshKey`, ya hay una). */
+  sshKey: SSHKeyInfo = { ...MOCK_SSH_KEY };
 
   /** El servidor nombrado o, con "", el personal de por defecto (o el único personal). */
   server(name: string): Server {

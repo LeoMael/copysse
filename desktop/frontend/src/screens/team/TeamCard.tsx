@@ -1,4 +1,4 @@
-import { MessageSquareShare, ShieldCheck, UserMinus, UserPlus, UsersRound } from "lucide-react";
+import { KeyRound, LogOut, MessageSquareShare, ShieldCheck, UserMinus, UserPlus, UsersRound } from "lucide-react";
 import type { TeamEntry } from "../../bridge/teamTypes";
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
@@ -16,6 +16,7 @@ interface Props {
   onJoin: () => void;
   onChats: () => void;
   onMembers: (mode: MemberMode) => void;
+  onLeave: () => void;
 }
 
 function Members({ t }: { t: TeamEntry }) {
@@ -31,18 +32,20 @@ function Members({ t }: { t: TeamEntry }) {
   );
 }
 
-function Actions({ team: t, busy, onConsent, onJoin, onChats }: Omit<Props, "onMembers">) {
-  if (!t.joined) return <Button variant="primary" disabled={busy} onClick={onJoin} aria-label={`Unirme al grupo ${t.team}…`}>Unirme…</Button>;
+function Actions({ team: t, busy, onConsent, onJoin, onChats, onLeave }: Omit<Props, "onMembers">) {
+  const leave = <Button variant="ghost" disabled={busy} onClick={onLeave} aria-label={`Salir del grupo ${t.team}…`}><LogOut aria-hidden="true" /> Salir…</Button>;
+  if (!t.joined) return <><Button variant="primary" disabled={busy} onClick={onJoin} aria-label={`Unirme al grupo ${t.team}…`}>Unirme…</Button>{leave}</>;
   return (
     <>
       {!t.consent && <Button variant="primary" disabled={busy} onClick={onConsent} aria-label={`Dar mi consentimiento en el grupo ${t.team}`}>
         <ShieldCheck aria-hidden="true" /> Dar mi consentimiento</Button>}
       <Button disabled={busy} onClick={onChats} aria-label={`Ver las conversaciones del grupo ${t.team}`}><MessageSquareShare aria-hidden="true" /> Ver conversaciones</Button>
+      {leave}
     </>
   );
 }
 
-/** Un grupo: su estado aquí, dónde vive, sus miembros y conversaciones, lo que toca hacer y, plegado, administrar miembros. */
+/** Un grupo: su estado aquí, dónde vive, sus miembros y conversaciones, lo que toca hacer (también salir) y, plegado, administrar miembros. */
 export function TeamCard(props: Props) {
   const { team: t, busy, onMembers } = props;
   const status = teamStatus(t);
@@ -60,6 +63,7 @@ export function TeamCard(props: Props) {
         </div>
         <div className="flex flex-wrap gap-2"><Actions {...props} /></div>
       </div>
+      {t.error && <p role="alert" className="text-[13px]">No se pudo leer este grupo ahora (los demás sí): {t.error}</p>}
       {t.joined && !t.consent && <p className="text-[13px]">Para subir tus conversaciones al grupo, antes acepta que sus personas podrán leerlas enteras.</p>}
       <Members t={t} />
       <Disclosure label="Administrar miembros">
@@ -68,6 +72,7 @@ export function TeamCard(props: Props) {
           <div className="flex flex-wrap gap-2">
             <Button size="sm" disabled={busy} onClick={() => onMembers("add")}><UserPlus aria-hidden="true" /> Añadir miembro…</Button>
             <Button size="sm" variant="ghost" disabled={busy} onClick={() => onMembers("remove")}><UserMinus aria-hidden="true" /> Quitar miembro…</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => onMembers("list")}><KeyRound aria-hidden="true" /> Ver sus llaves…</Button>
           </div>
         </div>
       </Disclosure>

@@ -30,6 +30,7 @@ describe("grupos", () => {
   it("dice su estado en pocas palabras", () => {
     expect(teamStatus(entry("a", false, false))).toEqual({ label: "Aún no te has unido", tone: "muted" });
     expect(teamStatus(entry("a", true, false))).toEqual({ label: "Falta tu consentimiento", tone: "warn" });
+    expect(teamStatus({ ...entry("a", true, true), error: "el servidor no responde" })).toEqual({ label: "No se pudo leer", tone: "warn" });
     expect(teamStatus(entry("a", true, true))).toEqual({ label: "Compartiendo", tone: "ok" });
   });
 

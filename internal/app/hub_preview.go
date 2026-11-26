@@ -22,6 +22,8 @@ type HubChatLine struct {
 	Modified    time.Time
 	FirstPrompt string
 	Secrets     []domain.SecretCount
+	// Share es lo que el filtro del grupo tapó (o dejó) en sus registros.
+	Share *ShareStats
 }
 
 // HubPushPreview es lo que va a subir Push.
@@ -34,7 +36,10 @@ type HubPushPreview struct {
 	WithMemory bool
 	DryRun     bool
 	Team       bool // la subida va a un grupo: las líneas traen el detalle de §4.3
-	Warnings   []domain.Warning
+	// Members son los miembros declarados del grupo hoy (quien entre
+	// después también leerá lo que se suba: I7).
+	Members  []string
+	Warnings []domain.Warning
 }
 
 // HubPullPreview es lo que va a instalar Pull.

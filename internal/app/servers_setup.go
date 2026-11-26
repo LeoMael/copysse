@@ -60,6 +60,10 @@ type ServerSetupRequest struct {
 	Member       string
 	MemberKey    string
 	RemoveMember string
+	// MaxStore es el tope del almacén del grupo (--max-store: "10G",
+	// "500M", "0" = sin tope; "" = el que tenga o, si no tiene ninguno,
+	// domain.DefaultTeamMaxStore).
+	MaxStore string
 }
 
 // ServerSetupPreview es lo que se hará como root antes de confirmarlo.
@@ -74,6 +78,9 @@ type ServerSetupPreview struct {
 	Team      string // grupo ("" = el usuario personal)
 	Member    string // etiqueta de la llave que se añade o se quita
 	Remove    bool   // se quita el miembro
+	// Warnings son los avisos de antes de confirmar (en un grupo, el disco
+	// que comparte el almacén, su tope y cómo poner una cuota).
+	Warnings []domain.Warning
 }
 
 func (*ServerSetupPreview) isPreview() {}
@@ -88,6 +95,9 @@ type ServerSetupResult struct {
 	Registered *ServerAddResult // nil si ya estaba registrado igual
 	Existing   bool             // el servidor ya estaba registrado con ese destino
 	Warnings   []domain.Warning
+	// Forgotten son los nombres que --remove-member quitó de la lista de
+	// miembros del índice del grupo (solo si este equipo tiene su llave).
+	Forgotten []string
 }
 
 // Setup prepara en el servidor un usuario Unix dedicado para copysse (sin
@@ -141,8 +151,7 @@ func (s *Servers) setupPersonal(ctx context.Context, req ServerSetupRequest, c C
 func setupConfirmations(pv *ServerSetupPreview, adopt bool) []domain.Confirmation {
 	var out []domain.Confirmation
 	if pv.CreateKey {
-		out = append(out, domain.Confirmation{ID: ConfirmCreateKey,
-			Text: "No hay llave ssh en este equipo. ¿Crear la llave dedicada ~/.ssh/copysse_ed25519?"})
+		out = append(out, createKeyAsk())
 	}
 	out = append(out, domain.Confirmation{ID: ConfirmServerSetup, Danger: true, Text: fmt.Sprintf(
 		"Se ejecutará como root en %s la orden de arriba: crea o repara el usuario %s. ¿Seguir?", pv.Admin, pv.User)})
@@ -209,6 +218,9 @@ func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq P
 		return nil, fmt.Errorf("%w: %w", ErrUnsafeUser, ErrStillRoot)
 	}
 	res.Facts, res.Warnings = facts, setupWarnings(facts, preq.User)
+	if preq.Team != "" {
+		res.Warnings = append(res.Warnings, teamSetupWarnings(facts, preq.User)...)
+	}
 	if !local {
 		return res, nil
 	}
@@ -239,32 +251,6 @@ func (s *Servers) register(ctx context.Context, srv domain.Server, res *ServerSe
 	added, err := s.Add(ctx, ServerAddRequest{Server: srv})
 	res.Registered = added
 	return err
-}
-
-func setupWarnings(f *ProvisionFacts, user string) []domain.Warning {
-	var out []domain.Warning
-	if !f.PasswordLocked {
-		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: fmt.Sprintf("no se pudo comprobar que %s no "+
-			"tenga contraseña: revísalo con «sudo passwd -S %s»", user, user)})
-	}
-	switch f.Linger {
-	case "failed":
-		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: "no se pudo activar «loginctl enable-linger»: " +
-			"tmux podría cerrarse al salir (hará falta para pasar el trabajo)"})
-	case "na":
-		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: "el servidor no tiene loginctl: no se activó linger " +
-			"(si usa systemd-logind, tmux podría cerrarse al salir)"})
-	}
-	if f.Removed && f.Uncut {
-		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: fmt.Sprintf("el servidor no tiene pkill: no se "+
-			"cortaron las sesiones abiertas de %s, y quien acabas de quitar podría seguir dentro mientras mantenga una "+
-			"conexión ssh abierta. Ciérralas en el servidor («sudo pkill -KILL -u %s»)", user, user)})
-	}
-	if f.Dropped > 0 {
-		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: fmt.Sprintf("se quitaron %d líneas de "+
-			"authorized_keys de %s que no pasaban por la puerta del grupo: solo pueden entrar los miembros", f.Dropped, user)})
-	}
-	return out
 }
 
 // setupTargets valida y deriva el administrador y el servidor dedicado.

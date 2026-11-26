@@ -28,7 +28,10 @@ team=${1:-}
 hub=${2:-}
 case $team in '' | *[!a-z0-9-]*) exit 10 ;; esac
 [ ${#team} -le 24 ] || exit 10
+# El almacén: la misma lista que setup.sh, setup_team.sh y hub.sh (nunca
+# ~/.ssh ni la puerta).
 case $hub in '' | /* | -* | *..* | . | ./* | */. | */./* | *[!A-Za-z0-9_./-]*) exit 10 ;; esac
+case $hub in .ssh | .ssh/* | .copysse-gate | .copysse-gate/*) exit 10 ;; esac
 
 cmd=${SSH_ORIGINAL_COMMAND-}
 [ ${#cmd} -le 262144 ] || exit 10
@@ -41,7 +44,7 @@ op=$2
 shift 2
 case $op in
 probe | spaces | fixperms) [ $# -eq 0 ] ;;
-head | key) [ $# -eq 1 ] && [ "$1" = "$team" ] ;;
+head | key | objects) [ $# -eq 1 ] && [ "$1" = "$team" ] ;;
 fetch) [ $# -ge 2 ] && [ "$1" = "$team" ] ;;
 init) [ $# -eq 4 ] && [ "$1" = "$team" ] && [ "$2" = team ] ;;
 commit) [ $# -eq 5 ] && [ "$1" = "$team" ] && [ "$5" = frames ] ;;

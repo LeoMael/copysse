@@ -3,7 +3,7 @@
 #   sh -c "<este script>" setup sudomode                  (como el administrador)
 #   [sudo -S -p ''] sh -c "<este script>" setup provision USUARIO ALMACÉN LLAVE ADOPTAR "<setup_user.sh>"
 #                                                         (como root)
-#   [sudo -S -p ''] sh -c "<este script>" setup team USUARIO ALMACÉN ADOPTAR "<setup_team.sh>" GRUPO MIEMBRO add|rm [LLAVE]
+#   [sudo -S -p ''] sh -c "<este script>" setup team USUARIO ALMACÉN 0 "<setup_team.sh>" GRUPO MIEMBRO add|rm|ls TOPE [LLAVE]
 #                                                         (como root; el usuario de un grupo)
 # La contraseña de sudo, si hace falta, la lee sudo de stdin; nunca va en argv.
 #
@@ -16,9 +16,15 @@
 #
 # En un grupo (team) el usuario es copysse-<grupo>, su shell es /bin/sh y
 # cada miembro entra con su llave limitada por la puerta del grupo
-# (gate.sh): eso lo instala también el propio usuario (setup_team.sh). Al
-# quitar un miembro, root corta además las sesiones abiertas del usuario
-# (pkill -u), para que una conexión ssh que siga viva no le deje dentro.
+# (gate.sh): eso lo instala también el propio usuario (setup_team.sh), con
+# el tope del almacén (TOPE: set:BYTES, default:BYTES o keep). Nunca con
+# --adopt. En cada preparación root deja la cuenta sin nada propio en marcha
+# (sin linger, sin crontab y sin procesos: quiet) y, después, corta las
+# sesiones abiertas (pkill -u): ni una conexión ssh viva de un miembro
+# quitado o con la llave cambiada, ni nada que dejara una shell de antes,
+# siguen dentro. También mira con sshd -T si sshd lee llaves por otro
+# camino que rodee la puerta, y avisa (sshd=…). ls solo lista las llaves
+# (lo hace el propio usuario) y nunca crea ni cambia nada.
 #
 # Una cuenta que ya existe nunca vale si es root, del sistema, el propio
 # administrador o tiene contraseña. Si la creó copysse (GECOS "copysse") se
@@ -38,8 +44,12 @@ ADMIN_GROUPS="sudo wheel admin root docker lxd incus incus-admin libvirt libvirt
 # (bytes): otro proceso suyo podría tener abierta o llenar su salida.
 USER_TIMEOUT=60
 USER_OUTPUT=128
+# ls imprime una línea por miembro: su salida tiene un tope propio.
+USER_LIST_OUTPUT=16384
 nl='
 '
+
+num() { case $1 in '' | *[!0-9]*) return 1 ;; esac; return 0; }
 
 op=${1:-}
 if [ "$op" = sudomode ]; then
@@ -70,19 +80,28 @@ team)
 	team=${6:-}
 	member=${7:-}
 	action=${8:-}
-	key=${9:-}
+	maxstore=${9:-}
+	key=${10:-}
 	case $team in '' | *[!a-z0-9-]*) exit 10 ;; esac
-	[ ${#team} -le 24 ] && [ "$user" = "copysse-$team" ] || exit 10
-	case $member in '' | [!a-z0-9]* | *[!a-z0-9-]*) exit 10 ;; esac
-	[ ${#member} -le 32 ] || exit 10
-	case $action in add) ;; rm) [ -z "$key" ] || exit 10 ;; *) exit 10 ;; esac
+	[ ${#team} -le 24 ] && [ "$user" = "copysse-$team" ] && [ "$adopt" = 0 ] || exit 10
+	case $action in
+	add | rm)
+		case $member in '' | [!a-z0-9]* | *[!a-z0-9-]*) exit 10 ;; esac
+		[ ${#member} -le 32 ] || exit 10
+		case $maxstore in set:* | default:*) num "${maxstore#*:}" || exit 10 ;; *) exit 10 ;; esac
+		;;
+	ls) [ -z "$member" ] && [ "$maxstore" = keep ] || exit 10 ;;
+	*) exit 10 ;;
+	esac
+	[ "$action" = add ] || [ -z "$key" ] || exit 10
 	;;
 *) exit 10 ;;
 esac
 case $user in '' | [!a-z_]* | *[!a-z0-9_-]*) exit 10 ;; esac
 [ ${#user} -le 32 ] || exit 10
-case $hub in '' | /* | -* | *..* | . | ./* | */. | */./*) exit 10 ;; esac
-case $hub in *[!A-Za-z0-9_./-]* | .ssh | .ssh/* | .copysse-gate | .copysse-gate/*) exit 10 ;; esac
+# El almacén: la misma lista que setup_team.sh, gate.sh y hub.sh.
+case $hub in '' | /* | -* | *..* | . | ./* | */. | */./* | *[!A-Za-z0-9_./-]*) exit 10 ;; esac
+case $hub in .ssh | .ssh/* | .copysse-gate | .copysse-gate/*) exit 10 ;; esac
 if [ "$action" = add ]; then
 	case $key in "ssh-ed25519 "* | "ecdsa-sha2-nistp"* | "sk-ssh-ed25519@openssh.com "* | "sk-ecdsa-sha2-nistp256@openssh.com "* | "ssh-rsa "*) ;; *) exit 10 ;; esac
 	case $key in *[!A-Za-z0-9@.+/=\ -]*) exit 10 ;; esac
@@ -91,7 +110,6 @@ case $adopt in 0 | 1) ;; *) exit 10 ;; esac
 [ -n "$userscript" ] || exit 10
 [ "$(id -u)" = 0 ] || exit 21
 
-num() { case $1 in '' | *[!0-9]*) return 1 ;; esac; return 0; }
 pwfield() { awk -F: -v u="$user" -v n="$1" '$1 == u { print $n; exit }' /etc/passwd; }
 logindef() {
 	v=$(awk -v k="$1" '$1 == k { print $2; exit }' /etc/login.defs 2>/dev/null)
@@ -224,24 +242,32 @@ userpart() {
 	work=$(mktemp -d) || exit 35
 	trap 'rm -rf "$work"' EXIT
 	trap 'exit 1' HUP INT TERM
+	cap=$USER_OUTPUT
+	[ "$action" = ls ] && cap=$USER_LIST_OUTPUT
 	{
 		userinput | asuser "$userscript" 2>/dev/null
 		echo "$?" >"$work/rc"
-	} | $limit head -c "$USER_OUTPUT" >"$work/out"
+	} | $limit head -c "$cap" >"$work/out"
 	rc=$(cat "$work/rc" 2>/dev/null)
 	case $rc in 0) ;; 10 | 25 | 26 | 32 | 36) exit "$rc" ;; *) exit 35 ;; esac
-	added=0
-	grep -qx 'key_added=1' "$work/out" && added=1
-	removed=0
-	grep -qx 'removed=1' "$work/out" && removed=1
+	added=$(flag key_added)
+	removed=$(flag removed)
+	replaced=$(flag replaced)
+	keys2=$(flag keys2)
 	members=$(sed -n 's/^members=\([0-9][0-9]*\)$/\1/p' "$work/out")
 	dropped=$(sed -n 's/^dropped=\([0-9][0-9]*\)$/\1/p' "$work/out")
+	maxset=$(sed -n 's/^max_store=\([0-9][0-9]*\)$/\1/p' "$work/out")
+}
+
+# flag NOMBRE es 1 si el usuario imprimió NOMBRE=1, y si no 0.
+flag() {
+	if grep -qx "$1=1" "$work/out"; then echo 1; else echo 0; fi
 }
 
 # userinput es lo que recibe el script del usuario por stdin.
 userinput() {
 	if [ -n "$team" ]; then
-		printf '%s\n' "$home" "$hub" "$team" "$member" "$action" "$key"
+		printf '%s\n' "$home" "$hub" "$team" "$member" "$action" "$key" "$maxstore"
 	else
 		printf '%s\n%s\n%s\n' "$home" "$hub" "$key"
 	fi
@@ -267,25 +293,47 @@ verify() {
 	for p in "$home/.copysse-gate" "$home/.copysse-gate/gate.sh" "$home/.copysse-gate/hub.sh"; do
 		[ -L "$p" ] && exit 25
 	done
+	[ -L "$home/.copysse-gate/max_store" ] && exit 25
 	owned d "$home/.copysse-gate" 700 && owned f "$home/.copysse-gate/gate.sh" 600 &&
-		owned f "$home/.copysse-gate/hub.sh" 600 || exit 26
+		owned f "$home/.copysse-gate/hub.sh" 600 && owned f "$home/.copysse-gate/max_store" 600 || exit 26
 }
 
 # teamshell deja /bin/sh como shell del usuario del grupo: sshd ejecuta la
-# puerta con ella, y sh no lee archivos de arranque al recibir una orden.
+# puerta con ella, y sh no lee archivos de arranque al recibir una orden
+# (bash, en cambio, leería ~/.bashrc). Si no se puede, 37.
 teamshell() {
 	[ -n "$team" ] && [ "$(pwfield 7)" != /bin/sh ] || return 0
-	usermod -s /bin/sh "$user" >/dev/null 2>&1 || true
+	command -v usermod >/dev/null 2>&1 && usermod -s /bin/sh "$user" >/dev/null 2>&1
+	[ "$(pwfield 7)" = /bin/sh ] || exit 37
 }
 
-# cutoff corta las sesiones abiertas del usuario del grupo al quitar un
-# miembro: con la línea ya fuera, una conexión viva (o un ControlMaster) no
-# le deja seguir dentro. Los demás miembros solo tienen que reconectar.
-# cut=1 si se pudo (pkill sale con 1 si no había ninguna); sin pkill ni un ps
-# que entienda -u, cut=0 y copysse avisa.
+# quiet deja la cuenta del grupo sin nada propio en marcha antes de tocar su
+# carpeta: una cuenta que ya existía (creada antes en modo personal, o una
+# carpeta reutilizada) pudo dejar algo que reescriba la puerta. Sin linger
+# (sus unidades de systemd no arrancan solas), sin crontab y sin procesos.
+# linger=off, o off_failed si sigue activo.
+quiet() {
+	linger=off
+	lf=/var/lib/systemd/linger/$user
+	if [ -e "$lf" ]; then
+		command -v loginctl >/dev/null 2>&1 && loginctl disable-linger "$user" >/dev/null 2>&1
+		[ -e "$lf" ] && linger=off_failed
+	fi
+	if command -v crontab >/dev/null 2>&1; then
+		crontab -u "$user" -r >/dev/null 2>&1 </dev/null
+	fi
+	cutoff
+}
+
+# cutoff corta las sesiones abiertas del usuario del grupo: después de
+# cambiar authorized_keys, una conexión viva (o un ControlMaster) de un
+# miembro quitado o con la llave cambiada no le deja seguir dentro. Los
+# demás miembros solo tienen que reconectar. cut=1 si se pudo (pkill sale
+# con 1 si no había ninguna); sin pkill ni un ps que entienda -u, cut=0 y
+# copysse avisa.
 cutoff() {
 	cut=1
-	[ "$action" = rm ] || return 0
+	[ -n "$team" ] || return 0
 	if command -v pkill >/dev/null 2>&1; then
 		pkill -KILL -u "$user" >/dev/null 2>&1
 		[ $? -le 1 ] && return 0
@@ -293,6 +341,46 @@ cutoff() {
 	pids=$(ps -o pid= -u "$user" 2>/dev/null) || { cut=0; return 0; }
 	for p in $pids; do kill -KILL "$p" 2>/dev/null; done
 	return 0
+}
+
+# sshdcheck mira con sshd -T cómo trata sshd al usuario del grupo: si lee
+# llaves de otro archivo además de ~/.ssh/authorized_keys (keysfile), si las
+# saca de un programa (keyscommand) o de una autoridad (ca), o si deja poner
+# variables de entorno (userenv), la puerta se podría rodear. Solo avisa:
+# sshd=ok, la lista de lo que falla o na si no se puede mirar.
+sshdcheck() {
+	sshd=na
+	bin=$(command -v sshd 2>/dev/null) || bin=/usr/sbin/sshd
+	[ -x "$bin" ] || return 0
+	conf=$("$bin" -T -C "user=$user,host=x,addr=127.0.0.1" 2>/dev/null </dev/null) || return 0
+	[ -n "$conf" ] || return 0
+	sshd=$(printf '%s\n' "$conf" | awk '
+		{ k = tolower($1); v = tolower($2) }
+		k == "authorizedkeysfile" { f = substr($0, length($1) + 2) }
+		k == "authorizedkeyscommand" && v != "none" { w = w ",keyscommand" }
+		k == "trustedusercakeys" && v != "none" { w = w ",ca" }
+		k == "permituserenvironment" && v != "no" { w = w ",userenv" }
+		END {
+			if (f != ".ssh/authorized_keys" && f != "%h/.ssh/authorized_keys") w = w ",keysfile"
+			if (w == "") print "ok"; else print substr(w, 2)
+		}')
+}
+
+# listmembers es «setup team … ls»: las llaves del grupo, que lee el propio
+# usuario. No crea la cuenta ni cambia nada; una que no existe da 38.
+listmembers() {
+	id "$user" >/dev/null 2>&1 || exit 38
+	classify
+	home=$(pwfield 6)
+	case $home in /?*) ;; *) exit 24 ;; esac
+	[ -L "$home" ] && exit 25
+	gid=$(id -g "$user") || exit 24
+	userpart
+	grep -qx 'end=1' "$work/out" || exit 35
+	printf '%s\n' "$MARK"
+	sed -n -e '/^member=[a-z0-9][a-z0-9-]\{0,31\}$/p' -e '/^others=[0-9][0-9]*$/p' \
+		-e '/^keys2=[01]$/p' -e '/^max_store=[0-9][0-9]*$/p' "$work/out"
+	exit 0
 }
 
 # mark marca como de copysse la cuenta adoptada, cuando todo lo demás salió
@@ -304,6 +392,7 @@ mark() {
 
 created=0
 adopted=0
+[ "$action" = ls ] && listmembers
 id "$user" >/dev/null 2>&1 || { create; created=1; }
 classify
 home=$(pwfield 6)
@@ -313,11 +402,13 @@ gid=$(id -g "$user") || exit 24
 dropgroups
 lockpass
 teamshell
+[ -z "$team" ] || quiet
 userpart
 verify
 cutoff
+[ -z "$team" ] || sshdcheck
 
-linger=skip
+linger=${linger:-skip}
 if [ -z "$team" ]; then
 	linger=na
 	if command -v loginctl >/dev/null 2>&1; then
@@ -330,4 +421,5 @@ mark
 printf '%s\n' "$MARK"
 printf 'created=%s\nadopted=%s\nkey_added=%s\nlocked=%s\nsudo=0\nlinger=%s\nhome=%s\nshell=%s\n' \
 	"$created" "$adopted" "$added" "$locked" "$linger" "$home" "$(pwfield 7)"
-[ -z "$team" ] || printf 'removed=%s\nmembers=%s\ndropped=%s\ncut=%s\n' "$removed" "${members:-0}" "${dropped:-0}" "$cut"
+[ -z "$team" ] || printf 'removed=%s\nreplaced=%s\nmembers=%s\ndropped=%s\ncut=%s\nkeys2=%s\nsshd=%s\nmax_store=%s\n' \
+	"$removed" "$replaced" "${members:-0}" "${dropped:-0}" "$cut" "$keys2" "$sshd" "${maxset:--}"

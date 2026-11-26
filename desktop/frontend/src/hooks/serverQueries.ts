@@ -2,7 +2,7 @@
 // (subir, traer, preparar, quitar…) las invalida.
 import { useBridge } from "../bridge/context";
 import type { Delivery, HubList, PushReq, Server } from "../bridge/serverTypes";
-import type { PushPreview, TeamEntry } from "../bridge/teamTypes";
+import type { PushPreview, SSHKeyInfo, TeamEntry } from "../bridge/teamTypes";
 import type { Check } from "../bridge/types";
 import { useQuery, type Query } from "./useQuery";
 
@@ -55,4 +55,10 @@ export function usePushPreview(req: PushReq | null): Query<PushPreview> {
 export function useDeliveries(server: string | undefined): Query<Delivery[]> {
   const bridge = useBridge();
   return useQuery(server ? `deliveries:${server}` : null, () => bridge.Deliveries(server!), MINUTE);
+}
+
+/** Tu llave pública ssh (no se conecta). Con `enabled` false no se pide: solo cuando se quiere ver. */
+export function useSSHKey(enabled: boolean): Query<SSHKeyInfo> {
+  const bridge = useBridge();
+  return useQuery(enabled ? "sshKey" : null, () => bridge.SSHKey(), 5 * MINUTE);
 }

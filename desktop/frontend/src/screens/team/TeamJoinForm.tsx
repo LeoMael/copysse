@@ -10,6 +10,7 @@ import { ActionBar } from "../../components/shell/ActionBar";
 import { Button } from "../../components/ui/button";
 import { teamUser } from "../../lib/team";
 import type { Navigate } from "../types";
+import { MyPublicKey } from "./MyPublicKey";
 import { TeamDone } from "./TeamDone";
 import { TeamNameSection } from "./TeamNameSection";
 import { useTeamJoin, type TeamJoinState } from "./useTeamJoin";
@@ -37,10 +38,13 @@ function HostSection({ s }: { s: TeamJoinState }) {
 function KeyNote({ n }: { n: number }) {
   return (
     <FlowSection n={n} title="Antes, tu llave" status="done" description="Quien administra el servidor tiene que haberla añadido al grupo.">
-      <p className="text-[13px] leading-5">
-        Pásale tu llave pública ssh: el archivo que acaba en <code>.pub</code> (por ejemplo, <code>~/.ssh/id_ed25519.pub</code>). Es pública; la otra,
-        sin <code>.pub</code>, no se la des nunca. Él la añade en <strong>Grupo</strong> → <strong>Administrar miembros</strong> → <strong>Añadir miembro</strong>.
-      </p>
+      <div className="flex flex-col gap-2.5">
+        <p className="text-[13px] leading-5">
+          Pásale tu llave pública ssh: el archivo que acaba en <code>.pub</code> (por ejemplo, <code>~/.ssh/id_ed25519.pub</code>). Es pública; la otra,
+          sin <code>.pub</code>, no se la des nunca. Él la añade en <strong>Grupo</strong> → <strong>Administrar miembros</strong> → <strong>Añadir miembro</strong>.
+        </p>
+        <MyPublicKey />
+      </div>
     </FlowSection>
   );
 }

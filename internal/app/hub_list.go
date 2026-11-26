@@ -26,6 +26,7 @@ func (h *Hub) List(ctx context.Context, req PullRequest) (*HubListResult, error)
 	for _, it := range items {
 		res.Chats = append(res.Chats, chatLine(it.chat, it.status))
 	}
+	defer func() { h.redactLines(v, res.Chats) }()
 	if len(req.IDs) > 0 {
 		return res, h.saveState(ctx, v)
 	}

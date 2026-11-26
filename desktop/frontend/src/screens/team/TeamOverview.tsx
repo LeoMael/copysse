@@ -31,7 +31,7 @@ function NoTeams({ onCreate, onJoin }: Pick<Props, "onCreate" | "onJoin">) {
   );
 }
 
-/** Tus grupos: cada uno con su estado, sus miembros y sus conversaciones; crear, unirse, dar el consentimiento y administrar miembros. */
+/** Tus grupos: cada uno con su estado, sus miembros y sus conversaciones; crear, unirse, dar el consentimiento, salir y administrar miembros. */
 export function TeamOverview({ teams, onCreate, onJoin, onNavigate }: Props) {
   const a = useTeamActions();
   const busy = a.op.state.phase !== "idle";
@@ -47,11 +47,12 @@ export function TeamOverview({ teams, onCreate, onJoin, onNavigate }: Props) {
         {teams.data?.length === 0 && <NoTeams onCreate={onCreate} onJoin={onJoin} />}
         {teams.data?.map((t) => (
           <TeamCard key={t.team} team={t} busy={busy} onConsent={() => a.consent(t)} onJoin={() => onJoin(t)}
-            onChats={() => onNavigate({ screen: "hubChats", team: t.team })} onMembers={(mode) => a.askMember(t, mode)} />
+            onChats={() => onNavigate({ screen: "hubChats", team: t.team })} onMembers={(mode) => a.askMember(t, mode)}
+            onLeave={() => a.leave(t)} />
         ))}
       </div>
-      {a.asking && <MemberDialog ask={a.asking} onSubmit={a.submitMember} onClose={a.closeMember} />}
-      <OpDialog title={a.kind ? TEAM_OP_TITLE[a.kind] : "Grupo"} op={a.op} />
+      {a.asking && <MemberDialog ask={a.asking} known={a.known[a.asking.team.team]} onSubmit={a.submitMember} onClose={a.closeMember} />}
+      <OpDialog title={a.kind ? TEAM_OP_TITLE[a.kind] : "Grupo"} op={a.op} onClosed={a.closed} />
     </>
   );
 }

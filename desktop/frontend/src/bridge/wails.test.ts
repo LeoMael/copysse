@@ -89,6 +89,7 @@ describe("puente Wails", () => {
       StartPull: vi.fn(async () => "op-6"), StartAccountPush: vi.fn(async () => "op-7"), StartAccountPull: vi.fn(async () => "op-8"),
       TeamList: vi.fn(async () => []), HubPushPreview: vi.fn(async () => ({ server: "vps-acme", team: "acme", chats: [], behind: 0, unchanged: 0,
         withMemory: false, warnings: [] })), StartTeamInit: vi.fn(async () => "op-9"), StartTeamJoin: vi.fn(async () => "op-10"),
+      StartTeamMembers: vi.fn(async () => "op-11"),
     };
     window.go = { desktop: { API: api } };
     const b = createWailsBridge();
@@ -120,6 +121,21 @@ describe("puente Wails", () => {
     expect(api.HubPushPreview).toHaveBeenCalledWith(teamPush);
     expect(api.StartTeamInit).toHaveBeenCalledWith({ team: "acme", name: "", admin: "root@vps", server: "" }, "frase del grupo");
     expect(api.StartTeamJoin).toHaveBeenCalledWith({ team: "acme", name: "Ana", host: "vps", server: "vps-acme" }, "");
+    const members = { ...setup, team: "acme" };
+    expect(await b.StartTeamMembers(members)).toBe("op-11");
+    expect(api.StartTeamMembers).toHaveBeenCalledWith(members);
+  });
+
+  it("expone tu llave ssh y salir de un grupo con los mismos nombres y argumentos", async () => {
+    const key = { found: true, path: "/home/u/.ssh/id_ed25519.pub", public: "ssh-ed25519 AAAA copysse", type: "ssh-ed25519" };
+    const api = { SSHKey: vi.fn(async () => key), StartSSHKeyCreate: vi.fn(async () => "op-1"), StartTeamLeave: vi.fn(async () => "op-2") };
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge();
+    await expect(b.SSHKey()).resolves.toEqual(key);
+    await expect(b.StartSSHKeyCreate()).resolves.toBe("op-1");
+    await expect(b.StartTeamLeave("vps-acme")).resolves.toBe("op-2");
+    expect(api.StartSSHKeyCreate).toHaveBeenCalledWith();
+    expect(api.StartTeamLeave).toHaveBeenCalledWith("vps-acme");
   });
 
   it("openURL usa runtime.BrowserOpenURL solo con https:// y sin runtime no falla", () => {

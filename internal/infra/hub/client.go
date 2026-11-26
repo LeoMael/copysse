@@ -80,6 +80,8 @@ const (
 	exitNoObject = 16
 	exitNotHub   = 17
 	exitBadHead  = 18
+	exitNoRoom   = 19 // la subida dejaría menos de 1 GiB libre en el disco
+	exitFull     = 20 // la subida pasaría del tope del almacén del grupo
 	exitNoTool   = 127
 )
 
@@ -155,7 +157,11 @@ var exitErrors = map[int]error{
 	exitUpload:  errors.New("la subida llegó incompleta al servidor; no se cambió nada"),
 	exitNotHub:  errors.New("esa carpeta del servidor no es un almacén de copysse: no la borro"),
 	exitBadHead: fmt.Errorf("%w: HEAD del servidor está dañado", app.ErrIntegrity),
-	exitNoTool:  fmt.Errorf("%w: falta una orden básica en el servidor (mira copysse server check)", app.ErrEnvIncomplete),
+	exitNoRoom: errors.New("no queda sitio en el disco del servidor: cada subida tiene que dejar al menos 1 GiB libre, " +
+		"contando las demás subidas en curso. No se cambió nada; libera espacio en el servidor o inténtalo más tarde"),
+	exitFull: errors.New("el almacén del grupo llegó a su tope de tamaño: no se cambió nada. Quien administra el " +
+		"servidor puede subir el tope (server setup --team … --max-store)"),
+	exitNoTool: fmt.Errorf("%w: falta una orden básica en el servidor (mira copysse server check)", app.ErrEnvIncomplete),
 }
 
 // exitError traduce el código del script.

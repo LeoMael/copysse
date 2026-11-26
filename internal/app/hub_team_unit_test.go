@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -52,33 +54,46 @@ func TestHubExperimental(t *testing.T) {
 	}
 }
 
-// §4.2: en un grupo, un chat cuya última versión subió otra persona u otro
-// equipo se sigue con la orden de rama; uno propio, o cualquiera del
-// espacio personal, con la de reanudar.
+// §4.2 y B5: en un grupo, un chat cuya última versión no subió este equipo
+// (según su estado, no según el autor declarado) se sigue con la orden de
+// rama; uno propio, o cualquiera del espacio personal, con la de reanudar.
 func TestContinueHints(t *testing.T) {
 	h := &Hub{d: HubDeps{Tools: apptest.Source[Tool]{forkTool{hubFullTool{newFullTool()}}},
 		Me: func() domain.Member { return domain.Member{Name: "mael", Device: "pc"} }}}
 	me := domain.Member{Name: "mael", Device: "pc"}
 	chat := func(by domain.Member) *domain.HubChat {
-		return &domain.HubChat{Tool: domain.ToolClaude, ID: "x", Revs: []domain.HubChatRev{{N: 1, By: by}}}
+		return &domain.HubChat{Tool: domain.ToolClaude, ID: "x", Revs: []domain.HubChatRev{{N: 2, By: by}}}
 	}
 	resume := []ResumeHint{{SessionID: "x", Cwd: "/p", Argv: []string{"claude", "--resume", "x"}}}
-	team := &view{team: true, state: domain.SyncState{Team: &domain.TeamConsent{Member: me}}}
-	got, fork := h.continueHints(team, chat(domain.Member{Name: "ana", Device: "mbp"}), domain.Account{}, resume)
+	teamWith := func(b *domain.SyncBase) *view {
+		v := &view{team: true, state: domain.SyncState{Team: &domain.TeamConsent{Member: me},
+			Chats: map[string]*domain.SyncBase{}}}
+		if b != nil {
+			v.state.Chats["claude:x"] = b
+		}
+		return v
+	}
+	got, fork := h.continueHints(chat(domain.Member{Name: "ana"}), h.foreign(teamWith(nil), chat(domain.Member{Name: "ana"})),
+		domain.Account{}, resume)
 	if !fork || strings.Join(got[0].Argv, " ") != "claude --resume x --fork-session" || got[0].Cwd != "/p" || got[0].Env[0] != "X=1" {
 		t.Fatalf("ajeno: %+v %v", got, fork)
 	}
 	for name, c := range map[string]struct {
-		v  *view
-		by domain.Member
-	}{"propio": {team, me}, "otro equipo personal": {&view{}, domain.Member{Name: "mael", Device: "portatil"}}} {
-		if got, fork := h.continueHints(c.v, chat(c.by), domain.Account{}, resume); fork || got[0].Argv[1] != "--resume" ||
-			len(got[0].Argv) != 3 {
-			t.Errorf("%s: %+v %v", name, got, fork)
+		v       *view
+		foreign bool
+	}{
+		"propio (este equipo subió la versión 2)":    {teamWith(&domain.SyncBase{Rev: 2, Mine: true}), false},
+		"autor falsificado con mi nombre, sin base":  {teamWith(nil), true},
+		"mi nombre, pero la 2 la subió otro equipo":  {teamWith(&domain.SyncBase{Rev: 1, Mine: true}), true},
+		"instalado aquí (no subido desde aquí)":      {teamWith(&domain.SyncBase{Rev: 2}), true},
+		"espacio personal, aunque el autor sea otro": {&view{}, false},
+	} {
+		if f := h.foreign(c.v, chat(me)); f != c.foreign {
+			t.Errorf("%s: foreign = %v", name, f)
 		}
 	}
-	if _, fork := h.continueHints(team, chat(domain.Member{Name: "mael", Device: "portatil"}), domain.Account{}, resume); !fork {
-		t.Error("otro equipo de la misma persona en un grupo: rama (no es este equipo)")
+	if got, fork := h.continueHints(chat(me), false, domain.Account{}, resume); fork || got[0].Argv[1] != "--resume" {
+		t.Errorf("propio: %+v %v", got, fork)
 	}
 }
 
@@ -87,17 +102,53 @@ func TestContinueHints(t *testing.T) {
 // las ramas que hizo copysse, no.
 func TestPushAsksTeamNew(t *testing.T) {
 	v := &view{team: true, space: "acme", state: domain.SyncState{Chats: map[string]*domain.SyncBase{
-		"claude:rama": {Parent: &domain.ChatParent{ID: "orig"}}}}}
+		"claude:rama": {Parent: &domain.ChatParent{ID: "orig"}}, "claude:vieja": {Rev: 1}}}}
 	pv := &HubPushPreview{Chats: []HubChatLine{{Tool: "claude", ID: "nueva", Status: SyncLocalOnly},
 		{Tool: "claude", ID: "rama", Status: SyncLocalOnly}, {Tool: "claude", ID: "vieja", Status: SyncLocalNewer}}}
-	asks := pushAsks(v, pv, false)
+	h := &Hub{}
+	asks := h.pushAsks(v, pv, false)
 	if len(asks) != 2 || asks[1].ID != domain.ConfirmTeamNew || !asks[1].Danger || !strings.Contains(asks[1].Text, "1 conversación") {
 		t.Fatalf("sin id: %+v", asks)
 	}
-	if asks := pushAsks(v, pv, true); len(asks) != 1 {
+	if asks := h.pushAsks(v, pv, true); len(asks) != 1 {
 		t.Fatalf("por id: %+v", asks)
 	}
-	if asks := pushAsks(&view{}, pv, false); len(asks) != 1 {
+	if asks := h.pushAsks(&view{}, pv, false); len(asks) != 1 {
 		t.Fatalf("espacio personal: %+v", asks)
 	}
+	// M2: una conversación sin base aquí cuenta como nueva aunque su id ya
+	// esté en el grupo (sale «separada»), y la que tiene base, no.
+	pv.Chats = append(pv.Chats, HubChatLine{Tool: "claude", ID: "ajena", Status: SyncDiverged},
+		HubChatLine{Tool: "claude", ID: "vieja", Status: SyncDiverged})
+	if asks := h.pushAsks(v, pv, false); len(asks) != 2 || !strings.Contains(asks[1].Text, "2 conversaciones") {
+		t.Fatalf("separada sin base: %+v", asks)
+	}
+}
+
+// I2: el servidor de un grupo tiene que ser su usuario (copysse-<grupo>@…)
+// y entrar por la puerta; si no, no se registra.
+func TestAddTeamChecks(t *testing.T) {
+	ctx := context.Background()
+	s, repo, _ := newSetupServers(&fakeProv{}, &fakeSSHKeys{})
+	for _, srv := range []domain.Server{
+		{Name: "g1", Target: "mael@vps", Team: "acme"},
+		{Name: "g2", Target: "copysse-otro@vps", Team: "acme"},
+	} {
+		if _, err := s.Add(ctx, ServerAddRequest{Server: srv}); !errors.Is(err, ErrUsage) {
+			t.Errorf("%s: %v", srv.Target, err)
+		}
+	}
+	s.d.Prober = noGateProber{}
+	if _, err := s.Add(ctx, ServerAddRequest{Server: domain.Server{Name: "g3", Target: "copysse-acme@vps", Team: "acme"}}); err == nil {
+		t.Error("sin la puerta (gate=1) no se registra")
+	}
+	if list, _ := repo.ListServers(ctx); len(list) != 0 {
+		t.Fatalf("se registró: %+v", list)
+	}
+}
+
+type noGateProber struct{}
+
+func (noGateProber) Probe(ctx context.Context, _ domain.Server) (*ServerFacts, error) {
+	return fakeProber{}.Probe(ctx, domain.Server{Target: "x@y"})
 }

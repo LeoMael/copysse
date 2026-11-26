@@ -20,12 +20,20 @@ Uso:
       contraseña ni forma de hacerse root. root, las del sistema y la del propio
       administrador nunca valen.
   copysse server setup ADMIN@HOST --team EQUIPO [--member NOMBRE] [--member-key RUTA.pub]
-                       [--remove-member NOMBRE] [--key RUTA] [--name NOMBRE] [--accept server_setup] [--json]
+                       [--remove-member NOMBRE] [--max-store TAMAÑO] [--key RUTA] [--name NOMBRE]
+                       [--accept server_setup] [--json]
       Prepara el usuario de un grupo, copysse-EQUIPO: cada miembro entra con su llave
       limitada a la puerta del grupo (solo el almacén de ese grupo: sin shell, pty ni
       reenvíos). Sin --member-key añade la llave de este equipo y registra el servidor;
       con --member-key, la de otra persona (que después hace «server add … --team»);
-      --remove-member quita su llave y corta sus sesiones abiertas.
+      --remove-member quita su llave, corta sus sesiones abiertas y, si este equipo
+      tiene la llave del grupo, lo quita de la lista de miembros. Cambiar la llave de
+      alguien también corta sus sesiones. --max-store es el tope del almacén del
+      grupo (10G, 500M…; 0 = sin tope; por defecto el que tenga o 10G); además, cada
+      subida deja 1 GiB libre en el disco. Nunca con --adopt.
+  copysse server setup ADMIN@HOST --team EQUIPO --list-members [--json]
+      Lista las llaves del grupo (los nombres que usa --remove-member) y su tope, sin
+      cambiar nada: las lee el propio usuario del grupo.
   copysse server add NOMBRE DESTINO [--hub-dir RUTA] [--identity LLAVE] [--team EQUIPO] [--default]
                        [--passphrase-stdin] [--json]
       Registra un servidor ya preparado (DESTINO es usuario@host o un alias de
@@ -35,6 +43,15 @@ Uso:
   copysse server ls    [--accounts] [--server S] [--json]
       --accounts muestra el registro de entregas de cuenta (sin secretos).
   copysse server rm    NOMBRE [--purge] [-y] [--accept purge] [--json]
+      Con el servidor de un grupo es salir del grupo en este equipo: se borran su
+      registro y la llave del grupo (las conversaciones ya traídas se quedan) y tu
+      llave ssh sigue en el servidor hasta que la quite el administrador. --purge
+      no vale para un grupo.
+  copysse server key   [--create] [--key RUTA] [-y] [--json]
+      Muestra la llave pública ssh que usaría copysse en este equipo (la misma que
+      busca server setup: --key, ~/.ssh/copysse_ed25519 o la de ssh por defecto). Es
+      la que un miembro pasa al administrador del grupo. --create crea
+      ~/.ssh/copysse_ed25519 si no hay ninguna (confirmación create_key).
   copysse server check [NOMBRE] [-y] [--json]
       Revisa ssh, sistema, órdenes, espacio libre, que el usuario NO tenga sudo y los
       permisos del almacén (ofrece chmod; -y lo acepta).
@@ -45,13 +62,16 @@ Uso:
       lo tuyo se guarda como copia aparte (nunca se pisa nada). Con --team van al
       grupo: antes verás cada una con su primer mensaje y sus posibles secretos (el
       tipo, nunca el valor). Las que aún no están en el grupo y no nombras por su ID
-      necesitan --accept team_new; la memoria solo va con --with-memory y
+      necesitan --accept team_new, también si su id ya lo usa otra persona del
+      grupo. Tus instrucciones del agente (CLAUDE.md, AGENTS.md), la memoria y los
+      datos de tu cuenta se tapan en los registros; solo van con --with-memory y
       --accept team_memory.
   copysse pull [ID...] [--list] [--from AUTOR] [--all] [--project DIR] [--cwd DIR]
                [--team EQUIPO] [--server S] [-t H] [--account NOMBRE] [--dry-run] [-y]
                [--accept IDS] [--json]
-      Una conversación de otra persona del grupo se sigue como rama tuya: pull da
-      la orden de rama de la herramienta, no la de reanudar.
+      Una conversación que no subió este equipo se sigue como rama tuya: pull da
+      la orden de rama de la herramienta, no la de reanudar. --from filtra por el
+      autor declarado: no es una firma ni autentica a nadie.
 
   copysse push --account [--share-account --account NOMBRE] [-t H] [--mode token|creds]
                [--ttl 24h] [--keep] [--passphrase-stdin] [--accept account_share[,...]] [--json]
@@ -82,6 +102,9 @@ Uso:
                     [--accept team_share] [--json]
       Te une a un grupo que ya existe con su frase.
   copysse team ls   [--server S] [--json]
+  copysse team repair EQUIPO [--server S] --accept team_repair [--json]
+      Si el índice del grupo no se puede leer (otro miembro confirmó uno roto),
+      confirma uno vacío encima: cada miembro vuelve a subir sus conversaciones.
 
 Las dos primeras piden una vez la confirmación de peligro team_share: las personas del
 grupo podrán leer las conversaciones completas, incluidas las salidas de comandos y los

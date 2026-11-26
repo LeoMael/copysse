@@ -29,7 +29,7 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	phrases := &secret.Passphrases{Prompt: g.Prompt, FromStdin: o.PassphraseStdin, NoPrompt: o.Batch && !o.PassphraseStdin}
 	repo := serverrepo.Repo{}
 	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store, Me: me,
-		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}}
+		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}, TeamKeys: client}
 	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
 		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space}, Logs: hubstate.Logs{},
 		Phrases: phrases, Tools: in.reg, Accounts: g.Resolver, Sessions: g.Sessions, Auth: g.Auth, FS: in.fs,
@@ -72,11 +72,12 @@ func hubLockWait() time.Duration {
 func (g *Graph) HubWith(p app.Passphrases) (*app.Servers, *app.Hub, error) {
 	sd, hd := g.serversDeps, g.hubDeps
 	sd.Passphrases, hd.Phrases = p, p
-	srv, err := app.NewServers(sd)
+	h, err := app.NewHub(hd)
 	if err != nil {
 		return nil, nil, err
 	}
-	h, err := app.NewHub(hd)
+	sd.Members = h
+	srv, err := app.NewServers(sd)
 	if err != nil {
 		return nil, nil, err
 	}
