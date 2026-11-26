@@ -30,7 +30,9 @@ Fecha: 2026-11-24.
     - [ ] `attachment.snapshot.workingDirectory` (registro `environment` de Claude) no se reescribe al bajar.
     - [ ] La vista previa de `push --dry-run` da `project.name` vacío; `pull --list` sí lo da.
     - [ ] `server key --create` no crea la llave dedicada si ya hay otra (`id_ed25519`), y `--create` no va con `--key`: falta una forma de pedir siempre la dedicada. `server setup` necesita, además, acceso de administrador por ssh desde este equipo, y en este VPS solo lo había por SSHorus. Lo resuelve la fase 4: SSHorus hace el paso de root.
-  - [ ] Falta en el VPS: grupo real (`setup --team` y la puerta con SELinux), pruebas E7-E9 (reanudar con otra cuenta) y la prueba desde Windows.
+  - **E7, parcial (2026-11-26):** se bajó el chat del VPS a la cuenta 2 (`pull --account 2`), y `claude2 -p --resume <id>` lo continuó con el mismo id y el contexto intacto. Una copia «tapada» como la de un grupo, sin `accountUuid`, `organizationUuid` ni `userEmail`, también se reanudó bien con `claude2`.
+    - Límite: las dos cuentas tienen el mismo email y el chat no tenía bloques de razonamiento firmados. Falta probarlo con una cuenta de **otra persona** y con un chat con razonamiento.
+  - [ ] Falta en el VPS: grupo real (`setup --team` y la puerta con SELinux), E7 con otra persona, E8 y E9, y la prueba desde Windows.
 - [x] Fase 2, chat sin cuenta y grupo, en el motor y la CLI (commit `a84cbc8`). Ver [SERVIDOR.md](SERVIDOR.md) §16.
 - [x] Auditoría independiente de la fase 2 ([AUDITORIA_FASE2.md](AUDITORIA_FASE2.md)): sin críticos. Hay 1 ALTO: la memoria, el CLAUDE.md, el AGENTS.md y el email viajan al grupo dentro del registro del chat. Hay 3 MEDIOS: un token en el remoto git, saltarse `team_new` y llenar el disco.
 - [x] Auditoría de la fase 2 corregida (2026-11-26).
