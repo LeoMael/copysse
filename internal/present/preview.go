@@ -47,9 +47,9 @@ func hubPreview(p app.Preview, o PlanOptions) Lines {
 	case *app.TeamPreview:
 		return TeamPreviewWith(v, o)
 	case *app.HandoffPreview:
-		return HandoffPreview(v)
+		return HandoffPreviewWith(v, o)
 	case *app.HandoffBackPreview:
-		return HandoffBackPreview(v)
+		return HandoffBackPreviewWith(v, o)
 	}
 	return nil
 }

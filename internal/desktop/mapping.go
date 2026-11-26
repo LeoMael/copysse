@@ -51,14 +51,18 @@ func orEmpty(ss []string) []string {
 }
 
 // capsOf son las capacidades de t para la UI: las de app.Capabilities más
-// si sabe iniciar sesión sola (app.AccountLoginer) y comprobarla de verdad
-// (app.LiveProber).
+// si sabe iniciar sesión sola (app.AccountLoginer), comprobarla de verdad
+// (app.LiveProber) y si se puede pasar su trabajo al servidor (como
+// app.Handoff: la del servidor, no experimental y con app.Resumer).
 func capsOf(t app.Tool) Caps {
 	c := app.Capabilities(t)
 	_, login := app.As[app.AccountLoginer](t)
 	_, live := app.As[app.LiveProber](t)
+	_, resumer := app.As[app.Resumer](t)
+	_, exp := app.Describe(t)
 	return Caps{Sessions: c.Sessions, Export: c.Export, Import: c.Import, Auth: c.Auth,
-		Accounts: c.Accounts, Credentials: c.Credentials, Login: login, LiveCheck: live, Hub: c.Hub}
+		Accounts: c.Accounts, Credentials: c.Credentials, Login: login, LiveCheck: live, Hub: c.Hub,
+		Handoff: c.Hub && !exp && resumer}
 }
 
 // authModesOf son los modos que admite el adaptador: "token" si sabe

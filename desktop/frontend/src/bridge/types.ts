@@ -1,4 +1,5 @@
 // Tipos del contrato normativo docs/DESKTOP_BRIDGE.md (mismo nombre en Go y en TS); no cambiar sin aprobación del arquitecto.
+import type { HandoffReturn, HandoffStarted } from "./handoffTypes";
 
 export type LineKind = "info" | "ok" | "warn" | "danger" | "error";
 /** Texto ya saneado: se pinta como texto, nunca como HTML. */
@@ -18,6 +19,7 @@ export interface Caps {
   login: boolean; // sabe iniciar sesión sola (StartAccountLogin); sin ella, Mis cuentas no ofrece «Iniciar sesión»
   liveCheck: boolean; // sabe comprobar la sesión contra el servidor (StartLiveCheck)
   hub: boolean; // sus conversaciones pueden ir al servidor propio; sin ella, «Conversaciones en tu servidor» no la ofrece
+  handoff: boolean; // se puede pasar su trabajo al servidor (no experimental y sabe reanudar); sin ella, «Pasar el trabajo» no la ofrece
 }
 export interface Tool {
   id: string;
@@ -172,8 +174,10 @@ export interface OpOpenUrlPayload { opId: string; url: string }
  */
 export interface OpInputPayload { opId: string; inputId: string; prompt: Line; secret: boolean }
 /** resumeFork va en paralelo a resume (StartPull): de quién es si es de otra persona del grupo ("" si es tuya); memberKeys,
- * solo en StartTeamMembers: los nombres de las llaves del grupo (con los que se quita a alguien). */
-export interface OpDonePayload { opId: string; lines: Line[]; resume: string[]; resumeFork?: string[]; memberKeys?: string[] }
+ * solo en StartTeamMembers: los nombres de las llaves del grupo; handoff (StartHandoff): cómo ver el agente; back
+ * (StartHandoffBack): lo que volvió, con los conflictos. */
+export interface OpDonePayload { opId: string; lines: Line[]; resume: string[]; resumeFork?: string[]; memberKeys?: string[];
+  handoff?: HandoffStarted; back?: HandoffReturn }
 export interface OpErrorPayload {
   opId: string;
   lines: Line[];

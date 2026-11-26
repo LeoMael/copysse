@@ -20,6 +20,7 @@ type ServersService interface {
 	Remove(ctx context.Context, name string, purge bool, c app.Confirmer) (*app.ServerRemoveResult, error)
 	Key(ctx context.Context, req app.ServerKeyRequest, c app.Confirmer) (*app.ServerKeyResult, error)
 	ListTeamMembers(ctx context.Context, req app.ServerSetupRequest) (*app.TeamMembersResult, error)
+	InstallCopysse(ctx context.Context, name string, c app.Confirmer) (string, error)
 }
 
 // HubService es app.Hub.
@@ -39,25 +40,26 @@ type TeamService interface {
 	List(ctx context.Context, server string) ([]app.TeamEntry, error)
 }
 
-// HubDeps son las dependencias del servidor propio. Servers, Hub y Team
-// sirven para las lecturas y para lo que no pide frases; With y TeamWith
-// dan los mismos casos de uso con las frases de paso de una sola operación
-// (el puente no las guarda).
+// HubDeps son las dependencias del servidor propio. Servers, Hub, Team y
+// Handoff sirven para las lecturas y para lo que no pide frases; With y
+// TeamWith dan los mismos casos de uso con las frases de paso de una sola
+// operación (el puente no las guarda).
 type HubDeps struct {
 	Servers  ServersService
 	Hub      HubService
 	Team     TeamService
+	Handoff  HandoffService
 	With     func(p app.Passphrases) (ServersService, HubService, error)
 	TeamWith func(p app.Passphrases) (TeamService, error)
 }
 
 func (h HubDeps) ok() bool {
-	return h.Servers != nil && h.Hub != nil && h.Team != nil && h.With != nil && h.TeamWith != nil
+	return h.Servers != nil && h.Hub != nil && h.Team != nil && h.Handoff != nil && h.With != nil && h.TeamWith != nil
 }
 
 // hubFromGraph son las dependencias reales del servidor propio.
 func hubFromGraph(g *compose.Graph) HubDeps {
-	return HubDeps{Servers: g.Servers, Hub: g.Hub, Team: g.Team,
+	return HubDeps{Servers: g.Servers, Hub: g.Hub, Team: g.Team, Handoff: g.Handoff,
 		With: func(p app.Passphrases) (ServersService, HubService, error) {
 			s, h, err := g.HubWith(p)
 			if err != nil {

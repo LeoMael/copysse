@@ -8,6 +8,7 @@ import { ImportAnyFile } from "../importFile/ImportAnyFile";
 import type { WizardProps } from "../types";
 import { DeviceStatus } from "./DeviceStatus";
 import { HomeAccounts } from "./HomeAccounts";
+import { HomeHandoffs } from "./HomeHandoffs";
 import { accountsStatus } from "./homeSummary";
 import { MoveTasks } from "./MoveTasks";
 
@@ -37,14 +38,16 @@ function AccountsHeader({ onAll }: { onAll: () => void }) {
 }
 
 /**
- * Inicio: «¿Qué quieres hacer?». Arriba lo frecuente (llevar y traer entre equipos) y soltar un archivo;
- * debajo, tus cuentas y cómo está este equipo. No hay herramienta elegida: cada tarea elige luego la cuenta.
+ * Inicio: «¿Qué quieres hacer?». Arriba, si lo hay, el trabajo que sigue en tu servidor; después lo frecuente
+ * (llevar y traer entre equipos) y soltar un archivo; debajo, tus cuentas y cómo está este equipo. No hay
+ * herramienta elegida: cada tarea elige luego la cuenta.
  */
 export function HomeScreen({ onNavigate }: WizardProps) {
   return (
     <Page size="full">
       <PageHeader title="¿Qué quieres hacer?" description="Lleva tu cuenta o tus conversaciones a otro equipo, o tráelas a este." />
       <div className="flex flex-col gap-8">
+        <HomeHandoffs onNavigate={onNavigate} />
         <Section title="Entre equipos">
           <MoveTasks onNavigate={onNavigate} />
           <section aria-label="Importar archivo"><ImportAnyFile onNavigate={onNavigate} /></section>

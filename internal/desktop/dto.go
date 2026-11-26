@@ -27,6 +27,9 @@ type Caps struct {
 	// Hub: sus conversaciones pueden ir al servidor propio (app.Capabilities).
 	// Sin ella, «Conversaciones en tu servidor» no ofrece sus cuentas.
 	Hub bool `json:"hub"`
+	// Handoff: se puede pasar su trabajo al servidor (Hub, no experimental
+	// y sabe reanudar). Sin ella, «Pasar el trabajo» no ofrece sus cuentas.
+	Handoff bool `json:"handoff"`
 }
 
 // Tool es una herramienta registrada.
@@ -194,6 +197,10 @@ type DoneEvent struct {
 	// MemberKeys (solo StartTeamMembers): las llaves del grupo, con el
 	// nombre con el que se quita a cada uno. Siempre un array.
 	MemberKeys []string `json:"memberKeys"`
+	// Handoff (solo StartHandoff): el traspaso hecho y cómo ver el agente.
+	Handoff *HandoffStarted `json:"handoff,omitempty"`
+	// Back (solo StartHandoffBack): lo que volvió, con los conflictos.
+	Back *HandoffReturn `json:"back,omitempty"`
 }
 
 // ErrorEvent es el final con fallo o cancelación (también los fallos a

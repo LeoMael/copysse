@@ -31,7 +31,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
   - arriba: Inicio e Importar archivo;
   - "Entre equipos": Llevar mi cuenta, Traer mi cuenta, Llevar conversaciones y Traer conversaciones;
   - "Este equipo": Mis cuentas, Diagnóstico y Preparar este equipo;
-  - "Tu servidor": Mi servidor, Conversaciones en tu servidor y Grupo (docs/SERVIDOR.md §8).
+  - "Tu servidor": Mi servidor, Conversaciones en tu servidor, Grupo y Pasar el trabajo (docs/SERVIDOR.md §8).
 - **Barra superior:** dónde estás (icono y nombre de la pantalla) y, a la derecha, el botón de Diagnóstico con su estado ("Todo bien" / "3 avisos"), que lleva a Diagnóstico. **No hay selector global de herramienta.**
 - **La herramienta sale de la cuenta.** Cada pantalla que necesita una cuenta tiene un `AccountPicker`:
   - un desplegable con las cuentas de todas las herramientas detectadas que pueden hacer esa tarea, agrupadas por herramienta (cabecera con su icono y nombre);
@@ -57,13 +57,15 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
   - `form`: formularios y asistentes en una columna legible de unos 768 px (el resto de pantallas).
 - **Panel lateral.** Con ≥ 960 px de contenido, una pantalla `form` que declara un panel (`PageAside`, en la práctica `WizardAside`) lo muestra a la derecha de la columna, fijo al desplazarse (sticky).
   - El panel tiene "Resumen" (lo elegido hasta ahora: la cuenta con su icono, el método, el destino, cuántas conversaciones y cuánto ocupan) y "Qué pasará después" (o "En el otro equipo"), con los mismos pasos que dirá la pantalla de éxito.
-  - Lo tienen Llevar mi cuenta, Llevar conversaciones, Traer mi cuenta (también «Desde mi servidor»), Traer conversaciones, Importar archivo y Preparar mi servidor.
+  - Lo tienen Llevar mi cuenta, Llevar conversaciones, Traer mi cuenta (también «Desde mi servidor»), Traer conversaciones, Importar archivo, Preparar mi servidor y Pasar el trabajo al servidor.
   - Repite lo que dice el formulario, nunca añade nada imprescindible: en una ventana estrecha desaparece sin que falte nada.
   - **Sin panel** (Preparar este equipo, pantallas de éxito) **o sin sitio, la columna se centra**: no queda un hueco vacío a la derecha.
 - **`ActionBar`:** en los formularios largos, el botón principal va en una barra pegada abajo, siempre visible, con a la izquierda qué falta o qué va a pasar ("Falta la frase de paso.", "Antes lo confirmas."). El botón dice lo que hace: "Crear archivo cifrado", "Crear archivo con 2 conversaciones", "Instalar mi cuenta", "Traer 2 conversaciones".
 - **Desplazamiento.** Se desplaza `<main>`, no la ventana. `Page` es `relative`: los inputs ocultos de Radix (radio, select) se posicionan dentro de la pantalla y no desplazan la ventana. Ninguna sección lo repite.
 
 ## Inicio: "¿Qué quieres hacer?"
+
+Arriba de todo, solo si hay trabajo en tu servidor, **"En el servidor"** (`HandoffStatus`, una conexión por servidor y ninguna sin traspasos): una tarjeta por trabajo con el proyecto, "en vps", el título de la conversación, el estado con su punto ("En marcha", "Terminó", "Sin sesión", "Sin conexión"), la línea de `present` ("en marcha desde hace 2 h · 5 archivos cambiados") con la última actividad, **"Traer de vuelta"** (abre Pasar el trabajo en modo vuelta) y "Copiar comando para verlo". Si no se pudo mirar, una línea lo dice.
 
 1. **Entre equipos:** cuatro tareas en dos columnas, cada una con icono, título y una línea. Si ninguna herramienta detectada lo permite, la tarea sale desactivada y lo dice.
 
@@ -203,7 +205,7 @@ Con servidor:
 - Solo tus servidores personales: los de un grupo (el usuario `copysse-<grupo>`) van en **Grupo**, nunca aquí ni en Inicio, Llevar mi cuenta o Traer mi cuenta.
 - Cabecera con "Preparar otro servidor" y "Volver a comprobar"; con varios, un conmutador para elegir cuál ver.
 - La tarjeta del servidor: nombre, "Por defecto", con qué usuario entra copysse, "Quitar de este equipo…" y, plegado en "Detalles", el almacén y los espacios. Quitar abre un diálogo con "Borrar también todo lo que hay en el servidor"; después, las confirmaciones del backend (de peligro si se borra). Si era el último, vuelve "Preparar mi servidor" y un aviso dice que se quitó.
-- **"Qué puedes hacer":** Conversaciones en tu servidor, "Compartir mi sesión por el servidor" (Llevar mi cuenta → Por mi servidor) y "Traer mi cuenta desde el servidor" (Traer mi cuenta → Desde mi servidor).
+- **"Qué puedes hacer":** Conversaciones en tu servidor, "Compartir mi sesión por el servidor" (Llevar mi cuenta → Por mi servidor), "Traer mi cuenta desde el servidor" (Traer mi cuenta → Desde mi servidor) y "Pasar el trabajo al servidor", en dos columnas.
 - **"Estado":** `server check` como Diagnóstico, con los mismos componentes: el resumen ("2 avisos que revisar." o "copysse funciona bien en tu servidor"), "Requiere atención" (el aviso de peligro del sudo, en rojo) con "Corregir permisos", que vuelve a revisar y lo confirma, y lo correcto plegado. Sin conexión, el error con "Qué hacer".
 
 ## Conversaciones en tu servidor
@@ -236,6 +238,24 @@ Para pasarse conversaciones entre personas (docs/SERVIDOR.md §4 y §14). Cada g
 
   Botón: "Crear grupo". Un grupo en el que ya estás no se vuelve a crear. El diálogo enseña la orden como root y su confirmación de peligro y, después, el consentimiento (`team_share`, "Entiendo el riesgo"). Éxito: "Grupo acme creado", con dar la frase, añadir a cada miembro con su llave pública y compartir conversaciones.
 - **"Unirme a un grupo"**: "El grupo" (nombre y tu nombre), "Dónde está el grupo" (el equipo del servidor, sin usuario: copysse entra como `copysse-<grupo>`; no aparece si ya está registrado), "Antes, tu llave" (pasar al administrador el archivo `.pub`, nunca el otro) y "Frase del grupo" (una vez; ya unido, puede ir vacía). Botón: "Unirme al grupo". Éxito: "Ya estás en el grupo acme", con traer lo de los demás (como rama) y compartir.
+
+## Pasar el trabajo al servidor
+
+El agente sigue una conversación en tu servidor, en tmux, mientras este equipo descansa (docs/SERVIDOR.md §5, §8 y §17). Una sola pantalla con apartados numerados y panel lateral; la cuenta elige la herramienta (`useAccountChoice("handoff")`: Claude Code y Codex, nunca las experimentales).
+
+1. **"Proyecto":** la cuenta de este equipo y las carpetas recientes de sus conversaciones (la más reciente marcada), con cuántas tiene cada una, y "Elegir otra carpeta…". Cambiar de cuenta vuelve a empezar por aquí.
+2. **"Conversación":** las del proyecto (también de sus subcarpetas), la más reciente marcada. La que está **abierta ahora** sale desactivada con "Abierta ahora" y "Ciérrala cuando termine su respuesta y vuelve aquí".
+3. **"Servidor":** el tuyo (con varios, un desplegable). Sin servidor, un aviso con "Preparar mi servidor".
+4. **"Qué se lleva de tu código":** "Tu código con git" (recomendado; con cuántos cambios sin guardar, sin tocar tu rama ni tu índice) o "El árbol entero" (para carpetas sin git; si no hay git, es la única).
+5. **"Tu cuenta allí":** "Automático" (recomendado; dice lo que decidió: nada si allí hay sesión o tu llave), "Llevar mi llave de acceso" (desactivada si no hay llave guardada, con dónde crearla) e "Iniciaré sesión yo allí". En "Opciones avanzadas", la cuenta del servidor. "Copiar mi sesión" no se ofrece: dejaría la sesión entera en el servidor.
+6. **"Archivos extra":** "No se llevan: .env, .env.local", cada uno con su botón para añadirlo, y "Elegir otro archivo…" (dentro del proyecto). Los añadidos salen en rojo con "Quitar": se confirman aparte, como peligro.
+7. **"Comprobación":** se hace sola con lo elegido (`HandoffPreview`), con los componentes de Diagnóstico. Si copysse falta allí o es antiguo, **"Subir copysse"** sube el que va junto a la app (con su confirmación); "Corregir permisos" como en Mi servidor. Si el proyecto ya está en el servidor, "Reemplazar el trabajo que hay allí". "Volver a comprobar".
+
+Botón: "Pasar el trabajo al servidor", activo solo si nada falla; la barra dice qué falta ("Al servidor le falta algo: mira «Comprobación».", "Antes verás lo que se lleva y lo confirmarás."). El diálogo enseña el plan y las confirmaciones: la normal y, de peligro, los archivos con secretos y reemplazar. Éxito: **"El trabajo sigue en vps"**, con el comando para ver el agente, "Copiar comando para ver el agente" y los pasos: verlo en una terminal (o en SSHorus), no abrir la conversación aquí y "Inicio → En el servidor → Traer de vuelta".
+
+**Traer de vuelta** (desde la tarjeta de Inicio): una pantalla con "Lo que va a pasar" ("Se traen 5 cambios y la conversación «…». Lo que cambiaste aquí se conserva; si los dos tocasteis lo mismo, lo marcamos en el archivo para que elijas"), "El agente" (si sigue trabajando, "Cerrar el agente si sigue trabajando" es obligatorio, con el comando para verlo y cerrarlo tú) y "Qué queda en el servidor" ("Dejar la carpeta de trabajo en el servidor" y, si viajó la llave, "Dejar mi llave de acceso en la cuenta del servidor"). Botón: "Traer de vuelta"; después, el plan y la confirmación.
+- Sin conflictos: "El trabajo ya está aquí", cuántos archivos y adónde, sin commit, con revisarlos, qué pasó con la conversación y si el servidor quedó limpio.
+- **Con conflictos:** "El trabajo ya está aquí, con 2 archivos que revisar": qué pasó en llano (los dos cambiasteis lo mismo y copysse no elige por ti), la lista de archivos con la carpeta del proyecto ("Copiar la carpeta del proyecto"), "Cómo seguir" (con git, las marcas `<<<<<<<`, `=======` y `>>>>>>>`, arriba lo tuyo y abajo lo del servidor; con el árbol entero, el `<archivo>.servidor` al lado) y, plegado, "Nada se ha perdido": el respaldo `antes-de-volver` y la rama `copysse/vuelta-ID`.
 
 ## Diálogos de operación
 

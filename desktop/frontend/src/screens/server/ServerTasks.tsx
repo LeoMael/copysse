@@ -1,4 +1,4 @@
-import { ArrowDownToLine, KeyRound, MessageSquareShare } from "lucide-react";
+import { ArrowDownToLine, KeyRound, MessageSquareShare, MonitorUp } from "lucide-react";
 import { TaskCard } from "../home/TaskCard";
 import type { Navigate } from "../types";
 
@@ -11,11 +11,13 @@ export function ServerTasks({ onNavigate }: { onNavigate: Navigate }) {
       go: () => onNavigate({ screen: "sendAccount", via: "server" }) },
     { key: "receive", icon: ArrowDownToLine, title: "Traer mi cuenta desde el servidor", desc: "La sesión que dejaste allí desde otro equipo",
       go: () => onNavigate({ screen: "receiveAccount", via: "server" }) },
+    { key: "handoff", icon: MonitorUp, title: "Pasar el trabajo al servidor", desc: "El agente sigue allí aunque apagues este equipo",
+      go: () => onNavigate({ screen: "handoff" }) },
   ];
   return (
     <section aria-label="Qué puedes hacer" className="@container flex flex-col gap-3">
       <h2 className="text-[13px] font-semibold text-muted-foreground">Qué puedes hacer</h2>
-      <ul className="grid gap-3 @3xl:grid-cols-3">
+      <ul className="grid gap-3 @3xl:grid-cols-2">
         {tasks.map((t) => <li key={t.key}><TaskCard icon={t.icon} title={t.title} desc={t.desc} onClick={t.go} /></li>)}
       </ul>
     </section>

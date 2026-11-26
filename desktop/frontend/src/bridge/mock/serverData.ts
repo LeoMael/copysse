@@ -64,7 +64,7 @@ export function initialServerChecks(target = MOCK_SERVER.target): Check[] {
     check("srv-perms-5", "warn", "~/.copysse-hub tiene permisos abiertos (drwxr-x---; 3 archivos)", "chmod -R go-rwx ~/.copysse-hub", "fix-perms"),
     check("srv-tmux-6", "ok", "tmux 3.4"),
     check("srv-git-7", "ok", "git version 2.43.0"),
-    check("srv-copysse-8", "warn", "copysse no está en el servidor", "solo hace falta para pasar el trabajo al servidor (handoff)"),
+    check("srv-copysse-8", "warn", "copysse del servidor es antiguo (1.3.0; aquí 1.4.0)", "solo hace falta para pasar el trabajo al servidor"),
     check("srv-agent.claude-9", "ok", "2.1.40 (Claude Code)"),
     check("srv-agent.codex-10", "ok", "codex-cli 0.98.0"),
   ];

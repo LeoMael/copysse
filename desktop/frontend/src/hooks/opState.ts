@@ -1,4 +1,5 @@
 // Estado de una operación larga, derivado solo de los eventos del puente.
+import type { HandoffReturn, HandoffStarted } from "../bridge/handoffTypes";
 import type { ChoiceOption, Line, OpEvent } from "../bridge/types";
 
 export type OpPhase = "idle" | "starting" | "running" | "done" | "error";
@@ -39,6 +40,10 @@ export interface OpState {
   resumeFork: string[];
   /** StartTeamMembers: los nombres de las llaves del grupo. */
   memberKeys: string[];
+  /** StartHandoff: el traspaso hecho y cómo ver el agente. */
+  handoff: HandoffStarted | null;
+  /** StartHandoffBack: lo que volvió, con los conflictos. */
+  back: HandoffReturn | null;
   cancelling: boolean;
   /** op:error con canceled: el usuario paró la operación (no es un fallo). */
   canceled: boolean;
@@ -59,7 +64,7 @@ export type OpAction =
 
 export const initialOp: OpState = {
   phase: "idle", opId: null, review: [], question: null, choice: null, input: null, openUrl: null,
-  result: [], resume: [], resumeFork: [], memberKeys: [], cancelling: false, canceled: false, fallback: false,
+  result: [], resume: [], resumeFork: [], memberKeys: [], handoff: null, back: null, cancelling: false, canceled: false, fallback: false,
 };
 
 const ENDED = { question: null, choice: null, input: null } as const;
@@ -84,7 +89,7 @@ function onEvent(s: OpState, ev: OpEvent): OpState {
     }
     case "op:done":
       return { ...s, ...ENDED, phase: "done", result: ev.payload.lines, resume: ev.payload.resume ?? [], resumeFork: ev.payload.resumeFork ?? [],
-        memberKeys: ev.payload.memberKeys ?? [] };
+        memberKeys: ev.payload.memberKeys ?? [], handoff: ev.payload.handoff ?? null, back: ev.payload.back ?? null };
     case "op:error": {
       const { lines, canceled, fallback } = ev.payload;
       return { ...s, ...ENDED, phase: "error", result: lines, resume: [], resumeFork: [], memberKeys: [], canceled: canceled === true,

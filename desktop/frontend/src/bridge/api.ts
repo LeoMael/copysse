@@ -17,6 +17,7 @@ import type {
 import type { SetupItem } from "./setupTypes";
 import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq } from "./serverTypes";
 import type { PushPreview, SSHKeyInfo, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
+import type { HandoffBackReq, HandoffEntry, HandoffPlan, HandoffReq } from "./handoffTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
 export interface BridgeMethods {
@@ -106,6 +107,18 @@ export interface BridgeMethods {
   StartTeamLeave(server: string): Promise<string>;
   /** Las llaves de un grupo (con admin y team de req), sin cambiar nada ni confirmar; op:done.memberKeys trae sus nombres. */
   StartTeamMembers(req: ServerSetupReq): Promise<string>;
+
+  // Pasar el trabajo al servidor (DESKTOP_BRIDGE.md, «Ampliación: servidor propio, fase 3»).
+  /** handoff --dry-run: revisa el servidor y dice qué se haría, sin pasar ni preguntar nada. Un fallo de la revisión no rechaza. */
+  HandoffPreview(req: HandoffReq): Promise<HandoffPlan>;
+  /** Pasa el trabajo: op:review, op:confirm (with_file y replace de peligro) y op:done.handoff con la orden para ver el agente. */
+  StartHandoff(req: HandoffReq): Promise<string>;
+  /** Los traspasos de este equipo con lo que dice cada servidor (una conexión por servidor). */
+  HandoffStatus(): Promise<HandoffEntry[]>;
+  /** Trae el trabajo de vuelta: op:review, op:confirm y op:done.back (también con conflictos). */
+  StartHandoffBack(req: HandoffBackReq): Promise<string>;
+  /** Sube al servidor el copysse que va junto a la app si allí falta o es antiguo (confirmación normal). */
+  StartInstallCopysse(server: string): Promise<string>;
 
   Answer(opId: string, confirmId: string, yes: boolean): Promise<void>;
   /** Responde a op:choose. Cancelar la elección es Cancel(opId). */

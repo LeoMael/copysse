@@ -1,5 +1,5 @@
 export type ScreenId = "home" | "importFile" | "sendAccount" | "receiveAccount" | "sendChats" | "receiveChats" | "accounts" | "doctor" | "setup"
-  | "server" | "hubChats" | "team";
+  | "server" | "hubChats" | "team" | "handoff";
 
 /** A dónde ir, con lo que ya se sabe (p. ej., la cuenta elegida en Mis cuentas). */
 export interface NavTarget {
@@ -13,6 +13,8 @@ export interface NavTarget {
   via?: "server";
   /** El grupo ya elegido (p. ej., «Ver conversaciones» en Grupo abre Conversaciones en tu servidor en ese grupo). */
   team?: string;
+  /** Un trabajo en el servidor (Inicio → En el servidor → «Traer de vuelta» abre Pasar el trabajo para traerlo). */
+  handoff?: string;
 }
 
 export type Navigate = (to: NavTarget) => void;
@@ -31,5 +33,7 @@ export interface WizardProps {
   via?: "server";
   /** Empezar en ese grupo (Conversaciones en tu servidor). */
   team?: string;
+  /** Traer de vuelta ese trabajo del servidor (Pasar el trabajo). */
+  handoff?: string;
   onNavigate: Navigate;
 }

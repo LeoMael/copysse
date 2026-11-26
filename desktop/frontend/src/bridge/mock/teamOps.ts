@@ -19,7 +19,7 @@ function checkTeam(team: string): void {
 }
 
 const shareAsk = (team: string): Step => ({ kind: "confirm", danger: true, question: { kind: "danger",
-  text: `Las personas del grupo podrán leer las conversaciones completas, incluidas las salidas de comandos y los archivos que el agente leyó del grupo ${team}. Lo que subas no se puede retirar de quien ya lo bajó. ¿Seguir?` } });
+  text: `Grupo ${team}: Las personas del grupo podrán leer las conversaciones completas, incluidas las salidas de comandos y los archivos que el agente leyó. Lo que subas al grupo no se puede retirar de quien ya lo bajó. ¿Seguir?` } });
 
 const member = (name: string) => `${name || "mael"}@fedora-pc`;
 

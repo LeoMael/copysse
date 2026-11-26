@@ -8,6 +8,8 @@ import type { SSHKeyInfo, TeamEntry } from "../teamTypes";
 import { MOCK_SSH_KEY } from "./memberOps";
 import { initialDeliveries, initialHubChats, initialServerChecks, MOCK_SERVER } from "./serverData";
 import { initialTeamChats, initialTeams, MOCK_TEAM_SERVERS } from "./teamData";
+import type { HandoffEntry } from "../handoffTypes";
+import { initialHandoffs, type CopysseState } from "./handoffData";
 
 export class MockState {
   tools: Tool[] = initialTools();
@@ -29,6 +31,9 @@ export class MockState {
   teamChats: Record<string, HubChat[]> = initialTeamChats();
   /** Tu llave pública ssh en este equipo (sin `noSshKey`, ya hay una). */
   sshKey: SSHKeyInfo = { ...MOCK_SSH_KEY };
+  /** Pasar el trabajo: los traspasos en marcha y si el copysse del servidor está al día. */
+  handoffs: HandoffEntry[] = initialHandoffs();
+  copysse: CopysseState = "old";
 
   /** El servidor nombrado o, con "", el personal de por defecto (o el único personal). */
   server(name: string): Server {

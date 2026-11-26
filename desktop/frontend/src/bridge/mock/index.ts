@@ -7,7 +7,7 @@
 // crear varias cuentas y la comprobación real: ver loginOps.ts (la llave de «trabajo» la rechaza el servicio).
 // Servidor propio: ver serverOps.ts y hubOps.ts (por omisión ya hay un VPS preparado; sin él, `noServer`).
 // Grupos: ver teamOps.ts, teamHubOps.ts y teamSetupOps.ts (ya estás en «acme»; «diseno» está sin unirte); tu llave ssh
-// y salir de un grupo, memberOps.ts.
+// y salir de un grupo, memberOps.ts. Pasar el trabajo al servidor: ver handoffOps.ts («web» ya está allí).
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
@@ -21,6 +21,7 @@ import { accountLoginSteps, addAccountsSteps, liveCheckSteps } from "./loginOps"
 import { initSetup, setupSteps } from "./setupOps";
 import { serverOpsFor } from "./bridgeServer";
 import { teamOpsFor } from "./bridgeTeam";
+import { handoffOpsFor } from "./bridgeHandoff";
 import { tokenSetupSteps, type TokenSetupMode } from "./tokenSetupOps";
 
 export interface MockOptions {
@@ -40,6 +41,10 @@ export interface MockOptions {
   noConsent?: boolean;
   /** Este equipo aún no tiene llave ssh (Unirme a un grupo ofrece crearla). */
   noSshKey?: boolean;
+  /** Sin ningún trabajo en el servidor (Inicio no enseña «En el servidor»). */
+  noHandoffs?: boolean;
+  /** El copysse del servidor ya está al día (sin «Subir copysse»). */
+  copysseReady?: boolean;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -56,14 +61,22 @@ function listenDrops(handler: (paths: string[]) => void): () => void {
   return () => window.removeEventListener("drop", listener);
 }
 
-export function createMockBridge(opts: MockOptions = {}): Bridge {
-  const delayMs = opts.delayMs ?? 400;
+/** El estado de partida según las opciones (sin servidor, sin grupos…). */
+function initialState(opts: MockOptions): MockState {
   const st = new MockState();
   initSetup(st, opts.firstRun ?? false, opts.setupReady ?? false);
   if (opts.noServer) st.servers = st.servers.filter((s) => s.team);
   if (opts.noTeams) { st.servers = st.servers.filter((s) => !s.team); st.teams = []; }
   if (opts.noConsent) st.team("acme").consent = false;
   if (opts.noSshKey) st.sshKey = { found: false, path: "", public: "", type: "" };
+  if (opts.noHandoffs) st.handoffs = [];
+  if (opts.copysseReady) st.copysse = "ok";
+  return st;
+}
+
+export function createMockBridge(opts: MockOptions = {}): Bridge {
+  const delayMs = opts.delayMs ?? 400;
+  const st = initialState(opts);
   const emitter = new OpEmitter();
   const runner = new OpRunner(emitter, delayMs);
   const later = <T>(fn: () => T): Promise<T> =>
@@ -90,6 +103,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     ...accountOpsFor(st, op),
     ...serverOpsFor(st, op, later),
     ...teamOpsFor(st, op, later),
+    ...handoffOpsFor(st, op, later),
     SetupPlan: () => later(() => st.setup),
     FirstRun: () => later(() => st.firstRun),
     StartSetup: (ids) => op(() => setupSteps(st, ids)),

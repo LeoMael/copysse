@@ -1,8 +1,9 @@
 // Datos de ejemplo del puente simulado (solo para `npm run dev:mock` y los tests).
 import type { Account, Caps, Line, ProvisionItems, Session, Tool } from "../types";
 
-const ALL: Caps = { sessions: true, export: true, import: true, auth: true, accounts: true, credentials: true, login: true, liveCheck: true, hub: true };
-const SESSIONS_ONLY: Caps = { ...ALL, auth: false, accounts: false, credentials: false, login: false, liveCheck: false, hub: false };
+const ALL: Caps = { sessions: true, export: true, import: true, auth: true, accounts: true, credentials: true, login: true, liveCheck: true, hub: true,
+  handoff: true };
+const SESSIONS_ONLY: Caps = { ...ALL, auth: false, accounts: false, credentials: false, login: false, liveCheck: false, hub: false, handoff: false };
 
 export function initialTools(): Tool[] {
   return [

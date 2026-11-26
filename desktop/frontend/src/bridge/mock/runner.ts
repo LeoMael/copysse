@@ -1,4 +1,5 @@
 // Ejecuta un guion de pasos como si fuera una operación larga del backend.
+import type { HandoffReturn, HandoffStarted } from "../handoffTypes";
 import type { ChoiceOption, Line } from "../types";
 import type { OpEmitter } from "./emitter";
 
@@ -16,7 +17,7 @@ export type Step =
   /** Desde aquí la cancelación se ignora (fase de instalación). */
   | { kind: "install" }
   | { kind: "effect"; run: () => void }
-  | { kind: "done"; lines: Line[]; resume?: string[]; resumeFork?: string[]; memberKeys?: string[] }
+  | { kind: "done"; lines: Line[]; resume?: string[]; resumeFork?: string[]; memberKeys?: string[]; handoff?: HandoffStarted; back?: HandoffReturn }
   | { kind: "error"; lines: Line[]; canceled?: boolean; fallback?: boolean };
 
 interface OpRun {
@@ -120,7 +121,7 @@ export class OpRunner {
         return true;
       case "done":
         this.emitter.emit({ type: "op:done", payload: { opId, lines: step.lines, resume: step.resume ?? [], resumeFork: step.resumeFork ?? [],
-          memberKeys: step.memberKeys ?? [] } });
+          memberKeys: step.memberKeys ?? [], ...(step.handoff ? { handoff: step.handoff } : {}), ...(step.back ? { back: step.back } : {}) } });
         return false;
       case "error":
         this.fail(opId, step.lines, step.canceled, step.fallback);

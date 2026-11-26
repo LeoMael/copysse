@@ -796,7 +796,7 @@ Hecho en el motor y en la CLI (commit `a84cbc8`) y en la app (`863fbfd`). La aud
 
 ## 17. Estado de la fase 3 (2026-11-26)
 
-Hecho en el motor y en la CLI: `gitsnap` (git y rsync), la comprobación previa, `handoff`, `handoff status`, `handoff back`, las órdenes del servidor y `AgentQuitter`. La app de escritorio queda para después.
+Hecho en el motor y en la CLI: `gitsnap` (git y rsync), la comprobación previa, `handoff`, `handoff status`, `handoff back`, las órdenes del servidor y `AgentQuitter`. La app de escritorio también: el asistente «Pasar el trabajo al servidor», la tarjeta «En el servidor» de Inicio y Traer de vuelta (DESKTOP_BRIDGE.md, «Ampliación: servidor propio, fase 3»; UX_DESKTOP.md).
 
 **Órdenes** (todas con `--json` `v:1` y los códigos de §7):
 - `handoff SERVIDOR [ID] [--project DIR] [-t H] [--account C] [--remote-account C] [--auth auto|none|token] [--snapshot git|rsync] [--with-file RUTA]... [--replace] [--install-copysse] [--dry-run] [-y] [--accept IDS]` → `{id, server, tool, chat, snapshot (S), workdir, tmux, attach[], auth}`. Con `--dry-run`, `{…, dry_run:true, preview}`. Sin confirmar, código 3 con `preview.kind:"handoff"` y `preview.handoff:{project, tool, chat, title, snapshot, changes, files[], auth, remote_account, workdir, tmux, checks[]}`.
@@ -854,7 +854,6 @@ Hecho en el motor y en la CLI: `gitsnap` (git y rsync), la comprobación previa,
 También: `TestHandoffRsyncForkStop` (rsync, `--stop`, rama de la conversación y `--keep-remote`), `TestHandoffChecks` (fallos de §5.4 y `--install-copysse`), `TestInstallCopysse`, `TestWireRoundTrip`, `TestLink*`, `TestHandoffUsage` y `TestHandoffServerSide`. En sshit, el binario se compila sin cgo, para que `--install-copysse` lo suba al contenedor (Alpine), y con `--stop` a 1 s (`-ldflags -X …/compose.quitIdle`).
 
 **Pendiente:**
-- la app de escritorio (el asistente, la tarjeta de Inicio y Traer de vuelta);
 - E10 (`--stop` con Codex) y la prueba real en el VPS, que necesita tmux, claude y copysse allí (`server check --install-copysse`);
 - marcar la conversación como «en el servidor» en `session list`;
 - los submódulos y LFS solo se avisan.

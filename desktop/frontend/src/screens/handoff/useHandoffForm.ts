@@ -1,0 +1,65 @@
+import { useState } from "react";
+import type { HandoffPlan } from "../../bridge/handoffTypes";
+import type { Server } from "../../bridge/serverTypes";
+import type { Session } from "../../bridge/types";
+import { useHandoffPlan } from "../../hooks/handoffQueries";
+import { useSessions } from "../../hooks/queries";
+import { defaultServer, personalServers, useServers } from "../../hooks/serverQueries";
+import type { AccountChoice } from "../../hooks/useAccountChoice";
+import { useDebounced } from "../../hooks/useDebounced";
+import { useOperation, type Operation } from "../../hooks/useOperation";
+import type { Query } from "../../hooks/useQuery";
+import { chatsIn, EMPTY_HANDOFF, pickChat, recentProjects, requestOf, type HandoffForm, type RecentProject } from "./handoffForm";
+
+export interface HandoffState {
+  form: HandoffForm;
+  patch: (p: Partial<HandoffForm>) => void;
+  /** La carpeta del proyecto (la elegida o la de la conversación más reciente). */
+  project: string;
+  projects: RecentProject[];
+  sessions: Query<unknown>;
+  /** Las conversaciones del proyecto y la elegida. */
+  chats: Session[];
+  chat: Session | undefined;
+  servers: Server[] | undefined;
+  server: string;
+  plan: Query<HandoffPlan>;
+  /** El proyecto es un repositorio git (según la última revisión con la foto por defecto). */
+  git: boolean | undefined;
+  /** Pasar el trabajo y, aparte, los arreglos de la comprobación (subir copysse, permisos). */
+  op: Operation;
+  fix: Operation;
+  onFix: (fixId: string) => void;
+  submit: () => void;
+}
+
+/** Todo el estado de «Pasar el trabajo al servidor». Cambiar de cuenta vuelve a empezar por el proyecto. */
+export function useHandoffForm(choice: AccountChoice): HandoffState {
+  const tool = choice.tool?.id ?? "";
+  const { account } = choice;
+  const [form, setForm] = useState<HandoffForm>(EMPTY_HANDOFF);
+  const patch = (p: Partial<HandoffForm>) => setForm((f) => ({ ...f, ...p }));
+  const sessions = useSessions(tool, account);
+  const all = sessions.data?.items ?? [];
+  const projects = recentProjects(all);
+  const project = form.project || projects[0]?.dir || "";
+  const chats = chatsIn(all, project);
+  const chat = pickChat(chats, form.chat);
+  const servers = personalServers(useServers().data);
+  const server = form.server || defaultServer(servers)?.name || "";
+  const remote = useDebounced(form.remoteAccount, 400);
+  const ready = project && chat && server && tool;
+  const plan = useHandoffPlan(ready ? requestOf({ ...form, project }, tool, account, server, chat.id, remote) : null);
+  const [git, setGit] = useState<{ project: string; git: boolean } | null>(null);
+  const known = plan.data?.ready && !form.snapshot ? plan.data.snapshot === "git" : undefined;
+  if (known !== undefined && (git?.project !== project || git.git !== known)) setGit({ project, git: known });
+  const op = useOperation();
+  const fix = useOperation();
+  const onFix = (fixId: string) => void fix.run((b) => (fixId === "install-copysse" ? b.StartInstallCopysse(server) : b.StartServerCheck(server)));
+  const submit = () => {
+    if (!ready || !plan.data?.ready) return;
+    void op.run((b) => b.StartHandoff(requestOf({ ...form, project }, tool, account, server, chat.id, remote)));
+  };
+  return { form, patch, project, projects, sessions, chats, chat, servers, server, plan, git: git?.project === project ? git.git : undefined,
+    op, fix, onFix, submit };
+}

@@ -22,6 +22,7 @@ const METHODS = {
   StartServerRemove: true, StartServerCheck: true, StartPush: true, StartPull: true, StartAccountPush: true,
   StartAccountPull: true, TeamList: true, HubPushPreview: true, StartTeamInit: true, StartTeamJoin: true,
   SSHKey: true, StartSSHKeyCreate: true, StartTeamLeave: true, StartTeamMembers: true,
+  HandoffPreview: true, StartHandoff: true, HandoffStatus: true, StartHandoffBack: true, StartInstallCopysse: true,
   Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 

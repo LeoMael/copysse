@@ -1,0 +1,88 @@
+// Datos de ejemplo de «Pasar el trabajo al servidor» (puente simulado): un traspaso de «web» en marcha en el VPS y lo que
+// dice la comprobación previa. El copysse del servidor es antiguo (1.3.0) hasta que se sube el de la app. Nunca hay secretos.
+import type { HandoffEntry, HandoffPlan } from "../handoffTypes";
+import type { Check } from "../types";
+
+export const WEB_ROOT = "/home/mael/proyectos/web";
+/** Las carpetas que son repositorios git (las demás solo se pueden llevar enteras). */
+export const GIT_ROOTS = ["/home/mael/proyectos/api", WEB_ROOT];
+/** Los ignorados con secretos que no viajan sin elegirlos («Archivos extra»), por proyecto. */
+export const IGNORED: Record<string, string[]> = { "/home/mael/proyectos/api": [".env", ".env.local"], [WEB_ROOT]: [".env"] };
+/** Al volver, los archivos que cambiaron en los dos lados (en «web», el trabajo en marcha). */
+export const BACK_CONFLICTS: Record<string, string[]> = { [WEB_ROOT]: ["src/router.ts", "package-lock.json"] };
+
+const MIN = 60_000;
+const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+const ATTACH = ["ssh", "-t", "--", "copysse@vps.example.com", "tmux", "-L", "copysse", "attach", "-t"];
+
+/** La orden para ver el agente de una sesión tmux, como argv y lista para copiar. */
+export function attachFor(tmux: string): { attach: string; attachArgv: string[] } {
+  const argv = [...ATTACH, tmux];
+  return { attach: argv.join(" "), attachArgv: argv };
+}
+
+export const tmuxName = (tool: string, project: string) => `copysse-${tool}-${project}-4be2a1`;
+
+export const MOVIL_ROOT = "/home/mael/proyectos/movil";
+
+/**
+ * Lo que sigue en el servidor: «Refactor del router» (web), en marcha desde hace 2 h con 5 archivos cambiados (al volver
+ * trae conflictos), y «Notificaciones push» (movil, de Codex), que ya terminó y vuelve limpio.
+ */
+export function initialHandoffs(now = Date.now()): HandoffEntry[] {
+  return [{
+    id: "h-20261126-0830-9f2e", server: "vps", project: "web", root: WEB_ROOT, tool: "claude", chat: "1a2b3c4d-0000-4000-8000-000000000003",
+    title: "Refactor del router", state: "running", stateLabel: "en marcha desde hace 2 h · 5 archivos cambiados", exitCode: -1,
+    startedAt: iso(now - 120 * MIN), lastActivity: iso(now - 3 * MIN), changes: 5, chatSize: 1_480_000, auth: "token", snapshot: "git",
+    ...attachFor(tmuxName("claude", "web")), returned: false, error: "",
+  }, {
+    id: "h-20261125-1810-41c7", server: "vps", project: "movil", root: MOVIL_ROOT, tool: "codex", chat: "019a1b2c-3d4e-7f00-8000-000000000009",
+    title: "Notificaciones push", state: "stopped", stateLabel: "el agente terminó (código 0) · 2 archivos cambiados", exitCode: 0,
+    startedAt: iso(now - 20 * 60 * MIN), lastActivity: iso(now - 14 * 60 * MIN), changes: 2, chatSize: 380_000, auth: "none", snapshot: "git",
+    ...attachFor(tmuxName("codex", "movil")), returned: false, error: "",
+  }];
+}
+
+function check(id: string, level: Check["level"], title: string, detail = "", fixId = "", fixLabel = ""): Check {
+  return { id: `srv-${id}`, tool: "", account: "", level, title, detail, fixId, fixLabel };
+}
+
+export type CopysseState = "old" | "ok";
+
+export function copysseCheck(state: CopysseState): Check {
+  return state === "ok" ? check("copysse-2", "ok", "copysse en el servidor: 1.4.0")
+    : check("copysse-2", "error", "copysse del servidor es antiguo (1.3.0; aquí 1.4.0)",
+      "Pulsa «Subir copysse» para llevar el de este equipo (si el servidor es del mismo sistema).", "install-copysse", "Subir copysse");
+}
+
+interface CheckInput {
+  copysse: CopysseState;
+  git: boolean;
+  tool: string;
+  /** Ignorados que no se llevan. */
+  left: string[];
+  /** Ya hay un traspaso de este proyecto: fallo, o aviso de peligro si se reemplaza. */
+  busy: "" | "fail" | "replace";
+  work: string;
+}
+
+/** Lo que dice la comprobación previa (§5.4), con las pistas de la app. */
+export function handoffChecks(c: CheckInput): Check[] {
+  const out = [check("ssh-0", "ok", "ssh conecta con copysse@vps.example.com"), check("os-1", "ok", "sistema Linux x86_64"), copysseCheck(c.copysse),
+    check("tmux-3", "ok", "tmux 3.4")];
+  if (c.git) out.push(check("git-4", "ok", "git version 2.43.0"), check("git.local-5", "ok", "git aquí: git version 2.47.1"));
+  out.push(check("agent-6", "ok", `${c.tool} en el servidor: ${c.tool === "codex" ? "codex-cli 0.98.0" : "2.1.40 (Claude Code)"}`),
+    check("account-7", "ok", "la cuenta default del servidor tiene sesión"), check("space-8", "ok", "18240 MiB libres en el servidor"),
+    check("runtime.node-9", "warn", "node 20 allí, 22 aquí"));
+  if (c.left.length) out.push(check("ignored-10", "warn", `no se llevan: ${c.left.join(", ")}`, "Si el agente los necesita, añádelos en «Archivos extra»."));
+  const busy = `ya hay un traspaso de este proyecto en el servidor (sesión ${c.work} o carpeta ~/copysse-work/${c.work})`;
+  if (c.busy === "fail") out.push(check("busy-11", "error", busy, "Tráelo de vuelta (Inicio → En el servidor) o marca «Reemplazar el trabajo que hay allí»."));
+  if (c.busy === "replace") out.push(check("busy-11", "error", `${busy}: se reemplazará`));
+  return out;
+}
+
+/** La vista previa con algún fallo: solo las comprobaciones. */
+export function failedPlan(checks: Check[], busy: boolean, ignored: string[]): HandoffPlan {
+  return { ready: false, busy, needsCopysse: checks.some((c) => c.fixId === "install-copysse"), checks, ignored, project: "", root: "", tool: "", chat: "",
+    title: "", snapshot: "", changes: 0, files: [], auth: "", remoteAccount: "", workDir: "", lines: [], warnings: [] };
+}

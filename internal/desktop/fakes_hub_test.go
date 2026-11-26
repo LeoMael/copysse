@@ -15,6 +15,12 @@ type fakeServers struct {
 	remove func(context.Context, string, bool, app.Confirmer) (*app.ServerRemoveResult, error)
 	key    func(context.Context, app.ServerKeyRequest, app.Confirmer) (*app.ServerKeyResult, error)
 	keys   func(context.Context, app.ServerSetupRequest) (*app.TeamMembersResult, error)
+	// install: el nombre que llegó y dónde quedó copysse.
+	install func(context.Context, string, app.Confirmer) (string, error)
+}
+
+func (f *fakeServers) InstallCopysse(ctx context.Context, name string, c app.Confirmer) (string, error) {
+	return f.install(ctx, name, c)
 }
 
 func (f *fakeServers) ListTeamMembers(ctx context.Context, r app.ServerSetupRequest) (*app.TeamMembersResult, error) {
@@ -80,4 +86,21 @@ func (f *fakeTeam) Init(ctx context.Context, r app.TeamRequest, c app.Confirmer)
 }
 func (f *fakeTeam) Join(ctx context.Context, r app.TeamRequest, c app.Confirmer) (*app.TeamResult, error) {
 	return f.join(ctx, r, c)
+}
+
+// fakeHandoff delega en funciones de cada prueba.
+type fakeHandoff struct {
+	start  func(context.Context, app.HandoffRequest, app.Confirmer) (*app.HandoffResult, error)
+	status func(app.HandoffStatusRequest) ([]app.HandoffLine, error)
+	back   func(context.Context, app.HandoffBackRequest, app.Confirmer) (*app.HandoffBackResult, error)
+}
+
+func (f *fakeHandoff) Start(ctx context.Context, r app.HandoffRequest, c app.Confirmer) (*app.HandoffResult, error) {
+	return f.start(ctx, r, c)
+}
+func (f *fakeHandoff) Status(_ context.Context, r app.HandoffStatusRequest) ([]app.HandoffLine, error) {
+	return f.status(r)
+}
+func (f *fakeHandoff) Back(ctx context.Context, r app.HandoffBackRequest, c app.Confirmer) (*app.HandoffBackResult, error) {
+	return f.back(ctx, r, c)
 }
