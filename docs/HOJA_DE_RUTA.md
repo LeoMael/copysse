@@ -65,6 +65,12 @@ Fecha: 2026-11-24.
 - [x] `make test-full` con `-race` y `test-ssh`, en 1:41: se ejecuta una vez antes del commit y en CI.
 - [x] El candado de las pruebas SSH espera 1 s en lugar de 15 s.
 
+### Idea del usuario: skills favoritas en el servidor (2026-11-26)
+
+- [ ] Marcar skills (y otras extensiones) como **favoritas** en la CLI y en la app, sobre lo que ya hace `copysse ext`.
+- [ ] Guardarlas **cifradas en el espacio personal del servidor** y reinstalarlas en cualquier PC o cuenta con una orden (`ext push` / `ext pull`, o `push --skills`). Mismo almacén, mismo cifrado y misma lista blanca de lo que puede viajar. Nunca secretos sin `--with-secrets`.
+- [ ] Después de la fase 3. Primero la CLI con `--json`; después la app.
+
 ## 2. Próxima fase: servidor propio, opcional
 
 Decisiones acordadas con el usuario. Antes de programar se escribe el diseño detallado en `docs/SERVIDOR.md` y el usuario lo revisa.
