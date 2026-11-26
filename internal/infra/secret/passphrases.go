@@ -42,7 +42,8 @@ func (p *Passphrases) Passphrase(ctx context.Context, kind string, isNew bool) (
 		pr = &Prompt{}
 	}
 	if isNew {
-		label += fmt.Sprintf(" (nueva: mínimo %d caracteres, con letras y números, símbolos o espacios)", MinPassphrase)
+		label += fmt.Sprintf(" (nueva: mínimo %d caracteres, con letras y números, símbolos o espacios, "+
+			"y sin apoyarse en palabras comunes como password o 123456)", MinPassphrase)
 	}
 	pass, err := pr.ReadHiddenCtx(ctx, label+": ")
 	if err != nil {

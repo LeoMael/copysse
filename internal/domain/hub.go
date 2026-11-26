@@ -72,11 +72,21 @@ func ValidSSHTarget(s string) error {
 // macOS, donde /tmp es un enlace a /private/tmp).
 var tmpRoots = []string{"/tmp", "/var/tmp", "/dev/shm", "/run/shm", "/private/tmp", "/private/var/tmp"}
 
+// keyDirs guardan llaves o cuentas: el almacén nunca es una de ellas ni va
+// dentro (purge las borraría; con .ssh, además, ssh dejaría de entrar).
+var keyDirs = []string{".ssh", ".gnupg", ".password-store", ".aws", ".kube", ".docker", ".claude", ".codex"}
+
+// configDirs guardan la configuración de todo: el almacén puede ir dentro
+// (~/.config/copysse-hub), pero no ser una de ellas.
+var configDirs = []string{".config", ".local", ".local/share", ".local/state", ".cache"}
+
 // ValidHubDir valida la carpeta del almacén: relativa al $HOME del servidor,
 // con "~/" o absoluta; sin "..", sin opciones, nunca la carpeta personal ni
-// la raíz (purge la borraría) y nunca en una carpeta temporal compartida
-// (docs/SERVIDOR.md §10: nada en /tmp). Se mira la ruta ya limpia
-// (path.Clean): "//tmp/x", "/./tmp/x" o "~/." no la rodean.
+// la raíz (purge la borraría), nunca en una carpeta de llaves o de
+// configuración (keyDirs, configDirs) y nunca en una carpeta temporal
+// compartida (docs/SERVIDOR.md §10: nada en /tmp). Se mira la ruta ya limpia
+// (path.Clean): "//tmp/x", "/./tmp/x" o "~/." no la rodean; y sin distinguir
+// mayúsculas, como en macOS ("/TMP/x", "~/.SSH").
 func ValidHubDir(s string) error {
 	if s == "" || s[0] == '-' || !hubDirRe.MatchString(s) {
 		return fmt.Errorf("carpeta del almacén no válida: %q", s)
@@ -88,13 +98,35 @@ func ValidHubDir(s string) error {
 	if c == "~" || c == "/" || c == "." || otherHome(c) {
 		return fmt.Errorf("el almacén necesita una carpeta propia dentro de la tuya, no %q", s)
 	}
-	return notSharedTmp(c)
+	low := strings.ToLower(c)
+	if err := notPrivateDir(low); err != nil {
+		return err
+	}
+	return notSharedTmp(low)
 }
 
 // otherHome: "~usuario/…" es la carpeta de otro usuario.
 func otherHome(c string) bool { return strings.HasPrefix(c, "~") && !strings.HasPrefix(c, "~/") }
 
-// notSharedTmp falla si la ruta limpia c está en una carpeta temporal compartida.
+// notPrivateDir falla si la ruta limpia c (en minúsculas) es o está en una
+// carpeta de llaves, o es una de configuración.
+func notPrivateDir(c string) error {
+	rel := strings.TrimPrefix(c, "~/")
+	for _, part := range strings.Split(rel, "/") {
+		if slices.Contains(keyDirs, part) {
+			return fmt.Errorf("el almacén no puede estar en %s ni dentro: guarda llaves o cuentas, y purge la borraría", part)
+		}
+	}
+	for _, d := range configDirs {
+		if rel == d || strings.HasSuffix(rel, "/"+d) {
+			return fmt.Errorf("el almacén necesita una carpeta propia dentro de %s (p. ej. %s/copysse-hub), no %s entera", d, d, d)
+		}
+	}
+	return nil
+}
+
+// notSharedTmp falla si la ruta limpia c (en minúsculas) está en una
+// carpeta temporal compartida.
 func notSharedTmp(c string) error {
 	for _, t := range tmpRoots {
 		if c == t || strings.HasPrefix(c, t+"/") {
@@ -222,3 +254,7 @@ const (
 
 // WarnForked: un chat se separó y se guardó como rama (código 0).
 const WarnForked = "forked"
+
+// WarnChatSkipped: pull se saltó un chat que no podía instalar (su
+// subcarpeta no vale) y siguió con los demás (código 0).
+const WarnChatSkipped = "chat_skipped"

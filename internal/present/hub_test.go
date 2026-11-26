@@ -28,6 +28,14 @@ func TestHubLines(t *testing.T) {
 	if s := hubText(Preview(&app.HubPullPreview{Server: srv})); !strings.Contains(s, "Nada") && !strings.Contains(s, "nada") {
 		t.Fatal(s)
 	}
+	// R7: lo que se salta se ve, antes y después, con el motivo (saneado).
+	sk := []app.HubSkippedChat{{Chat: line, Reason: "trae una subcarpeta que no es válida (\"x:y\")\x1b[2J"}}
+	for _, s := range []string{hubText(Preview(&app.HubPullPreview{Server: srv, Skipped: sk})),
+		hubText(PullResult(&app.PullResult{Skipped: sk}, domain.ShellSh))} {
+		if !strings.Contains(s, "Se salta 01234567") || !strings.Contains(s, `"x:y"`) || strings.Contains(s, "\x1b") {
+			t.Fatalf("saltadas: %s", s)
+		}
+	}
 	fk := []app.ForkedChat{{ID: "0123456789", NewID: "n"}}
 	if s := hubText(PushResult(&app.PushResult{Pushed: []app.PushedChat{{ID: "abc", Rev: 2}}, Forked: fk})); !strings.Contains(s, "versión 2") || !strings.Contains(s, "sigue entero") {
 		t.Fatal(s)

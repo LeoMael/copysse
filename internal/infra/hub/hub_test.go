@@ -266,6 +266,25 @@ func TestHubIsHome(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(home, "hub.json")); err != nil {
 		t.Fatal("se borró la carpeta personal")
 	}
+	// R10: ~/.ssh tampoco, ni directamente ni a través de un enlace (aunque
+	// tenga hub.json); la validación de domain no llega a un enlace.
+	ssh := filepath.Join(home, ".ssh")
+	must(t, os.MkdirAll(ssh, 0o700))
+	writeTemp(t, ssh, "hub.json", []byte("{}"))
+	must(t, os.Symlink(".ssh", filepath.Join(home, "llaves")))
+	if err := c.Purge(ctx, domain.Server{Name: "x", Target: "u@h", HubDir: "~/llaves"}); !errors.Is(err, app.ErrMisconfig) {
+		t.Errorf("~/llaves: %v", err)
+	}
+	for _, dir := range []string{"~/.ssh", ".ssh/x", home + "/.ssh"} {
+		cmd := exec.Command("sh", "-c", script, "hub", "purge", dir)
+		cmd.Env = append(os.Environ(), "HOME="+home)
+		if err := cmd.Run(); err == nil || cmd.ProcessState.ExitCode() != exitUsage {
+			t.Errorf("hub.sh %s: %v", dir, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(ssh, "hub.json")); err != nil {
+		t.Fatal("se borró ~/.ssh")
+	}
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }

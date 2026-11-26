@@ -81,3 +81,24 @@ func TestValidHubDir(t *testing.T) {
 		t.Fatal("root nunca es el usuario dedicado")
 	}
 }
+
+// TestValidHubDirPrivate (R10): nunca en .ssh ni en otra carpeta de llaves
+// (purge la borraría), nunca una de configuración entera, y /tmp sin
+// distinguir mayúsculas (macOS).
+func TestValidHubDirPrivate(t *testing.T) {
+	bad := []string{".ssh", "~/.ssh", "~/.ssh/", ".ssh/hub", "~/.ssh/a/b", "./.ssh", "~/.SSH", "/home/copysse/.ssh",
+		"/home/copysse/.ssh/hub", ".gnupg", "~/.aws/x", ".kube", ".docker", ".claude", "~/.codex/hub", ".password-store",
+		".config", "~/.config/", ".local", "~/.local/share", ".local/state", ".cache", "/home/u/.config",
+		"/TMP/x", "/Tmp", "/private/TMP/x", "/Var/Tmp/a", "/DEV/SHM/x"}
+	for _, s := range bad {
+		if ValidHubDir(s) == nil {
+			t.Errorf("%q debería ser inválida", s)
+		}
+	}
+	good := []string{"~/.config/copysse-hub", ".local/share/copysse", ".cache/copysse", ".sshx", "hub/.sshd", "~/ssh"}
+	for _, s := range good {
+		if err := ValidHubDir(s); err != nil {
+			t.Errorf("%q: %v", s, err)
+		}
+	}
+}

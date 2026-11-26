@@ -39,6 +39,7 @@ type PullResult struct {
 	Installed  []PulledChat
 	Forked     []ForkedChat
 	LocalNewer []HubChatLine // más nuevas aquí: se suben con push
+	Skipped    []HubSkippedChat
 	UpToDate   int
 	DryRun     bool
 	Preview    *HubPullPreview
@@ -50,7 +51,11 @@ type pullItem struct {
 	local  *localChat
 	status SyncStatus
 	dest   string
+	skip   string // por qué no se instala ("" = se puede)
 }
+
+// work: el chat se instala (o se separa).
+func (it pullItem) work() bool { return it.skip == "" && pullWork(it.status) }
 
 // Pull instala los chats de la selección que son nuevos o más nuevos en el
 // servidor. Si los dos lados cambiaron, lo local pasa a ser una rama.
@@ -68,7 +73,7 @@ func (h *Hub) Pull(ctx context.Context, req PullRequest, c Confirmer) (res *Pull
 	}
 	pv := pullPreview(v, items, req)
 	res = &PullResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
-		UpToDate: pv.UpToDate, LocalNewer: pv.LocalNewer}
+		UpToDate: pv.UpToDate, LocalNewer: pv.LocalNewer, Skipped: pv.Skipped}
 	if req.DryRun || len(pv.Chats) == 0 {
 		return res, review(ctx, c, pv)
 	}
@@ -87,7 +92,7 @@ func (h *Hub) Pull(ctx context.Context, req PullRequest, c Confirmer) (res *Pull
 func (h *Hub) applyPull(ctx context.Context, v *view, req PullRequest, items []pullItem, dir string, c Confirmer, res *PullResult) error {
 	var heads []*domain.HubChat
 	for _, it := range items {
-		if pullWork(it.status) {
+		if it.work() {
 			heads = append(heads, it.chat)
 		}
 	}
@@ -104,6 +109,9 @@ func (h *Hub) applyPull(ctx context.Context, v *view, req PullRequest, items []p
 }
 
 func (h *Hub) pullOne(ctx context.Context, v *view, req PullRequest, it pullItem, dir string, c Confirmer, res *PullResult) error {
+	if !it.work() {
+		return nil
+	}
 	if it.status == SyncDiverged {
 		_, fk, err := h.resolveDiverged(ctx, v, *it.local, it.chat, dir, c)
 		if err != nil {
@@ -111,9 +119,6 @@ func (h *Hub) pullOne(ctx context.Context, v *view, req PullRequest, it pullItem
 		}
 		res.Forked = append(res.Forked, fk)
 		res.Installed = append(res.Installed, pulled(it.chat, it.local.acc.Name, nil))
-		return nil
-	}
-	if !pullWork(it.status) {
 		return nil
 	}
 	spec := installSpec{chat: it.chat, tg: Target{Tool: it.chat.Tool, Account: req.Local.Account}, destCwd: it.dest,
@@ -175,8 +180,8 @@ func (h *Hub) pullItem(ctx context.Context, v *view, req PullRequest, ch *domain
 			return it, err
 		}
 		it.dest = it.local.session.Cwd
-	} else if it.dest, err = pullDest(req, root, ch); err != nil {
-		return it, err
+	} else {
+		it.dest, it.skip = pullDest(req, root, ch)
 	}
 	it.status = classify(st, v.state.Chats[domain.ChatKey(ch.Tool, ch.ID)], ch.Head())
 	return it, nil
@@ -184,14 +189,21 @@ func (h *Hub) pullItem(ctx context.Context, v *view, req PullRequest, ch *domain
 
 // pullDest: --cwd; si no, la raíz del proyecto local más la subcarpeta del
 // chat; con --all o ids de otro proyecto, "" (la del paquete, confirmada).
-func pullDest(req PullRequest, root string, ch *domain.HubChat) (string, error) {
+// Si la subcarpeta no vale (la escribió otro equipo), solo se salta ese
+// chat: devuelve por qué, y cómo bajarlo.
+func pullDest(req PullRequest, root string, ch *domain.HubChat) (dest, skip string) {
 	if req.Cwd != "" {
-		return req.Cwd, nil
+		return req.Cwd, ""
 	}
 	if root == "" {
-		return "", nil
+		return "", ""
 	}
-	return projectDest(root, ch.Project)
+	dest, err := projectDest(root, ch.Project)
+	if err != nil {
+		return "", fmt.Sprintf("trae una subcarpeta que no es válida (%q): bájala con «copysse pull %s --cwd CARPETA»",
+			text.Sanitize(ch.Project.Subdir), ch.ID)
+	}
+	return dest, ""
 }
 
 // pullFilter decide qué chats mirar: ids, autor, herramienta y, sin ids ni

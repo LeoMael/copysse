@@ -78,6 +78,15 @@ func HubPullPreview(pv *app.HubPullPreview) Lines {
 		out = out.add(KindWarn, "Más nuevas aquí (súbelas con «copysse push»):")
 		out = append(out, chatLines(pv.LocalNewer)...)
 	}
+	return append(out, skippedLines(pv.Skipped)...)
+}
+
+// skippedLines avisan de los chats que pull se salta (sigue con los demás).
+func skippedLines(ss []app.HubSkippedChat) Lines {
+	var out Lines
+	for _, s := range ss {
+		out = out.add(KindWarn, fmt.Sprintf("! Se salta %s «%s»: %s", shortID(s.Chat.ID), text.Trunc(san(s.Chat.Title), 60), san(s.Reason)))
+	}
 	return out
 }
 
@@ -113,7 +122,7 @@ func PullResult(r *app.PullResult, sh domain.Shell) Lines {
 	if len(r.Installed) == 0 {
 		out = out.add(KindOK, "Nada que bajar.")
 	}
-	return out
+	return append(out, skippedLines(r.Skipped)...)
 }
 
 func forkLines(fs []app.ForkedChat) Lines {

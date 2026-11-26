@@ -48,7 +48,7 @@ type ProvisionFacts struct {
 	Adopted        bool   // existía, no era de copysse y se adoptó (--adopt)
 	KeyAdded       bool   // la llave no estaba en authorized_keys
 	PasswordLocked bool   // no se puede entrar con contraseña
-	HasSudo        bool   // el usuario sigue pudiendo usar sudo (peligro)
+	HasSudo        bool   // el usuario sigue pudiendo hacerse root: Setup no lo registra
 	Linger         string // on, failed o na (sin loginctl)
 	Home           string
 	Shell          string
@@ -60,7 +60,9 @@ type ServerProvisioner interface {
 	// Provision crea o repara el usuario; con SudoPassword, pass va por la
 	// entrada estándar de ssh a `sudo -S` (nunca en argv ni en el entorno).
 	// Una cuenta ajena da ErrForeignUser (sin Adopt) y una que nunca puede
-	// ser la dedicada, ErrUnsafeUser; en los dos casos no se toca nada.
+	// ser la dedicada, ErrUnsafeUser; en los dos casos no se toca nada,
+	// salvo con ErrStillRoot: la de copysse sigue pudiendo hacerse root
+	// después de quitarle los grupos, y no recibe la llave.
 	Provision(ctx context.Context, admin domain.Server, req ProvisionRequest, pass string) (*ProvisionFacts, error)
 	// Describe es la orden que se ejecutará como root, para mostrarla.
 	Describe(admin domain.Server, req ProvisionRequest) string

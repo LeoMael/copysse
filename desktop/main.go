@@ -24,6 +24,8 @@ import (
 	"embed"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/logger"
@@ -60,6 +62,7 @@ func main() {
 }
 
 func run() error {
+	compose.SweepHubScratch()
 	// Batch: el ssh del servidor propio nunca pregunta (no hay terminal; las
 	// frases de paso llegan del puente, nunca del Prompt de la terminal).
 	g, err := compose.New(compose.Options{Version: Version, CLIBeside: true, Batch: true})
@@ -71,6 +74,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	quitOnSignal(api, rt)
 	return wails.Run(&options.App{
 		Title:       "copysse",
 		Width:       1440,
@@ -89,4 +93,19 @@ func run() error {
 		LogLevel:           logger.ERROR,
 		LogLevelProduction: logger.ERROR,
 	})
+}
+
+// quitOnSignal cierra la app con SIGTERM o SIGHUP (la sesión se cierra, un
+// kill) como si se cerrara la ventana: cancela las operaciones, espera a que
+// borren sus carpetas temporales (los paquetes en claro del servidor) y
+// sale. Las señales siguientes también se capturan, para no cortar esa
+// limpieza.
+func quitOnSignal(api *desktop.API, rt *wailsRuntime) {
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, syscall.SIGTERM, syscall.SIGHUP)
+	go func() {
+		<-sig
+		desktop.Shutdown(api)
+		rt.quit()
+	}()
 }

@@ -33,6 +33,10 @@ var (
 	// ErrUnsafeUser: la cuenta nunca puede ser la dedicada (root, del
 	// sistema, el administrador, con contraseña o con forma de hacerse root).
 	ErrUnsafeUser = errors.New("no puede ser el usuario dedicado de copysse")
+	// ErrStillRoot: después de repararla, la cuenta sigue pudiendo hacerse
+	// root (su grupo principal, una regla de sudo o de doas que la nombra).
+	// Va siempre con ErrUnsafeUser, y el servidor no se registra.
+	ErrStillRoot = errors.New("sigue pudiendo hacerse root después de repararla")
 )
 
 // ServerSetupRequest es `copysse server setup ADMIN@HOST`.
@@ -130,6 +134,9 @@ func setupConfirmations(pv *ServerSetupPreview, adopt bool) []domain.Confirmatio
 // userAccountError explica qué hacer cuando la cuenta del servidor no vale.
 func userAccountError(err error, admin, user string) error {
 	switch {
+	case errors.Is(err, ErrStillRoot):
+		return fmt.Errorf("la cuenta %s %w. Quítale ese permiso en el servidor y repite «copysse server setup %s»: "+
+			"el servidor no se ha registrado", user, err, admin)
 	case errors.Is(err, ErrForeignUser):
 		return fmt.Errorf("la cuenta %s %w: no la toco. Elige otro usuario o, si es una cuenta que preparaste solo para "+
 			"copysse, adóptala desde la terminal con «copysse server setup %s --user %s --adopt --accept %s,%s»",
@@ -165,6 +172,10 @@ func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq P
 	if err != nil {
 		return nil, err
 	}
+	if facts.HasSudo {
+		// setup.sh ya para antes; un usuario que puede hacerse root nunca se registra.
+		return nil, fmt.Errorf("%w: %w", ErrUnsafeUser, ErrStillRoot)
+	}
 	res.Facts, res.Warnings = facts, setupWarnings(facts, preq.User)
 	return res, s.register(ctx, srv, res)
 }
@@ -197,10 +208,6 @@ func (s *Servers) register(ctx context.Context, srv domain.Server, res *ServerSe
 
 func setupWarnings(f *ProvisionFacts, user string) []domain.Warning {
 	var out []domain.Warning
-	if f.HasSudo {
-		out = append(out, domain.Warning{Code: WarnServerSudo, Text: fmt.Sprintf("PELIGRO: %s puede hacerse root en el "+
-			"servidor (sudo, doas o un grupo como docker o disk); un agente que corra allí podría usarlo. Quítale esos permisos.", user)})
-	}
 	if !f.PasswordLocked {
 		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: fmt.Sprintf("no se pudo comprobar que %s no "+
 			"tenga contraseña: revísalo con «sudo passwd -S %s»", user, user)})
@@ -215,9 +222,6 @@ func setupWarnings(f *ProvisionFacts, user string) []domain.Warning {
 	}
 	return out
 }
-
-// WarnServerSudo: el usuario del servidor puede usar sudo (peligro).
-const WarnServerSudo = "server_sudo"
 
 // setupTargets valida y deriva el administrador y el servidor dedicado.
 func setupTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) {

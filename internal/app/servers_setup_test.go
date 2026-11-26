@@ -73,10 +73,18 @@ func TestServerSetupForeignUser(t *testing.T) {
 
 // TestAdminGroups (B7): los grupos equivalentes a root dan el aviso de peligro.
 func TestAdminGroups(t *testing.T) {
-	for _, g := range []string{"sudo", "wheel", "docker", "lxd", "incus", "incus-admin", "libvirt", "disk"} {
-		if c := sudoCheck(&ServerFacts{User: "copysse", UID: "1001", Groups: []string{"copysse", g}}); !c.Danger {
+	for _, g := range []string{"sudo", "wheel", "docker", "lxd", "incus", "incus-admin", "libvirt", "microk8s", "disk", "kmem",
+		"shadow", "staff"} {
+		if c := sudoCheck(&ServerFacts{OS: "Linux", User: "copysse", UID: "1001", Groups: []string{"copysse", g}}); !c.Danger {
 			t.Errorf("%s: %+v", g, c)
 		}
+	}
+	// En macOS staff es el grupo de todos los usuarios; admin sí da root.
+	if c := sudoCheck(&ServerFacts{OS: "Darwin", User: "leo", UID: "501", Groups: []string{"staff", "everyone"}}); c.Danger {
+		t.Fatalf("staff en macOS: %+v", c)
+	}
+	if c := sudoCheck(&ServerFacts{OS: "Darwin", User: "leo", UID: "501", Groups: []string{"staff", "admin"}}); !c.Danger {
+		t.Fatalf("admin en macOS: %+v", c)
 	}
 	if c := sudoCheck(&ServerFacts{User: "copysse", UID: "1001", Groups: []string{"copysse", "users"}}); c.Danger {
 		t.Fatalf("sin grupos de administración: %+v", c)

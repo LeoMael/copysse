@@ -326,12 +326,19 @@ func TestServerSetup(t *testing.T) {
 	if len(res.Warnings) != 1 {
 		t.Fatalf("avisos: %+v", res.Warnings)
 	}
-	// Idempotente: ya registrado, con sudo detectado y sin linger.
-	prov.facts = ProvisionFacts{HasSudo: true, Linger: "failed"}
+	// Idempotente: ya registrado, sin linger ni contraseña comprobada.
+	prov.facts = ProvisionFacts{Linger: "failed"}
 	prov.mode = SudoRoot
 	res, err = s.Setup(ctx, req, NewConfirmGate(true, []string{ConfirmServerSetup}, nil))
-	if err != nil || !res.Existing || res.Registered != nil || len(res.Warnings) != 3 || prov.pass != "" {
+	if err != nil || !res.Existing || res.Registered != nil || len(res.Warnings) != 2 || prov.pass != "" {
 		t.Fatalf("otra vez: %+v %v", res, err)
+	}
+	// R4: si el usuario sigue pudiendo hacerse root, es un error y no se registra.
+	prov.facts = ProvisionFacts{HasSudo: true, PasswordLocked: true}
+	_, err = s.Setup(ctx, ServerSetupRequest{Admin: "admin@otro.example.com"}, NewConfirmGate(true, []string{ConfirmServerSetup}, nil))
+	if !errors.Is(err, ErrUnsafeUser) || !errors.Is(err, ErrStillRoot) || !strings.Contains(err.Error(), "no se ha registrado") ||
+		len(repo.list) != 1 {
+		t.Fatalf("con sudo: %v %+v", err, repo.list)
 	}
 }
 

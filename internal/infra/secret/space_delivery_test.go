@@ -73,6 +73,31 @@ func TestCheckNewPassphrase(t *testing.T) {
 	}
 }
 
+// R9: sin las palabras demasiado comunes (también escritas en leet) y sin
+// el nombre del usuario, la frase tiene que seguir cumpliendo la regla.
+func TestCheckNewPassphraseCommonWords(t *testing.T) {
+	for _, weak := range []string{"password1234", "P@ssw0rd-2024!", "qwerty123456", "Contraseña-2024", "contrasena 2024",
+		"copysse-12345!", "1234567890ab", "letmein-2024!", "Admin-Admin-1"} {
+		if err := checkPassphrase(weak, nil); err == nil {
+			t.Errorf("%q debería rechazarse", weak)
+		}
+	}
+	if err := checkPassphrase("password1234", nil); err == nil || !strings.Contains(err.Error(), "palabras demasiado comunes") {
+		t.Fatalf("el motivo: %v", err)
+	}
+	if err := checkPassphrase("mael-1234-5678x", []string{"Mael", "", "yo"}); err == nil {
+		t.Fatal("el nombre del usuario no cuenta")
+	}
+	if err := checkPassphrase("mael-1234-5678x", []string{"yo"}); err != nil {
+		t.Fatalf("un nombre corto no se busca: %v", err)
+	}
+	for _, ok := range []string{"mi contraseña es larga 7", "caballo-password-grapa", "frase-de-entrega-456", "administración del 42"} {
+		if err := checkPassphrase(ok, []string{"leo"}); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+}
+
 // La llave del MAC sale de los 32 bytes de la identidad: son el escalar
 // X25519 cuyo punto público es el destinatario del espacio.
 func TestIndexMACUsesIdentityBytes(t *testing.T) {

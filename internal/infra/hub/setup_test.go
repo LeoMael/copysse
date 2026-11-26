@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -77,7 +78,7 @@ func TestProvision(t *testing.T) {
 
 func TestProvisionErrors(t *testing.T) {
 	for code, want := range map[int]string{21: "root", 22: "crear el usuario", 24: "carpeta", 25: "enlaces", 26: "preparar la carpeta",
-		32: "runuser", 33: "marcar", 1: "sudo no aceptó", exitUsage: "rechazó"} {
+		32: "runuser", 33: "marcar", 35: "no terminó bien", 36: "otra preparación", 1: "sudo no aceptó", exitUsage: "rechazó"} {
 		_, err := (Client{SSH: &fakeExec{code: code}}).Provision(context.Background(), srv, setupReq, "x")
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("código %d: %v", code, err)
@@ -85,7 +86,7 @@ func TestProvisionErrors(t *testing.T) {
 	}
 	// La cuenta no vale: errores propios, sin envolver (app añade qué hacer).
 	for code, want := range map[int]error{27: app.ErrUnsafeUser, 28: app.ErrUnsafeUser, 29: app.ErrForeignUser,
-		30: app.ErrUnsafeUser, 31: app.ErrUnsafeUser} {
+		30: app.ErrUnsafeUser, 31: app.ErrUnsafeUser, 34: app.ErrStillRoot} {
 		_, err := (Client{SSH: &fakeExec{code: code}}).Provision(context.Background(), srv, setupReq, "x")
 		if !errors.Is(err, want) || strings.HasPrefix(err.Error(), "preparar") {
 			t.Errorf("código %d: %v", code, err)
@@ -278,10 +279,28 @@ func TestRootScriptArgs(t *testing.T) {
 	}
 	for _, bad := range [][]string{{"Root", "h", key, "0", "s"}, {"copysse", ".", key, "0", "s"}, {"copysse", "a/./b", key, "0", "s"},
 		{"copysse", "/h", key, "0", "s"}, {"copysse", "a/../b", key, "0", "s"}, {"copysse", "h", "rsa x", "0", "s"},
-		{"copysse", "h", key, "2", "s"}, {"copysse", "h", key, "0", ""}} {
+		{"copysse", "h", key, "2", "s"}, {"copysse", "h", key, "0", ""}, {"copysse", ".ssh", key, "0", "s"},
+		{"copysse", ".ssh/hub", key, "0", "s"}} {
 		if c := run(bad...); c != 10 {
 			t.Errorf("%q: código %d", bad, c)
 		}
+	}
+}
+
+// TestRootGroupsMatch: setup.sh quita los mismos grupos que server check
+// considera equivalentes a root (R4).
+func TestRootGroupsMatch(t *testing.T) {
+	var script []string
+	for _, line := range strings.Split(setupScript, "\n") {
+		if v, ok := strings.CutPrefix(line, "ADMIN_GROUPS="); ok {
+			script = strings.Fields(strings.Trim(v, `"`))
+		}
+	}
+	want := app.RootGroups()
+	slices.Sort(script)
+	slices.Sort(want)
+	if !slices.Equal(script, want) {
+		t.Fatalf("setup.sh %q, server check %q", script, want)
 	}
 }
 

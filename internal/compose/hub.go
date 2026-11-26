@@ -89,11 +89,25 @@ func controlDir() string {
 	return dir
 }
 
+// hubScratchPrefix es el de las carpetas temporales de los paquetes del
+// servidor (en claro mientras se cifran o se instalan).
+const hubScratchPrefix = "copysse-hub-"
+
+// staleScratch: una carpeta temporal del servidor sin cambios en este tiempo
+// es de un copysse que ya no sigue.
+const staleScratch = time.Hour
+
+// SweepHubScratch borra las carpetas temporales del servidor que dejó un
+// copysse que no pudo borrarlas (SIGKILL, un corte): las de este usuario en
+// la carpeta temporal, sin cambios en más de una hora y sin seguir enlaces.
+// La llaman la CLI y la app de escritorio al arrancar.
+func SweepHubScratch() { sys.SweepStale(os.TempDir(), hubScratchPrefix, staleScratch, time.Now()) }
+
 // hubScratch crea carpetas temporales privadas (0700) para los paquetes del
 // servidor en este equipo.
 func hubScratch(dir string) app.ScratchDir {
 	return func() (string, func() error, error) {
-		d, err := os.MkdirTemp(dir, "copysse-hub-")
+		d, err := os.MkdirTemp(dir, hubScratchPrefix)
 		if err != nil {
 			return "", nil, err
 		}

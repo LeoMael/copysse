@@ -159,6 +159,22 @@ func TestAllowedEnv(t *testing.T) {
 	}
 }
 
+// R6: un ProxyCommand de AWS SSM, gcloud IAP o detrás de un proxy recibe lo
+// que necesita, pero nunca las llaves de la nube en el entorno (también las
+// de Claude Code con Bedrock).
+func TestAllowedEnvProxyCommand(t *testing.T) {
+	pass := []string{"https_proxy=http://proxy:3128", "HTTP_PROXY=http://proxy:3128", "no_proxy=localhost", "ALL_PROXY=socks5://p",
+		"AWS_PROFILE=prod", "AWS_REGION=eu-west-1", "AWS_CONFIG_FILE=/h/.aws/config", "AWS_SHARED_CREDENTIALS_FILE=/h/.aws/c",
+		"CLOUDSDK_CONFIG=/h/.config/gcloud", "CLOUDSDK_CORE_PROJECT=p"}
+	keep := []string{"AWS_ACCESS_KEY_ID=AKIA", "AWS_SECRET_ACCESS_KEY=s", "AWS_SESSION_TOKEN=t", "aws_security_token=t",
+		"AWS_BEARER_TOKEN_BEDROCK=b", "AWS_CONTAINER_AUTHORIZATION_TOKEN=c", "CLOUDSDK_AUTH_ACCESS_TOKEN_FILE=/f", "AWS=x",
+		"CLOUDSDK_=x", "HTTP_PROXY_PASSWORD=p", "ANTHROPIC_API_KEY=k"}
+	got := strings.Join(allowedEnv(append(append([]string{}, pass...), keep...)), "|")
+	if got != strings.Join(pass, "|") {
+		t.Fatalf("allowedEnv = %q", got)
+	}
+}
+
 func TestExecConnectErrors(t *testing.T) {
 	for msg, want := range map[string]string{
 		"Host key verification failed.":     "known_hosts",

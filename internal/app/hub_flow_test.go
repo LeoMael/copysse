@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -97,11 +98,14 @@ func (m *flowMachine) graph(lines ...string) *compose.Graph {
 	return g
 }
 
-func (m *flowMachine) chat(id, text string) string {
-	dir := filepath.Join(m.home, ".claude", "projects", strings.NewReplacer("/", "-", ".", "-", "_", "-").Replace(m.proj))
+func (m *flowMachine) chat(id, text string) string { return m.chatAt(id, m.proj, text) }
+
+// chatAt es una conversación de Claude abierta en la carpeta cwd.
+func (m *flowMachine) chatAt(id, cwd, text string) string {
+	dir := filepath.Join(m.home, ".claude", "projects", strings.NewReplacer("/", "-", ".", "-", "_", "-", ":", "-").Replace(cwd))
 	mustDo(m.f.t, os.MkdirAll(dir, 0o700))
 	p := filepath.Join(dir, id+".jsonl")
-	line := fmt.Sprintf(`{"type":"user","cwd":%q,"sessionId":%q,"message":{"role":"user","content":%q}}`+"\n", m.proj, id, text)
+	line := fmt.Sprintf(`{"type":"user","cwd":%q,"sessionId":%q,"message":{"role":"user","content":%q}}`+"\n", cwd, id, text)
 	mustDo(m.f.t, os.WriteFile(p, []byte(line), 0o600))
 	return p
 }
@@ -273,5 +277,49 @@ func TestHubFlowOlderHeadAndTamper(t *testing.T) {
 	_, err = a.graph().Hub.List(context.Background(), app.PullRequest{ProjectDir: a.proj})
 	if !errors.Is(err, app.ErrIntegrity) || !strings.Contains(err.Error(), "llave del espacio") {
 		t.Fatalf("índice falsificado: %v", err)
+	}
+}
+
+// R7: una conversación con una subcarpeta que aquí no vale («x:y», que en
+// Windows saldría de la raíz) se salta con un aviso, y pull sigue con las
+// demás del proyecto.
+func TestHubFlowSkipsBadSubdir(t *testing.T) {
+	f := newFlow(t)
+	a, b := f.machine("A"), f.machine("B")
+	a.add(t)
+	b.add(t)
+	gitInit(t, a.proj)
+	sub := filepath.Join(a.proj, "x:y")
+	mustDo(t, os.MkdirAll(sub, 0o755))
+	const other = "1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d"
+	a.chat(flowID, "en la raíz")
+	a.chatAt(other, sub, "en x:y")
+	if r := a.push(t, app.PushRequest{All: true}); len(r.Pushed) != 2 {
+		t.Fatalf("push A: %+v", r)
+	}
+	r := b.pull(t, app.PullRequest{})
+	if len(r.Installed) != 1 || r.Installed[0].ID != flowID || len(r.Skipped) != 1 || r.Skipped[0].Chat.ID != other ||
+		!strings.Contains(r.Skipped[0].Reason, `"x:y"`) || !strings.Contains(r.Skipped[0].Reason, "--cwd") {
+		t.Fatalf("pull B: %+v", r)
+	}
+	if !b.has("en la raíz") || b.has("en x:y") {
+		t.Fatal("B tenía que instalar solo la de la raíz")
+	}
+	// En la vista previa también sale, y con su id y --cwd se baja.
+	if r := b.pull(t, app.PullRequest{DryRun: true}); len(r.Preview.Skipped) != 1 || len(r.Preview.Chats) != 0 {
+		t.Fatalf("dry-run: %+v", r.Preview)
+	}
+	cwd := filepath.Join(b.proj, "xy")
+	mustDo(t, os.MkdirAll(cwd, 0o755))
+	if r := b.pull(t, app.PullRequest{IDs: []string{other}, Cwd: cwd}); len(r.Installed) != 1 || len(r.Skipped) != 0 {
+		t.Fatalf("por id con --cwd: %+v", r)
+	}
+}
+
+func gitInit(t *testing.T, dir string) {
+	t.Helper()
+	cmd := exec.Command("git", "init", "-q", dir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Skipf("sin git: %v %s", err, out)
 	}
 }

@@ -72,9 +72,21 @@ func TestMappings(t *testing.T) {
 		Uses: []domain.DeliveryUse{{By: domain.Member{Name: "a", Device: "b"}, At: now}}}
 	push, ws := Push(&app.PushResult{Pushed: []app.PushedChat{{ID: "x"}}, Forked: []app.ForkedChat{{ID: "x", NewID: "y"}},
 		DryRun: true, Preview: &app.HubPushPreview{}})
-	pull, _ := Pull(&app.PullResult{Installed: []app.PulledChat{{ID: "x", Resume: []app.ResumeHint{{Argv: []string{"claude", "--resume", "x"}}}}}})
+	pull, pws := Pull(&app.PullResult{Installed: []app.PulledChat{{ID: "x", Resume: []app.ResumeHint{{Argv: []string{"claude", "--resume", "x"}}}}},
+		Skipped: []app.HubSkippedChat{{Chat: app.HubChatLine{ID: "s", Tool: "claude"}, Reason: "subcarpeta"}}})
 	if len(push.Pushed) != 1 || len(ws) != 1 || ws[0].Code != domain.WarnForked || pull.Installed[0].Resume[2] != "x" {
 		t.Fatalf("%+v %+v", push, pull)
+	}
+	// R7: el chat que se salta va en "skipped" y como aviso chat_skipped.
+	if len(pull.Skipped) != 1 || pull.Skipped[0].ID != "s" || pull.Skipped[0].Reason != "subcarpeta" ||
+		len(pws) != 1 || pws[0].Code != domain.WarnChatSkipped {
+		t.Fatalf("saltadas: %+v %+v", pull.Skipped, pws)
+	}
+	if pv := PreviewOf(&app.HubPullPreview{Skipped: []app.HubSkippedChat{{Reason: "r"}}}); len(pv.Warnings) != 1 {
+		t.Fatalf("vista previa: %+v", pv)
+	}
+	if empty, _ := Pull(&app.PullResult{}); empty.Skipped == nil {
+		t.Fatal(`"skipped" es [] si no hay`)
 	}
 	acc := Accounts("vps", []app.DeliveryLine{{Delivery: d, State: domain.DeliveryPending}})
 	if acc.Accounts[0].Uses[0].By != "a@b" {

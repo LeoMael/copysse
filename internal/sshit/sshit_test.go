@@ -28,6 +28,7 @@ func TestServer(t *testing.T) {
 
 	t.Run("setup", func(t *testing.T) { testSetup(t, w, a, b) })
 	t.Run("setup_race", func(t *testing.T) { testSetupRace(t, w, a) })
+	t.Run("setup_limits", func(t *testing.T) { testSetupLimits(t, w) })
 	t.Run("setup_accounts", func(t *testing.T) { testSetupAccounts(t, w, a) })
 	t.Run("check", func(t *testing.T) { testCheck(t, w, a) })
 	t.Run("push_pull_resume", func(t *testing.T) { testPushPull(t, w, a, b) })

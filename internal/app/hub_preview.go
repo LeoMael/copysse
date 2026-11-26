@@ -31,8 +31,15 @@ type HubPullPreview struct {
 	Space      string
 	Chats      []HubChatLine // se instalan (o se separan)
 	LocalNewer []HubChatLine
+	Skipped    []HubSkippedChat // no se pueden instalar: se saltan y sigue con los demás
 	UpToDate   int
 	DryRun     bool
+}
+
+// HubSkippedChat es un chat que pull se salta, y por qué (para el usuario).
+type HubSkippedChat struct {
+	Chat   HubChatLine
+	Reason string
 }
 
 func (*HubPushPreview) isPreview() {}
@@ -68,7 +75,9 @@ func pullPreview(v *view, items []pullItem, req PullRequest) *HubPullPreview {
 	for _, it := range items {
 		line := chatLine(it.chat, it.status)
 		switch {
-		case pullWork(it.status):
+		case it.skip != "":
+			pv.Skipped = append(pv.Skipped, HubSkippedChat{Chat: line, Reason: it.skip})
+		case it.work():
 			pv.Chats = append(pv.Chats, line)
 		case it.status == SyncLocalNewer:
 			pv.LocalNewer = append(pv.LocalNewer, line)

@@ -27,12 +27,13 @@ case $dir in
 /*) ;;
 *) dir=$HOME/$dir ;;
 esac
-# Nunca la carpeta personal, una que la contenga ni la raíz (purge haría
-# rm -rf de ellas), tampoco a través de un enlace.
+# Nunca la carpeta personal, una que la contenga, la raíz ni ~/.ssh o algo
+# dentro (purge haría rm -rf de ellas), tampoco a través de un enlace.
+case $dir in "$HOME/.ssh" | "$HOME/.ssh/"*) die 10 ;; esac
 if [ -d "$dir" ]; then
 	real=$(cd "$dir" 2>/dev/null && pwd -P) || die 10
 	home=$(cd "$HOME" 2>/dev/null && pwd -P) || die 10
-	case $real in / | "$home") die 10 ;; esac
+	case $real in / | "$home" | "$home/.ssh" | "$home/.ssh/"*) die 10 ;; esac
 	case $home/ in "$real"/*) die 10 ;; esac
 fi
 now=$(date +%s)

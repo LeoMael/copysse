@@ -15,6 +15,7 @@ import (
 	"os"
 	"strings"
 
+	"copysse/internal/compose"
 	"copysse/internal/infra/launcher"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/text"
@@ -84,6 +85,7 @@ func main() {
 	if code, ok := launcher.Main(os.Args); ok {
 		os.Exit(code)
 	}
+	compose.SweepHubScratch()
 	os.Exit(newCLI(os.Stdout, os.Stderr).main(os.Args[1:]))
 }
 

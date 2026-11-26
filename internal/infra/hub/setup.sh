@@ -12,16 +12,26 @@
 # setpriv o su), que recibe la carpeta, el almacén y la llave por stdin.
 # Después root solo mira el resultado, sin seguir enlaces.
 #
-# Una cuenta que ya existe solo se repara si la creó copysse (GECOS
-# "copysse"); una ajena no se toca, salvo con ADOPTAR=1 (--adopt), y nunca
-# si es root, del sistema, el propio administrador, tiene contraseña o
-# puede hacerse root.
+# Una cuenta que ya existe nunca vale si es root, del sistema, el propio
+# administrador o tiene contraseña. Si la creó copysse (GECOS "copysse") se
+# repara; una ajena no se toca, salvo con ADOPTAR=1 (--adopt), y nunca si
+# puede hacerse root. La marca no sustituye a ninguna comprobación (el
+# usuario puede ponérsela con chfn) y, al adoptar, se pone al final.
 set -u
 umask 077
 MARK=@@copysse-hub-1@@
 GECOS=copysse
-# Grupos que dan root o algo equivalente (sudo, contenedores, discos).
-ADMIN_GROUPS="sudo wheel admin root docker lxd incus incus-admin libvirt libvirtd disk"
+# Grupos que dan root o algo equivalente: administración (sudo, wheel,
+# admin, root), contenedores y máquinas virtuales (docker, lxd, incus,
+# libvirt, microk8s), discos y memoria (disk, kmem), /etc/shadow (shadow) y,
+# en Debian, /usr/local, que está en el PATH de root (staff).
+ADMIN_GROUPS="sudo wheel admin root docker lxd incus incus-admin libvirt libvirtd microk8s disk kmem shadow staff"
+# Lo que hace el usuario tiene un tope de tiempo (segundos) y de salida
+# (bytes): otro proceso suyo podría tener abierta o llenar su salida.
+USER_TIMEOUT=60
+USER_OUTPUT=64
+nl='
+'
 
 op=${1:-}
 if [ "$op" = sudomode ]; then
@@ -44,7 +54,7 @@ userscript=${6:-}
 case $user in '' | [!a-z_]* | *[!a-z0-9_-]*) exit 10 ;; esac
 [ ${#user} -le 32 ] || exit 10
 case $hub in '' | /* | -* | *..* | . | ./* | */. | */./*) exit 10 ;; esac
-case $hub in *[!A-Za-z0-9_./-]*) exit 10 ;; esac
+case $hub in *[!A-Za-z0-9_./-]* | .ssh | .ssh/*) exit 10 ;; esac
 case $key in "ssh-ed25519 "* | "ecdsa-sha2-nistp"* | "sk-ssh-ed25519@openssh.com "* | "sk-ecdsa-sha2-nistp256@openssh.com "* | "ssh-rsa "*) ;; *) exit 10 ;; esac
 case $key in *[!A-Za-z0-9@.+/=\ -]*) exit 10 ;; esac
 case $adopt in 0 | 1) ;; *) exit 10 ;; esac
@@ -84,8 +94,22 @@ privileged() {
 	for g in $(id -nG "$user"); do
 		case " $ADMIN_GROUPS " in *" $g "*) return 0 ;; esac
 	done
-	if command -v sudo >/dev/null 2>&1 && sudo -l -U "$user" 2>/dev/null | grep -q '^ *(.*)'; then return 0; fi
-	doasrule
+	sudorule || doasrule
+}
+
+# sudorule: sudo deja al usuario hacer algo. Falla de forma segura: solo una
+# respuesta clara, una sola línea «no está permitido» (en inglés: LC_ALL=C),
+# cuenta como no; una lista de reglas, un error o nada (LDAP o SSSD caídos,
+# sudoers roto) cuentan como sí. El aviso de un nombre de equipo que no se
+# resuelve no cambia la respuesta.
+sudorule() {
+	command -v sudo >/dev/null 2>&1 || return 1
+	out=$(LC_ALL=C sudo -n -l -U "$user" 2>&1 | grep -v '^sudo: unable to resolve host')
+	case $out in
+	*"$nl"*) return 0 ;;
+	"User $user is not allowed to run sudo on "* | "Sorry, user $user may not run sudo on "*) return 1 ;;
+	esac
+	return 0
 }
 
 # doasrule: alguna regla "permit" de doas nombra al usuario o a uno de sus
@@ -100,18 +124,31 @@ doasrule() {
 	return 1
 }
 
-# classify para (sin tocar nada) si la cuenta no puede ser la dedicada y
-# marca la ajena que se adopta.
+# classify para, sin tocar nada, si la cuenta no puede ser la dedicada. La
+# de copysse (marcada) sigue a dropgroups; la ajena, solo con --adopt.
 classify() {
 	uid=$(id -u "$user") || exit 24
 	[ "$user" != root ] && [ "$uid" -ge "$(logindef UID_MIN 1000)" ] && [ "$uid" -le "$(logindef UID_MAX 60000)" ] || exit 27
 	[ "$user" != "${SUDO_USER:-}" ] || exit 28
-	if [ "$created" = 1 ] || [ "$(pwfield 5)" = "$GECOS" ]; then return 0; fi
+	[ "$created" = 1 ] && return 0
 	haspass && exit 30
+	[ "$(pwfield 5)" = "$GECOS" ] && return 0
 	privileged && exit 31
 	[ "$adopt" = 1 ] || exit 29
-	usermod -c "$GECOS" "$user" >/dev/null 2>&1 || exit 33
 	adopted=1
+}
+
+# dropgroups saca a la cuenta de los grupos de administración secundarios.
+# Si aun así puede hacerse root (su grupo principal, una regla de sudo o de
+# doas que la nombra, o sudo no respondió claro), para (34) antes de darle
+# la llave: eso no se arregla quitando grupos.
+dropgroups() {
+	for g in $ADMIN_GROUPS; do
+		if id -nG "$user" | tr ' ' '\n' | grep -qx "$g"; then
+			gpasswd -d "$user" "$g" >/dev/null 2>&1 || delgroup "$user" "$g" >/dev/null 2>&1
+		fi
+	done
+	privileged && exit 34
 }
 
 # Sin contraseña válida ("*"): no se entra con contraseña, pero sí con la
@@ -126,29 +163,45 @@ lockpass() {
 	haspass && locked=0
 }
 
-dropgroups() {
-	for g in $ADMIN_GROUPS; do
-		if id -nG "$user" | tr ' ' '\n' | grep -qx "$g"; then
-			gpasswd -d "$user" "$g" >/dev/null 2>&1 || delgroup "$user" "$g" >/dev/null 2>&1
-		fi
-	done
-	hassudo=0
-	privileged && hassudo=1
-}
+# limit es el tope de tiempo de lo que hace el usuario: timeout de coreutils
+# o de busybox, si entiende «-s KILL SEGUNDOS» (si no, no hay tope).
+limit=
+if command -v timeout >/dev/null 2>&1 && timeout -s KILL 5 true 2>/dev/null; then
+	limit="timeout -s KILL $USER_TIMEOUT"
+fi
 
-# asuser ejecuta el script $1 con sh como el usuario, sin privilegios.
-# setpriv solo vale el de util-linux (el de busybox no cambia de usuario):
-# se prueba antes.
+# asuser ejecuta el script $1 con sh como el usuario, sin privilegios y con
+# el tope de tiempo. setpriv solo vale el de util-linux (el de busybox no
+# cambia de usuario): se prueba antes.
 asuser() {
 	if command -v runuser >/dev/null 2>&1; then
-		runuser -u "$user" -- sh -c "$1"
+		$limit runuser -u "$user" -- sh -c "$1"
 	elif command -v setpriv >/dev/null 2>&1 && setpriv --reuid="$uid" --regid="$gid" --init-groups -- true 2>/dev/null; then
-		setpriv --reuid="$uid" --regid="$gid" --init-groups -- sh -c "$1"
+		$limit setpriv --reuid="$uid" --regid="$gid" --init-groups -- sh -c "$1"
 	elif command -v su >/dev/null 2>&1; then
-		su -s /bin/sh -c "$1" "$user"
+		$limit su -s /bin/sh -c "$1" "$user"
 	else
 		exit 32
 	fi
+}
+
+# userpart hace lo de dentro de la carpeta como el usuario. Otro proceso suyo
+# puede escribir en su salida o tenerla abierta (/proc/PID/fd/1): root solo
+# lee de ella USER_OUTPUT bytes, con el tope de tiempo, y su código de
+# salida llega por un archivo de root. Sus errores nunca llegan al
+# administrador, y de lo que imprime solo cuenta key_added.
+userpart() {
+	work=$(mktemp -d) || exit 35
+	trap 'rm -rf "$work"' EXIT
+	trap 'exit 1' HUP INT TERM
+	{
+		printf '%s\n%s\n%s\n' "$home" "$hub" "$key" | asuser "$userscript" 2>/dev/null
+		echo "$?" >"$work/rc"
+	} | $limit head -c "$USER_OUTPUT" >"$work/out"
+	rc=$(cat "$work/rc" 2>/dev/null)
+	case $rc in 0) ;; 10 | 25 | 26 | 32 | 36) exit "$rc" ;; *) exit 35 ;; esac
+	added=0
+	grep -qx 'key_added=1' "$work/out" && added=1
 }
 
 # owned: p es de tipo t (d o f), del usuario y con el modo m, sin seguir
@@ -169,6 +222,13 @@ verify() {
 		owned d "$home/$hub" 700 || exit 26
 }
 
+# mark marca como de copysse la cuenta adoptada, cuando todo lo demás salió
+# bien: si algo falla antes, sigue siendo ajena.
+mark() {
+	[ "$adopted" = 1 ] || return 0
+	usermod -c "$GECOS" "$user" >/dev/null 2>&1 || exit 33
+}
+
 created=0
 adopted=0
 id "$user" >/dev/null 2>&1 || { create; created=1; }
@@ -178,21 +238,18 @@ ushell=$(pwfield 7)
 case $home in /?*) ;; *) exit 24 ;; esac
 [ -L "$home" ] && exit 25
 gid=$(id -g "$user") || exit 24
-lockpass
 dropgroups
-
-# Lo de dentro de la carpeta lo hace el usuario. Su salida y sus errores
-# nunca llegan al administrador: de lo que imprime solo cuenta key_added.
-out=$(printf '%s\n%s\n%s\n' "$home" "$hub" "$key" | asuser "$userscript" 2>/dev/null) || exit $?
-added=0
-printf '%s\n' "$out" | grep -qx 'key_added=1' && added=1
+lockpass
+userpart
 verify
 
 linger=na
 if command -v loginctl >/dev/null 2>&1; then
 	if loginctl enable-linger "$user" >/dev/null 2>&1; then linger=on; else linger=failed; fi
 fi
+mark
 
+# sudo=0 siempre: una cuenta que puede hacerse root ya paró en dropgroups.
 printf '%s\n' "$MARK"
-printf 'created=%s\nadopted=%s\nkey_added=%s\nlocked=%s\nsudo=%s\nlinger=%s\nhome=%s\nshell=%s\n' \
-	"$created" "$adopted" "$added" "$locked" "$hassudo" "$linger" "$home" "$ushell"
+printf 'created=%s\nadopted=%s\nkey_added=%s\nlocked=%s\nsudo=0\nlinger=%s\nhome=%s\nshell=%s\n' \
+	"$created" "$adopted" "$added" "$locked" "$linger" "$home" "$ushell"

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -125,11 +126,21 @@ func spaceCheck(f *ServerFacts) DoctorCheck {
 	return DoctorCheck{Level: CheckOK, Kind: "space", Msg: free}
 }
 
-// adminGroups son los grupos que dan root o algo equivalente: sudo y, sin
-// contraseña, los de contenedores, máquinas virtuales y discos (los mismos
-// que quita setup.sh).
-var adminGroups = map[string]bool{"sudo": true, "wheel": true, "admin": true, "root": true, "docker": true, "lxd": true,
-	"incus": true, "incus-admin": true, "libvirt": true, "libvirtd": true, "disk": true}
+// rootGroups son los grupos que dan root o algo equivalente: sudo y, sin
+// contraseña, los de contenedores y máquinas virtuales, discos y memoria,
+// /etc/shadow y, en Debian, /usr/local (staff). Son los mismos que quita
+// setup.sh (lo comprueba una prueba de infra/hub).
+var rootGroups = []string{"sudo", "wheel", "admin", "root", "docker", "lxd", "incus", "incus-admin", "libvirt", "libvirtd",
+	"microk8s", "disk", "kmem", "shadow", "staff"}
+
+// RootGroups es una copia de rootGroups.
+func RootGroups() []string { return slices.Clone(rootGroups) }
+
+// rootGroup: el grupo g da root en un servidor con el sistema osName. En
+// macOS, staff es el grupo de todos los usuarios y no da nada.
+func rootGroup(g, osName string) bool {
+	return slices.Contains(rootGroups, g) && !(g == "staff" && osName == "Darwin")
+}
 
 // sudoCheck: el usuario del servidor no debe poder hacerse root, porque un
 // agente que corra allí podría usarlo.
@@ -142,7 +153,7 @@ func sudoCheck(f *ServerFacts) DoctorCheck {
 		why = "puede hacerse root con sudo o doas"
 	default:
 		for _, g := range f.Groups {
-			if adminGroups[g] {
+			if rootGroup(g, f.OS) {
 				why = "está en el grupo " + g
 			}
 		}

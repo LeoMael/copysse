@@ -81,6 +81,12 @@ type Installed struct {
 	Cwd     string   `json:"cwd,omitempty"`
 }
 
+// Skipped es un chat que pull se salta (sigue con los demás).
+type Skipped struct {
+	ChatLine
+	Reason string `json:"reason"`
+}
+
 // PullData es `pull`.
 type PullData struct {
 	Server     string      `json:"server"`
@@ -89,15 +95,17 @@ type PullData struct {
 	Installed  []Installed `json:"installed"`
 	Forked     []Forked    `json:"forked"`
 	LocalNewer []ChatLine  `json:"local_newer"`
+	Skipped    []Skipped   `json:"skipped"`
 	UpToDate   int         `json:"up_to_date"`
 	DryRun     bool        `json:"dry_run,omitempty"`
 	Plan       []ChatLine  `json:"plan,omitempty"`
 }
 
-// Pull traduce Hub.Pull.
+// Pull traduce Hub.Pull. Las ramas y los chats que se saltan son también
+// avisos ("forked" y "chat_skipped").
 func Pull(r *app.PullResult) (PullData, []Warning) {
 	d := PullData{Server: r.Server, Space: r.Space, Rev: r.Rev, Installed: []Installed{}, Forked: forked(r.Forked),
-		LocalNewer: lines(r.LocalNewer), UpToDate: r.UpToDate, DryRun: r.DryRun}
+		LocalNewer: lines(r.LocalNewer), Skipped: skipped(r.Skipped), UpToDate: r.UpToDate, DryRun: r.DryRun}
 	for _, p := range r.Installed {
 		in := Installed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Account: p.Account, By: san(p.By.Label()), Rev: p.Rev}
 		if len(p.Resume) > 0 {
@@ -108,7 +116,23 @@ func Pull(r *app.PullResult) (PullData, []Warning) {
 	if r.DryRun && r.Preview != nil {
 		d.Plan = lines(r.Preview.Chats)
 	}
-	return d, forkWarnings(r.Forked)
+	return d, append(forkWarnings(r.Forked), skipWarnings(r.Skipped)...)
+}
+
+func skipped(ss []app.HubSkippedChat) []Skipped {
+	out := []Skipped{}
+	for _, s := range ss {
+		out = append(out, Skipped{ChatLine: lines([]app.HubChatLine{s.Chat})[0], Reason: san(s.Reason)})
+	}
+	return out
+}
+
+func skipWarnings(ss []app.HubSkippedChat) []Warning {
+	var out []Warning
+	for _, s := range ss {
+		out = append(out, Warning{Code: domain.WarnChatSkipped, Text: "la conversación " + s.Chat.ID + " se salta: " + san(s.Reason)})
+	}
+	return out
 }
 
 // ListData es `pull --list`.

@@ -6,7 +6,8 @@
 # y la llave pública. Imprime key_added=0|1.
 # No es root: un enlace simbólico solo llevaría a lo que el usuario ya puede
 # tocar. Aun así no sigue ninguno (código 25), para que la llave y el almacén
-# queden donde se espera.
+# queden donde se espera. Dos preparaciones a la vez no se pisan la llave:
+# van con un candado (36 si sigue ocupado) y un temporal propio ($$).
 set -u
 set -f
 umask 077
@@ -27,9 +28,26 @@ line="restrict,pty $key"
 # una carpeta (adduser -D lo pone en algunas), y se quita.
 private() { chmod u=rwx,go=,ug-s "$1" || exit 26; }
 
+# lock: mkdir es atómico. Un candado de más de 2 minutos es de una
+# preparación que ya no sigue (setup.sh la corta antes) y se quita.
+lockdir=.copysse-setup.lock
+lock() {
+	i=0
+	until mkdir "$lockdir" 2>/dev/null; do
+		find . -maxdepth 1 -name "$lockdir" -type d -mmin +2 -exec rmdir {} \; 2>/dev/null
+		i=$((i + 1))
+		[ "$i" -le 20 ] || exit 36
+		sleep 1
+	done
+	trap '[ -z "$tmp" ] || rm -f "$tmp"; rmdir "$lockdir" 2>/dev/null' EXIT
+	trap 'exit 1' HUP INT TERM
+}
+
 [ -L "$home" ] && exit 25
 cd "$home" || exit 26
 private .
+tmp=
+lock
 [ -L .ssh ] && exit 25
 [ -d .ssh ] || mkdir .ssh || exit 26
 private .ssh
@@ -47,10 +65,11 @@ n=$(count) || exit 26
 added=0
 [ "$n" = 0 ] && added=1
 if [ "$n" != 1 ] || ! grep -qxF -- "$line" "$ak"; then
-	rm -f "$ak.tmp"
-	{ awk -v b="$blob" '{ for (i = 1; i <= NF; i++) if ($i == b) next; print }' "$ak" && printf '%s\n' "$line"; } >"$ak.tmp" ||
+	tmp=$ak.tmp.$$
+	rm -f "$tmp"
+	{ awk -v b="$blob" '{ for (i = 1; i <= NF; i++) if ($i == b) next; print }' "$ak" && printf '%s\n' "$line"; } >"$tmp" ||
 		exit 26
-	mv -f "$ak.tmp" "$ak" || exit 26
+	mv -f "$tmp" "$ak" || exit 26
 fi
 
 p=.

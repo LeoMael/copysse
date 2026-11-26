@@ -1,7 +1,7 @@
 # Auditoría de seguridad: fase 1 del servidor propio
 
 Fecha: 2026-11-25. Commit auditado: `15c0bc4`. La auditoría fue independiente: primero se revisó el código y solo después se comparó con `docs/SERVIDOR.md`.
-**Estado (2026-11-26): A1, M1, M2 y B1-B8 CORREGIDOS**, con una revisión independiente de las correcciones. Quedan las reservas de severidad baja del final de este documento (R1-R10).
+**Estado (2026-11-26): A1, M1, M2 y B1-B8 CORREGIDOS**, con una revisión independiente de las correcciones. Las reservas de severidad baja R1-R10 de la revisión, también corregidas.
 
 No hay hallazgos críticos. La criptografía y la defensa frente a un servidor malicioso están bien (ver «Bien hecho»).
 
@@ -93,7 +93,9 @@ Los ganchos de prueba (`secret.CheapScryptForTests` y `compose.lockWait`) no se 
 
 **Límite:** no se ha demostrado que `setup_race` falle con el `setup.sh` anterior, porque el contraste se bloqueó en el entorno. Que el script anterior era vulnerable lo demostró esta auditoría por su cuenta.
 
-### Reservas pendientes (todas de severidad baja, sin escalada)
+### Reservas de la revisión (todas de severidad baja, sin escalada): CORREGIDAS el 2026-11-26
+
+Todas cerradas. `make test-full` pasa entero en 2 min 22 s, con la prueba SSH nueva `setup_limits`. El detalle está en `SERVIDOR.md` §10, §14 y §15. La decisión de R6 fue dejar pasar los perfiles y la configuración de AWS y gcloud, pero nunca un nombre con SECRET, TOKEN, PASSWORD o ACCESS_KEY, porque son también las llaves de Claude Code con Bedrock. R5 se contrastó con el script anterior, que perdió 35 llaves en 20 rondas.
 
 - **R1.** `setup.sh` lee sin límite lo que escribe el proceso del usuario. Otro proceso del mismo uid puede llenarlo o colgarlo vía `/proc/<pid>/fd/1`, lo que es solo una denegación de servicio. Hay que limitar la lectura a unos bytes, pasar el código de salida por otro canal y aplicar un `timeout`.
 - **R2.** Con `--adopt`, la marca GECOS se pone antes de terminar, y si algo falla después la cuenta queda marcada. Además, una cuenta marcada se salta `haspass` y `privileged`, y con el `chfn` de util-linux un usuario puede marcarse a sí mismo. Hay que marcar al final, y no saltarse las comprobaciones de contraseña ni de privilegios por la marca.

@@ -132,6 +132,7 @@ func testSetupAccounts(t *testing.T, w *world, a *machine) {
 		t.Fatalf("el administrador por el alias: %s", r.stdout)
 	}
 	testForeignAccount(t, w, a, setup, refused)
+	testMarkedUnsafe(t, w, a, setup, refused)
 	testMarkedRepair(t, w, setup)
 }
 
@@ -174,16 +175,16 @@ func testForeignAccount(t *testing.T, w *world, a *machine, setup func(string, .
 	}
 }
 
-// testMarkedRepair: la cuenta de copysse se repara (sale de docker y disk) con
-// cada forma de actuar como el usuario: su (el contenedor), y runuser y
-// setpriv de util-linux si se pueden instalar.
+// testMarkedRepair: la cuenta de copysse se repara (sale de docker, disk,
+// kmem, shadow y staff) con cada forma de actuar como el usuario: su (el
+// contenedor), y runuser y setpriv de util-linux si se pueden instalar.
 func testMarkedRepair(t *testing.T, w *world, setup func(string, ...string) result) {
 	repair := func(what string) {
 		t.Helper()
-		w.exec("addgroup copysse docker && addgroup copysse disk")
+		w.exec("for g in docker disk kmem shadow staff; do addgroup $g 2>/dev/null; addgroup copysse $g; done")
 		d := expect(t, setup(adminPass+"\n", "--name", "vps", "--accept", "server_setup"), 0, what)
-		if g := w.exec("id -nG copysse"); strings.Contains(g, "docker") || strings.Contains(g, "disk") || d["sudo"] != false {
-			t.Fatalf("%s: sigue en un grupo que da root: %s %v", what, g, d)
+		if left := w.rootGroupsLeft("copysse"); len(left) != 0 || d["sudo"] != false {
+			t.Fatalf("%s: sigue en un grupo que da root: %v %v", what, left, d)
 		}
 	}
 	repair("reparar con su")

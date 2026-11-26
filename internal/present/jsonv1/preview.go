@@ -28,7 +28,8 @@ func PreviewOf(p app.Preview) *Preview {
 	case *app.HubPushPreview:
 		return &Preview{Kind: "push", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.Behind)}
 	case *app.HubPullPreview:
-		return &Preview{Kind: "pull", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.LocalNewer)}
+		return &Preview{Kind: "pull", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.LocalNewer),
+			Warnings: skipWarnings(v.Skipped)}
 	case *app.HubAccountPreview:
 		return accountPreview(v)
 	case *app.ServerPreview:

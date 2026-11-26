@@ -168,7 +168,8 @@ func TestPushAndPull(t *testing.T) {
 			t.Errorf("pull: %+v", r)
 		}
 		return &app.PullResult{Installed: []app.PulledChat{{ID: "7f3c", Title: "Login", Account: "default",
-			Resume: []app.ResumeHint{{Cwd: "/proyectos/api", Argv: []string{"claude", "--resume", "7f3c"}}}}}}, nil
+			Resume: []app.ResumeHint{{Cwd: "/proyectos/api", Argv: []string{"claude", "--resume", "7f3c"}}}}},
+			Skipped: []app.HubSkippedChat{{Chat: app.HubChatLine{ID: "9a8b7c6d5e", Title: "Otra"}, Reason: "trae una subcarpeta que no es válida"}}}, nil
 	}
 	if _, err := h.api.StartPull(PullReq{IDs: []string{"7f3c"}, Cwd: "/proyectos/api"}); err != nil {
 		t.Fatal(err)
@@ -177,10 +178,16 @@ func TestPushAndPull(t *testing.T) {
 	if len(done.Resume) != 1 || !strings.Contains(done.Resume[0], "--resume 7f3c") {
 		t.Fatalf("resume = %+v", done.Resume)
 	}
+	skipped := false
 	for _, l := range done.Lines {
 		if strings.Contains(l.Text, "Para seguir") {
 			t.Errorf("el comando para continuar sale también en las líneas: %+v", done.Lines)
 		}
+		skipped = skipped || (strings.Contains(l.Text, "Se salta 9a8b7c6d") && l.Kind == "warn")
+	}
+	// R7: el chat que se salta se ve en la app como aviso.
+	if !skipped {
+		t.Errorf("falta el aviso del chat saltado: %+v", done.Lines)
 	}
 }
 

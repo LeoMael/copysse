@@ -41,6 +41,16 @@ func (r *wailsRuntime) context() (context.Context, error) {
 	return r.ctx, nil
 }
 
+// quit cierra la ventana (Wails llama entonces a OnShutdown) o, si aún no
+// se abrió, sale.
+func (r *wailsRuntime) quit() {
+	if ctx, err := r.context(); err == nil {
+		runtime.Quit(ctx)
+		return
+	}
+	os.Exit(1)
+}
+
 // Emit envía un evento al frontend (antes de abrir la ventana no hay a quién).
 func (r *wailsRuntime) Emit(name string, payload any) {
 	if ctx, err := r.context(); err == nil {

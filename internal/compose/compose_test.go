@@ -92,3 +92,33 @@ func TestScratchDirIsPrivateAndRemovable(t *testing.T) {
 		t.Errorf("la carpeta sigue: %v", err)
 	}
 }
+
+// TestSweepHubScratch (R8): al arrancar se barren las carpetas del servidor
+// que dejó un copysse que no pudo borrarlas, y solo las antiguas.
+func TestSweepHubScratch(t *testing.T) {
+	tmp := t.TempDir()
+	for _, v := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(v, tmp)
+	}
+	old, done, err := hubScratch("")()
+	if err != nil || filepath.Dir(old) != tmp {
+		t.Fatalf("hubScratch: %q %v", old, err)
+	}
+	t.Cleanup(func() { _ = done() })
+	fresh, done2, err := hubScratch("")()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = done2() })
+	past := time.Now().Add(-2 * staleScratch)
+	if err := os.Chtimes(old, past, past); err != nil {
+		t.Fatal(err)
+	}
+	SweepHubScratch()
+	if _, err := os.Stat(old); !os.IsNotExist(err) {
+		t.Fatal("la antigua sigue")
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Fatalf("la nueva se borró: %v", err)
+	}
+}

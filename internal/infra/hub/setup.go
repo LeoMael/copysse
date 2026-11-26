@@ -133,9 +133,16 @@ var setupErrors = map[int]error{
 	28: fmt.Errorf("%w: es el propio administrador", app.ErrUnsafeUser),
 	29: app.ErrForeignUser,
 	30: fmt.Errorf("%w: ya existe y tiene contraseña", app.ErrUnsafeUser),
-	31: fmt.Errorf("%w: ya existe y puede hacerse root (sudo, doas o un grupo como docker, lxd o disk)", app.ErrUnsafeUser),
+	31: fmt.Errorf("%w: ya existe y puede hacerse root (sudo, doas o un grupo como docker, lxd o disk), "+
+		"o sudo no respondió claro", app.ErrUnsafeUser),
 	32: errors.New("el servidor no tiene runuser, setpriv (de util-linux) ni su para actuar como el usuario"),
 	33: errors.New("no se pudo marcar la cuenta como de copysse (falta usermod)"),
+	34: fmt.Errorf("%w: %w: por su grupo principal o por una regla de sudo o de doas que la nombra, o porque sudo "+
+		"no respondió claro (míralo con «sudo -l -U» en el servidor)", app.ErrUnsafeUser, app.ErrStillRoot),
+	35: errors.New("la parte que hace el usuario en su carpeta no terminó bien o tardó más de un minuto " +
+		"(¿hay otro proceso suyo en marcha?)"),
+	36: errors.New("hay otra preparación de este usuario en marcha (o se cortó hace menos de 2 minutos): " +
+		"espera un poco y repítela"),
 
 	exitUsage: fmt.Errorf("%w: el servidor rechazó los datos de la preparación", app.ErrMisconfig),
 }
