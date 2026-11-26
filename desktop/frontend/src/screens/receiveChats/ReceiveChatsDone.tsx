@@ -1,3 +1,4 @@
+import { Callout } from "../../components/Callout";
 import { LineList } from "../../components/LineList";
 import { ResumeCommands } from "../../components/op/ResumeCommands";
 import { SuccessPanel } from "../../components/SuccessPanel";
@@ -30,10 +31,16 @@ export function ReceiveChatsDone({ state, dryRun, onHome, onReal }: Props) {
     );
   }
   const resume = state.resume.length > 0;
+  const forks = state.resumeFork.some(Boolean);
   return (
     <SuccessPanel title="Conversaciones listas en este equipo" description={resume ? "Para continuar un chat, copia su comando y pégalo en una terminal." : undefined}
       nextTitle="Para continuar" next={resume ? NEXT : []} actions={actions} details={state.result}>
-      <ResumeCommands commands={state.resume} />
+      {forks && (
+        <Callout title="Algunas son de otras personas del grupo">
+          Al continuarlas se crea una rama tuya: su conversación no cambia, y la tuya se subirá al grupo como una nueva.
+        </Callout>
+      )}
+      <ResumeCommands commands={state.resume} forkOf={state.resumeFork} />
       {!resume && <LineList lines={state.result} />}
     </SuccessPanel>
   );

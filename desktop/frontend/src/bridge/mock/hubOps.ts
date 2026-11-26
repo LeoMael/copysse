@@ -1,40 +1,28 @@
-// Guiones simulados de Conversaciones en tu servidor (push/pull) y de las entregas de cuenta. Pista: la frase
-// de entrega «frase incorrecta» falla como en el backend (no revela nada y la entrega vuelve a su sitio).
-import type { AccountPullReq, AccountPushReq, HubChat, PullReq, PushReq, SyncStatus } from "../serverTypes";
-import type { Line } from "../types";
+// Guiones simulados de Conversaciones en tu servidor (push/pull, en tu espacio o en un grupo) y de las entregas
+// de cuenta. Pista: la frase de entrega «frase incorrecta» falla como en el backend (no revela nada y la entrega
+// vuelve a su sitio). Al bajar de un grupo una conversación de otra persona, el comando es el de rama.
+import type { AccountPullReq, AccountPushReq, HubChat, PullReq, PushReq } from "../serverTypes";
 import type { Step } from "./runner";
-import { withStatus } from "./serverData";
+import { chatLine, count, info, pick, PROJECTS, PULLABLE, PUSHABLE, settle, spaceHead } from "./hubShared";
 import type { MockState } from "./state";
-
-const info = (text: string): Line => ({ kind: "info", text });
-const PROJECTS: Record<string, string> = { api: "/home/mael/proyectos/api", web: "/home/mael/proyectos/web" };
-const PUSHABLE: SyncStatus[] = ["local_only", "local_newer", "diverged"];
-const PULLABLE: SyncStatus[] = ["server_only", "server_newer", "diverged"];
-const chatLine = (c: HubChat): Line => info(`  ${c.tool}  «${c.title}»  ${c.statusLabel}`);
-
-function pick(st: MockState, tool: string, ids: string[], states: SyncStatus[]): HubChat[] {
-  return st.hubChats.filter((c) => (!tool || c.tool === tool) && (ids.length ? ids.includes(c.id) : states.includes(c.status)));
-}
-
-function settle(st: MockState, chosen: HubChat[]): void {
-  const ids = new Set(chosen.map((c) => c.id));
-  st.hubChats = st.hubChats.map((c) => (ids.has(c.id) ? withStatus({ ...c, by: c.by || "mael@fedora-pc" }, "up_to_date") : c));
-}
+import { ME } from "./teamData";
+import { teamPushSteps } from "./teamHubOps";
 
 export function hubList(st: MockState, req: PullReq) {
   const srv = st.server(req.server);
-  return { server: srv.name, space: "personal", chats: st.hubChats.filter((c) => !req.tool || c.tool === req.tool) };
+  return { server: srv.name, space: req.team || "personal", chats: st.chatsOf(req.team).filter((c) => !req.tool || c.tool === req.tool) };
 }
 
 export function pushSteps(st: MockState, req: PushReq): Step[] {
+  if (req.team) return teamPushSteps(st, req);
   const srv = st.server(req.server);
-  const chosen = pick(st, req.tool, req.ids, PUSHABLE);
-  const head = info(`Servidor ${srv.name} (${srv.target}), espacio personal`);
+  const chosen = pick(st, "", req.tool, req.ids, PUSHABLE);
+  const head = spaceHead(srv.name, srv.target, "");
   if (chosen.length === 0) return [{ kind: "review", lines: [head, { kind: "ok", text: "No hay nada que subir: todo está al día." }] }, { kind: "done", lines: [{ kind: "ok", text: "Nada que subir." }] }];
   return [
     { kind: "review", lines: [head, info("Se subirán (cifradas; el servidor no puede leerlas):"), ...chosen.map(chatLine)] },
-    { kind: "confirm", danger: false, question: info(`¿Subir ${chosen.length === 1 ? "1 conversación" : `${chosen.length} conversaciones`} a ${srv.name}?`) },
-    { kind: "effect", run: () => settle(st, chosen) },
+    { kind: "confirm", danger: false, question: info(`¿Subir ${count(chosen.length)} a ${srv.name}?`) },
+    { kind: "effect", run: () => settle(st, "", chosen) },
     { kind: "done", lines: chosen.map((c) => ({ kind: "ok", text: `✓ Subida ${c.id.slice(0, 8)} «${c.title}»` })) },
   ];
 }
@@ -47,18 +35,34 @@ function destAsk(chosen: HubChat[], cwd: string): Step[] {
   return [{ kind: "confirm", danger: true, question: { kind: "danger", text: `La carpeta de destino sale de la conversación: ${dest}. ¿Instalarla ahí?` } }];
 }
 
+/** De agy, la confirmación de peligro «experimental» (como Hub.pullAsks). */
+function experimentalAsk(chosen: HubChat[]): Step[] {
+  if (!chosen.some((c) => c.tool === "agy")) return [];
+  return [{ kind: "confirm", danger: true, question: { kind: "danger",
+    text: "Instalar conversaciones de Antigravity CLI es EXPERIMENTAL: puede que no se reanuden con otra cuenta ni en otro equipo. ¿Seguir?" } }];
+}
+
+/** El comando para seguir cada una; la de otra persona del grupo, como rama (ForkArgs). */
+function resumeOf(c: HubChat, cwd: string, fork: boolean): string {
+  const dir = `cd ${cwd || PROJECTS[c.project] || "/home/mael"} && `;
+  if (c.tool === "codex") return dir + (fork ? `codex fork ${c.id}` : `codex resume ${c.id}`);
+  return `${dir}${c.tool} --resume ${c.id}${fork ? " --fork-session" : ""}`;
+}
+
 export function pullSteps(st: MockState, req: PullReq): Step[] {
   const srv = st.server(req.server);
-  const chosen = pick(st, req.tool, req.ids, PULLABLE);
+  const chosen = pick(st, req.team, req.tool, req.ids, PULLABLE);
   if (chosen.length === 0) return [{ kind: "done", lines: [{ kind: "ok", text: "Nada que bajar." }] }];
-  const resume = chosen.map((c) => `cd ${req.cwd || PROJECTS[c.project] || "/home/mael"} && ${c.tool} ${c.tool === "codex" ? "resume" : "--resume"} ${c.id}`);
+  const fork = (c: HubChat) => req.team !== "" && c.by !== ME;
   return [
-    { kind: "review", lines: [info(`Servidor ${srv.name} (${srv.target}), espacio personal`), info("Se instalarán (con respaldo de lo que se reemplace):"), ...chosen.map(chatLine)] },
-    { kind: "confirm", danger: false, question: info(`¿Instalar ${chosen.length === 1 ? "1 conversación" : `${chosen.length} conversaciones`} de ${srv.name}?`) },
+    { kind: "review", lines: [spaceHead(srv.name, srv.target, req.team), info("Se instalarán (con respaldo de lo que se reemplace):"), ...chosen.map(chatLine)] },
+    { kind: "confirm", danger: false, question: info(`¿Instalar ${count(chosen.length)} de ${srv.name}?`) },
+    ...experimentalAsk(chosen),
     ...destAsk(chosen, req.cwd),
     { kind: "install" },
-    { kind: "effect", run: () => settle(st, chosen) },
-    { kind: "done", resume, lines: chosen.map((c) => ({ kind: "ok", text: `✓ Instalada ${c.id.slice(0, 8)} «${c.title}» de ${c.by} en la cuenta personal` })) },
+    { kind: "effect", run: () => settle(st, req.team, chosen) },
+    { kind: "done", resume: chosen.map((c) => resumeOf(c, req.cwd, fork(c))), resumeFork: chosen.map((c) => (fork(c) ? c.by : "")),
+      lines: chosen.map((c) => ({ kind: "ok", text: `✓ Instalada ${c.id.slice(0, 8)} «${c.title}» de ${c.by} en la cuenta personal` })) },
   ];
 }
 

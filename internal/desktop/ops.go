@@ -38,6 +38,9 @@ var (
 type outcome struct {
 	lines  present.Lines
 	resume []string
+	// forkOf, en paralelo a resume: de quién es la conversación si
+	// continuarla crea una rama (DoneEvent.ResumeFork).
+	forkOf []string
 }
 
 // runner ejecuta el caso de uso de una operación con c como Confirmer.
@@ -88,7 +91,8 @@ func (a *API) lookup(opID string) (*op, bool) {
 // finish emite el evento final.
 func (o *op) finish(res outcome, err error) {
 	if err == nil {
-		o.events.Emit(EventDone, DoneEvent{OpID: o.id, Lines: lines(res.lines), Resume: orEmpty(res.resume)})
+		o.events.Emit(EventDone, DoneEvent{OpID: o.id, Lines: lines(res.lines), Resume: orEmpty(res.resume),
+			ResumeFork: orEmpty(res.forkOf)})
 		return
 	}
 	last := present.ErrorLine(userError(err))

@@ -1,7 +1,7 @@
 import { Server, Stethoscope, Wrench } from "lucide-react";
 import { Card } from "../../components/ui/card";
 import { useChecks, useSetupPlan } from "../../hooks/queries";
-import { defaultServer, useServerChecks, useServers } from "../../hooks/serverQueries";
+import { defaultServer, personalServers, useServerChecks, useServers } from "../../hooks/serverQueries";
 import { checksStatus } from "../../lib/checks";
 import { serverStatus } from "../../lib/server";
 import { setupStatus } from "../setup/setupPlan";
@@ -10,7 +10,7 @@ import { StatusRow } from "./StatusRow";
 
 /** «Mi servidor» en Inicio: sin preparar, sin conexión o lo que diga su revisión (que se guarda unos minutos). */
 function ServerRow({ onNavigate }: { onNavigate: Navigate }) {
-  const servers = useServers().data;
+  const servers = personalServers(useServers().data);
   const server = defaultServer(servers);
   const checks = useServerChecks(server?.name);
   const desc = server ? `${server.name}: tus conversaciones y tu cuenta, cifradas` : "Guarda tus conversaciones y tu cuenta, cifradas, en tu servidor";

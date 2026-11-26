@@ -18,7 +18,7 @@ func serverOf(e app.ServerEntry) Server {
 		spaces = append(spaces, san(s))
 	}
 	return Server{Name: san(e.Server.Name), Target: san(e.Server.Target), HubDir: san(e.Server.Hub()),
-		Default: e.Server.Default, Spaces: spaces}
+		Default: e.Server.Default, Spaces: spaces, Team: san(e.Server.Team)}
 }
 
 // serverChecks son las comprobaciones de `server check` con el mismo tipo
@@ -81,15 +81,21 @@ func hubFailure(err error) present.Lines {
 }
 
 // pullOutcome separa los comandos para continuar (resume) del resto, como
-// importOutcome.
+// importOutcome. De una conversación de otra persona del grupo (Fork) el
+// comando es el de rama, y forkOf dice de quién es.
 func (a *API) pullOutcome(res *app.PullResult) outcome {
 	shown := *res
 	shown.Installed = make([]app.PulledChat, len(res.Installed))
-	out := outcome{resume: []string{}}
+	out := outcome{resume: []string{}, forkOf: []string{}}
 	for i, p := range res.Installed {
+		by := ""
+		if p.Fork {
+			by = san(p.By.Label())
+		}
 		for _, h := range p.Resume {
 			if l := present.ResumeLine(h.Cwd, h.Argv, h.Env, a.d.Shell); l != "" {
 				out.resume = append(out.resume, l)
+				out.forkOf = append(out.forkOf, by)
 			}
 		}
 		p.Resume = nil

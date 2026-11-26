@@ -11,6 +11,8 @@ export interface Server {
   default: boolean;
   /** Espacios con llave en este equipo. */
   spaces: string[];
+  /** "" = tu servidor personal; si no, el usuario de ese grupo (copysse-<grupo>): sale en Grupo, no en Mi servidor. */
+  team: string;
 }
 
 /** Estado de una conversación del servidor frente a este equipo. */
@@ -59,9 +61,17 @@ export interface ServerSetupReq {
   admin: string;
   /** "" = el del equipo. */
   name: string;
-  /** "" = copysse. */
+  /** "" = copysse (con team, siempre copysse-<grupo>). */
   user: string;
   default: boolean;
+  /** Prepara el usuario de ese grupo en lugar del personal (sin frase). "" = el personal. */
+  team: string;
+  /** Etiqueta de la llave del miembro ("" = tu usuario de este equipo). */
+  member: string;
+  /** Llave pública (.pub) de OTRO miembro: este equipo no se registra. */
+  memberKey: string;
+  /** El miembro cuya llave se quita (y se cortan sus sesiones). */
+  removeMember: string;
 }
 
 export interface PushReq {
@@ -71,6 +81,8 @@ export interface PushReq {
   /** Vacío = todas las que cambiaron aquí. */
   ids: string[];
   withMemory: boolean;
+  /** "" = tu espacio personal; si no, el grupo (en su servidor de grupo). */
+  team: string;
 }
 
 export interface PullReq {
@@ -82,6 +94,8 @@ export interface PullReq {
   ids: string[];
   /** "" = la carpeta que dice la conversación (se confirma). */
   cwd: string;
+  /** "" = tu espacio personal; si no, el grupo (en su servidor de grupo). */
+  team: string;
 }
 
 export interface AccountPushReq {

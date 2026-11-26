@@ -13,13 +13,15 @@ import (
 // Conversaciones en tu servidor y entregas de cuenta (DESKTOP_BRIDGE.md,
 // "Ampliación: servidor propio"). Sin carpeta actual, la app mira todos los
 // proyectos: el destino de una conversación nueva sale de su paquete y se
-// confirma, como al traer un archivo.
+// confirma, como al traer un archivo. Con req.Team, en lugar del espacio
+// personal, el del grupo (en su servidor de grupo).
 
-// HubList compara el espacio personal con este equipo sin bajar nada.
+// HubList compara el espacio (personal o del grupo) con este equipo sin
+// bajar nada.
 func (a *API) HubList(req PullReq) (HubList, error) {
 	res, err := a.d.Server.Hub.List(a.base, pullRequest(req))
 	if err != nil {
-		return HubList{}, userError(err)
+		return HubList{}, userError(teamHubError(err, req.Team))
 	}
 	return hubListOf(res), nil
 }
@@ -39,27 +41,30 @@ func (a *API) Deliveries(server string) ([]Delivery, error) {
 
 // StartPush sube, cifradas, las conversaciones req.IDs (vacío = todas las
 // que cambiaron aquí). Si el servidor también avanzó, lo de aquí se guarda
-// como copia aparte: nunca se pisa nada.
+// como copia aparte: nunca se pisa nada. A un grupo, el motor pregunta
+// además team_new (las que van por primera vez sin elegirlas por su id) y
+// team_memory (con withMemory), las dos de peligro.
 func (a *API) StartPush(req PushReq) (string, error) {
-	r := app.PushRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account),
-		IDs: append([]string(nil), req.IDs...), All: len(req.IDs) == 0, WithMemory: req.WithMemory}
+	r := pushRequest(req)
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Server.Hub.Push(ctx, r, c)
 		if err != nil {
-			return outcome{}, err
+			return outcome{}, teamHubError(err, req.Team)
 		}
 		return outcome{lines: present.PushResult(res)}, nil
 	}), nil
 }
 
 // StartPull trae las conversaciones req.IDs (vacío = todas las nuevas en el
-// servidor) y da el comando para continuar cada una (op:done.resume).
+// servidor) y da el comando para continuar cada una (op:done.resume). De
+// una de otra persona del grupo, el comando es el de rama y
+// op:done.resumeFork dice de quién es.
 func (a *API) StartPull(req PullReq) (string, error) {
 	r := pullRequest(req)
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Server.Hub.Pull(ctx, r, c)
 		if err != nil {
-			return outcome{}, err
+			return outcome{}, teamHubError(err, req.Team)
 		}
 		return a.pullOutcome(res), nil
 	}), nil
@@ -127,6 +132,11 @@ func (a *API) StartAccountPull(req AccountPullReq, deliveryPassphrase string) (s
 }
 
 func pullRequest(req PullReq) app.PullRequest {
-	return app.PullRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account),
+	return app.PullRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team}, Local: target(req.Tool, req.Account),
 		IDs: append([]string(nil), req.IDs...), All: len(req.IDs) == 0, Cwd: req.Cwd}
+}
+
+func pushRequest(req PushReq) app.PushRequest {
+	return app.PushRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team}, Local: target(req.Tool, req.Account),
+		IDs: append([]string(nil), req.IDs...), All: len(req.IDs) == 0, WithMemory: req.WithMemory}
 }

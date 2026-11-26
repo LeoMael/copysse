@@ -60,7 +60,7 @@ func HubPushPreview(pv *app.HubPushPreview) Lines {
 		out = out.add(KindInfo, "Se subirán (cifradas; el servidor no puede leerlas):")
 		out = append(out, chatLines(pv.Chats)...)
 	}
-	out = append(out, hubWarnings(pv.Warnings)...)
+	out = append(out, HubWarnings(pv.Warnings)...)
 	if len(pv.Behind) > 0 {
 		out = out.add(KindWarn, "Más nuevas en el servidor (bájalas con «copysse pull»):")
 		out = append(out, chatLines(pv.Behind)...)
@@ -84,7 +84,7 @@ func HubPullPreview(pv *app.HubPullPreview) Lines {
 		out = out.add(KindWarn, "Más nuevas aquí (súbelas con «copysse push»):")
 		out = append(out, chatLines(pv.LocalNewer)...)
 	}
-	out = append(out, hubWarnings(pv.Warnings)...)
+	out = append(out, HubWarnings(pv.Warnings)...)
 	return append(out, skippedLines(pv.Skipped)...)
 }
 

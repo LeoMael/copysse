@@ -16,7 +16,7 @@ export type Step =
   /** Desde aquí la cancelación se ignora (fase de instalación). */
   | { kind: "install" }
   | { kind: "effect"; run: () => void }
-  | { kind: "done"; lines: Line[]; resume?: string[] }
+  | { kind: "done"; lines: Line[]; resume?: string[]; resumeFork?: string[] }
   | { kind: "error"; lines: Line[]; canceled?: boolean; fallback?: boolean };
 
 interface OpRun {
@@ -119,7 +119,7 @@ export class OpRunner {
         step.run();
         return true;
       case "done":
-        this.emitter.emit({ type: "op:done", payload: { opId, lines: step.lines, resume: step.resume ?? [] } });
+        this.emitter.emit({ type: "op:done", payload: { opId, lines: step.lines, resume: step.resume ?? [], resumeFork: step.resumeFork ?? [] } });
         return false;
       case "error":
         this.fail(opId, step.lines, step.canceled, step.fallback);

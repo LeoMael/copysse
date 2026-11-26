@@ -187,6 +187,10 @@ type DoneEvent struct {
 	OpID   string   `json:"opId"`
 	Lines  []Line   `json:"lines"`
 	Resume []string `json:"resume"`
+	// ResumeFork va en paralelo a Resume (solo lo llena StartPull): quién
+	// subió la conversación (nombre@equipo) si es de otra persona del grupo,
+	// y entonces el comando la sigue como rama; "" si es tuya.
+	ResumeFork []string `json:"resumeFork"`
 }
 
 // ErrorEvent es el final con fallo o cancelación (también los fallos a

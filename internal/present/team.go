@@ -57,8 +57,10 @@ func shareLines(ls []app.HubChatLine) Lines {
 	return out
 }
 
-// hubWarnings dibuja los avisos de una vista previa del servidor.
-func hubWarnings(ws []domain.Warning) Lines {
+// HubWarnings dibuja los avisos de una vista previa del servidor: lo que
+// verá un grupo y los posibles secretos, de peligro; lo demás, avisos. Lo
+// usa también la vista previa estructurada de la app de escritorio.
+func HubWarnings(ws []domain.Warning) Lines {
 	var out Lines
 	for _, w := range ws {
 		k := KindWarn

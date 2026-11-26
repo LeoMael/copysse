@@ -3,7 +3,7 @@
 import type { Delivery, HubChat, Server, SyncStatus } from "../serverTypes";
 import type { Check } from "../types";
 
-export const MOCK_SERVER: Server = { name: "vps", target: "copysse@vps.example.com", hubDir: "~/.copysse-hub", default: true, spaces: ["personal"] };
+export const MOCK_SERVER: Server = { name: "vps", target: "copysse@vps.example.com", hubDir: "~/.copysse-hub", default: true, spaces: ["personal"], team: "" };
 
 const STATUS_LABEL: Record<SyncStatus, string> = {
   up_to_date: "Al día",
@@ -19,7 +19,7 @@ export function withStatus(c: HubChat, status: SyncStatus): HubChat {
   return { ...c, status, statusLabel: STATUS_LABEL[status] };
 }
 
-function chat(tool: string, id: string, title: string, project: string, status: SyncStatus, size: number, by: string): HubChat {
+export function chat(tool: string, id: string, title: string, project: string, status: SyncStatus, size: number, by: string): HubChat {
   return withStatus({ tool, id, title, project, status, statusLabel: "", size, by }, status);
 }
 
@@ -32,6 +32,7 @@ export function initialHubChats(): HubChat[] {
     chat("claude", "1a2b3c4d-0000-4000-8000-000000000002", "Arreglar tests de pagos", "api", "up_to_date", 830_000, "mael@fedora-pc"),
     chat("claude", "1a2b3c4d-0000-4000-8000-000000000004", "Modo oscuro y variables CSS", "", "local_only", 96_000, ""),
     chat("codex", "019a1b2c-3d4e-7f00-8000-000000000001", "Script de despliegue", "api", "server_newer", 150_000, "mael@macbook"),
+    chat("agy", "agy-0002", "Prototipo de agente en el portátil", "api", "server_only", 41_000, "mael@macbook"),
   ];
 }
 

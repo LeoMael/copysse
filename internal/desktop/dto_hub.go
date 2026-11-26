@@ -12,6 +12,9 @@ type Server struct {
 	HubDir  string   `json:"hubDir"`
 	Default bool     `json:"default"`
 	Spaces  []string `json:"spaces"` // espacios con llave en este equipo
+	// Team, si no es "", dice que es el usuario de ese grupo en el servidor
+	// (copysse-<grupo>): sale en la pantalla Grupo, no en Mi servidor.
+	Team string `json:"team"`
 }
 
 // HubChat es una conversación del servidor o de este equipo con su estado.
@@ -50,9 +53,17 @@ type Delivery struct {
 // ServerSetupReq es la petición de StartServerSetup.
 type ServerSetupReq struct {
 	Admin   string `json:"admin"` // administrador@equipo (con sudo)
-	Name    string `json:"name"`  // "" = el del equipo
-	User    string `json:"user"`  // "" = copysse
+	Name    string `json:"name"`  // "" = el del equipo (con Team, <equipo>-<grupo>)
+	User    string `json:"user"`  // "" = copysse (con Team, siempre copysse-<grupo>)
 	Default bool   `json:"default"`
+	// Team prepara el usuario de ese grupo en lugar del personal (server
+	// setup --team): sin frase. Member es la etiqueta de la llave ("" = el
+	// usuario de este equipo); MemberKey, la llave pública de OTRO miembro
+	// (entonces este equipo no se registra); RemoveMember, el que se quita.
+	Team         string `json:"team"`
+	Member       string `json:"member"`
+	MemberKey    string `json:"memberKey"`
+	RemoveMember string `json:"removeMember"`
 }
 
 // PushReq es la petición de StartPush.
@@ -62,6 +73,7 @@ type PushReq struct {
 	Account    string   `json:"account"`
 	IDs        []string `json:"ids"` // vacío = todas las que cambiaron (de todos los proyectos)
 	WithMemory bool     `json:"withMemory"`
+	Team       string   `json:"team"` // "" = tu espacio personal; si no, el grupo (push --team)
 }
 
 // PullReq es la petición de HubList y StartPull.
@@ -69,8 +81,9 @@ type PullReq struct {
 	Server  string   `json:"server"`
 	Tool    string   `json:"tool"` // "" = todas
 	Account string   `json:"account"`
-	IDs     []string `json:"ids"` // vacío = todas las nuevas en el servidor (de todos los proyectos)
-	Cwd     string   `json:"cwd"` // "" = la del paquete (se confirma)
+	IDs     []string `json:"ids"`  // vacío = todas las nuevas en el servidor (de todos los proyectos)
+	Cwd     string   `json:"cwd"`  // "" = la del paquete (se confirma)
+	Team    string   `json:"team"` // "" = tu espacio personal; si no, el grupo (pull --team)
 }
 
 // AccountPushReq es la petición de StartAccountPush.

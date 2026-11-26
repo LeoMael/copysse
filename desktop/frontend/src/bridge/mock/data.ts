@@ -9,7 +9,7 @@ export function initialTools(): Tool[] {
     { id: "claude", name: "Claude Code", version: "2.1.40", detected: true, experimental: false, caps: ALL, authModes: ["creds", "token"] },
     { id: "codex", name: "Codex", version: "0.98.0", detected: true, experimental: false, caps: { ...ALL, credentials: false, login: false, liveCheck: false }, authModes: ["creds"] },
     { id: "opencode", name: "OpenCode", version: "", detected: false, experimental: false, caps: SESSIONS_ONLY, authModes: ["creds"] },
-    { id: "agy", name: "Antigravity CLI", version: "1.5.16", detected: true, experimental: true, caps: { ...SESSIONS_ONLY, accounts: true, login: true }, authModes: [] },
+    { id: "agy", name: "Antigravity CLI", version: "1.5.16", detected: true, experimental: true, caps: { ...SESSIONS_ONLY, accounts: true, login: true, hub: true }, authModes: [] },
   ];
 }
 
@@ -81,6 +81,8 @@ export const DOCTOR_LINES: Line[] = [
 export const PICKS = {
   file: "/home/mael/Descargas/sesiones-claude-2026-11-12.copysse",
   authFile: "/home/mael/Descargas/claude-personal-token-2026-11-12.copysse-auth",
+  /** La llave pública ssh de otro miembro (Grupo → Añadir miembro). */
+  pubKey: "/home/mael/Descargas/ana_ed25519.pub",
   dir: "/home/mael/proyectos/api",
   saveDir: "/home/mael/Descargas",
 };

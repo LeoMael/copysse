@@ -87,11 +87,13 @@ describe("puente Wails", () => {
       Deliveries: vi.fn(async () => []), StartServerSetup: vi.fn(async () => "op-1"), StartServerAdd: vi.fn(async () => "op-2"),
       StartServerRemove: vi.fn(async () => "op-3"), StartServerCheck: vi.fn(async () => "op-4"), StartPush: vi.fn(async () => "op-5"),
       StartPull: vi.fn(async () => "op-6"), StartAccountPush: vi.fn(async () => "op-7"), StartAccountPull: vi.fn(async () => "op-8"),
+      TeamList: vi.fn(async () => []), HubPushPreview: vi.fn(async () => ({ server: "vps-acme", team: "acme", chats: [], behind: 0, unchanged: 0,
+        withMemory: false, warnings: [] })), StartTeamInit: vi.fn(async () => "op-9"), StartTeamJoin: vi.fn(async () => "op-10"),
     };
     window.go = { desktop: { API: api } };
     const b = createWailsBridge();
-    const pull = { server: "vps", tool: "", account: "", ids: [], cwd: "" };
-    const setup = { admin: "root@vps", name: "", user: "", default: false };
+    const pull = { server: "vps", tool: "", account: "", ids: [], cwd: "", team: "" };
+    const setup = { admin: "root@vps", name: "", user: "", default: false, team: "", member: "", memberKey: "", removeMember: "" };
     const push = { server: "vps", tool: "claude", account: "", mode: "token" as const, ttlHours: 24, keep: false };
     await b.Servers();
     await b.ServerChecks("vps");
@@ -101,7 +103,7 @@ describe("puente Wails", () => {
     await b.StartServerAdd("vps", "copysse@vps", "frase del espacio");
     await b.StartServerRemove("vps", true);
     await b.StartServerCheck("vps");
-    await b.StartPush({ server: "vps", tool: "claude", account: "", ids: ["a"], withMemory: false });
+    await b.StartPush({ server: "vps", tool: "claude", account: "", ids: ["a"], withMemory: false, team: "" });
     await b.StartPull(pull);
     await b.StartAccountPush(push, "frase de entrega");
     await b.StartAccountPull({ server: "vps", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
@@ -110,6 +112,14 @@ describe("puente Wails", () => {
     expect(api.HubList).toHaveBeenCalledWith(pull);
     expect(api.StartAccountPush).toHaveBeenCalledWith(push, "frase de entrega");
     expect(api.StartAccountPull).toHaveBeenCalledWith({ server: "vps", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
+    const teamPush = { server: "vps-acme", tool: "claude", account: "", ids: [], withMemory: true, team: "acme" };
+    await b.TeamList();
+    await b.HubPushPreview(teamPush);
+    await b.StartTeamInit({ team: "acme", name: "", admin: "root@vps", server: "" }, "frase del grupo");
+    await b.StartTeamJoin({ team: "acme", name: "Ana", host: "vps", server: "vps-acme" }, "");
+    expect(api.HubPushPreview).toHaveBeenCalledWith(teamPush);
+    expect(api.StartTeamInit).toHaveBeenCalledWith({ team: "acme", name: "", admin: "root@vps", server: "" }, "frase del grupo");
+    expect(api.StartTeamJoin).toHaveBeenCalledWith({ team: "acme", name: "Ana", host: "vps", server: "vps-acme" }, "");
   });
 
   it("openURL usa runtime.BrowserOpenURL solo con https:// y sin runtime no falla", () => {

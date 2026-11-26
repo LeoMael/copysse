@@ -23,7 +23,11 @@ Fecha: 2026-11-24.
 - [x] **Corregir la auditoría de seguridad** ([AUDITORIA_FASE1.md](AUDITORIA_FASE1.md)): A1, M1, M2 y B1-B8 corregidos el 2026-11-26, con una revisión independiente.
 - [x] Reservas de severidad baja R1-R10 de la revisión, corregidas el 2026-11-26.
 - [ ] Prueba real en el VPS. Requisito: conectar SSHorus por MCP (emparejamiento de la beta.4 o token).
-- [ ] Fase 2, chat sin cuenta y grupo: motor y CLI en curso desde el 2026-11-26. Después vienen la app y una auditoría independiente.
+- [x] Fase 2, chat sin cuenta y grupo, en el motor y la CLI (commit `a84cbc8`, **solo en local hasta pasar la auditoría**). Ver [SERVIDOR.md](SERVIDOR.md) §16.
+- [x] Auditoría independiente de la fase 2 ([AUDITORIA_FASE2.md](AUDITORIA_FASE2.md)): sin críticos. Hay 1 ALTO: la memoria, el CLAUDE.md, el AGENTS.md y el email viajan al grupo dentro del registro del chat. Hay 3 MEDIOS: un token en el remoto git, saltarse `team_new` y llenar el disco.
+- [ ] Corregir la auditoría de la fase 2 (en curso) y después subir `a84cbc8` y las correcciones.
+- [ ] Fase 2 en la app (en curso).
+- [ ] Revisar si `session export` a un archivo, que viene de antes de la fase de servidor, debe tapar también lo que va dentro del registro (CLAUDE.md, memoria, email) cuando el archivo se da a otra persona.
 - [ ] Fases 3 y 4 ([SERVIDOR.md](SERVIDOR.md) §11).
 
 ### Pruebas rápidas (pedido del usuario, 2026-11-25)

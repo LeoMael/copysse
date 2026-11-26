@@ -1,43 +1,57 @@
-import { useState } from "react";
-import type { Server } from "../../bridge/serverTypes";
 import { AccountPicker } from "../../components/account/AccountPicker";
 import { OpDialog } from "../../components/op/OpDialog";
 import { useHubList } from "../../hooks/serverQueries";
 import type { AccountChoice } from "../../hooks/useAccountChoice";
-import { useOperation } from "../../hooks/useOperation";
+import type { Destination } from "../../lib/destinations";
 import { pending, sortChats } from "../../lib/hubChats";
 import { toolName } from "../../lib/tools";
 import { ReceiveChatsDone } from "../receiveChats/ReceiveChatsDone";
+import type { Navigate } from "../types";
 import { HubChatList } from "./HubChatList";
 import { HubChatsActions } from "./HubChatsActions";
+import { ExperimentalNote, NoConsentNote } from "./HubNotes";
+import { TeamPushDialog } from "./TeamPushDialog";
+import { useHubChatsOps } from "./useHubChatsOps";
+
+interface Props {
+  dest: Destination;
+  choice: AccountChoice;
+  onNavigate: Navigate;
+}
 
 /**
- * Lo que hay en el servidor frente a una cuenta de este equipo, con «Subir» y «Traer» por conversación y
- * para todo lo pendiente. Al traer, la pantalla de éxito da el comando para continuar cada una.
+ * Lo que hay en el destino (tu espacio o un grupo) frente a una cuenta de este equipo, con «Subir» y «Traer»
+ * por conversación y para todo lo pendiente. A un grupo, antes de subir se ve qué verá. Al traer, la pantalla
+ * de éxito da el comando para continuar cada una (como rama si es de otra persona).
  */
-export function HubChatsPanel({ server, choice }: { server: Server; choice: AccountChoice }) {
+export function HubChatsPanel({ dest, choice, onNavigate }: Props) {
   const tool = choice.tool!;
-  const list = useHubList(server.name, tool.id, choice.account);
-  const op = useOperation();
-  const [kind, setKind] = useState<"push" | "pull">("push");
-  const base = { server: server.name, tool: tool.id, account: choice.account };
-  const push = (ids: string[]) => { setKind("push"); void op.run((b) => b.StartPush({ ...base, ids, withMemory: false })); };
-  const pull = (ids: string[]) => { setKind("pull"); void op.run((b) => b.StartPull({ ...base, ids, cwd: "" })); };
-  if (kind === "pull" && op.state.phase === "done") {
+  const name = toolName(tool.id, tool.name);
+  const list = useHubList(dest.server, dest.team, tool.id, choice.account);
+  const ops = useHubChatsOps(dest, tool.id, choice.account);
+  const { op } = ops;
+  if (ops.kind === "pull" && op.state.phase === "done") {
     return <ReceiveChatsDone state={op.state} dryRun={false} onHome={{ label: "Volver a la lista", run: op.reset }} onReal={op.reset} />;
   }
   const chats = sortChats(list.data?.chats ?? []);
   const busy = op.state.phase !== "idle";
+  const where = dest.team ? `el grupo ${dest.team}` : dest.server;
+  const title = ops.kind === "pull" ? (dest.team ? `Traer del grupo ${dest.team}` : `Traer de ${dest.server}`)
+    : dest.team ? `Subir al grupo ${dest.team}` : `Subir a ${dest.server}`;
   return (
     <>
       <div className="flex flex-col gap-4">
         <AccountPicker groups={choice.groups} value={choice.value} onChange={choice.set} label="Cuenta de este equipo" className="max-w-md"
-          hint="Las conversaciones de esta cuenta, frente a las que hay en tu servidor." />
-        <HubChatList list={list} chats={chats} toolName={toolName(tool.id, tool.name)} busy={busy}
-          onPush={(c) => push([c.id])} onPull={(c) => pull([c.id])} />
+          hint={`Las conversaciones de esta cuenta, frente a las que hay en ${dest.team ? where : "tu servidor"}.`} />
+        {tool.experimental && <ExperimentalNote toolName={name} />}
+        {!dest.consent && <NoConsentNote team={dest.team} onGo={() => onNavigate({ screen: "team" })} />}
+        <HubChatList list={list} chats={chats} toolName={name} busy={busy} pushDisabled={!dest.consent}
+          onPush={(c) => ops.push([c.id])} onPull={(c) => ops.pull([c.id])} />
       </div>
-      <HubChatsActions pending={pending(chats)} server={server.name} busy={busy || !list.data} onPushAll={() => push([])} onPullAll={() => pull([])} />
-      <OpDialog title={kind === "pull" ? `Traer de ${server.name}` : `Subir a ${server.name}`} op={op} inlineDone={kind === "pull"} />
+      <HubChatsActions pending={pending(chats)} where={where} busy={busy || !list.data} pushDisabled={!dest.consent}
+        onPushAll={() => ops.push([])} onPullAll={() => ops.pull([])} />
+      {ops.sharing && <TeamPushDialog req={ops.sharing} toolName={name} onShare={ops.share} onCancel={ops.closeShare} />}
+      <OpDialog title={title} op={op} inlineDone={ops.kind === "pull"} />
     </>
   );
 }

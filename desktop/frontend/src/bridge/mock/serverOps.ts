@@ -29,11 +29,11 @@ function setupReview(admin: string, target: string, user: string): Step {
 }
 
 function register(st: MockState, name: string, target: string): void {
-  st.servers.push({ name, target, hubDir: "~/.copysse-hub", default: st.servers.length === 0, spaces: ["personal"] });
+  st.servers.push({ name, target, hubDir: "~/.copysse-hub", default: !st.servers.some((s) => !s.team), spaces: ["personal"], team: "" });
   st.serverChecks[name] = initialServerChecks(target).map((c) => (c.fixId ? { ...c, level: "ok", fixId: "", fixLabel: "", detail: "" } : c));
 }
 
-function sudoStep(admin: string, then: Step[]): Step[] {
+export function sudoStep(admin: string, then: Step[]): Step[] {
   if (admin.startsWith("root@")) return then;
   return [{ kind: "input", prompt: info("Contraseña de sudo del administrador en el servidor (solo se usa ahora y no se guarda)"), secret: true,
     then: (value) => (value ? then : [{ kind: "error", lines: [{ kind: "error", text: "sudo: se necesita una contraseña" }] }]) }];

@@ -20,7 +20,7 @@ const METHODS = {
   StartAccountLogin: true, StartAddAccounts: true, StartLiveCheck: true, StartSetup: true,
   Servers: true, ServerChecks: true, HubList: true, Deliveries: true, StartServerSetup: true, StartServerAdd: true,
   StartServerRemove: true, StartServerCheck: true, StartPush: true, StartPull: true, StartAccountPush: true,
-  StartAccountPull: true,
+  StartAccountPull: true, TeamList: true, HubPushPreview: true, StartTeamInit: true, StartTeamJoin: true,
   Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 

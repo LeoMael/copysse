@@ -1,7 +1,8 @@
 // Lecturas del servidor propio. Las claves empiezan por su grupo de MUTABLE_QUERIES: cualquier operación
 // (subir, traer, preparar, quitar…) las invalida.
 import { useBridge } from "../bridge/context";
-import type { Delivery, HubList, Server } from "../bridge/serverTypes";
+import type { Delivery, HubList, PushReq, Server } from "../bridge/serverTypes";
+import type { PushPreview, TeamEntry } from "../bridge/teamTypes";
 import type { Check } from "../bridge/types";
 import { useQuery, type Query } from "./useQuery";
 
@@ -13,9 +14,15 @@ export function useServers(): Query<Server[]> {
   return useQuery("servers", () => bridge.Servers(), 5 * MINUTE);
 }
 
-/** El servidor de por defecto (o el único); undefined si no hay ninguno o aún no se sabe. */
+/** Tus servidores personales: los de un grupo (copysse-<grupo>) van en la pantalla Grupo. */
+export function personalServers(list: Server[] | undefined): Server[] | undefined {
+  return list?.filter((s) => !s.team);
+}
+
+/** El servidor personal de por defecto (o el único); undefined si no hay ninguno o aún no se sabe. */
 export function defaultServer(list: Server[] | undefined): Server | undefined {
-  return list?.find((s) => s.default) ?? list?.[0];
+  const own = personalServers(list);
+  return own?.find((s) => s.default) ?? own?.[0];
 }
 
 /** La revisión del servidor (una conexión ssh): se guarda unos minutos. */
@@ -24,11 +31,24 @@ export function useServerChecks(name: string | undefined): Query<Check[]> {
   return useQuery(name ? `serverChecks:${name}` : null, () => bridge.ServerChecks(name!), 5 * MINUTE);
 }
 
-/** Lo que hay en el espacio personal frente a esta cuenta (pull --list), de todos los proyectos. */
-export function useHubList(server: string | undefined, tool: string, account: string): Query<HubList> {
+/** Lo que hay en el espacio (el personal, o el del grupo `team`) frente a esta cuenta (pull --list), de todos los proyectos. */
+export function useHubList(server: string | undefined, team: string, tool: string, account: string): Query<HubList> {
   const bridge = useBridge();
-  const key = server && tool ? `hubList:${server}:${tool}:${account}` : null;
-  return useQuery(key, () => bridge.HubList({ server: server!, tool, account, ids: [], cwd: "" }), MINUTE);
+  const key = server && tool ? `hubList:${server}:${team}:${tool}:${account}` : null;
+  return useQuery(key, () => bridge.HubList({ server: server!, tool, account, ids: [], cwd: "", team }), MINUTE);
+}
+
+/** Los grupos de este equipo, con su consentimiento (una conexión por grupo). */
+export function useTeams(): Query<TeamEntry[]> {
+  const bridge = useBridge();
+  return useQuery("teams", () => bridge.TeamList(), 5 * MINUTE);
+}
+
+/** Lo que subiría `req` (push --dry-run): en un grupo, con los posibles secretos. null = no se pide. */
+export function usePushPreview(req: PushReq | null): Query<PushPreview> {
+  const bridge = useBridge();
+  const key = req ? `pushPreview:${JSON.stringify(req)}` : null;
+  return useQuery(key, () => bridge.HubPushPreview(req!), MINUTE);
 }
 
 /** Las entregas de cuenta del espacio personal. */

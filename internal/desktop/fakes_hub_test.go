@@ -57,3 +57,18 @@ func (f *fakeHub) PushAccount(ctx context.Context, r app.AccountPushRequest, c a
 func (f *fakeHub) PullAccount(ctx context.Context, r app.AccountPullRequest, c app.Confirmer) (*app.AccountPullResult, error) {
 	return f.pullAccount(ctx, r, c)
 }
+
+// fakeTeam delega en funciones de cada prueba.
+type fakeTeam struct {
+	list []app.TeamEntry
+	init func(context.Context, app.TeamRequest, app.Confirmer) (*app.TeamResult, error)
+	join func(context.Context, app.TeamRequest, app.Confirmer) (*app.TeamResult, error)
+}
+
+func (f *fakeTeam) List(context.Context, string) ([]app.TeamEntry, error) { return f.list, nil }
+func (f *fakeTeam) Init(ctx context.Context, r app.TeamRequest, c app.Confirmer) (*app.TeamResult, error) {
+	return f.init(ctx, r, c)
+}
+func (f *fakeTeam) Join(ctx context.Context, r app.TeamRequest, c app.Confirmer) (*app.TeamResult, error) {
+	return f.join(ctx, r, c)
+}

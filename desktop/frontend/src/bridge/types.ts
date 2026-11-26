@@ -144,9 +144,7 @@ export interface ChoiceOption {
 }
 
 /** Rechazo de cualquier método: mensaje en español y saneado. */
-export interface BridgeError {
-  message: string;
-}
+export interface BridgeError { message: string }
 
 // Eventos de las operaciones largas.
 export interface OpReviewPayload {
@@ -177,6 +175,8 @@ export interface OpDonePayload {
   opId: string;
   lines: Line[];
   resume: string[];
+  /** En paralelo a resume (StartPull): de quién es si es de otra persona del grupo (el comando es de rama); "" si es tuya. */
+  resumeFork?: string[];
 }
 export interface OpErrorPayload {
   opId: string;

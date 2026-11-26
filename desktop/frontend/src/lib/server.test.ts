@@ -2,7 +2,7 @@ import { hostOf, serverStatus, suggestedName, validTarget } from "./server";
 import type { Check } from "../bridge/types";
 
 const check = (level: Check["level"]): Check => ({ id: level, tool: "", account: "", level, title: "", detail: "", fixId: "", fixLabel: "" });
-const vps = { name: "vps", target: "copysse@vps.example.com", hubDir: "~/.copysse-hub", default: true, spaces: ["personal"] };
+const vps = { name: "vps", target: "copysse@vps.example.com", hubDir: "~/.copysse-hub", default: true, spaces: ["personal"], team: "" };
 
 describe("servidor propio", () => {
   it("valida usuario@equipo y saca el equipo", () => {

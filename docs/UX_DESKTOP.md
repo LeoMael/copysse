@@ -1,6 +1,6 @@
 # UX de la app de escritorio
 
-Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-11-25.
+Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-11-26.
 
 Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta de Claude Code a otro equipo, "Sesiones" se entendía como inicio de sesión (eran chats) y la pantalla de Estado era ruidosa. Después la vio "poco profesional, con demasiados pasos y lenta". De ahí salen los principios.
 
@@ -31,7 +31,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
   - arriba: Inicio e Importar archivo;
   - "Entre equipos": Llevar mi cuenta, Traer mi cuenta, Llevar conversaciones y Traer conversaciones;
   - "Este equipo": Mis cuentas, Diagnóstico y Preparar este equipo;
-  - "Tu servidor": Mi servidor y Conversaciones en tu servidor (docs/SERVIDOR.md §8).
+  - "Tu servidor": Mi servidor, Conversaciones en tu servidor y Grupo (docs/SERVIDOR.md §8).
 - **Barra superior:** dónde estás (icono y nombre de la pantalla) y, a la derecha, el botón de Diagnóstico con su estado ("Todo bien" / "3 avisos"), que lleva a Diagnóstico. **No hay selector global de herramienta.**
 - **La herramienta sale de la cuenta.** Cada pantalla que necesita una cuenta tiene un `AccountPicker`:
   - un desplegable con las cuentas de todas las herramientas detectadas que pueden hacer esa tarea, agrupadas por herramienta (cabecera con su icono y nombre);
@@ -200,6 +200,7 @@ Sin servidor, **"Preparar mi servidor"**, en apartados numerados (`FlowSection`)
 Botón: "Preparar mi servidor". El diálogo enseña la orden como root y la confirmación de peligro; la contraseña de sudo llega como dato pedido secreto. Éxito: "Tu servidor está listo", con qué usuario entra y lo siguiente (subir conversaciones, prepararlo en tu otro equipo con la misma frase, llevar la cuenta por el servidor).
 
 Con servidor:
+- Solo tus servidores personales: los de un grupo (el usuario `copysse-<grupo>`) van en **Grupo**, nunca aquí ni en Inicio, Llevar mi cuenta o Traer mi cuenta.
 - Cabecera con "Preparar otro servidor" y "Volver a comprobar"; con varios, un conmutador para elegir cuál ver.
 - La tarjeta del servidor: nombre, "Por defecto", con qué usuario entra copysse, "Quitar de este equipo…" y, plegado en "Detalles", el almacén y los espacios. Quitar abre un diálogo con "Borrar también todo lo que hay en el servidor"; después, las confirmaciones del backend (de peligro si se borra). Si era el último, vuelve "Preparar mi servidor" y un aviso dice que se quitó.
 - **"Qué puedes hacer":** Conversaciones en tu servidor, "Compartir mi sesión por el servidor" (Llevar mi cuenta → Por mi servidor) y "Traer mi cuenta desde el servidor" (Traer mi cuenta → Desde mi servidor).
@@ -207,10 +208,34 @@ Con servidor:
 
 ## Conversaciones en tu servidor
 
-- La cuenta de este equipo (`AccountPicker`) y la lista de lo que hay en el servidor y aquí, de todos los proyectos, primero lo que pide algo: título, herramienta, proyecto, tamaño, desde qué equipo se subió y el estado con las palabras de `present` ("Solo aquí", "Solo en el servidor", "Más nueva aquí", "Más nueva en el servidor", "Al día", "Se separaron: se guardará como copia aparte"). Nunca "fork" ni "rev".
+- **"Dónde: Mi espacio · Grupo acme"** (conmutador), solo si hay dónde elegir: tu espacio personal y los grupos a los que ya te uniste en este equipo. Por omisión, tu espacio, o el grupo con el que se llegó (Grupo → "Ver conversaciones"). Sin servidor personal pero con grupos, el grupo es el destino sin conmutador. Los grupos se suman cuando llegan (miran su servidor): no retrasan tu espacio.
+- La cuenta de este equipo (`AccountPicker`) y la lista de lo que hay en el destino y aquí, de todos los proyectos, primero lo que pide algo: título, herramienta, proyecto, tamaño, desde qué equipo se subió (en un grupo, quién: `nombre@equipo`) y el estado con las palabras de `present` ("Solo aquí", "Solo en el servidor", "Más nueva aquí", "Más nueva en el servidor", "Al día", "Se separaron: se guardará como copia aparte"). Nunca "fork" ni "rev".
 - Cada fila, "Subir" o "Traer" si toca (las dos si se separaron), con el título en su nombre accesible. La barra de acciones: "3 conversaciones para subir · 2 para traer", "Subir 3" y "Traer 2".
-- Subir: el plan y una confirmación en el diálogo. Traer: el plan, la confirmación y, si la carpeta sale de la conversación, la de peligro; el éxito es el de Traer conversaciones, con el comando para continuar cada una y "Copiar".
-- Sin servidor: lo dice y ofrece "Preparar mi servidor".
+- Subir a tu espacio: el plan y una confirmación en el diálogo.
+- **Subir a un grupo:** antes, el diálogo "Compartir con el grupo acme" con **lo que verá el grupo**: cada conversación con su proyecto, tamaño, cuándo cambió, cómo empieza («Empieza: …») y, si los hay, sus **posibles secretos** (insignia roja "3 posibles secretos" y el tipo de cada uno, "2 asignación *_TOKEN= o *_KEY=, 1 lectura de un .env": nunca el valor); los avisos del backend (rutas de este equipo y la cuenta, en rojo); la casilla **"Subir también la memoria de cada proyecto"** (sin marcar; al marcarla la vista previa se vuelve a pedir y avisa en rojo) y que nunca van las instrucciones globales, credenciales ni extensiones. El botón es "Compartir N conversaciones"; después llegan las confirmaciones del backend: la normal y, de peligro, las que van por primera vez al grupo sin elegirlas una a una (`team_new`) y la memoria (`team_memory`).
+- **Sin tu consentimiento en ese grupo**, un aviso lo dice con "Ir a Grupo", y "Subir" sale desactivado; traer sí se puede.
+- **Antigravity** sale con un aviso: es experimental en el servidor (en otro equipo solo se reanuda con la misma cuenta) y traerla pide una confirmación de peligro.
+- Traer: el plan, la confirmación y, si la carpeta sale de la conversación, la de peligro; el éxito es el de Traer conversaciones, con el comando para continuar cada una y "Copiar". **La de otra persona del grupo** se sigue como rama tuya: su comando es el de rama, debajo dice "Es de ana@portatil: este comando la sigue como rama tuya y la suya no cambia." y arriba un aviso lo explica.
+- Sin servidor ni grupo: lo dice y ofrece "Preparar mi servidor" y "Unirme a un grupo".
+
+## Grupo
+
+Para pasarse conversaciones entre personas (docs/SERVIDOR.md §4 y §14). Cada grupo vive en su propio usuario del servidor (`copysse-<grupo>`), cifrado con la frase del grupo.
+
+- **Cabecera:** "Unirme a un grupo" y "Crear grupo". Sin grupos, un vacío que explica quién crea el grupo y qué pedirle (añadir tu llave pública, el nombre y la frase), con los dos botones.
+- **Una tarjeta por grupo** registrado en este equipo:
+  - nombre, estado con punto de color ("Compartiendo", "Falta tu consentimiento", "Aún no te has unido"), dónde vive (`copysse-acme@vps…`) y cuántas conversaciones;
+  - los **miembros** como insignias, con la nota de que cada nombre es declarado, no una firma (quién entra lo decide su llave);
+  - la acción que toca: "Ver conversaciones" (lleva a Conversaciones en tu servidor en ese grupo); sin consentimiento, además, **"Dar mi consentimiento"** (`team join` sin frase: la llave ya está aquí) con la confirmación de peligro; sin unirte, "Unirme…" (el asistente, con el grupo ya puesto);
+  - plegado, **"Administrar miembros"**, para quien administra el servidor: "Añadir miembro…" y "Quitar miembro…". Un diálogo pide el administrador (`usuario@equipo`, una vez, no se guarda), el nombre de su llave y, al añadir, su llave pública (`.pub`, con "Elegir su llave pública…"); al quitar avisa de que se cortan sus sesiones, de que lo que ya trajo sigue en su equipo y de que su nombre sigue en la lista. Después, el diálogo de la operación: la orden como root, la confirmación de peligro y, si hace falta, la contraseña de sudo en un campo de contraseña.
+- **"Crear un grupo"**, en apartados numerados y sin panel lateral:
+  1. "Dónde vivirá el grupo": el administrador del servidor (no aparece si el servidor de ese grupo ya está registrado aquí);
+  2. "El grupo": nombre (minúsculas, números y guiones, hasta 24; dice el usuario `copysse-<grupo>`) y "Tu nombre en el grupo (opcional)";
+  3. "Qué hará copysse": el usuario sin contraseña ni sudo, cada miembro con su llave limitada al almacén del grupo, tu llave como primer miembro, cifrado que el servidor no lee y las personas del grupo sí, y el consentimiento;
+  4. "Frase del grupo" dos veces ("Quien la tenga leerá todo el grupo: dásela a cada miembro por un canal seguro").
+
+  Botón: "Crear grupo". Un grupo en el que ya estás no se vuelve a crear. El diálogo enseña la orden como root y su confirmación de peligro y, después, el consentimiento (`team_share`, "Entiendo el riesgo"). Éxito: "Grupo acme creado", con dar la frase, añadir a cada miembro con su llave pública y compartir conversaciones.
+- **"Unirme a un grupo"**: "El grupo" (nombre y tu nombre), "Dónde está el grupo" (el equipo del servidor, sin usuario: copysse entra como `copysse-<grupo>`; no aparece si ya está registrado), "Antes, tu llave" (pasar al administrador el archivo `.pub`, nunca el otro) y "Frase del grupo" (una vez; ya unido, puede ir vacía). Botón: "Unirme al grupo". Éxito: "Ya estás en el grupo acme", con traer lo de los demás (como rama) y compartir.
 
 ## Diálogos de operación
 

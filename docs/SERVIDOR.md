@@ -699,3 +699,54 @@ Los textos en claro (cargas, llaves, entregas) se ponen a cero tras usarlos dond
 - en la app de escritorio: grupos, pasar el trabajo y la ruta de destino al traer una conversación nueva (hoy, la del paquete, confirmada);
 - la prueba real en el VPS y desde Windows;
 - Codex se prueba con dobles (`PlanFork`, `SessionLog`), no con el contenedor.
+
+## 16. Estado de la fase 2 (2026-11-26)
+
+Hecho en el motor y en la CLI (commit `a84cbc8`). La app y la auditoría independiente (`AUDITORIA_FASE2.md`) están en curso.
+
+**Órdenes** (todas con `--json` `v:1` y los códigos de §7):
+- `team init|join EQUIPO [--server S] [--name TU_NOMBRE] [--passphrase-stdin] [--accept team_share]` → `{team, server, member:{name,device}, created, members, chats}`.
+  - El consentimiento es la confirmación de peligro `team_share`, que solo vale con `--accept`, y queda guardado en el estado local.
+  - `join` no vuelve a pedir la frase si este equipo ya tiene la llave del grupo.
+- `team ls [--server S]` → `{teams:[{team, server, joined, members[], chats, consent}]}`.
+- `push --team` / `pull --team` (y `pull --list --team`):
+  - La vista previa añade `team`, `with_memory` y `warnings` (`team_share`, `secrets`, `experimental`).
+  - Cada chat lleva `modified`, `first_message` y `secrets:[{kind,count}]`, nunca el valor.
+  - `pull` marca `installed[].fork: true`, con `resume` = la orden de rama.
+  - Sin consentimiento, `push --team` da `no_consent` (código 1). `push --account --team` sigue dando el código 2.
+- `server setup ADMIN@HOST --team EQUIPO [--member N] [--member-key RUTA.pub] [--remove-member N]` → además `team`, `member`, `member_removed`, `members` y `dropped_keys`.
+- `server add NOMBRE copysse-EQUIPO@HOST --team EQUIPO`, para que se registren los demás miembros. `server ls` muestra `team`.
+- Confirmaciones nuevas, todas de peligro: `team_new` (chats que nunca se compartieron), `team_memory` (`--with-memory`) y `experimental` (bajar chats de agy). Error nuevo: `exists`.
+
+**Usuario del grupo** (`copysse-<grupo>`, con el mismo patrón que A1):
+- **Root** solo gestiona la cuenta (useradd, usermod, gpasswd, `/bin/sh`) y, al quitar un miembro, corta sus sesiones con `pkill -u`. Sin ese corte, comprobado, el miembro quitado seguía entrando por una conexión multiplexada viva. Después comprueba sin seguir enlaces.
+- **El propio usuario** (`setup_team.sh`) instala `~/.copysse-gate/{gate.sh,hub.sh}` (0600) y reescribe `authorized_keys`.
+- Cada miembro tiene una línea `restrict,command="/bin/sh .copysse-gate/gate.sh <grupo> .copysse-hub" <llave> copysse:<miembro>`. Cualquier otra línea se quita (`dropped_keys`).
+- **La puerta** rechaza un `SSH_ORIGINAL_COMMAND` con caracteres fuera de `[a-z0-9 ._-]` (con `LC_ALL=C` y sin evaluar nada) y solo deja pasar las órdenes del almacén de su grupo, cada argumento con su forma. Nunca `purge`, las entregas de cuenta ni otro espacio. sftp y scp también fallan.
+- La puerta llama a su copia de `hub.sh` con `env -i`, y `hub.sh` lo vuelve a validar todo en modo puerta.
+- Las subidas llegan en piezas con cabecera fija, en lugar de un tar que podría traer enlaces, y tienen que dejar al menos 1 GiB libre.
+- **Lo que queda, inherente a una llave compartida:** un miembro puede reescribir o vaciar el índice del grupo, y quien sale conserva la frase; rotar la llave queda para más adelante (§12.3). El disco solo se protege con una cuota del sistema para `copysse-<grupo>`.
+
+**Decisiones que se apartan del diseño:**
+1. **Un grupo vive siempre en su propio usuario** `copysse-<grupo>`, nunca en el usuario personal (§4.1 admitía uno compartido). El nombre del grupo tiene como mucho 24 caracteres.
+2. **El título y el primer mensaje se tapan** con `[posible secreto]` en la vista previa si llevan un secreto. §4.3 pedía mostrar el primer mensaje.
+3. **`team_new`, de peligro:** sin ids, `push --team` subiría chats que nunca se compartieron.
+4. **«Ajeno» = otro `by` (nombre y equipo):** la misma persona desde otro equipo también recibe la orden de rama.
+5. **Sin consentimiento, código 1 (`no_consent`)**, no 3.
+6. **agy, experimental y bajo petición:** solo entra en `push` o `--list` con `-t`, bajarlo pide `--accept experimental`, y como agy no tiene `SessionForker`, un chat de agy que se separó da error.
+
+**Pruebas:**
+- `contracttest.TestFork`, con Claude y Codex y dos mutantes.
+- `TestTeamFlow`: sin consentimiento; sin memoria ni `CLAUDE.md` en el paquete descifrado; orden de rama.
+- `TestContinueHints`, y `secretscan`: `TestScanFindsWithoutValues` y `TestRedact`.
+- `infra/hub/team_test.go`: los rechazos de la puerta y las piezas.
+- `sshit/team_test.go`:
+  - dos miembros: uno sube y el otro baja y ve la orden de rama;
+  - fallan las órdenes arbitrarias, la pty, `-W`, `-N -R` y sftp;
+  - quitar a un miembro le corta el acceso.
+
+**Pendiente:**
+- Pruebas reales E7, E8, E9 y E4b. `DropForeignReasoning` y el puerto `ReasoningDropper` solo están declarados, y nada los llama.
+- `codex fork`, que solo se ha probado con dobles.
+- macOS como servidor de grupo, porque la preparación necesita useradd o adduser.
+- Al actualizar copysse, la puerta se actualiza repitiendo `server setup --team`.

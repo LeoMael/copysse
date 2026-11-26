@@ -1,5 +1,5 @@
 export type ScreenId = "home" | "importFile" | "sendAccount" | "receiveAccount" | "sendChats" | "receiveChats" | "accounts" | "doctor" | "setup"
-  | "server" | "hubChats";
+  | "server" | "hubChats" | "team";
 
 /** A dónde ir, con lo que ya se sabe (p. ej., la cuenta elegida en Mis cuentas). */
 export interface NavTarget {
@@ -11,6 +11,8 @@ export interface NavTarget {
   path?: string;
   /** De dónde viene lo que se trae o a dónde se lleva (p. ej., «Traer mi cuenta → Desde mi servidor»). */
   via?: "server";
+  /** El grupo ya elegido (p. ej., «Ver conversaciones» en Grupo abre Conversaciones en tu servidor en ese grupo). */
+  team?: string;
 }
 
 export type Navigate = (to: NavTarget) => void;
@@ -27,5 +29,7 @@ export interface WizardProps {
   path?: string;
   /** Empezar por el servidor propio (Llevar o Traer mi cuenta). */
   via?: "server";
+  /** Empezar en ese grupo (Conversaciones en tu servidor). */
+  team?: string;
   onNavigate: Navigate;
 }

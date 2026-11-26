@@ -7,9 +7,9 @@ import (
 	"copysse/internal/compose"
 )
 
-// Casos de uso del servidor propio (docs/SERVIDOR.md, fase 1) que usa el
-// puente, como interfaces: los cumplen app.Servers y app.Hub y, en las
-// pruebas, fakes.
+// Casos de uso del servidor propio (docs/SERVIDOR.md, fases 1 y 2) que usa
+// el puente, como interfaces: los cumplen app.Servers, app.Hub y app.Team
+// y, en las pruebas, fakes.
 
 // ServersService es app.Servers.
 type ServersService interface {
@@ -30,24 +30,44 @@ type HubService interface {
 	PullAccount(ctx context.Context, req app.AccountPullRequest, c app.Confirmer) (*app.AccountPullResult, error)
 }
 
-// HubDeps son las dependencias del servidor propio. Servers y Hub sirven
-// para las lecturas y para lo que no pide frases; With da los dos con las
-// frases de paso de una sola operación (el puente no las guarda).
-type HubDeps struct {
-	Servers ServersService
-	Hub     HubService
-	With    func(p app.Passphrases) (ServersService, HubService, error)
+// TeamService es app.Team (grupos, fase 2).
+type TeamService interface {
+	Init(ctx context.Context, req app.TeamRequest, c app.Confirmer) (*app.TeamResult, error)
+	Join(ctx context.Context, req app.TeamRequest, c app.Confirmer) (*app.TeamResult, error)
+	List(ctx context.Context, server string) ([]app.TeamEntry, error)
 }
 
-func (h HubDeps) ok() bool { return h.Servers != nil && h.Hub != nil && h.With != nil }
+// HubDeps son las dependencias del servidor propio. Servers, Hub y Team
+// sirven para las lecturas y para lo que no pide frases; With y TeamWith
+// dan los mismos casos de uso con las frases de paso de una sola operación
+// (el puente no las guarda).
+type HubDeps struct {
+	Servers  ServersService
+	Hub      HubService
+	Team     TeamService
+	With     func(p app.Passphrases) (ServersService, HubService, error)
+	TeamWith func(p app.Passphrases) (TeamService, error)
+}
+
+func (h HubDeps) ok() bool {
+	return h.Servers != nil && h.Hub != nil && h.Team != nil && h.With != nil && h.TeamWith != nil
+}
 
 // hubFromGraph son las dependencias reales del servidor propio.
 func hubFromGraph(g *compose.Graph) HubDeps {
-	return HubDeps{Servers: g.Servers, Hub: g.Hub, With: func(p app.Passphrases) (ServersService, HubService, error) {
-		s, h, err := g.HubWith(p)
-		if err != nil {
-			return nil, nil, err
-		}
-		return s, h, nil
-	}}
+	return HubDeps{Servers: g.Servers, Hub: g.Hub, Team: g.Team,
+		With: func(p app.Passphrases) (ServersService, HubService, error) {
+			s, h, err := g.HubWith(p)
+			if err != nil {
+				return nil, nil, err
+			}
+			return s, h, nil
+		},
+		TeamWith: func(p app.Passphrases) (TeamService, error) {
+			t, err := g.TeamWith(p)
+			if err != nil {
+				return nil, err
+			}
+			return t, nil
+		}}
 }

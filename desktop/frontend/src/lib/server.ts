@@ -1,5 +1,5 @@
 // El servidor propio sin React (se prueba aparte): destinos ssh, el nombre que propone copysse y su estado.
-import type { Server } from "../bridge/serverTypes";
+import type { Server, ServerSetupReq } from "../bridge/serverTypes";
 import type { Check } from "../bridge/types";
 import { checksStatus } from "./checks";
 import type { Status } from "./status";
@@ -27,6 +27,9 @@ export function suggestedName(host: string): string {
 
 /** El usuario dedicado que crea «Preparar mi servidor». */
 export const SERVER_USER = "copysse";
+
+/** Preparar el usuario personal: sin nada de grupos (los campos de un grupo van vacíos). */
+export const PERSONAL_SETUP: ServerSetupReq = { admin: "", name: "", user: "", default: false, team: "", member: "", memberKey: "", removeMember: "" };
 
 /**
  * Mi servidor en pocas palabras (Inicio): sin preparar, sin conexión o lo que diga su revisión. undefined

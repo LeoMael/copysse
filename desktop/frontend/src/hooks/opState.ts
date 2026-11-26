@@ -35,6 +35,8 @@ export interface OpState {
   openUrl: string | null;
   result: Line[];
   resume: string[];
+  /** En paralelo a resume: de quién es la conversación si continuarla crea una rama tuya ("" si es tuya). */
+  resumeFork: string[];
   cancelling: boolean;
   /** op:error con canceled: el usuario paró la operación (no es un fallo). */
   canceled: boolean;
@@ -55,7 +57,7 @@ export type OpAction =
 
 export const initialOp: OpState = {
   phase: "idle", opId: null, review: [], question: null, choice: null, input: null, openUrl: null,
-  result: [], resume: [], cancelling: false, canceled: false, fallback: false,
+  result: [], resume: [], resumeFork: [], cancelling: false, canceled: false, fallback: false,
 };
 
 const ENDED = { question: null, choice: null, input: null } as const;
@@ -79,10 +81,10 @@ function onEvent(s: OpState, ev: OpEvent): OpState {
       return { ...s, input: { inputId, prompt, secret: secret === true } };
     }
     case "op:done":
-      return { ...s, ...ENDED, phase: "done", result: ev.payload.lines, resume: ev.payload.resume ?? [] };
+      return { ...s, ...ENDED, phase: "done", result: ev.payload.lines, resume: ev.payload.resume ?? [], resumeFork: ev.payload.resumeFork ?? [] };
     case "op:error": {
       const { lines, canceled, fallback } = ev.payload;
-      return { ...s, ...ENDED, phase: "error", result: lines, resume: [], canceled: canceled === true, fallback: fallback === true };
+      return { ...s, ...ENDED, phase: "error", result: lines, resume: [], resumeFork: [], canceled: canceled === true, fallback: fallback === true };
     }
   }
 }

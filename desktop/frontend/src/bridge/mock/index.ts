@@ -6,6 +6,7 @@
 // DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts. Iniciar sesión,
 // crear varias cuentas y la comprobación real: ver loginOps.ts (la llave de «trabajo» la rechaza el servicio).
 // Servidor propio: ver serverOps.ts y hubOps.ts (por omisión ya hay un VPS preparado; sin él, `noServer`).
+// Grupos: ver teamOps.ts, teamHubOps.ts y teamSetupOps.ts (ya estás en «acme»; «diseno» está sin unirte).
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
@@ -18,6 +19,7 @@ import { MockState } from "./state";
 import { accountLoginSteps, addAccountsSteps, liveCheckSteps } from "./loginOps";
 import { initSetup, setupSteps } from "./setupOps";
 import { serverOpsFor } from "./bridgeServer";
+import { teamOpsFor } from "./bridgeTeam";
 import { tokenSetupSteps, type TokenSetupMode } from "./tokenSetupOps";
 
 export interface MockOptions {
@@ -29,8 +31,12 @@ export interface MockOptions {
   firstRun?: boolean;
   /** El equipo ya está listo: nada de SetupPlan hace falta (ni bloqueado). */
   setupReady?: boolean;
-  /** Sin servidor propio registrado (Mi servidor abre «Preparar mi servidor»). */
+  /** Sin servidor propio registrado (Mi servidor abre «Preparar mi servidor»). Los grupos siguen. */
   noServer?: boolean;
+  /** Sin grupos registrados en este equipo. */
+  noTeams?: boolean;
+  /** Este equipo está en «acme» pero sin su consentimiento (no puede subir). */
+  noConsent?: boolean;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -51,7 +57,9 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
   const delayMs = opts.delayMs ?? 400;
   const st = new MockState();
   initSetup(st, opts.firstRun ?? false, opts.setupReady ?? false);
-  if (opts.noServer) st.servers = [];
+  if (opts.noServer) st.servers = st.servers.filter((s) => s.team);
+  if (opts.noTeams) { st.servers = st.servers.filter((s) => !s.team); st.teams = []; }
+  if (opts.noConsent) st.team("acme").consent = false;
   const emitter = new OpEmitter();
   const runner = new OpRunner(emitter, delayMs);
   const later = <T>(fn: () => T): Promise<T> =>
@@ -70,13 +78,14 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     DetectFile: (path) => later(() => detectFile(path)),
     Doctor: () => later(() => DOCTOR_LINES),
     ProvisionItems: (tool) => later(() => PROVISION[tool] ?? { all: [], defaults: [] }),
-    PickFile: (_title, pattern) => later(() => (pattern.includes("auth") ? PICKS.authFile : PICKS.file)),
+    PickFile: (_title, pattern) => later(() => (pattern.includes("auth") ? PICKS.authFile : pattern.includes("pub") ? PICKS.pubKey : PICKS.file)),
     PickDir: () => later(() => PICKS.dir),
     SaveFile: (_title, defaultName) => later(() => `${PICKS.saveDir}/${defaultName}`),
     StartExport: (req) => op(() => exportSteps(st, req)),
     StartImport: (req) => op(() => importSteps(st, req)),
     ...accountOpsFor(st, op),
     ...serverOpsFor(st, op, later),
+    ...teamOpsFor(st, op, later),
     SetupPlan: () => later(() => st.setup),
     FirstRun: () => later(() => st.firstRun),
     StartSetup: (ids) => op(() => setupSteps(st, ids)),

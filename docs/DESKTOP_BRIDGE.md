@@ -221,5 +221,40 @@ Reglas:
 - **Frases de paso.** La del espacio y la de entrega entran como argumento suelto de `Start*`, como la de `StartAuthExport`, y se validan antes de lanzar nada (la regla de fortaleza de `secret/strength.go`: 12 caracteres, 8 distintos y letras mezcladas con números, símbolos o espacios, sin saltos de línea; la de bajar una entrega, solo que no esté vacía). Viven en la goroutine de la operación (`opPhrases`, un `app.Passphrases` de una sola operación) y llegan al caso de uso con `compose.Graph.HubWith(p)`, que da un `Servers` y un `Hub` iguales a los del grafo con esas frases. La de sudo solo cruza `Input`. Ninguna sale en un evento, un error ni un registro.
 - **ssh sin preguntas.** La app de escritorio construye el grafo con `compose.Options.Batch`: el ssh del servidor propio va con `BatchMode=yes` y nunca pregunta (no hay terminal). Una huella que no está en `known_hosts` es un error que dice cómo aceptarla en una terminal; copysse nunca la acepta.
 - **Textos.** Los resultados y planes salen de `present` (`ServerSetupResult`, `ServerChecks`, `PushResult`, `PullResult`, `AccountPushResult`…). Los que aún nombran órdenes de la CLI (p. ej. «copysse pull --account») van en «Detalles», plegados; la pantalla de éxito da los pasos con nombres de pantallas.
-- **`Caps.hub`.** La herramienta puede llevar conversaciones al servidor (`domain.Capabilities.Hub`, hoy Claude Code y Codex). «Conversaciones en tu servidor» elige la cuenta con `useAccountChoice("hub")` y no ofrece las demás.
+- **`Caps.hub`.** La herramienta puede llevar conversaciones al servidor (`domain.Capabilities.Hub`: Claude Code, Codex y, desde la fase 2, Antigravity como experimental). «Conversaciones en tu servidor» elige la cuenta con `useAccountChoice("hub")` y no ofrece las demás.
 - **Sin aviso `server_sudo`.** Si el usuario del servidor sigue pudiendo hacerse root después de la preparación, ahora es un error (`unsafe_user`, código 34 del script) y el servidor no se registra. La app se cierra limpia con SIGTERM o SIGHUP, y al arrancar barre los temporales `copysse-hub-*` abandonados.
+
+## Ampliación: servidor propio, fase 2 (2026-11-26, docs/SERVIDOR.md §3, §4, §8 y §14)
+
+Grupos y chat sin cuenta en la app, sobre la API de la fase 2 del motor (`app.Team`, `compose.Graph.TeamWith`, `HubPushPreview.Team`/`Warnings`, `HubChatLine.Modified`/`FirstPrompt`/`Secrets`, `PulledChat.Fork`). Todo tiene su orden en la CLI: `team ls|init|join`, `server setup --team`, `server add --team`, `push|pull --team` y `push --dry-run`.
+
+```ts
+interface Server         { /* … */ team: string /* "" = personal; si no, el usuario de ese grupo (copysse-<grupo>) */ }
+interface ServerSetupReq { /* … */ team: string; member: string; memberKey: string /* .pub de OTRO miembro */; removeMember: string }
+interface PushReq        { /* … */ team: string /* "" = tu espacio personal */ }
+interface PullReq        { /* … */ team: string }
+interface TeamEntry      { team: string; server: string; target: string; joined: boolean; members: string[]; chats: number; consent: boolean }
+interface TeamInitReq    { team: string; name: string /* "" = tu usuario */; admin: string /* "" = ya registrado */; server: string }
+interface TeamJoinReq    { team: string; name: string; host: string /* "" = ya registrado */; server: string }
+interface PreviewChat extends HubChat { modified: string; firstPrompt: string; secrets: string /* present.SecretCounts */; secretLines: number }
+interface PushPreview    { server: string; team: string; chats: PreviewChat[]; behind: number; unchanged: number; withMemory: boolean; warnings: Line[] }
+interface OpDonePayload  { /* … */ resumeFork?: string[] /* en paralelo a resume */ }
+```
+
+| Método | Devuelve / Notas |
+|---|---|
+| `TeamList()` | `TeamEntry[]`: `team ls`, con el destino de cada servidor de grupo (`target`) y el consentimiento de este equipo. Lee el índice de cada grupo al que te uniste (una conexión por grupo); si un servidor no responde, `app.Team.List` falla entero y la promesa se rechaza |
+| `HubPushPreview(req)` | `PushPreview`: `push --dry-run` (con `team`, `push --team G --dry-run`). No sube ni pregunta nada (su `Confirmer` respondería «no»). En un grupo, cada conversación con su fecha, su primer mensaje y sus posibles secretos, y los avisos ya dibujados (`present.HubWarnings`: lo que verá el grupo y los secretos, `danger`; las herramientas experimentales, `warn`) |
+| `StartTeamInit(req, groupPassphrase)` | `team init`: frase nueva (regla de fortaleza) y la confirmación **de peligro** `team_share`. Con `admin`, antes y en la misma operación, `server setup ADMIN --team G` (`create_key`, `server_setup` de peligro y la contraseña de sudo por `op:input`), y el grupo se crea en el servidor que quedó registrado: la frase del grupo cruza el puente una sola vez |
+| `StartTeamJoin(req, groupPassphrase)` | `team join` con `team_share` de peligro. Con `host`, antes `server add <server> copysse-G@host --team G`. Si este equipo ya tiene la llave del grupo, la frase puede ir vacía: así se da el consentimiento que falta («Dar mi consentimiento») |
+| `StartServerSetup(req, "")` con `team` | `server setup --team`: prepara el usuario del grupo y añade la llave de este equipo (y lo registra), o con `memberKey` la de otra persona (este equipo no se registra), o con `removeMember` la quita y corta sus sesiones. El usuario del grupo no tiene espacio personal: **sin frase** (se ignora la que llegue) |
+| `HubList`, `StartPush`, `StartPull` con `team` | `HubTarget.Space = team` en su servidor de grupo. Al subir a un grupo el motor pregunta, además de `hub_push`, `team_new` (las que van por primera vez sin elegirlas por su id) y `team_memory` (con `withMemory`), las dos **de peligro**. Al traer, `experimental` **de peligro** si alguna es de una herramienta experimental (agy) |
+
+Reglas:
+- **Servidores de grupo.** Son los de `Server.team != ""`. No salen en Mi servidor ni cuentan como «tu servidor» (Inicio, Llevar y Traer mi cuenta, el espacio por defecto de Conversaciones): el frontend usa `personalServers` y `defaultServer`, que los dejan fuera. Toda operación sobre un grupo lleva `team`: sin él, el motor da un error de uso.
+- **Consentimiento.** `team_share` se pide una vez por grupo, en `StartTeamInit` o `StartTeamJoin`, como `op:confirm` de peligro (nunca `--accept`). Sin él, subir falla con `app.ErrNoConsent`: el puente lo cambia por «Falta tu consentimiento para compartir conversaciones con el grupo G: ve a Grupo → Dar mi consentimiento», y el frontend ya no ofrece subir (`TeamEntry.consent`). Igual con `ErrNotConnected` («ve a Grupo → Unirme») y, al crear o unirse, `ErrHubExists` y `ErrHubMissing`: el error del motor queda envuelto (`errors.Is` sigue valiendo), solo cambia la pista.
+- **Frase del grupo.** Como la del espacio: argumento suelto de `Start*`, en `opPhrases` y por `TeamWith(p)`; nunca en un evento, un error ni un registro. La de sudo, solo por `Input`.
+- **Posibles secretos.** Nunca cruza el puente un valor: el título y el primer mensaje llegan ya tapados del caso de uso, y de cada posible secreto solo el tipo y el recuento (`present.SecretCounts`, `secretLines`).
+- **Rama al traer.** Si la última versión es de otra persona del grupo (`PulledChat.Fork`), el comando de `resume` es el de rama de la herramienta (`claude --resume ID --fork-session`, `codex fork ID`) y `resumeFork` dice, en la misma posición, de quién es (`nombre@equipo`); `""` si es tuya. `resumeFork` es siempre un array (vacío en las demás operaciones).
+- **agy.** `Caps.hub` es `true` también para Antigravity, que sigue siendo experimental: la app lo dice en la pantalla y el motor avisa en la vista previa y pide `experimental` al traer.
+- **Textos.** Los resultados salen de `present` (`TeamResult`, `ServerSetupResult` del grupo, `PushResult`, `PullResult`) y van en «Detalles». Quedan del motor algunas pistas con órdenes de la CLI en planes y preguntas (la vista previa del grupo, `team_share`), como en la fase 1.

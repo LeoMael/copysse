@@ -3,6 +3,7 @@ import type { BridgeMethods } from "../api";
 import { accountPullSteps, accountPushSteps, hubList, pullSteps, pushSteps } from "./hubOps";
 import type { Step } from "./runner";
 import { serverAddSteps, serverCheckSteps, serverRemoveSteps, serverSetupSteps } from "./serverOps";
+import { teamSetupSteps } from "./teamSetupOps";
 import type { MockState } from "./state";
 
 type StartOp = (steps: () => Step[]) => Promise<string>;
@@ -19,7 +20,7 @@ export function serverOpsFor(st: MockState, op: StartOp, later: Later): ServerMe
     ServerChecks: (name) => later(() => st.serverChecks[st.server(name).name] ?? []),
     HubList: (req) => later(() => hubList(st, req)),
     Deliveries: (server) => later(() => { st.server(server); return st.deliveries; }),
-    StartServerSetup: (req, pass) => op(() => serverSetupSteps(st, req, pass)),
+    StartServerSetup: (req, pass) => op(() => (req.team ? teamSetupSteps(st, req) : serverSetupSteps(st, req, pass))),
     StartServerAdd: (name, target, pass) => op(() => serverAddSteps(st, name, target, pass)),
     StartServerRemove: (name, purge) => op(() => serverRemoveSteps(st, name, purge)),
     StartServerCheck: (name) => op(() => serverCheckSteps(st, name)),

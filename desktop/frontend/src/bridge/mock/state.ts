@@ -4,7 +4,9 @@ import { initialAccounts, initialSessions, initialTools, SESSION_WARNINGS } from
 import { initialChecks } from "./checks";
 import { initialSetup } from "./setupOps";
 import type { Delivery, HubChat, Server } from "../serverTypes";
+import type { TeamEntry } from "../teamTypes";
 import { initialDeliveries, initialHubChats, initialServerChecks, MOCK_SERVER } from "./serverData";
+import { initialTeamChats, initialTeams, MOCK_TEAM_SERVERS } from "./teamData";
 
 export class MockState {
   tools: Tool[] = initialTools();
@@ -17,16 +19,36 @@ export class MockState {
   /** Cuentas con llave guardada ("herramienta/cuenta"). Solo el hecho, nunca la llave. */
   tokens = new Set<string>(["claude/trabajo"]);
   /** Servidor propio: registrados aquí, su revisión, lo que hay en el espacio y las entregas de cuenta. */
-  servers: Server[] = [structuredClone(MOCK_SERVER)];
+  servers: Server[] = [structuredClone(MOCK_SERVER), ...structuredClone(MOCK_TEAM_SERVERS)];
   serverChecks: Record<string, Check[]> = { vps: initialServerChecks() };
   hubChats: HubChat[] = initialHubChats();
   deliveries: Delivery[] = initialDeliveries();
+  /** Grupos: los registrados aquí y lo que hay en cada uno frente a este equipo. */
+  teams: TeamEntry[] = initialTeams();
+  teamChats: Record<string, HubChat[]> = initialTeamChats();
 
-  /** El servidor nombrado o, con "", el de por defecto (o el único). */
+  /** El servidor nombrado o, con "", el personal de por defecto (o el único personal). */
   server(name: string): Server {
-    const s = this.servers.find((x) => x.name === name) ?? (name ? undefined : this.servers.find((x) => x.default) ?? this.servers[0]);
-    if (!s) throw { message: this.servers.length ? `No hay ningún servidor «${name}».` : "No hay servidores: prepara uno en Mi servidor." };
+    const own = this.servers.filter((x) => !x.team);
+    const s = this.servers.find((x) => x.name === name) ?? (name ? undefined : own.find((x) => x.default) ?? own[0]);
+    if (!s) throw { message: own.length || name ? `No hay ningún servidor «${name}».` : "No hay servidores: prepara uno en Mi servidor." };
     return s;
+  }
+
+  /** Lo que hay en el espacio personal ("") o en el del grupo frente a este equipo. */
+  chatsOf(team: string): HubChat[] {
+    return team ? this.teamChats[team] ?? [] : this.hubChats;
+  }
+
+  setChats(team: string, chats: HubChat[]): void {
+    if (team) this.teamChats[team] = chats;
+    else this.hubChats = chats;
+  }
+
+  team(name: string): TeamEntry {
+    const t = this.teams.find((x) => x.team === name);
+    if (!t) throw { message: `No hay ningún servidor para el grupo ${name}: únete en Grupo → Unirme a un grupo.` };
+    return t;
   }
 
   accountsOf(tool: string): Account[] {

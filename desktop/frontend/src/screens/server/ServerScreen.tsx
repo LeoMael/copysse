@@ -3,7 +3,7 @@ import { ErrorNote } from "../../components/ErrorNote";
 import { Page } from "../../components/shell/Page";
 import { PageHeader } from "../../components/shell/PageHeader";
 import { Skeleton } from "../../components/ui/skeleton";
-import { useServers } from "../../hooks/serverQueries";
+import { personalServers, useServers } from "../../hooks/serverQueries";
 import type { WizardProps } from "../types";
 import { ServerOverview } from "./ServerOverview";
 import { ServerSetupForm } from "./ServerSetupForm";
@@ -15,7 +15,7 @@ import { ServerSetupForm } from "./ServerSetupForm";
 export function ServerScreen({ onNavigate }: WizardProps) {
   const servers = useServers();
   const [setup, setSetup] = useState<boolean | null>(null);
-  const list = servers.data ?? [];
+  const list = personalServers(servers.data) ?? [];
   if (servers.error || servers.loading) {
     return (
       <Page size="full">

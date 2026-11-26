@@ -12,10 +12,11 @@ interface Props {
   onPush: () => void;
   onPull: () => void;
   busy: boolean;
+  pushDisabled: boolean;
 }
 
 /** Una conversación: título, proyecto, tamaño y quién la subió; su estado en palabras y «Subir» o «Traer» si toca. */
-export function HubChatRow({ chat: c, toolName, onPush, onPull, busy }: Props) {
+export function HubChatRow({ chat: c, toolName, onPush, onPull, busy, pushDisabled }: Props) {
   const title = sessionTitle(c.title);
   const meta = [c.project && `proyecto ${c.project}`, formatSize(c.size), c.by && `subida desde ${c.by}`].filter(Boolean).join(" · ");
   return (
@@ -27,7 +28,7 @@ export function HubChatRow({ chat: c, toolName, onPush, onPull, busy }: Props) {
       </span>
       <Badge tone={statusTone(c.status)}>{c.statusLabel}</Badge>
       <span className="flex gap-1.5">
-        {canPush(c) && <Button size="sm" disabled={busy} onClick={onPush} aria-label={`Subir «${title}»`}><ArrowUpFromLine aria-hidden="true" /> Subir</Button>}
+        {canPush(c) && <Button size="sm" disabled={busy || pushDisabled} onClick={onPush} aria-label={`Subir «${title}»`}><ArrowUpFromLine aria-hidden="true" /> Subir</Button>}
         {canPull(c) && <Button size="sm" disabled={busy} onClick={onPull} aria-label={`Traer «${title}»`}><ArrowDownToLine aria-hidden="true" /> Traer</Button>}
       </span>
     </li>

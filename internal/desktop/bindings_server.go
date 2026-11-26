@@ -50,16 +50,19 @@ func (a *API) ServerChecks(name string) ([]Check, error) {
 // StartServerSetup prepara en el servidor un usuario dedicado sin
 // contraseña ni sudo, con una sola conexión como administrador, y lo
 // registra. La frase del espacio llega aquí (dos veces en la pantalla); la
-// contraseña de sudo, solo si hace falta, con op:input secreto.
+// contraseña de sudo, solo si hace falta, con op:input secreto. Con
+// req.Team prepara el usuario de ese grupo, o añade o quita un miembro: el
+// usuario del grupo no tiene espacio personal, así que no lleva frase.
 func (a *API) StartServerSetup(req ServerSetupReq, spacePassphrase string) (string, error) {
-	if strings.TrimSpace(req.Admin) == "" {
-		return "", errors.New("escribe el administrador del servidor (usuario@equipo)")
-	}
-	if err := checkNewPhrase(spacePassphrase); err != nil {
+	r, err := setupRequest(req)
+	if err != nil {
 		return "", err
 	}
-	r := app.ServerSetupRequest{Admin: strings.TrimSpace(req.Admin), User: req.User, Name: strings.TrimSpace(req.Name),
-		Default: req.Default}
+	if r.Team != "" {
+		spacePassphrase = ""
+	} else if err := checkNewPhrase(spacePassphrase); err != nil {
+		return "", err
+	}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		srv, _, err := a.hubWith(c, &opPhrases{space: spacePassphrase})
 		if err != nil {
@@ -71,6 +74,23 @@ func (a *API) StartServerSetup(req ServerSetupReq, spacePassphrase string) (stri
 		}
 		return outcome{lines: present.ServerSetupResult(res)}, nil
 	}), nil
+}
+
+// setupRequest valida lo que se puede validar sin conectarse.
+func setupRequest(req ServerSetupReq) (app.ServerSetupRequest, error) {
+	r := app.ServerSetupRequest{Admin: strings.TrimSpace(req.Admin), User: req.User, Name: strings.TrimSpace(req.Name),
+		Default: req.Default, Team: strings.TrimSpace(req.Team), Member: strings.TrimSpace(req.Member),
+		MemberKey: strings.TrimSpace(req.MemberKey), RemoveMember: strings.TrimSpace(req.RemoveMember)}
+	if r.Admin == "" {
+		return r, errors.New("escribe el administrador del servidor (usuario@equipo)")
+	}
+	if r.Team == "" {
+		return r, nil
+	}
+	if err := domain.ValidTeamName(r.Team); err != nil {
+		return r, userError(err)
+	}
+	return r, nil
 }
 
 // StartServerAdd registra un servidor ya preparado (target = usuario@equipo

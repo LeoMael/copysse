@@ -42,7 +42,8 @@ describe("Mi servidor: preparar el usuario dedicado y ver su estado", () => {
     await user.type(await screen.findByLabelText("Administrador del servidor (usuario@equipo)"), "mael@vps.example.com");
     await typeSpace(user, SPACE);
     await user.click(screen.getByRole("button", { name: "Preparar mi servidor" }));
-    expect(setup).toHaveBeenCalledWith({ admin: "mael@vps.example.com", name: "", user: "", default: false }, SPACE);
+    expect(setup).toHaveBeenCalledWith({ admin: "mael@vps.example.com", name: "", user: "", default: false, team: "", member: "", memberKey: "",
+      removeMember: "" }, SPACE);
     const dialog = await screen.findByRole("dialog", { name: "Preparar mi servidor" });
     expect(await within(dialog).findByText(/Orden como root/)).toBeInTheDocument();
     const yes = await within(dialog).findByRole("button", { name: "Sí, continuar" });
@@ -83,6 +84,9 @@ describe("Mi servidor: preparar el usuario dedicado y ver su estado", () => {
     const check = vi.spyOn(bridge, "StartServerCheck");
     expect(await screen.findByRole("heading", { level: 2, name: /^vps/ })).toBeInTheDocument();
     expect(screen.getByText("copysse@vps.example.com")).toBeInTheDocument();
+    // Los servidores de un grupo (copysse-<grupo>) no son tuyos: van en Grupo, no aquí.
+    expect(screen.queryByRole("group", { name: "Servidor" })).toBeNull();
+    expect(screen.queryByText(/vps-acme|copysse-acme/)).toBeNull();
     const state = screen.getByRole("region", { name: "Estado del servidor" });
     expect(await within(state).findByRole("status")).toHaveTextContent("2 avisos que revisar.");
     const attention = within(state).getByRole("region", { name: "Requiere atención" });

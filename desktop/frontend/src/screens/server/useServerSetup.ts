@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePassphrasePair, type PassphraseInput } from "../../components/flow/usePassphrasePair";
 import { useOperation, type Operation } from "../../hooks/useOperation";
-import { hostOf, SERVER_USER, suggestedName, validTarget } from "../../lib/server";
+import { hostOf, PERSONAL_SETUP, SERVER_USER, suggestedName, validTarget } from "../../lib/server";
 
 /** Lo elegido en «Preparar mi servidor». Sin secretos: la frase vive solo en los campos. */
 export interface SetupForm {
@@ -51,7 +51,7 @@ export function useServerSetup(onStart: () => void): ServerSetupState {
     const target = form.target.trim();
     void op.run((b) => (form.existing
       ? b.StartServerAdd(name, target, secret)
-      : b.StartServerSetup({ admin: target, name: form.name.trim(), user: "", default: false }, secret)));
+      : b.StartServerSetup({ ...PERSONAL_SETUP, admin: target, name: form.name.trim() }, secret)));
   };
   return { form, patch, dedicated: host ? `${user}@${host}` : "", name: host ? name : "", targetOk,
     showTargetError: tried && !targetOk, phrase, op, submit };

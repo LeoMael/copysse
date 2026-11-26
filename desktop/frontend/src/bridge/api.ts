@@ -16,6 +16,7 @@ import type {
 } from "./types";
 import type { SetupItem } from "./setupTypes";
 import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq } from "./serverTypes";
+import type { PushPreview, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
 export interface BridgeMethods {
@@ -87,6 +88,16 @@ export interface BridgeMethods {
   /** Doble cifrado; la frase de entrega viaja una vez y no se guarda. Confirmaciones de peligro. */
   StartAccountPush(req: AccountPushReq, deliveryPassphrase: string): Promise<string>;
   StartAccountPull(req: AccountPullReq, deliveryPassphrase: string): Promise<string>;
+
+  // Grupos (DESKTOP_BRIDGE.md, «Ampliación: servidor propio, fase 2»).
+  /** Los grupos de los servidores de grupo registrados aquí, con su consentimiento (una conexión por grupo). */
+  TeamList(): Promise<TeamEntry[]>;
+  /** Lo que subiría StartPush, sin subir ni preguntar nada: en un grupo, con los posibles secretos (tipo y recuento). */
+  HubPushPreview(req: PushReq): Promise<PushPreview>;
+  /** Crea el grupo (frase nueva) y te une; con admin, antes prepara su usuario en el servidor. Consentimiento de peligro. */
+  StartTeamInit(req: TeamInitReq, groupPassphrase: string): Promise<string>;
+  /** Te une con la frase del grupo; con la llave ya aquí, sin frase, solo da el consentimiento. Con host, antes lo registra. */
+  StartTeamJoin(req: TeamJoinReq, groupPassphrase: string): Promise<string>;
 
   Answer(opId: string, confirmId: string, yes: boolean): Promise<void>;
   /** Responde a op:choose. Cancelar la elección es Cancel(opId). */
