@@ -154,23 +154,31 @@ func (c *cli) cmdServerRemove(ctx context.Context, args []string) error {
 
 func (c *cli) cmdServerCheck(ctx context.Context, args []string) error {
 	fs := c.newFlags("server check")
+	install := fs.Bool("install-copysse", false, "subir este copysse al servidor si falta (para pasar el trabajo)")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return usageErr(err)
 	}
 	if len(pos) > 1 {
-		return usageErr(errors.New("uso: copysse server check [NOMBRE]"))
+		return usageErr(errors.New("uso: copysse server check [NOMBRE] [--install-copysse]"))
 	}
 	name := ""
 	if len(pos) == 1 {
 		name = pos[0]
 	}
 	return c.hubRun(ctx, "server check", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
+		installed := ""
+		if *install {
+			if installed, err = e.servers.InstallCopysse(ctx, name, g); err != nil {
+				return nil, err
+			}
+		}
 		res, err := e.servers.Check(ctx, name, g)
 		if err != nil {
 			return nil, err
 		}
+		res.Installed = installed
 		return &hubOutput{data: jsonv1.ServerCheck(res), lines: present.ServerChecks(res)}, nil
 	})
 }

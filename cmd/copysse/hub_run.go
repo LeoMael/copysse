@@ -103,6 +103,10 @@ func (c *cli) hubFail(name string, hf *hubFlags, err error) error {
 	if errors.As(err, &cf) {
 		printLines(c.out, present.ServerChecks(&app.ServerCheckResult{Checks: cf.Checks}))
 	}
+	var hc *app.HandoffConflicts
+	if errors.As(err, &hc) {
+		printLines(c.out, present.HandoffBackResult(hc.Result))
+	}
 	return &codedError{code: code, err: err}
 }
 

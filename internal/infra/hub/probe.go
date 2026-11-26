@@ -2,6 +2,7 @@ package hub
 
 import (
 	"context"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -47,7 +48,15 @@ var probeSetters = map[string]func(*app.ServerFacts, string){
 	"sudo":   func(f *app.ServerFacts, v string) { f.Sudo = v == "1" },
 	"gate":   func(f *app.ServerFacts, v string) { f.Gate = v == "1" },
 	"open":   func(f *app.ServerFacts, v string) { f.OpenPerms, _ = strconv.Atoi(strings.TrimSpace(v)) },
+	"path.copysse": func(f *app.ServerFacts, v string) {
+		if binPathRe.MatchString(v) {
+			f.CopyssePath = v
+		}
+	},
 }
+
+// binPathRe: una ruta absoluta sin nada que una shell interprete.
+var binPathRe = regexp.MustCompile(`^/[A-Za-z0-9/._+-]+$`)
 
 func probeField(f *app.ServerFacts, k, v string) {
 	switch {

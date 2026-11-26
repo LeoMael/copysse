@@ -89,15 +89,16 @@ type Check struct {
 
 // ServerCheckData es `server check`.
 type ServerCheckData struct {
-	Checks []Check `json:"checks"`
-	Fixed  bool    `json:"fixed"`
+	Checks    []Check `json:"checks"`
+	Fixed     bool    `json:"fixed"`
+	Installed string  `json:"installed,omitempty"` // dónde quedó copysse con --install-copysse
 }
 
 var levelNames = map[app.CheckLevel]string{app.CheckOK: "ok", app.CheckWarn: "warn", app.CheckFail: "fail", app.CheckInfo: "info"}
 
 // ServerCheck traduce Servers.Check.
 func ServerCheck(r *app.ServerCheckResult) ServerCheckData {
-	out := ServerCheckData{Checks: []Check{}, Fixed: r.Fixed}
+	out := ServerCheckData{Checks: []Check{}, Fixed: r.Fixed, Installed: san(r.Installed)}
 	for _, c := range r.Checks {
 		out.Checks = append(out.Checks, Check{ID: c.Kind, Level: levelNames[c.Level], Text: san(c.Msg), Fix: san(c.Detail), Danger: c.Danger})
 	}

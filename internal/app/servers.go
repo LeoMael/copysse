@@ -30,8 +30,11 @@ type ServersDeps struct {
 	Members MemberForgetter
 	// Me, opcional, da la etiqueta por defecto de la llave de este equipo
 	// en un grupo (server setup --team).
-	Me    func() domain.Member
-	Clock func() time.Time
+	Me func() domain.Member
+	// Upload, opcional, sube este copysse al servidor (server check
+	// --install-copysse).
+	Upload *CopysseUpload
+	Clock  func() time.Time
 }
 
 // Servers registra servidores, conecta su espacio personal y los revisa

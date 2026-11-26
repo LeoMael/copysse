@@ -147,7 +147,8 @@ op_probe() {
 	command -v tmux >/dev/null 2>&1 && printf 'ver.tmux=%s\n' "$(tmux -V 2>/dev/null)"
 	command -v git >/dev/null 2>&1 && printf 'ver.git=%s\n' "$(git --version 2>/dev/null)"
 	[ -n "$gate" ] && printf 'gate=1\n'
-	for a in copysse claude codex; do
+	[ -z "$gate" ] && probecopysse
+	for a in claude codex; do
 		[ -n "$gate" ] && break
 		v=$("${SHELL:-sh}" -lc "$a --version" </dev/null 2>/dev/null | head -n 1)
 		[ -n "$v" ] && printf 'ver.%s=%s\n' "$a" "$v"
@@ -164,6 +165,17 @@ op_probe() {
 	else
 		printf 'hub=0\n'
 	fi
+}
+
+# probecopysse: dónde está copysse (en el PATH de la shell de login o en
+# ~/.local/bin, donde lo deja --install-copysse) y su versión.
+probecopysse() {
+	c=$("${SHELL:-sh}" -lc 'command -v copysse' </dev/null 2>/dev/null | head -n 1)
+	case $c in /*) ;; *) c= ;; esac
+	[ -z "$c" ] && [ -x "$HOME/.local/bin/copysse" ] && c="$HOME/.local/bin/copysse"
+	[ -n "$c" ] || return 0
+	printf 'path.copysse=%s\n' "$c"
+	printf 'ver.copysse=%s\n' "$("$c" version </dev/null 2>/dev/null | head -n 1)"
 }
 
 # canroot: el usuario puede hacerse root con sudo (sin contraseña) o con doas

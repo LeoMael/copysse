@@ -29,8 +29,11 @@ type env struct {
 	servers    *app.Servers
 	hub        *app.Hub
 	team       *app.Team
-	prompt     *secret.Prompt
-	shell      domain.Shell
+	handoff    *app.Handoff
+	// handoffServer es el lado del servidor (las órdenes ocultas).
+	handoffServer *app.HandoffServer
+	prompt        *secret.Prompt
+	shell         domain.Shell
 }
 
 // wireOpts ajusta el grafo a cada comando.
@@ -55,7 +58,8 @@ func (c *cli) wire(ctx context.Context, o wireOpts) (*env, error) {
 	}
 	return &env{tools: g.Tools, sessions: g.Sessions, resolver: g.Resolver, accounts: g.Accounts,
 		shellSetup: g.ShellSetup, creds: g.Creds, overview: g.Overview, auth: g.Auth, doctor: g.Doctor, setup: g.Setup,
-		extensions: g.Extensions, servers: g.Servers, hub: g.Hub, team: g.Team, prompt: g.Prompt, shell: g.Shell}, nil
+		extensions: g.Extensions, servers: g.Servers, hub: g.Hub, team: g.Team, handoff: g.Handoff, handoffServer: g.HandoffServer,
+		prompt: g.Prompt, shell: g.Shell}, nil
 }
 
 // runDoctor ejecuta las comprobaciones y devuelve el informe (líneas

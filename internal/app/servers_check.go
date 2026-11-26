@@ -25,6 +25,8 @@ type ServerCheckResult struct {
 	Server domain.Server
 	Checks []DoctorCheck
 	Fixed  bool // se corrigieron los permisos del almacén
+	// Installed es dónde quedó copysse si se subió (--install-copysse).
+	Installed string
 }
 
 // Check revisa el servidor con una sola llamada ssh y, si los permisos del

@@ -57,6 +57,7 @@ Uso:
   copysse server ...     tu servidor SSH propio: setup, add, ls, rm, check (mira "copysse server help")
   copysse push / pull    sube y baja conversaciones cifradas (y, con --account, la sesión de una cuenta)
   copysse team ...       grupos en tu servidor: init, join, ls (mira "copysse team help")
+  copysse handoff ...    pasar el trabajo al servidor y traerlo de vuelta (mira "copysse handoff help")
 
   copysse doctor         revisa herramientas, cuentas, permisos, tokens y el shell
   copysse setup          [-y]  prepara el equipo (PATH, comandos, PowerShell…) con una sola confirmación
@@ -108,6 +109,7 @@ var commands = map[string]command{
 	"push":       (*cli).cmdPush,
 	"pull":       (*cli).cmdPull,
 	"team":       (*cli).cmdTeam,
+	"handoff":    (*cli).cmdHandoff,
 }
 
 // main ejecuta el comando con un contexto que se cancela con Ctrl-C o

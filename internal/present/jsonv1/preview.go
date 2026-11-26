@@ -27,6 +27,8 @@ type Preview struct {
 	WithMemory bool   `json:"with_memory,omitempty"`
 	Member     string `json:"member,omitempty"`
 	Remove     bool   `json:"remove_member,omitempty"`
+	// Handoff es el detalle de `handoff` y `handoff back`.
+	Handoff *HandoffPlan `json:"handoff,omitempty"`
 }
 
 // PreviewOf traduce las vistas previas del servidor (nil si no es una).
@@ -51,6 +53,10 @@ func PreviewOf(p app.Preview) *Preview {
 		return &Preview{Kind: "server_rm", Server: v.Server.Name, Target: v.Server.Target, Purge: v.Purge, Team: v.Server.Team}
 	case *app.ServerKeyPreview:
 		return &Preview{Kind: "server_key", NewKey: true}
+	case *app.HandoffPreview:
+		return handoffPreview(v)
+	case *app.HandoffBackPreview:
+		return handoffBackPreview(v)
 	case *app.ServerSetupPreview:
 		out := &Preview{Kind: "server_setup", Target: v.Target, Server: v.Admin, User: v.User, Command: san(v.Command),
 			NewKey: v.CreateKey, Sudo: v.Sudo, Team: v.Team, Member: v.Member, Remove: v.Remove, Warnings: Warnings(v.Warnings)}

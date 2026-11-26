@@ -79,8 +79,11 @@ type Graph struct {
 	Servers    *app.Servers
 	Hub        *app.Hub
 	Team       *app.Team
-	Prompt     *secret.Prompt
-	Shell      domain.Shell
+	// Handoff pasa el trabajo al servidor; HandoffServer es su lado allí.
+	Handoff       *app.Handoff
+	HandoffServer *app.HandoffServer
+	Prompt        *secret.Prompt
+	Shell         domain.Shell
 
 	repo        *accountsrepo.Repo
 	authDeps    app.AuthDeps
@@ -124,6 +127,9 @@ func New(o Options) (*Graph, error) {
 		return nil, err
 	}
 	if err := g.wireHub(in, o); err != nil {
+		return nil, err
+	}
+	if err := g.wireHandoff(o); err != nil {
 		return nil, err
 	}
 	return g, nil

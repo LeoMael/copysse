@@ -42,3 +42,12 @@ func QuotePS(s string) string {
 func isPSSingleQuote(r rune) bool {
 	return r == '\'' || r >= '\u2018' && r <= '\u201B'
 }
+
+// QuoteArgvSh es argv como una línea de sh, cada argumento con QuoteSh.
+func QuoteArgvSh(argv []string) string {
+	out := make([]string, len(argv))
+	for i, a := range argv {
+		out[i] = QuoteSh(a)
+	}
+	return strings.Join(out, " ")
+}

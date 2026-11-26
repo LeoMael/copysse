@@ -793,3 +793,68 @@ Hecho en el motor y en la CLI (commit `a84cbc8`) y en la app (`863fbfd`). La aud
   - neutralizar al importar las instrucciones ajenas (ahora solo se quitan al subir y se avisa al bajar);
   - las versiones ya subidas sin filtrar salen del índice solo cuando las desplazan 5 nuevas.
 - **§14:** root lee hasta 128 bytes del script del usuario, y 16 KiB con `--list-members`.
+
+## 17. Estado de la fase 3 (2026-11-26)
+
+Hecho en el motor y en la CLI: `gitsnap` (git y rsync), la comprobación previa, `handoff`, `handoff status`, `handoff back`, las órdenes del servidor y `AgentQuitter`. La app de escritorio queda para después.
+
+**Órdenes** (todas con `--json` `v:1` y los códigos de §7):
+- `handoff SERVIDOR [ID] [--project DIR] [-t H] [--account C] [--remote-account C] [--auth auto|none|token] [--snapshot git|rsync] [--with-file RUTA]... [--replace] [--install-copysse] [--dry-run] [-y] [--accept IDS]` → `{id, server, tool, chat, snapshot (S), workdir, tmux, attach[], auth}`. Con `--dry-run`, `{…, dry_run:true, preview}`. Sin confirmar, código 3 con `preview.kind:"handoff"` y `preview.handoff:{project, tool, chat, title, snapshot, changes, files[], auth, remote_account, workdir, tmux, checks[]}`.
+- `handoff status [SERVIDOR] [--project DIR | --all]` → `{handoffs:[{id, server, project, tool, chat, state, exit_code, started_at, last_activity, changes, chat_size, attach[], error}]}`. Sin `--project`, todos.
+- `handoff back [SERVIDOR] [--id ID] [--project DIR] [--stop] [--keep-remote] [--keep-auth] [-y]` → `{id, applied, conflicts[], branch, backup_ref, chat (replaced|forked|installed), fork_id, cleaned}`; con conflictos, `ok:false`, `error.code:"conflicts"`, código 4 y los mismos `data`. Vista previa: `preview.kind:"handoff_back"`.
+- `server check [NOMBRE] --install-copysse` → además `installed` (dónde quedó copysse).
+- Confirmaciones: `handoff`, `handoff_back` e `install_copysse` son normales (`-y`); `with_file` y `replace` son de peligro (solo `--accept`).
+- Errores nuevos: `chat_open` (código 1: la conversación está abierta aquí), `conflicts` (4). Un traspaso del mismo proyecto que sigue allí, o un agente en marcha al volver, es `busy` (7).
+- **Órdenes del servidor** (ocultas; las llama el copysse de este equipo por ssh): `handoff accept|inspect|state|quit|clean|pack|run --hub-dir H …`. Lo que escriben empieza por la marca `@@copysse-handoff-1@@` (lo de antes, un `.bashrc` ruidoso, se descarta) y después va un solo sobre `--json` o, en `pack`, el tar de la vuelta. Dejan la máscara en 077.
+
+**Paquetes:**
+- `domain/handoff*.go`: ids (`h-AAAAMMDD-HHMM-xxxx`), nombres estables y validados de la carpeta de trabajo (`<proyecto>-<h6>`) y de la sesión tmux (`copysse-<herramienta>-<proyecto>-<h6>`, 48 caracteres como mucho, `^copysse-[a-z0-9-]{1,40}$`), `ValidRelPath` y la cabecera `HandoffSpec`, que se valida en los dos lados;
+- `infra/gitsnap`: la foto y la vuelta, con el git endurecido de `sys.GitRepo` (nuevo, sobre `gitrun.go`);
+- `infra/handoff`: `Wire` (lo que viaja), `Link` (este equipo), `Space`, `Tmux`, `Exec` y `Runtimes` (el servidor) y `Records` (los traspasos de aquí);
+- en `app`: `Handoff` (`handoff_*.go`), `HandoffServer` (`handoff_server*.go`), `CopysseUpload` y los puertos de `ports_handoff.go`;
+- en los adaptadores: `AgentQuitter` (Claude: `C-c C-c`) y `SessionPurger` (Claude y Codex);
+- `present/handoff.go`, `present/jsonv1/handoff.go` y `cmd/copysse/handoff*.go`.
+
+**Decisiones que se apartan del diseño** (lo más seguro, salvo que se diga):
+1. **Sin `git push` por ssh ni repositorio desnudo.** La foto viaja como git bundle dentro de la entrada estándar de `handoff accept`, junto con la conversación, los `--with-file` y la llave: un solo ssh, sin `GIT_SSH_COMMAND` (una orden de shell) y con los datos solo por stdin. La vuelta es otro bundle (`refs/copysse/back/ID ^S`) por la salida de `handoff pack`. En el servidor no hay `repos/`: la carpeta de trabajo es un repositorio propio que se borra al volver.
+2. **`--snapshot rsync` no usa rsync:** es un tar del árbol (sin `.git`) con manifiesto de sha256 por el mismo stdin. No hace falta rsync en ningún lado y funciona también desde Windows. Solo viajan archivos normales: los enlaces simbólicos no.
+3. **Los archivos que suelen llevar secretos** (`.env*`, `.envrc`, `.npmrc`, `.netrc`, `.pypirc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `credentials*`, `secrets.*`) **nunca entran en la foto sin `--with-file`**, tampoco sin seguimiento y sin ignorar (git) ni con rsync. Tampoco vuelven en la foto de vuelta. La comprobación `ignored` los nombra.
+4. **Solo viaja la llave de acceso.** `--auth creds` es un error de uso: «Copiar mi sesión» dejaría la sesión entera en claro en el servidor y a uno de los dos equipos fuera al renovarla. `auto` = nada si la cuenta de allí tiene sesión; si no, la llave si aquí hay una guardada; si no, nada, con el aviso `handoff_login`. No hay elección interactiva (`ChoiceHandoffAuth`).
+5. **La llave no se instala en la cuenta del servidor:** va en `handoffs/ID.token` (0600, aparte del estado). La sesión tmux ejecuta `copysse handoff run ID` (no `copysse launch`), que la lee al arrancar y la pone solo en el entorno del agente: nunca está en la orden ni en el entorno de tmux, y vale también con las cuentas extra. `--keep-auth` la instala al volver en la cuenta del servidor (como `auth token install`).
+6. **La limpieza borra también la conversación del servidor** (su `.jsonl`, su carpeta, la memoria de su carpeta de proyecto y sus checkpoints: `SessionPurger`), que estaba en claro. §5.7.6 no la nombraba.
+7. **`--install-copysse` pide la confirmación normal `install_copysse`** y está también en `handoff`, no solo en `server check`. Con `--dry-run` no sube nada. Se arregló la sonda del almacén: preguntaba `copysse --version`, que no existe, así que nunca veía copysse; ahora usa `copysse version` y busca también `~/.local/bin/copysse` (`path.copysse`).
+8. **Dos llamadas ssh para comprobar:** la sonda del almacén y `handoff inspect` (cuenta, sesión, ocupado y entornos), multiplexadas.
+9. **git local ≥ 2.40**, no 2.38: hace falta `merge-tree --merge-base`.
+10. **Estado local:** un `<config>/handoffs/ID.json` (0600) por traspaso, no un `handoffs.json`.
+11. **Volver se puede repetir:** si la limpieza del servidor falla, el traspaso queda marcado `returned` y el siguiente `handoff back` solo limpia.
+12. **`--stop` solo con `AgentQuitter`:** Claude (`C-c C-c`, cuando el panel lleva 20 s sin actividad). Codex no lo implementa hasta probarlo (E10): `handoff back --stop` dice que lo cierres tú.
+13. **`chat_open`** (código 1) para la conversación abierta aquí, al ir y al volver.
+14. La conversación se lleva y se trae con su memoria del proyecto (es la misma persona, §5.1).
+15. El socket de tmux es el de siempre de `-L copysse` (`/tmp/tmux-UID/copysse`, que tmux crea con 0700): no lleva datos.
+
+**Seguridad.** Mientras dure un traspaso, el código, la conversación y la llave están en claro en el servidor (§10): un usuario propio sin sudo y la limpieza por defecto. Además:
+- todo lo que llega se valida otra vez allí: la cabecera (`HandoffSpec.Validate`), los nombres de las piezas y sus topes, los commits y las rutas relativas;
+- nada se escribe siguiendo un enlace: `PutFile` exige carpetas de verdad y crea con `O_EXCL`; el tar del árbol solo trae archivos normales; borrar al volver nunca sigue un enlace;
+- la orden de tmux es solo `copysse handoff run --hub-dir RUTA ID`, por argv y con caracteres seguros, y el agente se ejecuta con `sh -lc 'exec "$@"'` (argv tal cual);
+- las piezas en claro viven en carpetas privadas (aquí, la temporal de copysse; allí, dentro del almacén) que se borran al terminar;
+- la llave nunca va en argv, en el entorno de ssh ni de tmux, ni en `--json`; la prueba sshit lo busca en el estado, en `ps` y, al volver, en todo el `$HOME` del servidor.
+
+**Pruebas de la aceptación (§11, fase 3):**
+
+| Criterio | Prueba |
+|---|---|
+| La foto lleva los archivos sin seguimiento y no los ignorados | `gitsnap.TestGitRoundTrip`; sshit `handoff` (`testHandoffServer`) |
+| El índice y la rama locales no cambian | `TestGitRoundTrip`; sshit `handoff` (`gitState` antes, durante y después) |
+| Sesión tmux estable y el claude falso recibe `--resume <id>` en la carpeta de trabajo | sshit `handoff` (nombre exacto y `agent.log`); `app.TestHandoffFlow` (argv de tmux y de `handoff run`); `handoff.TestTmuxReal` |
+| Cambios en los dos lados dan el código 4 con marcas, y el respaldo `antes-de-volver` existe | sshit `handoff` (`testHandoffBack`); `TestGitRoundTrip`; `TestHandoffFlow`; con rsync, `TestTreeRoundTrip` (`.servidor`) |
+| La limpieza deja el servidor sin carpeta, sin repositorio y sin cuenta | sshit `handoff` (sin carpeta, sin sesión, sin llave y sin conversación); `TestHandoffFlow` |
+| Un chat abierto aquí se rechaza | sshit `handoff` (`testHandoffOpenChat`); `app.TestHandoffRefusals` |
+| Los `--with-file` llegan con 0600 | sshit `handoff`; `TestHandoffFlow`; `handoff.TestSpace` |
+
+También: `TestHandoffRsyncForkStop` (rsync, `--stop`, rama de la conversación y `--keep-remote`), `TestHandoffChecks` (fallos de §5.4 y `--install-copysse`), `TestInstallCopysse`, `TestWireRoundTrip`, `TestLink*`, `TestHandoffUsage` y `TestHandoffServerSide`. En sshit, el binario se compila sin cgo, para que `--install-copysse` lo suba al contenedor (Alpine), y con `--stop` a 1 s (`-ldflags -X …/compose.quitIdle`).
+
+**Pendiente:**
+- la app de escritorio (el asistente, la tarjeta de Inicio y Traer de vuelta);
+- E10 (`--stop` con Codex) y la prueba real en el VPS, que necesita tmux, claude y copysse allí (`server check --install-copysse`);
+- marcar la conversación como «en el servidor» en `session list`;
+- los submódulos y LFS solo se avisan.

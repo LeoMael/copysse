@@ -84,9 +84,23 @@ func (e *NeedsConfirmation) Is(target error) bool { return target == ErrNeedsCon
 type CheckFailed struct {
 	Checks []DoctorCheck
 	First  string
+	// Busy: lo que falla es que ya hay un traspaso de ese proyecto en el
+	// servidor (código 7, no 6).
+	Busy bool
 }
 
-func (e *CheckFailed) Error() string { return fmt.Sprintf("%s: %s", ErrEnvIncomplete, e.First) }
+func (e *CheckFailed) Error() string {
+	if e.Busy {
+		return e.First
+	}
+	return fmt.Sprintf("%s: %s", ErrEnvIncomplete, e.First)
+}
 
-// Is hace que errors.Is(err, ErrEnvIncomplete) funcione.
-func (e *CheckFailed) Is(target error) bool { return target == ErrEnvIncomplete }
+// Is hace que errors.Is(err, ErrEnvIncomplete) (o ErrHubLocked, con Busy)
+// funcione.
+func (e *CheckFailed) Is(target error) bool {
+	if e.Busy {
+		return target == ErrHubLocked
+	}
+	return target == ErrEnvIncomplete
+}

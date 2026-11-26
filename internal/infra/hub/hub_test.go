@@ -339,6 +339,21 @@ func TestProbeAndAdmin(t *testing.T) {
 	if err != nil || f.OS == "" || !f.Tools["sh"] || f.HubExists || f.User == "" {
 		t.Fatalf("probe: %+v %v", f, err)
 	}
+	// copysse en ~/.local/bin (donde lo deja --install-copysse): ruta y
+	// versión con `copysse version` (no --version). La shell de login de la
+	// prueba no es la del usuario (que podría encontrar su copysse).
+	t.Setenv("SHELL", "/bin/sh")
+	t.Setenv("PATH", "/usr/bin:/bin")
+	bin := filepath.Join(home, ".local", "bin", "copysse")
+	if err := os.MkdirAll(filepath.Dir(bin), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n[ \"$1\" = version ] && echo 'copysse 9.9.9'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ = c.Probe(ctx, srv); f.CopyssePath != bin || f.Versions["copysse"] != "copysse 9.9.9" {
+		t.Fatalf("copysse en el servidor: %q %q", f.CopyssePath, f.Versions["copysse"])
+	}
 	initSpace(t, c)
 	hub := filepath.Join(home, ".copysse-hub")
 	if err := os.Chmod(hub, 0o755); err != nil {

@@ -40,6 +40,7 @@ func TestServer(t *testing.T) {
 	t.Run("lock_busy", func(t *testing.T) { testLocked(t, w, a) })
 	t.Run("accounts", func(t *testing.T) { testAccounts(t, w, a, b) })
 	t.Run("team", func(t *testing.T) { testTeam(t, w, a, b) })
+	t.Run("handoff", func(t *testing.T) { testHandoff(t, w, a) })
 	t.Run("server_rm", func(t *testing.T) { testRemove(t, a) })
 }
 

@@ -93,6 +93,8 @@ var errorCodes = []struct {
 	{app.ErrUnsafeUser, ExitError, "unsafe_user"},
 	{app.ErrNoConsent, ExitError, "no_consent"},
 	{app.ErrHubExists, ExitError, "exists"},
+	{app.ErrConflicts, ExitConflicts, "conflicts"},
+	{app.ErrChatOpen, ExitError, "chat_open"},
 	{app.ErrNoSSHKey, ExitError, "no_ssh_key"},
 }
 
@@ -143,6 +145,10 @@ func Failure(cmd string, err error) Envelope {
 	var cf *app.CheckFailed
 	if errors.As(err, &cf) {
 		e.Data = ServerCheck(&app.ServerCheckResult{Checks: cf.Checks})
+	}
+	var hc *app.HandoffConflicts
+	if errors.As(err, &hc) {
+		e.Data = HandoffBack(hc.Result)
 	}
 	return e
 }

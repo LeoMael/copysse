@@ -21,6 +21,7 @@ const (
 	adminPass = "admin-pass-prueba"
 	spacePass = "frase-del-espacio-123"
 	lockWait  = time.Second
+	quitIdle  = time.Second
 )
 
 // world es el contenedor, el binario y la configuración de ssh compartida.
@@ -74,9 +75,13 @@ func must(t *testing.T, err error) {
 
 func (w *world) build() {
 	w.bin = filepath.Join(w.binDir, "copysse")
-	// El candado ocupado espera 1 s en vez de 15 (solo este binario de prueba).
-	out, err := exec.Command("go", "build", "-ldflags", "-X copysse/internal/compose.lockWait="+lockWait.String(),
-		"-o", w.bin, "copysse/cmd/copysse").CombinedOutput()
+	// El candado ocupado espera 1 s en vez de 15 y --stop, 1 s sin
+	// actividad en vez de 20 (solo este binario de prueba). Sin cgo: el
+	// mismo binario corre en el contenedor (Alpine) tras --install-copysse.
+	cmd := exec.Command("go", "build", "-ldflags", "-X copysse/internal/compose.lockWait="+lockWait.String()+
+		" -X copysse/internal/compose.quitIdle="+quitIdle.String(), "-o", w.bin, "copysse/cmd/copysse")
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		w.t.Fatalf("compilar copysse: %v\n%s", err, out)
 	}

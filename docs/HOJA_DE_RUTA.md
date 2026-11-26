@@ -57,7 +57,9 @@ Fecha: 2026-11-24.
 - [x] Auditoría de la fase 2 corregida (2026-11-26).
 - [x] Fase 2 en la app (`863fbfd`), con Ver llaves, Mostrar mi llave pública y Salir del grupo.
 - [ ] Revisar si `session export` a un archivo, que viene de antes de la fase de servidor, debe tapar también lo que va dentro del registro (CLAUDE.md, memoria, email) cuando el archivo se da a otra persona.
-- [ ] Fases 3 y 4 ([SERVIDOR.md](SERVIDOR.md) §11).
+- [x] Fase 3, pasar el trabajo, en el motor y la CLI (2026-11-26): `handoff`, `handoff status`, `handoff back`, `server check --install-copysse` y las órdenes del servidor. Ver [SERVIDOR.md](SERVIDOR.md) §17.
+- [ ] Fase 3 en la app (el asistente, la tarjeta de Inicio y Traer de vuelta), E10 (`--stop` con Codex) y la prueba real en el VPS (instalar tmux y claude allí).
+- [ ] Fase 4, SSHorus ([SERVIDOR.md](SERVIDOR.md) §11).
 
 ### Pruebas rápidas (pedido del usuario, 2026-11-25)
 

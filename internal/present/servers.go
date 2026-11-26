@@ -86,6 +86,9 @@ func ServerChecks(r *app.ServerCheckResult) Lines {
 	if r.Fixed {
 		out = out.add(KindOK, "✓ Permisos del almacén corregidos.")
 	}
+	if r.Installed != "" {
+		out = out.add(KindOK, "✓ copysse subido al servidor: "+san(r.Installed))
+	}
 	return out
 }
 

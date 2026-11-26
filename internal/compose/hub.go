@@ -10,6 +10,7 @@ import (
 	"copysse/internal/app"
 	"copysse/internal/domain"
 	"copysse/internal/ids"
+	"copysse/internal/infra/handoff"
 	"copysse/internal/infra/hub"
 	"copysse/internal/infra/hubstate"
 	"copysse/internal/infra/remote"
@@ -29,7 +30,9 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	phrases := &secret.Passphrases{Prompt: g.Prompt, FromStdin: o.PassphraseStdin, NoPrompt: o.Batch && !o.PassphraseStdin}
 	repo := serverrepo.Repo{}
 	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store, Me: me,
-		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}, TeamKeys: client}
+		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}, TeamKeys: client,
+		Upload: &app.CopysseUpload{Link: handoff.Link{SSH: ssh}, Self: uploadBinary(o), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
+			Version: o.Version}}
 	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
 		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space}, Logs: hubstate.Logs{},
 		Phrases: phrases, Tools: in.reg, Accounts: g.Resolver, Sessions: g.Sessions, Auth: g.Auth, FS: in.fs,

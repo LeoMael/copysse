@@ -54,9 +54,12 @@ Uso:
       ~/.ssh/copysse_ed25519 si no hay ninguna (confirmación create_key).
       --dedicated usa siempre ~/.ssh/copysse_ed25519, aunque haya otras (id_ed25519…),
       y la crea si falta (create_key).
-  copysse server check [NOMBRE] [-y] [--json]
+  copysse server check [NOMBRE] [--install-copysse] [-y] [--json]
       Revisa ssh, sistema, órdenes, espacio libre, que el usuario NO tenga sudo y los
-      permisos del almacén (ofrece chmod; -y lo acepta).
+      permisos del almacén (ofrece chmod; -y lo acepta). --install-copysse sube este
+      copysse a ~/.local/bin del servidor si falta o es más antiguo y el sistema y la
+      arquitectura coinciden (confirmación install_copysse): hace falta para pasar el
+      trabajo (copysse handoff).
 
   copysse push [ID...] [--all] [--project DIR] [--team EQUIPO] [--server S] [-t H]
                [--account NOMBRE] [--with-memory] [--dry-run] [-y] [--accept IDS] [--json]

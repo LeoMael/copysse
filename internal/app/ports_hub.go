@@ -107,6 +107,8 @@ type ServerFacts struct {
 	// Gate: la orden llegó por la puerta de un grupo (hub.sh con
 	// COPYSSE_GATE): el usuario de un grupo solo se registra así (I2).
 	Gate bool
+	// CopyssePath es dónde está copysse en el servidor ("" = no está).
+	CopyssePath string
 }
 
 // HubProber observa el servidor (infra/hub).
