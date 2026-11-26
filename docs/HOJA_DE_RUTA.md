@@ -22,7 +22,15 @@ Fecha: 2026-11-24.
 - [x] Fase 1, en el motor y en la CLI (commit `15c0bc4`) y en la app (commit `063efad`).
 - [x] **Corregir la auditoría de seguridad** ([AUDITORIA_FASE1.md](AUDITORIA_FASE1.md)): A1, M1, M2 y B1-B8 corregidos el 2026-11-26, con una revisión independiente.
 - [x] Reservas de severidad baja R1-R10 de la revisión, corregidas el 2026-11-26.
-- [ ] Prueba real en el VPS. Requisito: conectar SSHorus por MCP (emparejamiento de la beta.4 o token).
+- [x] **Prueba real en el VPS (2026-11-26, Rocky Linux 10.2, OpenSSH 9.9, SELinux).**
+  - **Usuario dedicado:** la parte de root se hizo por SSHorus (MCP) con los mismos `setup.sh`/`setup_user.sh` y sudo de `leo`. Resultado: `copysse` creado, contraseña bloqueada (`L`), sin sudo, linger activo, 0700/0600, `restrict,pty` y GECOS `copysse`. Los scripts se borraron después del home de `leo`.
+  - **Registro y comprobación:** `server add vps copysse@2.25.131.217 --identity ~/.ssh/copysse_ed25519` crea el espacio. `server check` da bien todo lo del almacén y solo avisa de lo que hará falta para la fase 3 (tmux, claude, codex y copysse en el servidor).
+  - **Subir y bajar:** `push` de un chat (57 KB → 16 KB cifrado, rev 1). En el servidor, `grep` del id, la ruta y el email no encuentra nada, y no queda nada en `/tmp`. Un «segundo PC» (HOME vacío) se une con la frase (`created:false`), lo ve con `pull --list` y lo baja con `--cwd` a otra carpeta: las 18 líneas `cwd` quedan reescritas.
+  - **Fallos encontrados:**
+    - [ ] `attachment.snapshot.workingDirectory` (registro `environment` de Claude) no se reescribe al bajar.
+    - [ ] La vista previa de `push --dry-run` da `project.name` vacío; `pull --list` sí lo da.
+    - [ ] `server key --create` no crea la llave dedicada si ya hay otra (`id_ed25519`), y `--create` no va con `--key`: falta una forma de pedir siempre la dedicada. `server setup` necesita, además, acceso de administrador por ssh desde este equipo, y en este VPS solo lo había por SSHorus. Lo resuelve la fase 4: SSHorus hace el paso de root.
+  - [ ] Falta en el VPS: grupo real (`setup --team` y la puerta con SELinux), pruebas E7-E9 (reanudar con otra cuenta) y la prueba desde Windows.
 - [x] Fase 2, chat sin cuenta y grupo, en el motor y la CLI (commit `a84cbc8`). Ver [SERVIDOR.md](SERVIDOR.md) §16.
 - [x] Auditoría independiente de la fase 2 ([AUDITORIA_FASE2.md](AUDITORIA_FASE2.md)): sin críticos. Hay 1 ALTO: la memoria, el CLAUDE.md, el AGENTS.md y el email viajan al grupo dentro del registro del chat. Hay 3 MEDIOS: un token en el remoto git, saltarse `team_new` y llenar el disco.
 - [x] Auditoría de la fase 2 corregida (2026-11-26).
