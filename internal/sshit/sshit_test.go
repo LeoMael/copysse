@@ -14,8 +14,9 @@ import (
 
 const hubDir = "/home/copysse/.copysse-hub"
 
-// TestServer recorre los criterios de aceptación de la fase 1 (§11) y las
-// pruebas obligatorias de las cuentas (§13.8) contra un servidor de verdad.
+// TestServer recorre los criterios de aceptación de la fase 1 (§11), las
+// pruebas obligatorias de las cuentas (§13.8) y el grupo de la fase 2 (§4 y
+// §14) contra un servidor de verdad.
 // Las subpruebas van en orden: cada una parte de lo que dejó la anterior.
 func TestServer(t *testing.T) {
 	w := newWorld(t)
@@ -38,6 +39,7 @@ func TestServer(t *testing.T) {
 	t.Run("older_head", func(t *testing.T) { testOlderHead(t, w, a) })
 	t.Run("lock_busy", func(t *testing.T) { testLocked(t, w, a) })
 	t.Run("accounts", func(t *testing.T) { testAccounts(t, w, a, b) })
+	t.Run("team", func(t *testing.T) { testTeam(t, w, a, b) })
 	t.Run("server_rm", func(t *testing.T) { testRemove(t, a) })
 }
 

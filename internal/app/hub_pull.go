@@ -29,6 +29,9 @@ type PulledChat struct {
 	By      domain.Member
 	Rev     int
 	Resume  []ResumeHint
+	// Fork: Resume es la orden de rama nativa, porque la última versión es
+	// de otra persona u otro equipo del grupo (§4.2).
+	Fork bool
 }
 
 // PullResult es el resultado de Pull.
@@ -72,13 +75,13 @@ func (h *Hub) Pull(ctx context.Context, req PullRequest, c Confirmer) (res *Pull
 		return nil, err
 	}
 	pv := pullPreview(v, items, req)
+	pv.Warnings = h.experimentalWarnings(chatTools(pv.Chats), "pull")
 	res = &PullResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
 		UpToDate: pv.UpToDate, LocalNewer: pv.LocalNewer, Skipped: pv.Skipped}
 	if req.DryRun || len(pv.Chats) == 0 {
 		return res, review(ctx, c, pv)
 	}
-	ask := domain.Confirmation{ID: domain.ConfirmHubPull, Text: "¿Instalar " + text.Pluralf(len(pv.Chats), "%d conversación", "%d conversaciones") + " de " + v.srv.Name + "?"}
-	if err := gateAsk(ctx, c, pv, ask); err != nil {
+	if err := gateAsk(ctx, c, pv, h.pullAsks(v, pv)...); err != nil {
 		return nil, err
 	}
 	dir, done, err := h.scratch()
@@ -127,7 +130,9 @@ func (h *Hub) pullOne(ctx context.Context, v *view, req PullRequest, it pullItem
 	if err != nil {
 		return err
 	}
-	res.Installed = append(res.Installed, pulled(it.chat, ir.Preview.Account.Name, ir.Resume))
+	p := pulled(it.chat, ir.Preview.Account.Name, ir.Resume)
+	p.Resume, p.Fork = h.continueHints(v, it.chat, ir.Preview.Account, ir.Resume)
+	res.Installed = append(res.Installed, p)
 	return nil
 }
 

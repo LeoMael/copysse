@@ -85,10 +85,10 @@ const (
 
 // call ejecuta op y deja en out lo que el script escribió tras la marca.
 func (c Client) call(ctx context.Context, s domain.Server, op string, args []string, in io.Reader, out io.Writer) error {
-	if err := domain.ValidHubDir(s.Hub()); err != nil {
+	argv, err := storeArgv(s, op, args)
+	if err != nil {
 		return err
 	}
-	argv := append([]string{"sh", "-c", script, "hub", op, s.Hub()}, args...)
 	mw := &markWriter{dst: out}
 	code, err := c.storeExec(ctx, s, argv, in, mw)
 	if err != nil {
@@ -104,6 +104,18 @@ func (c Client) call(ctx context.Context, s domain.Server, op string, args []str
 		return errors.New("el servidor no respondió como se esperaba (¿la shell de login no es sh, bash, zsh ni fish?)")
 	}
 	return nil
+}
+
+// storeArgv es la orden remota: el script entero con la carpeta del almacén
+// o, en el usuario de un grupo, solo la orden para su puerta.
+func storeArgv(s domain.Server, op string, args []string) ([]string, error) {
+	if s.Team != "" {
+		return teamCallArgv(op, args)
+	}
+	if err := domain.ValidHubDir(s.Hub()); err != nil {
+		return nil, err
+	}
+	return append([]string{"sh", "-c", script, "hub", op, s.Hub()}, args...), nil
 }
 
 // storeExec ejecuta una orden del almacén, multiplexada si SSH lo permite.

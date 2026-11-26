@@ -6,6 +6,7 @@ import (
 	_ "embed" // setup.sh
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"copysse/internal/app"
@@ -49,6 +50,9 @@ func provisionArgv(req app.ProvisionRequest) ([]string, error) {
 	if strings.ContainsAny(req.PublicKey, "\r\n'\"\\$`") {
 		return nil, errors.New("la llave pública tiene caracteres no válidos")
 	}
+	if req.Team != "" {
+		return teamArgv(pre, req)
+	}
 	return append(pre, "sh", "-c", setupScript, "setup", "provision", req.User, req.HubDir, req.PublicKey,
 		adoptArg(req.Adopt), setupUserScript), nil
 }
@@ -79,8 +83,18 @@ func (c Client) SudoMode(ctx context.Context, admin domain.Server) (string, erro
 func (c Client) Describe(admin domain.Server, req app.ProvisionRequest) string {
 	pre, _ := sudoPrefix(req.Sudo)
 	parts := append([]string{"ssh", "--", admin.Target}, pre...)
-	parts = append(parts, "sh", "-c", "'<script de preparación de copysse>'", "setup", "provision", req.User, req.HubDir,
-		"'"+text.Trunc(req.PublicKey, 40)+"'", adoptArg(req.Adopt), "'<script del usuario>'")
+	parts = append(parts, "sh", "-c", "'<script de preparación de copysse>'")
+	key := "'" + text.Trunc(req.PublicKey, 40) + "'"
+	if req.Team == "" {
+		parts = append(parts, "setup", "provision", req.User, req.HubDir, key, adoptArg(req.Adopt), "'<script del usuario>'")
+		return strings.Join(parts, " ")
+	}
+	action := "add"
+	if req.Remove {
+		action, key = "rm", "''"
+	}
+	parts = append(parts, "setup", "team", req.User, req.HubDir, adoptArg(req.Adopt), "'<script del usuario del grupo>'",
+		req.Team, req.Member, action, key)
 	return strings.Join(parts, " ")
 }
 
@@ -185,7 +199,23 @@ func parseFacts(out string) *app.ProvisionFacts {
 			f.Home = v
 		case "shell":
 			f.Shell = v
+		default:
+			teamFact(f, k, v)
 		}
 	}
 	return f
+}
+
+// teamFact guarda lo que dice la preparación de un grupo.
+func teamFact(f *app.ProvisionFacts, k, v string) {
+	switch k {
+	case "removed":
+		f.Removed = v == "1"
+	case "members":
+		f.Members, _ = strconv.Atoi(v)
+	case "dropped":
+		f.Dropped, _ = strconv.Atoi(v)
+	case "cut":
+		f.Uncut = v == "0"
+	}
 }

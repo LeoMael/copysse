@@ -48,6 +48,8 @@ func TestContractDetectsDefects(t *testing.T) {
 		{"plan-writes", checkImportDeclined},
 		{"log-outside", checkHub},
 		{"log-unknown", checkHub},
+		{"fork-touches", checkFork},
+		{"fork-missing", checkFork},
 	}
 	for _, c := range cases {
 		t.Run(c.broken, func(t *testing.T) {

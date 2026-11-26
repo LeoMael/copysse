@@ -32,6 +32,15 @@ func (t *Tool) ResumeArgs(acc domain.Account, id string) ([]string, []string) {
 	return argv, nil
 }
 
+// ForkArgs (app.ForkResumer) es `<lanzador> fork ID`: sigue la conversación
+// de otra persona como rama nueva (Codex elige el id) y la original no
+// cambia. Mismo entorno que ResumeArgs.
+func (t *Tool) ForkArgs(acc domain.Account, id string) ([]string, []string) {
+	argv, env := t.ResumeArgs(acc, id)
+	argv[1] = "fork"
+	return argv, env
+}
+
 // AuthModes (app.AuthModesDescriber) explica el único modo de Codex para la
 // ayuda de `copysse auth`: Copiar mi sesión.
 func (t *Tool) AuthModes() string {

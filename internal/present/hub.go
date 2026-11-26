@@ -48,13 +48,19 @@ func shortID(id string) string {
 
 // HubPushPreview dibuja lo que va a subir push.
 func HubPushPreview(pv *app.HubPushPreview) Lines {
-	out := info(fmt.Sprintf("Servidor %s (%s), espacio %s", san(pv.Server.Name), san(pv.Server.Target), pv.Space))
-	if len(pv.Chats) == 0 {
+	out := info(fmt.Sprintf("Servidor %s (%s), %s", san(pv.Server.Name), san(pv.Server.Target), spaceLabel(pv.Space, pv.Team)))
+	switch {
+	case len(pv.Chats) == 0:
 		out = out.add(KindOK, "No hay nada que subir: todo está al día.")
-	} else {
+	case pv.Team:
+		out = out.add(KindInfo, "Se subirán al grupo (cifradas; el servidor no puede leerlas, las personas del grupo sí):")
+		out = append(out, shareLines(pv.Chats)...)
+		out = append(out, memoryLine(pv.WithMemory))
+	default:
 		out = out.add(KindInfo, "Se subirán (cifradas; el servidor no puede leerlas):")
 		out = append(out, chatLines(pv.Chats)...)
 	}
+	out = append(out, hubWarnings(pv.Warnings)...)
 	if len(pv.Behind) > 0 {
 		out = out.add(KindWarn, "Más nuevas en el servidor (bájalas con «copysse pull»):")
 		out = append(out, chatLines(pv.Behind)...)
@@ -78,7 +84,25 @@ func HubPullPreview(pv *app.HubPullPreview) Lines {
 		out = out.add(KindWarn, "Más nuevas aquí (súbelas con «copysse push»):")
 		out = append(out, chatLines(pv.LocalNewer)...)
 	}
+	out = append(out, hubWarnings(pv.Warnings)...)
 	return append(out, skippedLines(pv.Skipped)...)
+}
+
+// spaceLabel es «espacio personal» o «grupo acme».
+func spaceLabel(space string, team bool) string {
+	if team || space != domain.PersonalSpace {
+		return "grupo " + san(space)
+	}
+	return "espacio " + san(space)
+}
+
+// memoryLine dice si la memoria del proyecto va al grupo.
+func memoryLine(with bool) Line {
+	if with {
+		return Line{Kind: KindDanger, Text: "! Con la memoria de cada proyecto (--with-memory): el grupo podrá leerla."}
+	}
+	return Line{Kind: KindInfo, Text: "  No va la memoria del proyecto (súbela con --with-memory), ni tus instrucciones " +
+		"globales del agente, credenciales o extensiones."}
 }
 
 // skippedLines avisan de los chats que pull se salta (sigue con los demás).
@@ -114,8 +138,12 @@ func PullResult(r *app.PullResult, sh domain.Shell) Lines {
 	var out Lines
 	for _, p := range r.Installed {
 		out = out.add(KindOK, fmt.Sprintf("✓ Instalada %s «%s» de %s en la cuenta %s", shortID(p.ID), text.Trunc(san(p.Title), 60), san(p.By.Label()), san(p.Account)))
+		next := "  Para seguir: "
+		if p.Fork {
+			next = "  Es de " + san(p.By.Label()) + ": síguela como rama tuya (la suya no cambia): "
+		}
 		for _, h := range p.Resume {
-			out = out.add(KindInfo, "  Para seguir: "+ResumeLine(h.Cwd, h.Argv, h.Env, sh))
+			out = out.add(KindInfo, next+ResumeLine(h.Cwd, h.Argv, h.Env, sh))
 		}
 	}
 	out = append(out, forkLines(r.Forked)...)

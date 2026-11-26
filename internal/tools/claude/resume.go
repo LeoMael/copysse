@@ -23,6 +23,14 @@ func (t *Tool) ResumeArgs(acc domain.Account, id string) ([]string, []string) {
 	return argv, nil
 }
 
+// ForkArgs (app.ForkResumer) es `<lanzador> --resume ID --fork-session`:
+// sigue la conversación de otra persona como rama nueva (Claude Code elige
+// el id) y la original no cambia. Mismo entorno que ResumeArgs.
+func (t *Tool) ForkArgs(acc domain.Account, id string) ([]string, []string) {
+	argv, env := t.ResumeArgs(acc, id)
+	return append(argv, "--fork-session"), env
+}
+
 // defaultConfigEnv es la carpeta que hay que exportar en CLAUDE_CONFIG_DIR
 // al reanudar: solo con el lanzador sin función de shell ("claude") y si la
 // variable ya estaba definida.

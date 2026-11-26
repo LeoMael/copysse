@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"copysse/internal/domain"
-	"copysse/internal/infra/text"
 )
 
 // maxCommitTries es cuántas veces se reintenta si HEAD cambió (§2.5).
@@ -66,6 +65,9 @@ func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *Push
 	if err != nil {
 		return nil, err
 	}
+	if err := requireConsent(v); err != nil {
+		return nil, err
+	}
 	sel, err := h.selection(ctx, req.Local, req.IDs, req.All, req.ProjectDir)
 	if err != nil {
 		return nil, err
@@ -79,13 +81,15 @@ func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *Push
 		return nil, err
 	}
 	pv := pushPreview(v, items, req)
+	if err := h.completePush(ctx, v, pv, items); err != nil {
+		return nil, err
+	}
 	res = &PushResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
 		Unchanged: pv.Unchanged, Behind: pv.Behind}
 	if req.DryRun || len(pv.Chats) == 0 {
 		return res, review(ctx, c, pv)
 	}
-	ask := domain.Confirmation{ID: domain.ConfirmHubPush, Text: "¿Subir " + text.Pluralf(len(pv.Chats), "%d conversación", "%d conversaciones") + " a " + v.srv.Name + "?"}
-	if err := gateAsk(ctx, c, pv, ask); err != nil {
+	if err := gateAsk(ctx, c, pv, pushAsks(v, pv, len(req.IDs) > 0)...); err != nil {
 		return nil, err
 	}
 	dir, done, err := h.scratch()
@@ -176,7 +180,8 @@ func (h *Hub) commitPush(ctx context.Context, v *view, req PushRequest, ups []pu
 	for _, p := range preps {
 		n := next.Chats[p.lc.key()].Head().N
 		v.state.Chats[p.lc.key()] = &domain.SyncBase{Rev: n, LogSize: p.stat.Size, LogSHA: p.stat.SHA}
-		res.Pushed = append(res.Pushed, PushedChat{Tool: p.lc.tool.ID(), ID: p.lc.session.ID, Title: p.title, Rev: n, Size: p.size})
+		res.Pushed = append(res.Pushed, PushedChat{Tool: p.lc.tool.ID(), ID: p.lc.session.ID, Title: h.shown(v, p.title), Rev: n,
+			Size: p.size})
 	}
 	return h.saveState(ctx, v)
 }

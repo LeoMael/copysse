@@ -29,6 +29,8 @@ type HubDeps struct {
 	FS       Installer
 	Projects ProjectProber
 	Scratch  ScratchDir
+	// Secrets busca posibles secretos en lo que va a un grupo (§4.3).
+	Secrets SecretScanner
 	// Me es quien sube (nombre y equipo declarados).
 	Me func() domain.Member
 	// NewID da un UUID v4 nuevo (ramas e ids de entrega).
@@ -48,7 +50,8 @@ func NewHub(d HubDeps) (*Hub, error) {
 		has("Objects", d.Objects != nil), has("Logs", d.Logs != nil), has("Phrases", d.Phrases != nil),
 		has("Tools", d.Tools != nil), has("Accounts", d.Accounts != nil), has("Sessions", d.Sessions != nil),
 		has("Auth", d.Auth != nil), has("FS", d.FS != nil), has("Projects", d.Projects != nil),
-		has("Scratch", d.Scratch != nil), has("Me", d.Me != nil), has("NewID", d.NewID != nil))
+		has("Scratch", d.Scratch != nil), has("Secrets", d.Secrets != nil), has("Me", d.Me != nil),
+		has("NewID", d.NewID != nil))
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +75,7 @@ type view struct {
 	head      domain.HubHead
 	index     *domain.HubIndex
 	state     domain.SyncState
+	team      bool // espacio de un grupo
 }
 
 func (h *Hub) now() time.Time { return clockNow(h.d.Clock).UTC().Truncate(time.Second) }
@@ -79,15 +83,20 @@ func (h *Hub) now() time.Time { return clockNow(h.d.Clock).UTC().Truncate(time.S
 // open resuelve el servidor, carga la llave y lee el espacio. Un índice con
 // una revisión menor que la más alta vista aquí es un error de integridad.
 func (h *Hub) open(ctx context.Context, tg HubTarget) (*view, error) {
-	srv, err := resolveServer(ctx, h.d.Servers, tg.Server)
-	if err != nil {
-		return nil, err
-	}
 	space := tg.Space
 	if space == "" {
 		space = domain.PersonalSpace
 	}
-	v := &view{srv: srv, space: space}
+	if space != domain.PersonalSpace {
+		if err := domain.ValidTeamName(space); err != nil {
+			return nil, usageError("%v", err)
+		}
+	}
+	srv, err := resolveFor(ctx, h.d.Servers, tg.Server, space)
+	if err != nil {
+		return nil, err
+	}
+	v := &view{srv: srv, space: space, team: space != domain.PersonalSpace}
 	if v.identity, err = h.d.Keys.LoadKey(ctx, srv.Name, space); err != nil {
 		return nil, err
 	}
@@ -122,6 +131,15 @@ func (h *Hub) reload(ctx context.Context, v *view) error {
 	}
 	v.head, v.index = head, idx
 	return nil
+}
+
+// member es quien sube: en un grupo, el miembro con el que este equipo se
+// unió (--name); si no, el usuario y el equipo de aquí.
+func (h *Hub) member(v *view) domain.Member {
+	if v.team && v.state.Team != nil && v.state.Team.Member.Name != "" {
+		return v.state.Team.Member
+	}
+	return h.d.Me()
 }
 
 // saveState recuerda la revisión más alta vista y las bases de los chats.

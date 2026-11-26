@@ -39,6 +39,7 @@ func (c *cli) cmdServerAdd(ctx context.Context, args []string) error {
 	fs.StringVar(&srv.Bin, "bin", "", "ruta de copysse en el servidor (para pasar el trabajo)")
 	fs.StringVar(&srv.Identity, "identity", "", "llave privada ssh de este equipo para el servidor")
 	fs.BoolVar(&srv.Default, "default", false, "usarlo cuando no se indique --server")
+	fs.StringVar(&srv.Team, "team", "", "DESTINO es el usuario de ese grupo (copysse-EQUIPO@host)")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
@@ -66,6 +67,10 @@ func (c *cli) cmdServerSetup(ctx context.Context, args []string) error {
 	fs.StringVar(&req.HubDir, "hub-dir", "", "carpeta del almacén dentro de la del usuario (por defecto ~/.copysse-hub)")
 	fs.BoolVar(&req.Default, "default", false, "usarlo cuando no se indique --server")
 	fs.BoolVar(&req.Adopt, "adopt", false, "usar una cuenta que ya existe y no creó copysse (peligro: --accept adopt_user)")
+	fs.StringVar(&req.Team, "team", "", "preparar el usuario de este grupo (copysse-EQUIPO) en lugar del personal")
+	fs.StringVar(&req.Member, "member", "", "con --team: nombre del miembro de la llave (por defecto tu usuario)")
+	fs.StringVar(&req.MemberKey, "member-key", "", "con --team: llave pública de OTRO miembro (no registra este equipo)")
+	fs.StringVar(&req.RemoveMember, "remove-member", "", "con --team: quitar la llave de ese miembro")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {

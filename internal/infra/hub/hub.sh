@@ -4,9 +4,16 @@
 # grep, head, tail, id y uname.
 # Los datos van solo por stdin y stdout; los argumentos ya vienen validados
 # y aquí se vuelven a validar. Nada se escribe fuera de CARPETA.
+#
+# En un grupo (docs/SERVIDOR.md §14) lo ejecuta la puerta (gate.sh) con
+# COPYSSE_GATE=<grupo>: quien llama es un miembro y no se confía en él. Solo
+# valen las órdenes del almacén de ese grupo (ni purge ni entregas de
+# cuenta), el espacio tiene que ser el del grupo y las subidas llegan en
+# piezas (unframe), nunca en un tar, y sin llenar el disco.
 set -u
 umask 077
 MARK=@@copysse-hub-1@@
+gate=${COPYSSE_GATE:-}
 
 die() { exit "$1"; }
 num() { case $1 in ''|*[!0-9]*) return 1 ;; esac; return 0; }
@@ -61,6 +68,7 @@ clean() {
 
 space() {
 	spacename "${1:-}" || die 10
+	[ -z "$gate" ] || [ "$1" = "$gate" ] || die 10
 	sd=$dir/spaces/$1
 }
 
@@ -131,7 +139,9 @@ op_probe() {
 	done
 	command -v tmux >/dev/null 2>&1 && printf 'ver.tmux=%s\n' "$(tmux -V 2>/dev/null)"
 	command -v git >/dev/null 2>&1 && printf 'ver.git=%s\n' "$(git --version 2>/dev/null)"
+	[ -n "$gate" ] && printf 'gate=1\n'
 	for a in copysse claude codex; do
+		[ -n "$gate" ] && break
 		v=$("${SHELL:-sh}" -lc "$a --version" </dev/null 2>/dev/null | head -n 1)
 		[ -n "$v" ] && printf 'ver.%s=%s\n' "$a" "$v"
 	done
@@ -167,6 +177,7 @@ op_spaces() {
 op_init() {
 	space "${1:-}"
 	case ${2:-} in personal | team) ;; *) die 10 ;; esac
+	[ -z "$gate" ] || [ "$2" = team ] || die 10
 	case ${3:-} in age1*) ;; *) die 10 ;; esac
 	case $3 in *[!a-z0-9]*) die 10 ;; esac
 	num "${4:-}" || die 10
@@ -216,19 +227,27 @@ op_fetch() {
 	done
 }
 
-# commit ESPACIO BASE SHA ESPERA: stdin es un tar con objects/, credenciales/,
-# index.age y drop. Primero se sube a tmp/; después, con el candado y si HEAD
-# sigue en BASE, se mueve todo y HEAD se reemplaza con mv (atómico).
+# commit ESPACIO BASE SHA ESPERA [FORMATO]: stdin es un tar (FORMATO tar, el
+# de por defecto) o piezas (frames, el de los grupos) con objects/,
+# credenciales/, index.age y drop. Primero se sube a tmp/; después, con el
+# candado y si HEAD sigue en BASE, se mueve todo y HEAD se reemplaza con mv
+# (atómico).
 op_commit() {
 	space "${1:-}"
 	num "${2:-}" && hex64 "${3:-}" && num "${4:-}" || die 10
-	base=$2 sha=$3 lockwait=$4
+	base=$2 sha=$3 lockwait=$4 format=${5:-tar}
+	case $format in tar) [ -z "$gate" ] || die 10 ;; frames) ;; *) die 10 ;; esac
+	[ "$lockwait" -le 60 ] || lockwait=60
 	[ -d "$sd" ] || die 11
 	up=$sd/tmp/$now.$$
 	mkdir "$up" || die 1
 	trap 'unlock; rm -rf "$up"' EXIT
 	trap 'exit 1' HUP INT TERM PIPE
-	tar -xf - -C "$up" || die 15
+	if [ "$format" = tar ]; then
+		tar -xf - -C "$up" || die 15
+	else
+		unframe || die 15
+	fi
 	[ -f "$up/index.age" ] || die 15
 	lock || die 14
 	cur=0
@@ -246,6 +265,50 @@ op_commit() {
 	while [ "$i" -gt 0 ] && [ -f "$sd/index/$i.age" ]; do rm -f "$sd/index/$i.age"; i=$((i - 1)); done
 	unlock
 	printf '%s\n%s\n' "$MARK" "$new"
+}
+
+# unframe lee una subida en piezas: cada una empieza con una cabecera de
+# FRAME bytes, «F NOMBRE TAMAÑO» rellena con espacios y acabada en un salto
+# de línea, y sigue con TAMAÑO bytes; la última cabecera es «E». Los nombres
+# solo pueden ser index.age, drop y objects/<sha256>.age, con su tamaño
+# máximo, y cada pieza es un archivo nuevo de una carpeta nueva: nada puede
+# ser un enlace ni caer fuera de ella. head -c lee los bytes justos (GNU y
+# busybox), y nada se lee como una línea sin límite.
+FRAME=100
+unframe() {
+	mkdir "$up/objects" || return 1
+	n=0
+	while h=$(head -c "$FRAME") && [ ${#h} -eq $((FRAME - 1)) ]; do
+		case $h in *[!A-Za-z0-9\ ./]*) return 1 ;; esac
+		set -f
+		# shellcheck disable=SC2086 # sin comodines: set -f y solo [A-Za-z0-9 ./]
+		set -- $h
+		set +f
+		[ "${1:-}" = E ] && [ $# -eq 1 ] && return 0
+		[ "${1:-}" = F ] && [ $# -eq 3 ] && num "$3" && [ "$3" -le "$(upmax "$2")" ] || return 1
+		[ ! -e "$up/$2" ] && room "$3" || return 1
+		head -c "$3" >"$up/$2" && [ "$(($(wc -c <"$up/$2")))" -eq "$3" ] || return 1
+		n=$((n + 1))
+		[ "$n" -le 10000 ] || return 1
+	done
+	return 1
+}
+
+# upmax es el tamaño máximo de una pieza con ese nombre (-1 si no vale).
+upmax() {
+	case $1 in
+	index.age) echo $((64 << 20)) ;;
+	drop) echo $((1 << 20)) ;;
+	objects/*) if objname "${1#objects/}"; then echo $((4 << 30)); else echo -1; fi ;;
+	*) echo -1 ;;
+	esac
+}
+
+# room: después de escribir TAMAÑO bytes, el disco del almacén tiene que
+# seguir con al menos 1 GiB libre (un miembro no puede llenar el servidor).
+room() {
+	free=$(df -Pk "$sd" 2>/dev/null | tail -n 1 | { read -r _ _ _ a _ && printf '%s' "$a"; })
+	num "${free:-}" && [ $((free - $1 / 1024)) -ge $((1 << 20)) ]
 }
 
 move() {
@@ -311,6 +374,9 @@ op_purge() {
 	printf '%s\n' "$MARK"
 }
 
+if [ -n "$gate" ]; then
+	case $op in probe | spaces | init | key | head | fetch | commit | fixperms) ;; *) die 10 ;; esac
+fi
 case $op in
 probe | spaces | init | key | head | fetch | commit | take | untake | fixperms | purge) "op_$op" "$@" ;;
 *) die 10 ;;

@@ -62,3 +62,29 @@ func (c conversation) session() domain.Session {
 	}
 	return s
 }
+
+// SessionLog (app.SessionLogger) es la base de la conversación
+// (conversations/<id>.db). No solo crece como un .jsonl, pero el servidor
+// compara tamaño y sha256 del archivo entero, así que basta para saber si
+// cambió (docs/SERVIDOR.md §15).
+func (t *Tool) SessionLog(ctx context.Context, acc domain.Account, id string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if !ValidID(id) {
+		return "", fmt.Errorf("id de conversación de agy no válido: %q", id)
+	}
+	s, err := t.storeFor(acc)
+	if err != nil {
+		return "", err
+	}
+	p := s.dbPath(id)
+	ok, err := regularFile(p)
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", fmt.Errorf("no encontré la conversación %s de agy", id)
+	}
+	return p, nil
+}

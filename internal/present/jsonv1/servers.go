@@ -26,6 +26,7 @@ type ServerEntry struct {
 	HubDir   string   `json:"hub_dir"`
 	Identity string   `json:"identity,omitempty"`
 	Spaces   []string `json:"spaces"`
+	Team     string   `json:"team,omitempty"` // el servidor es el usuario de ese grupo
 }
 
 // ServerListData es `server ls`.
@@ -42,7 +43,7 @@ func ServerList(list []app.ServerEntry) ServerListData {
 			spaces = []string{}
 		}
 		out.Servers = append(out.Servers, ServerEntry{Name: e.Server.Name, Target: e.Server.Target, Default: e.Server.Default,
-			HubDir: e.Server.Hub(), Identity: e.Server.Identity, Spaces: spaces})
+			HubDir: e.Server.Hub(), Identity: e.Server.Identity, Spaces: spaces, Team: e.Server.Team})
 	}
 	return out
 }
@@ -103,6 +104,14 @@ type ServerSetupData struct {
 	Registered     bool   `json:"registered"`
 	AlreadyKnown   bool   `json:"already_registered"`
 	SpaceCreated   bool   `json:"space_created"`
+	// Solo con --team: el grupo, el miembro cuya llave se añadió o se
+	// quitó, cuántas llaves quedan y cuántas líneas ajenas a la puerta se
+	// quitaron de authorized_keys.
+	Team          string `json:"team,omitempty"`
+	Member        string `json:"member,omitempty"`
+	MemberRemoved bool   `json:"member_removed,omitempty"`
+	Members       int    `json:"members,omitempty"`
+	DroppedKeys   int    `json:"dropped_keys,omitempty"`
 }
 
 // ServerSetup traduce Servers.Setup.
@@ -116,6 +125,12 @@ func ServerSetup(r *app.ServerSetupResult) ServerSetupData {
 	}
 	if reg := r.Registered; reg != nil {
 		d.Registered, d.SpaceCreated = true, reg.Created
+	}
+	if r.Preview.Team != "" {
+		d.Team, d.Member = r.Preview.Team, r.Preview.Member
+		if f := r.Facts; f != nil {
+			d.MemberRemoved, d.Members, d.DroppedKeys = f.Removed, f.Members, f.Dropped
+		}
 	}
 	return d
 }

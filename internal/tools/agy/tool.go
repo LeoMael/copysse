@@ -41,6 +41,7 @@ var (
 	_ app.LoginGuider     = (*Tool)(nil)
 	_ app.Resumer         = (*Tool)(nil)
 	_ app.Describer       = (*Tool)(nil)
+	_ app.SessionLogger   = (*Tool)(nil)
 )
 
 // New devuelve el adaptador con los valores por defecto.

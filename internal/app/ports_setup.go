@@ -40,6 +40,12 @@ type ProvisionRequest struct {
 	// Adopt deja usar una cuenta que ya existe y no creó copysse (--adopt):
 	// se marca como suya si no tiene contraseña ni forma de hacerse root.
 	Adopt bool
+	// Team prepara el usuario del grupo (User = copysse-<grupo>): instala la
+	// puerta (la orden forzada) y añade la llave de Member limitada a ella,
+	// o con Remove la quita (PublicKey vacía).
+	Team   string
+	Member string
+	Remove bool
 }
 
 // ProvisionFacts es lo que el servidor dice que hizo.
@@ -52,6 +58,14 @@ type ProvisionFacts struct {
 	Linger         string // on, failed o na (sin loginctl)
 	Home           string
 	Shell          string
+	// En un grupo: si se quitó el miembro, cuántos quedan y cuántas líneas
+	// ajenas a la puerta se quitaron de authorized_keys.
+	Removed bool
+	Members int
+	Dropped int
+	// Uncut: al quitar un miembro no se pudieron cortar las sesiones
+	// abiertas del usuario del grupo (sin pkill ni ps -u).
+	Uncut bool
 }
 
 // ServerProvisioner prepara el usuario dedicado (infra/hub).

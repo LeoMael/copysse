@@ -56,14 +56,15 @@ func TestPullInterruptedCleansTemp(t *testing.T) {
 	}
 }
 
-// Una herramienta sin conversaciones en el servidor (agy, opencode): la CLI
-// dice que no está disponible para ella, con el código de uso.
+// Una herramienta sin conversaciones en el servidor (opencode; agy las
+// tiene desde la fase 2, como experimental): la CLI dice que no está
+// disponible para ella, con el código de uso.
 func TestHubToolWithoutServer(t *testing.T) {
 	hubCLI(t)
 	if code, _, out := jsonRun(t, "frase-larga-de-prueba\n", "server", "add", "vps", "leo@vps", "--passphrase-stdin", "--json"); code != 0 {
 		t.Fatalf("add: %d %s", code, out)
 	}
-	for _, args := range [][]string{{"push", "--tool", "agy"}, {"pull", "--list", "--tool", "opencode"}} {
+	for _, args := range [][]string{{"push", "--tool", "opencode"}, {"pull", "--list", "--tool", "opencode"}} {
 		code, obj, out := jsonRun(t, "", append(args, "-y", "--json")...)
 		if code != 2 || !strings.Contains(out, "no están disponibles para") || obj["error"].(map[string]any)["code"] != "usage" {
 			t.Errorf("%v: %d %s", args, code, out)

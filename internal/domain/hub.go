@@ -21,6 +21,10 @@ type Server struct {
 	// Identity es la llave privada ssh de este equipo para el servidor
 	// (la de `server setup`); "" = las de ssh por defecto.
 	Identity string `json:"identity,omitempty"`
+	// Team, si no es "", dice que el destino es el usuario de ese grupo
+	// (copysse-<grupo>): solo sirve el almacén del grupo, por la orden
+	// forzada de su authorized_keys (docs/SERVIDOR.md §14).
+	Team string `json:"team,omitempty"`
 }
 
 // DefaultHubDir es la carpeta del almacén en el servidor, relativa a su $HOME.
@@ -154,6 +158,11 @@ func (s Server) Validate() error {
 	}
 	if err := ValidHubDir(s.Hub()); err != nil {
 		return err
+	}
+	if s.Team != "" {
+		if err := ValidTeamName(s.Team); err != nil {
+			return err
+		}
 	}
 	return ValidIdentityPath(s.Identity)
 }

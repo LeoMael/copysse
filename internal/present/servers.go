@@ -34,6 +34,9 @@ func ServerList(list []app.ServerEntry) Lines {
 		if e.Server.Default {
 			def = " (por defecto)"
 		}
+		if e.Server.Team != "" {
+			def = " (grupo " + san(e.Server.Team) + ")"
+		}
 		out = out.add(KindInfo, fmt.Sprintf("%s%s  %s  %s  espacios: %s", san(e.Server.Name), def, san(e.Server.Target),
 			san(e.Server.Hub()), Dash(strings.Join(e.Spaces, ", "))))
 	}
@@ -84,6 +87,9 @@ func ServerPreview(pv *app.ServerPreview) Lines {
 
 // ServerSetupPreview dibuja lo que hará `server setup` como root.
 func ServerSetupPreview(pv *app.ServerSetupPreview) Lines {
+	if pv.Team != "" {
+		return teamSetupPreview(pv)
+	}
 	out := info(fmt.Sprintf("Preparar %s para copysse, conectando una vez como %s:", san(pv.Target), san(pv.Admin)),
 		fmt.Sprintf("  • crear (o revisar) el usuario %s: sin contraseña, sin sudo, carpeta 0700", san(pv.User)),
 		"  • poner tu llave ssh en ~/.ssh/authorized_keys (0600) y crear el almacén (0700)",
@@ -101,10 +107,10 @@ func ServerSetupPreview(pv *app.ServerSetupPreview) Lines {
 
 // ServerSetupResult dibuja el resumen de `server setup`.
 func ServerSetupResult(r *app.ServerSetupResult) Lines {
-	var out Lines
-	if r.KeyCreated {
-		out = out.add(KindOK, "✓ Llave creada: "+san(r.Key.Path))
+	if r.Preview != nil && r.Preview.Team != "" && r.Facts != nil {
+		return append(keyCreatedLines(r), teamSetupResult(r)...)
 	}
+	out := keyCreatedLines(r)
 	if f := r.Facts; f != nil {
 		out = out.add(KindOK, setupUserLine(r.Preview.User, f))
 		if f.KeyAdded {
@@ -121,6 +127,13 @@ func ServerSetupResult(r *app.ServerSetupResult) Lines {
 		out = out.add(KindOK, fmt.Sprintf("✓ %s ya estaba registrado con %s.", san(r.Server.Name), san(r.Server.Target)))
 	}
 	return out.add(KindInfo, fmt.Sprintf("Desde ahora copysse entra como %s; nunca como el administrador.", san(r.Server.Target)))
+}
+
+func keyCreatedLines(r *app.ServerSetupResult) Lines {
+	if r.KeyCreated {
+		return Lines{{Kind: KindOK, Text: "✓ Llave creada: " + san(r.Key.Path)}}
+	}
+	return nil
 }
 
 func setupUserLine(user string, f *app.ProvisionFacts) string {

@@ -32,6 +32,10 @@ func (s *Servers) Remove(ctx context.Context, name string, purge bool, c Confirm
 	if err != nil {
 		return nil, err
 	}
+	if purge && srv.Team != "" {
+		return nil, usageError("el almacén del grupo %s no se borra desde un miembro (su puerta no lo permite): "+
+			"lo hace el administrador del servidor, borrando el usuario %s", srv.Team, domain.TeamUser(srv.Team))
+	}
 	pv := &ServerPreview{Server: srv, Purge: purge}
 	asks := []domain.Confirmation{{ID: domain.ConfirmApply, Text: fmt.Sprintf("¿Quitar el servidor %s de este equipo?", srv.Name)}}
 	if purge {

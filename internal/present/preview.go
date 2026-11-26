@@ -41,6 +41,8 @@ func hubPreview(p app.Preview) Lines {
 		return ServerPreview(v)
 	case *app.ServerSetupPreview:
 		return ServerSetupPreview(v)
+	case *app.TeamPreview:
+		return TeamPreview(v)
 	}
 	return nil
 }

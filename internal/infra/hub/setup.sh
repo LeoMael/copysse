@@ -3,6 +3,8 @@
 #   sh -c "<este script>" setup sudomode                  (como el administrador)
 #   [sudo -S -p ''] sh -c "<este script>" setup provision USUARIO ALMACÉN LLAVE ADOPTAR "<setup_user.sh>"
 #                                                         (como root)
+#   [sudo -S -p ''] sh -c "<este script>" setup team USUARIO ALMACÉN ADOPTAR "<setup_team.sh>" GRUPO MIEMBRO add|rm [LLAVE]
+#                                                         (como root; el usuario de un grupo)
 # La contraseña de sudo, si hace falta, la lee sudo de stdin; nunca va en argv.
 #
 # Root solo toca la cuenta (useradd, usermod, gpasswd, loginctl): nunca crea,
@@ -11,6 +13,12 @@
 # simbólicos). Eso lo hace el propio usuario con setup_user.sh (runuser,
 # setpriv o su), que recibe la carpeta, el almacén y la llave por stdin.
 # Después root solo mira el resultado, sin seguir enlaces.
+#
+# En un grupo (team) el usuario es copysse-<grupo>, su shell es /bin/sh y
+# cada miembro entra con su llave limitada por la puerta del grupo
+# (gate.sh): eso lo instala también el propio usuario (setup_team.sh). Al
+# quitar un miembro, root corta además las sesiones abiertas del usuario
+# (pkill -u), para que una conexión ssh que siga viva no le deje dentro.
 #
 # Una cuenta que ya existe nunca vale si es root, del sistema, el propio
 # administrador o tiene contraseña. Si la creó copysse (GECOS "copysse") se
@@ -29,7 +37,7 @@ ADMIN_GROUPS="sudo wheel admin root docker lxd incus incus-admin libvirt libvirt
 # Lo que hace el usuario tiene un tope de tiempo (segundos) y de salida
 # (bytes): otro proceso suyo podría tener abierta o llenar su salida.
 USER_TIMEOUT=60
-USER_OUTPUT=64
+USER_OUTPUT=128
 nl='
 '
 
@@ -45,18 +53,40 @@ if [ "$op" = sudomode ]; then
 	fi
 	exit 0
 fi
-[ "$op" = provision ] || exit 10
 user=${2:-}
 hub=${3:-}
-key=${4:-}
-adopt=${5:-}
-userscript=${6:-}
+team=
+member=
+action=add
+case $op in
+provision)
+	key=${4:-}
+	adopt=${5:-}
+	userscript=${6:-}
+	;;
+team)
+	adopt=${4:-}
+	userscript=${5:-}
+	team=${6:-}
+	member=${7:-}
+	action=${8:-}
+	key=${9:-}
+	case $team in '' | *[!a-z0-9-]*) exit 10 ;; esac
+	[ ${#team} -le 24 ] && [ "$user" = "copysse-$team" ] || exit 10
+	case $member in '' | [!a-z0-9]* | *[!a-z0-9-]*) exit 10 ;; esac
+	[ ${#member} -le 32 ] || exit 10
+	case $action in add) ;; rm) [ -z "$key" ] || exit 10 ;; *) exit 10 ;; esac
+	;;
+*) exit 10 ;;
+esac
 case $user in '' | [!a-z_]* | *[!a-z0-9_-]*) exit 10 ;; esac
 [ ${#user} -le 32 ] || exit 10
 case $hub in '' | /* | -* | *..* | . | ./* | */. | */./*) exit 10 ;; esac
-case $hub in *[!A-Za-z0-9_./-]* | .ssh | .ssh/*) exit 10 ;; esac
-case $key in "ssh-ed25519 "* | "ecdsa-sha2-nistp"* | "sk-ssh-ed25519@openssh.com "* | "sk-ecdsa-sha2-nistp256@openssh.com "* | "ssh-rsa "*) ;; *) exit 10 ;; esac
-case $key in *[!A-Za-z0-9@.+/=\ -]*) exit 10 ;; esac
+case $hub in *[!A-Za-z0-9_./-]* | .ssh | .ssh/* | .copysse-gate | .copysse-gate/*) exit 10 ;; esac
+if [ "$action" = add ]; then
+	case $key in "ssh-ed25519 "* | "ecdsa-sha2-nistp"* | "sk-ssh-ed25519@openssh.com "* | "sk-ecdsa-sha2-nistp256@openssh.com "* | "ssh-rsa "*) ;; *) exit 10 ;; esac
+	case $key in *[!A-Za-z0-9@.+/=\ -]*) exit 10 ;; esac
+fi
 case $adopt in 0 | 1) ;; *) exit 10 ;; esac
 [ -n "$userscript" ] || exit 10
 [ "$(id -u)" = 0 ] || exit 21
@@ -70,7 +100,7 @@ logindef() {
 
 create() {
 	shell=/bin/sh
-	[ -x /bin/bash ] && shell=/bin/bash
+	[ -x /bin/bash ] && [ -z "$team" ] && shell=/bin/bash
 	if command -v useradd >/dev/null 2>&1; then
 		useradd -m -c "$GECOS" -s "$shell" "$user" || exit 22
 	elif command -v adduser >/dev/null 2>&1; then
@@ -195,13 +225,26 @@ userpart() {
 	trap 'rm -rf "$work"' EXIT
 	trap 'exit 1' HUP INT TERM
 	{
-		printf '%s\n%s\n%s\n' "$home" "$hub" "$key" | asuser "$userscript" 2>/dev/null
+		userinput | asuser "$userscript" 2>/dev/null
 		echo "$?" >"$work/rc"
 	} | $limit head -c "$USER_OUTPUT" >"$work/out"
 	rc=$(cat "$work/rc" 2>/dev/null)
 	case $rc in 0) ;; 10 | 25 | 26 | 32 | 36) exit "$rc" ;; *) exit 35 ;; esac
 	added=0
 	grep -qx 'key_added=1' "$work/out" && added=1
+	removed=0
+	grep -qx 'removed=1' "$work/out" && removed=1
+	members=$(sed -n 's/^members=\([0-9][0-9]*\)$/\1/p' "$work/out")
+	dropped=$(sed -n 's/^dropped=\([0-9][0-9]*\)$/\1/p' "$work/out")
+}
+
+# userinput es lo que recibe el script del usuario por stdin.
+userinput() {
+	if [ -n "$team" ]; then
+		printf '%s\n' "$home" "$hub" "$team" "$member" "$action" "$key"
+	else
+		printf '%s\n%s\n%s\n' "$home" "$hub" "$key"
+	fi
 }
 
 # owned: p es de tipo t (d o f), del usuario y con el modo m, sin seguir
@@ -220,6 +263,36 @@ verify() {
 	done
 	owned d "$home" 700 && owned d "$home/.ssh" 700 && owned f "$home/.ssh/authorized_keys" 600 &&
 		owned d "$home/$hub" 700 || exit 26
+	[ -n "$team" ] || return 0
+	for p in "$home/.copysse-gate" "$home/.copysse-gate/gate.sh" "$home/.copysse-gate/hub.sh"; do
+		[ -L "$p" ] && exit 25
+	done
+	owned d "$home/.copysse-gate" 700 && owned f "$home/.copysse-gate/gate.sh" 600 &&
+		owned f "$home/.copysse-gate/hub.sh" 600 || exit 26
+}
+
+# teamshell deja /bin/sh como shell del usuario del grupo: sshd ejecuta la
+# puerta con ella, y sh no lee archivos de arranque al recibir una orden.
+teamshell() {
+	[ -n "$team" ] && [ "$(pwfield 7)" != /bin/sh ] || return 0
+	usermod -s /bin/sh "$user" >/dev/null 2>&1 || true
+}
+
+# cutoff corta las sesiones abiertas del usuario del grupo al quitar un
+# miembro: con la línea ya fuera, una conexión viva (o un ControlMaster) no
+# le deja seguir dentro. Los demás miembros solo tienen que reconectar.
+# cut=1 si se pudo (pkill sale con 1 si no había ninguna); sin pkill ni un ps
+# que entienda -u, cut=0 y copysse avisa.
+cutoff() {
+	cut=1
+	[ "$action" = rm ] || return 0
+	if command -v pkill >/dev/null 2>&1; then
+		pkill -KILL -u "$user" >/dev/null 2>&1
+		[ $? -le 1 ] && return 0
+	fi
+	pids=$(ps -o pid= -u "$user" 2>/dev/null) || { cut=0; return 0; }
+	for p in $pids; do kill -KILL "$p" 2>/dev/null; done
+	return 0
 }
 
 # mark marca como de copysse la cuenta adoptada, cuando todo lo demás salió
@@ -234,22 +307,27 @@ adopted=0
 id "$user" >/dev/null 2>&1 || { create; created=1; }
 classify
 home=$(pwfield 6)
-ushell=$(pwfield 7)
 case $home in /?*) ;; *) exit 24 ;; esac
 [ -L "$home" ] && exit 25
 gid=$(id -g "$user") || exit 24
 dropgroups
 lockpass
+teamshell
 userpart
 verify
+cutoff
 
-linger=na
-if command -v loginctl >/dev/null 2>&1; then
-	if loginctl enable-linger "$user" >/dev/null 2>&1; then linger=on; else linger=failed; fi
+linger=skip
+if [ -z "$team" ]; then
+	linger=na
+	if command -v loginctl >/dev/null 2>&1; then
+		if loginctl enable-linger "$user" >/dev/null 2>&1; then linger=on; else linger=failed; fi
+	fi
 fi
 mark
 
 # sudo=0 siempre: una cuenta que puede hacerse root ya paró en dropgroups.
 printf '%s\n' "$MARK"
 printf 'created=%s\nadopted=%s\nkey_added=%s\nlocked=%s\nsudo=0\nlinger=%s\nhome=%s\nshell=%s\n' \
-	"$created" "$adopted" "$added" "$locked" "$linger" "$home" "$ushell"
+	"$created" "$adopted" "$added" "$locked" "$linger" "$home" "$(pwfield 7)"
+[ -z "$team" ] || printf 'removed=%s\nmembers=%s\ndropped=%s\ncut=%s\n' "$removed" "${members:-0}" "${dropped:-0}" "$cut"

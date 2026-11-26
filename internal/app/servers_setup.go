@@ -50,6 +50,16 @@ type ServerSetupRequest struct {
 	// Adopt: si la cuenta ya existe y no la creó copysse, usarla igual
 	// (--adopt, con la confirmación de peligro adopt_user).
 	Adopt bool
+	// Team prepara el usuario de ese grupo (copysse-<grupo>) en lugar del
+	// personal: cada miembro entra con su llave limitada al almacén del
+	// grupo (docs/SERVIDOR.md §14). Ver servers_setup_team.go.
+	Team string
+	// Member es la etiqueta de la llave del miembro ("" = el usuario de
+	// este equipo); MemberKey, la llave pública de OTRO miembro (entonces
+	// este equipo no se registra); RemoveMember, el miembro que se quita.
+	Member       string
+	MemberKey    string
+	RemoveMember string
 }
 
 // ServerSetupPreview es lo que se hará como root antes de confirmarlo.
@@ -61,6 +71,9 @@ type ServerSetupPreview struct {
 	CreateKey bool
 	Sudo      string
 	Command   string
+	Team      string // grupo ("" = el usuario personal)
+	Member    string // etiqueta de la llave que se añade o se quita
+	Remove    bool   // se quita el miembro
 }
 
 func (*ServerSetupPreview) isPreview() {}
@@ -86,6 +99,17 @@ func (s *Servers) Setup(ctx context.Context, req ServerSetupRequest, c Confirmer
 	if s.d.Provisioner == nil || s.d.SSHKeys == nil {
 		return nil, fmt.Errorf("%w: a Servers le falta Provisioner o SSHKeys", ErrMisconfig)
 	}
+	if req.Team != "" {
+		return s.setupTeam(ctx, req, c)
+	}
+	return s.setupPersonal(ctx, req, c)
+}
+
+// setupPersonal prepara el usuario dedicado personal (copysse).
+func (s *Servers) setupPersonal(ctx context.Context, req ServerSetupRequest, c Confirmer) (*ServerSetupResult, error) {
+	if req.Member != "" || req.MemberKey != "" || req.RemoveMember != "" {
+		return nil, usageError("--member, --member-key y --remove-member son de un grupo: van con --team")
+	}
 	admin, srv, err := setupTargets(req)
 	if err != nil {
 		return nil, userAccountError(err, req.Admin, userOf(req))
@@ -110,7 +134,7 @@ func (s *Servers) Setup(ctx context.Context, req ServerSetupRequest, c Confirmer
 	if err := gateAsk(ctx, c, pv, setupConfirmations(pv, req.Adopt)...); err != nil {
 		return nil, err
 	}
-	res, err := s.runSetup(ctx, admin, srv, preq, pv)
+	res, err := s.runSetup(ctx, admin, srv, preq, pv, true)
 	return res, userAccountError(err, req.Admin, preq.User)
 }
 
@@ -147,10 +171,13 @@ func userAccountError(err error, admin, user string) error {
 	return err
 }
 
-func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq ProvisionRequest, pv *ServerSetupPreview) (*ServerSetupResult, error) {
+// runSetup crea la llave si hace falta, prepara el usuario como root y, con
+// local (la llave es de este equipo), registra el servidor.
+func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq ProvisionRequest, pv *ServerSetupPreview,
+	local bool) (*ServerSetupResult, error) {
 	res := &ServerSetupResult{Preview: pv}
 	key := pv.Key
-	if key == nil {
+	if key == nil && local {
 		k, err := s.d.SSHKeys.CreateKey(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("crear la llave ssh: %w", err)
@@ -158,7 +185,12 @@ func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq P
 		key, res.KeyCreated = k, true
 		preq.PublicKey = k.Public
 	}
-	res.Key, srv.Identity = *key, key.Private
+	if key != nil {
+		res.Key = *key
+	}
+	if local {
+		srv.Identity = key.Private
+	}
 	res.Server = srv
 	pass := ""
 	if preq.Sudo == SudoPassword {
@@ -177,6 +209,9 @@ func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq P
 		return nil, fmt.Errorf("%w: %w", ErrUnsafeUser, ErrStillRoot)
 	}
 	res.Facts, res.Warnings = facts, setupWarnings(facts, preq.User)
+	if !local {
+		return res, nil
+	}
 	return res, s.register(ctx, srv, res)
 }
 
@@ -219,6 +254,15 @@ func setupWarnings(f *ProvisionFacts, user string) []domain.Warning {
 	case "na":
 		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: "el servidor no tiene loginctl: no se activó linger " +
 			"(si usa systemd-logind, tmux podría cerrarse al salir)"})
+	}
+	if f.Removed && f.Uncut {
+		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: fmt.Sprintf("el servidor no tiene pkill: no se "+
+			"cortaron las sesiones abiertas de %s, y quien acabas de quitar podría seguir dentro mientras mantenga una "+
+			"conexión ssh abierta. Ciérralas en el servidor («sudo pkill -KILL -u %s»)", user, user)})
+	}
+	if f.Dropped > 0 {
+		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: fmt.Sprintf("se quitaron %d líneas de "+
+			"authorized_keys de %s que no pasaban por la puerta del grupo: solo pueden entrar los miembros", f.Dropped, user)})
 	}
 	return out
 }

@@ -23,7 +23,8 @@ Fecha: 2026-11-24.
 - [x] **Corregir la auditoría de seguridad** ([AUDITORIA_FASE1.md](AUDITORIA_FASE1.md)): A1, M1, M2 y B1-B8 corregidos el 2026-11-26, con una revisión independiente.
 - [x] Reservas de severidad baja R1-R10 de la revisión, corregidas el 2026-11-26.
 - [ ] Prueba real en el VPS. Requisito: conectar SSHorus por MCP (emparejamiento de la beta.4 o token).
-- [ ] Fases 2, 3 y 4 ([SERVIDOR.md](SERVIDOR.md) §11).
+- [ ] Fase 2, chat sin cuenta y grupo: motor y CLI en curso desde el 2026-11-26. Después vienen la app y una auditoría independiente.
+- [ ] Fases 3 y 4 ([SERVIDOR.md](SERVIDOR.md) §11).
 
 ### Pruebas rápidas (pedido del usuario, 2026-11-25)
 

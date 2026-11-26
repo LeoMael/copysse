@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -22,7 +21,10 @@ type ServersDeps struct {
 	// Provisioner y SSHKeys, opcionales, permiten `server setup`.
 	Provisioner ServerProvisioner
 	SSHKeys     LocalSSHKeys
-	Clock       func() time.Time
+	// Me, opcional, da la etiqueta por defecto de la llave de este equipo
+	// en un grupo (server setup --team).
+	Me    func() domain.Member
+	Clock func() time.Time
 }
 
 // Servers registra servidores, conecta su espacio personal y los revisa
@@ -72,6 +74,9 @@ func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResu
 	if err := s.requireBasics(ctx, srv); err != nil {
 		return nil, err
 	}
+	if srv.Team != "" {
+		return s.addTeam(ctx, srv)
+	}
 	created, identity, err := s.connectSpace(ctx, srv, domain.PersonalSpace)
 	if err != nil {
 		return nil, err
@@ -84,6 +89,16 @@ func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResu
 		return nil, err
 	}
 	return &ServerAddResult{Server: srv, Space: domain.PersonalSpace, Created: created}, nil
+}
+
+// addTeam registra el usuario de un grupo (copysse-<grupo>@host): no tiene
+// espacio personal; el del grupo se crea o se abre con team init o join.
+func (s *Servers) addTeam(ctx context.Context, srv domain.Server) (*ServerAddResult, error) {
+	srv.Default = false
+	if err := s.d.Repo.SaveServer(ctx, srv); err != nil {
+		return nil, err
+	}
+	return &ServerAddResult{Server: srv, Space: srv.Team}, nil
 }
 
 // requireBasics falla con CheckFailed si faltan las órdenes del almacén.
@@ -101,61 +116,13 @@ func (s *Servers) requireBasics(ctx context.Context, srv domain.Server) error {
 	return nil
 }
 
-// connectSpace abre el espacio si existe o lo crea si no.
+// connectSpace abre el espacio personal si existe o lo crea si no.
 func (s *Servers) connectSpace(ctx context.Context, srv domain.Server, space string) (bool, string, error) {
-	spaces, err := s.d.Admin.Spaces(ctx, srv)
-	if err != nil {
-		return false, "", err
-	}
-	for _, sp := range spaces {
-		if sp == space {
-			id, err := s.openSpace(ctx, srv, space)
-			return false, id, err
-		}
-	}
-	id, err := s.createSpace(ctx, srv, space)
-	if errors.Is(err, ErrHubExists) {
-		id, err = s.openSpace(ctx, srv, space)
-		return false, id, err
-	}
-	return err == nil, id, err
+	return s.spaces().connect(ctx, srv, space, domain.SpacePersonal)
 }
 
-func (s *Servers) openSpace(ctx context.Context, srv domain.Server, space string) (string, error) {
-	wrapped, err := s.d.Admin.SpaceKey(ctx, srv, space)
-	if err != nil {
-		return "", err
-	}
-	pass, err := s.d.Passphrases.Passphrase(ctx, PassSpace, false)
-	if err != nil {
-		return "", err
-	}
-	id, err := s.d.Pass.UnlockKey(wrapped, pass)
-	if err != nil {
-		return "", fmt.Errorf("abrir el espacio %s: %w", space, err)
-	}
-	return id, nil
-}
-
-func (s *Servers) createSpace(ctx context.Context, srv domain.Server, space string) (string, error) {
-	pass, err := s.d.Passphrases.Passphrase(ctx, PassSpace, true)
-	if err != nil {
-		return "", err
-	}
-	id, rcp, err := s.d.Cipher.NewSpaceKey()
-	if err != nil {
-		return "", err
-	}
-	wrapped, err := s.d.Pass.LockKey(id, pass)
-	if err != nil {
-		return "", err
-	}
-	info := domain.SpaceInfo{Name: space, Kind: domain.SpacePersonal, Recipient: rcp,
-		CreatedAt: clockNow(s.d.Clock).UTC()}
-	if err := s.d.Admin.InitSpace(ctx, srv, info, wrapped); err != nil {
-		return "", err
-	}
-	return id, nil
+func (s *Servers) spaces() spaceOpener {
+	return spaceOpener{admin: s.d.Admin, cipher: s.d.Cipher, pass: s.d.Pass, phrases: s.d.Passphrases, clock: s.d.Clock}
 }
 
 // ServerEntry es una fila de `server ls`.
@@ -185,23 +152,4 @@ func (s *Servers) List(ctx context.Context) ([]ServerEntry, error) {
 // por defecto.
 func (s *Servers) Resolve(ctx context.Context, name string) (domain.Server, error) {
 	return resolveServer(ctx, s.d.Repo, name)
-}
-
-func resolveServer(ctx context.Context, repo ServerRepo, name string) (domain.Server, error) {
-	list, err := repo.ListServers(ctx)
-	if err != nil {
-		return domain.Server{}, err
-	}
-	for _, srv := range list {
-		if srv.Name == name || (name == "" && (srv.Default || len(list) == 1)) {
-			return srv, nil
-		}
-	}
-	switch {
-	case len(list) == 0:
-		return domain.Server{}, usageError("no hay servidores: conecta uno con «copysse server add NOMBRE usuario@host»")
-	case name == "":
-		return domain.Server{}, usageError("hay varios servidores: elige uno con --server")
-	}
-	return domain.Server{}, usageError("no hay ningún servidor %q (míralos con «copysse server ls»)", name)
 }

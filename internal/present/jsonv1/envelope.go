@@ -91,6 +91,8 @@ var errorCodes = []struct {
 	{app.ErrHubMissing, ExitError, "hub_missing"},
 	{app.ErrForeignUser, ExitError, "foreign_user"},
 	{app.ErrUnsafeUser, ExitError, "unsafe_user"},
+	{app.ErrNoConsent, ExitError, "no_consent"},
+	{app.ErrHubExists, ExitError, "exists"},
 }
 
 // ExitCode es el código de salida de err.

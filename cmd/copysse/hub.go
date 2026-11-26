@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"flag"
-	"fmt"
 	"strings"
 	"time"
 
@@ -12,9 +11,6 @@ import (
 	"copysse/internal/present"
 	"copysse/internal/present/jsonv1"
 )
-
-// errTeams: los grupos (--team) llegan en la fase 2.
-var errTeams = fmt.Errorf("%w: los grupos (--team) llegan en la fase 2", app.ErrUsage)
 
 // chatFlags son las opciones de push y pull que eligen conversaciones.
 type chatFlags struct {
@@ -37,7 +33,7 @@ func (c *cli) chatFlags(name string, push bool) (*flag.FlagSet, *chatFlags) {
 	fs.StringVar(&f.project, "project", ".", "carpeta del proyecto")
 	fs.BoolVar(&f.all, "all", false, "todos los proyectos")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "mostrar lo que se haría sin cambiar nada")
-	fs.StringVar(&f.team, "team", "", "grupo (llega en la fase 2; nunca con --account)")
+	fs.StringVar(&f.team, "team", "", "grupo en lugar de tu espacio personal (nunca con --account)")
 	fs.BoolVar(&f.share, "share-account", false, "llevar la sesión de la cuenta (lo mismo que --account sin valor)")
 	if push {
 		fs.DurationVar(&f.ttl, "ttl", domain.DefaultDeliveryTTL, "con --account: caducidad de la entrega (1h–168h)")
@@ -64,7 +60,7 @@ func shareAccountArgs(args []string) []string {
 
 func (c *cli) cmdPush(ctx context.Context, args []string) error {
 	fs, f := c.chatFlags("push", true)
-	memory := fs.Bool("with-memory", false, "incluir la memoria del proyecto")
+	memory := fs.Bool("with-memory", false, "incluir la memoria del proyecto (a un grupo: --accept team_memory)")
 	ids, err := parse(fs, shareAccountArgs(args))
 	if err != nil {
 		return usageErr(err)
@@ -76,10 +72,7 @@ func (c *cli) cmdPush(ctx context.Context, args []string) error {
 	if f.share {
 		return c.pushAccount(ctx, f, tg)
 	}
-	if f.team != "" {
-		return c.hubFail("push", f.hub, errTeams)
-	}
-	req := app.PushRequest{Hub: app.HubTarget{Server: f.hub.server}, Local: tg, IDs: ids, All: f.all,
+	req := app.PushRequest{Hub: app.HubTarget{Server: f.hub.server, Space: f.team}, Local: tg, IDs: ids, All: f.all,
 		ProjectDir: f.project, WithMemory: *memory, DryRun: f.dryRun}
 	return c.hubRun(ctx, "push", f.hub, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.hub.Push(ctx, req, g)
@@ -123,10 +116,7 @@ func (c *cli) cmdPull(ctx context.Context, args []string) error {
 	if f.share {
 		return c.pullAccount(ctx, f, tg)
 	}
-	if f.team != "" {
-		return c.hubFail("pull", f.hub, errTeams)
-	}
-	req := app.PullRequest{Hub: app.HubTarget{Server: f.hub.server}, Local: tg, IDs: ids, From: *from, All: f.all,
+	req := app.PullRequest{Hub: app.HubTarget{Server: f.hub.server, Space: f.team}, Local: tg, IDs: ids, From: *from, All: f.all,
 		ProjectDir: f.project, Cwd: *cwd, DryRun: f.dryRun}
 	return c.hubRun(ctx, "pull", f.hub, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		if *list {

@@ -45,6 +45,18 @@ func (s *Sessions) ExportSessions(ctx context.Context, tg Target, req ExportRequ
 	return &ExportResult{Preview: pv, Bundle: info}, nil
 }
 
+// ScanExport planifica la exportación de req con el adaptador, sin escribir
+// nada, y pasa a visit las entradas que llevaría el paquete (p. ej. para
+// buscar secretos antes de subir a un grupo). Cleanup se llama al terminar.
+func (s *Sessions) ScanExport(ctx context.Context, tg Target, req ExportRequest, visit func([]ExportEntry) error) (err error) {
+	pv, err := s.planExport(ctx, tg, req)
+	if err != nil {
+		return err
+	}
+	defer runCleanup(pv.Plan, &err)
+	return visit(pv.Plan.Entries)
+}
+
 // checkOutput marca si la salida ya existe; en ese caso muestra el plan (con
 // el aviso) y termina sin preguntar, porque el paquete nunca pisa nada.
 func (s *Sessions) checkOutput(ctx context.Context, pv *ExportPreview, c Confirmer) error {

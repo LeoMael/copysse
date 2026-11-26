@@ -78,6 +78,7 @@ type Graph struct {
 	Extensions *app.Extensions
 	Servers    *app.Servers
 	Hub        *app.Hub
+	Team       *app.Team
 	Prompt     *secret.Prompt
 	Shell      domain.Shell
 

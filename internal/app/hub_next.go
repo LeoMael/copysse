@@ -11,7 +11,7 @@ func (h *Hub) nextIndex(v *view, preps []*preparedRev) (*domain.HubIndex, []HubU
 	if err != nil {
 		return nil, nil, err
 	}
-	me, now := h.d.Me(), h.now()
+	me, now := h.member(v), h.now()
 	if !next.HasMember(me) {
 		m := me
 		m.JoinedAt = now

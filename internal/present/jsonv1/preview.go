@@ -20,23 +20,38 @@ type Preview struct {
 	NewKey   bool       `json:"create_key,omitempty"`
 	Sudo     string     `json:"sudo,omitempty"`
 	Warnings []Warning  `json:"warnings,omitempty"`
+	// Grupos: la subida va a un grupo (con el detalle de §4.3 en cada
+	// chat), la memoria va con ella, el miembro (team_init, team_join y
+	// server_setup con --team) y si se quita.
+	Team       string `json:"team,omitempty"`
+	WithMemory bool   `json:"with_memory,omitempty"`
+	Member     string `json:"member,omitempty"`
+	Remove     bool   `json:"remove_member,omitempty"`
 }
 
 // PreviewOf traduce las vistas previas del servidor (nil si no es una).
 func PreviewOf(p app.Preview) *Preview {
 	switch v := p.(type) {
 	case *app.HubPushPreview:
-		return &Preview{Kind: "push", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.Behind)}
+		out := &Preview{Kind: "push", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.Behind),
+			WithMemory: v.WithMemory, Warnings: Warnings(v.Warnings)}
+		if v.Team {
+			out.Team = v.Space
+		}
+		return out
 	case *app.HubPullPreview:
 		return &Preview{Kind: "pull", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.LocalNewer),
-			Warnings: skipWarnings(v.Skipped)}
+			Warnings: append(Warnings(v.Warnings), skipWarnings(v.Skipped)...)}
+	case *app.TeamPreview:
+		return &Preview{Kind: v.Action, Server: v.Server.Name, Target: v.Server.Target, Space: v.Team, Team: v.Team,
+			Member: san(v.Member.Label())}
 	case *app.HubAccountPreview:
 		return accountPreview(v)
 	case *app.ServerPreview:
 		return &Preview{Kind: "server_rm", Server: v.Server.Name, Target: v.Server.Target, Purge: v.Purge}
 	case *app.ServerSetupPreview:
 		out := &Preview{Kind: "server_setup", Target: v.Target, Server: v.Admin, User: v.User, Command: san(v.Command),
-			NewKey: v.CreateKey, Sudo: v.Sudo}
+			NewKey: v.CreateKey, Sudo: v.Sudo, Team: v.Team, Member: v.Member, Remove: v.Remove}
 		if v.Key != nil {
 			out.Key = v.Key.Path
 		}

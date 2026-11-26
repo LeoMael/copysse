@@ -88,6 +88,9 @@ func TestAll(t *testing.T, newTool NewToolFunc) {
 	if caps.Hub {
 		t.Run("Hub", func(t *testing.T) { TestHub(t, newTool) })
 	}
+	if _, ok := app.As[app.SessionForker](tool); ok {
+		t.Run("Fork", func(t *testing.T) { TestFork(t, newTool) })
+	}
 }
 
 // runImportTests ejecuta las pruebas de importación que corresponden a los

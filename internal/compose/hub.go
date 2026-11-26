@@ -14,6 +14,7 @@ import (
 	"copysse/internal/infra/hubstate"
 	"copysse/internal/infra/remote"
 	"copysse/internal/infra/secret"
+	"copysse/internal/infra/secretscan"
 	"copysse/internal/infra/serverrepo"
 	"copysse/internal/infra/sys"
 )
@@ -27,14 +28,28 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	space := secret.Space{}
 	phrases := &secret.Passphrases{Prompt: g.Prompt, FromStdin: o.PassphraseStdin, NoPrompt: o.Batch && !o.PassphraseStdin}
 	repo := serverrepo.Repo{}
-	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store,
+	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store, Me: me,
 		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}}
 	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
 		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space}, Logs: hubstate.Logs{},
 		Phrases: phrases, Tools: in.reg, Accounts: g.Resolver, Sessions: g.Sessions, Auth: g.Auth, FS: in.fs,
-		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Me: me, NewID: ids.NewUUID}
+		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Secrets: secretscan.Scanner{}, Me: me, NewID: ids.NewUUID}
 	g.Servers, g.Hub, err = g.HubWith(phrases)
+	if err != nil {
+		return err
+	}
+	g.Team, err = g.TeamWith(phrases)
 	return err
+}
+
+// TeamWith es un Team igual que g.Team pero con otras frases de paso (como
+// HubWith, para la app de escritorio).
+func (g *Graph) TeamWith(p app.Passphrases) (*app.Team, error) {
+	_, h, err := g.HubWith(p)
+	if err != nil {
+		return nil, err
+	}
+	return app.NewTeam(app.TeamDeps{Hub: h, Admin: g.serversDeps.Admin})
 }
 
 // lockWait es la espera al candado del almacén. Vacía (siempre, salvo en las

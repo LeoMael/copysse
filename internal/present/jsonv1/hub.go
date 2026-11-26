@@ -24,6 +24,17 @@ type ChatLine struct {
 	Size    int64   `json:"size"`
 	By      string  `json:"by,omitempty"`
 	Rev     int     `json:"rev"`
+	// Solo en la vista previa de una subida a un grupo (§4.3).
+	Modified     string   `json:"modified,omitempty"`
+	FirstMessage string   `json:"first_message,omitempty"`
+	Secrets      []Secret `json:"secrets,omitempty"`
+}
+
+// Secret es un tipo de posible secreto con cuántas líneas lo traen. Nunca
+// lleva el valor.
+type Secret struct {
+	Kind  string `json:"kind"`
+	Count int    `json:"count"`
 }
 
 // Pushed es una versión subida.
@@ -79,6 +90,9 @@ type Installed struct {
 	Rev     int      `json:"rev"`
 	Resume  []string `json:"resume,omitempty"`
 	Cwd     string   `json:"cwd,omitempty"`
+	// Fork: resume es la orden de rama nativa (la última versión es de otra
+	// persona u otro equipo del grupo, §4.2).
+	Fork bool `json:"fork,omitempty"`
 }
 
 // Skipped es un chat que pull se salta (sigue con los demás).
@@ -107,7 +121,8 @@ func Pull(r *app.PullResult) (PullData, []Warning) {
 	d := PullData{Server: r.Server, Space: r.Space, Rev: r.Rev, Installed: []Installed{}, Forked: forked(r.Forked),
 		LocalNewer: lines(r.LocalNewer), Skipped: skipped(r.Skipped), UpToDate: r.UpToDate, DryRun: r.DryRun}
 	for _, p := range r.Installed {
-		in := Installed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Account: p.Account, By: san(p.By.Label()), Rev: p.Rev}
+		in := Installed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Account: p.Account, By: san(p.By.Label()), Rev: p.Rev,
+			Fork: p.Fork}
 		if len(p.Resume) > 0 {
 			in.Resume, in.Cwd = sanAll(p.Resume[0].Argv), san(p.Resume[0].Cwd)
 		}
@@ -152,7 +167,16 @@ func lines(ls []app.HubChatLine) []ChatLine {
 	out := []ChatLine{}
 	for _, l := range ls {
 		out = append(out, ChatLine{Tool: string(l.Tool), ID: l.ID, Title: san(l.Title), Project: project(l.Project),
-			Status: string(l.Status), Size: l.Size, By: san(l.By), Rev: l.Rev})
+			Status: string(l.Status), Size: l.Size, By: san(l.By), Rev: l.Rev, Modified: stamp(l.Modified),
+			FirstMessage: san(l.FirstPrompt), Secrets: secrets(l.Secrets)})
+	}
+	return out
+}
+
+func secrets(cs []domain.SecretCount) []Secret {
+	var out []Secret
+	for _, c := range cs {
+		out = append(out, Secret{Kind: c.Kind, Count: c.Count})
 	}
 	return out
 }

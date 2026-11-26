@@ -18,6 +18,7 @@ var sessionIDKeys = []pathmap.KeyPath{{"sessionId"}}
 var (
 	_ app.SessionLogger = (*Tool)(nil)
 	_ app.SessionForker = (*Tool)(nil)
+	_ app.ForkResumer   = (*Tool)(nil)
 )
 
 // SessionLog (app.SessionLogger) es el .jsonl de la conversación, que solo

@@ -1,6 +1,10 @@
 package app
 
-import "copysse/internal/domain"
+import (
+	"time"
+
+	"copysse/internal/domain"
+)
 
 // HubChatLine es un chat en una vista previa o en un listado del servidor.
 type HubChatLine struct {
@@ -12,6 +16,12 @@ type HubChatLine struct {
 	Size    int64
 	By      string // quién subió la última versión ("" si solo está aquí)
 	Rev     int    // última versión en el servidor (0 si no está)
+	// Solo en la vista previa de una subida a un grupo (§4.3): la fecha, el
+	// primer mensaje recortado y los posibles secretos (tipo y recuento,
+	// nunca el valor) de lo que va a salir.
+	Modified    time.Time
+	FirstPrompt string
+	Secrets     []domain.SecretCount
 }
 
 // HubPushPreview es lo que va a subir Push.
@@ -23,6 +33,8 @@ type HubPushPreview struct {
 	Unchanged  int
 	WithMemory bool
 	DryRun     bool
+	Team       bool // la subida va a un grupo: las líneas traen el detalle de §4.3
+	Warnings   []domain.Warning
 }
 
 // HubPullPreview es lo que va a instalar Pull.
@@ -34,6 +46,7 @@ type HubPullPreview struct {
 	Skipped    []HubSkippedChat // no se pueden instalar: se saltan y sigue con los demás
 	UpToDate   int
 	DryRun     bool
+	Warnings   []domain.Warning
 }
 
 // HubSkippedChat es un chat que pull se salta, y por qué (para el usuario).
@@ -49,16 +62,21 @@ func pushPreview(v *view, items []pushItem, req PushRequest) *HubPushPreview {
 	pv := &HubPushPreview{Server: v.srv, Space: v.space, WithMemory: req.WithMemory, DryRun: req.DryRun}
 	for _, it := range items {
 		line := localLine(it)
-		switch it.status {
-		case SyncLocalOnly, SyncLocalNewer, SyncDiverged:
+		switch {
+		case uploads(it.status):
 			pv.Chats = append(pv.Chats, line)
-		case SyncServerNewer:
+		case it.status == SyncServerNewer:
 			pv.Behind = append(pv.Behind, line)
 		default:
 			pv.Unchanged++
 		}
 	}
 	return pv
+}
+
+// uploads: push sube el chat (o lo separa y sube la rama).
+func uploads(st SyncStatus) bool {
+	return st == SyncLocalOnly || st == SyncLocalNewer || st == SyncDiverged
 }
 
 func localLine(it pushItem) HubChatLine {

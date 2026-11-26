@@ -36,7 +36,9 @@ func hubTool(t Tool) bool {
 	return cat && exp && imp && log
 }
 
-// hubTools son las herramientas de la selección que admiten el servidor.
+// hubTools son las herramientas de la selección que admiten el servidor. Sin
+// -t, las experimentales (agy) no entran: se suben y se listan solo cuando
+// se piden con -t.
 func (h *Hub) hubTools(tool domain.ToolID) ([]Tool, error) {
 	if tool != "" {
 		t, err := lookupTool(h.d.Tools, tool)
@@ -50,7 +52,7 @@ func (h *Hub) hubTools(tool domain.ToolID) ([]Tool, error) {
 	}
 	var out []Tool
 	for _, t := range h.d.Tools.All() {
-		if hubTool(t) {
+		if _, exp := Describe(t); hubTool(t) && !exp {
 			out = append(out, t)
 		}
 	}

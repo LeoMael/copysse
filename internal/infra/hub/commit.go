@@ -16,17 +16,24 @@ import (
 )
 
 // Commit sube en una sola llamada ssh un tar con los objetos nuevos, las
-// entregas de cuenta, el índice cifrado y la lista de lo que sobra. El
-// script lo deja en tmp/, toma el candado, comprueba que HEAD sigue en
-// c.BaseRev y solo entonces lo mueve todo y reemplaza HEAD con mv.
+// entregas de cuenta, el índice cifrado y la lista de lo que sobra (en el
+// usuario de un grupo, en piezas: frames.go). El script lo deja en tmp/,
+// toma el candado, comprueba que HEAD sigue en c.BaseRev y solo entonces lo
+// mueve todo y reemplaza HEAD con mv.
 func (c Client) Commit(ctx context.Context, s domain.Server, space string, cm app.HubCommit) (int, error) {
 	if err := checkCommit(space, cm); err != nil {
 		return 0, err
 	}
+	write, args := writeCommitTar, []string{space, strconv.Itoa(cm.BaseRev), cm.IndexSHA, c.lockWait()}
+	if s.Team != "" {
+		if len(cm.Creds) > 0 {
+			return 0, fmt.Errorf("%w: las cuentas nunca van a un grupo", app.ErrUsage)
+		}
+		write, args = writeCommitFrames, append(args, "frames")
+	}
 	pr, pw := io.Pipe()
-	go func() { pw.CloseWithError(writeCommitTar(pw, cm)) }()
+	go func() { pw.CloseWithError(write(pw, cm)) }()
 	defer pr.Close()
-	args := []string{space, strconv.Itoa(cm.BaseRev), cm.IndexSHA, c.lockWait()}
 	out, err := c.small(ctx, s, "commit", args, pr, maxSmall)
 	if err != nil {
 		return 0, err

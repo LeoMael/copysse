@@ -171,6 +171,9 @@ func (d *HubDelivery) State(now time.Time) string {
 type SyncState struct {
 	MaxRev int                  `json:"max_rev"`
 	Chats  map[string]*SyncBase `json:"chats"`
+	// Team es el consentimiento para compartir con el grupo (nil en el
+	// espacio personal, o si aún no se dio: push al grupo falla).
+	Team *TeamConsent `json:"team,omitempty"`
 }
 
 // SyncBase es la última versión sincronizada de un chat, medida en este
