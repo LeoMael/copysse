@@ -32,7 +32,26 @@ Fecha: 2026-11-24.
     - [ ] `server key --create` no crea la llave dedicada si ya hay otra (`id_ed25519`), y `--create` no va con `--key`: falta una forma de pedir siempre la dedicada. `server setup` necesita, además, acceso de administrador por ssh desde este equipo, y en este VPS solo lo había por SSHorus. Lo resuelve la fase 4: SSHorus hace el paso de root.
   - **E7, parcial (2026-11-26):** se bajó el chat del VPS a la cuenta 2 (`pull --account 2`), y `claude2 -p --resume <id>` lo continuó con el mismo id y el contexto intacto. Una copia «tapada» como la de un grupo, sin `accountUuid`, `organizationUuid` ni `userEmail`, también se reanudó bien con `claude2`.
     - Límite: las dos cuentas tienen el mismo email y el chat no tenía bloques de razonamiento firmados. Falta probarlo con una cuenta de **otra persona** y con un chat con razonamiento.
-  - [ ] Falta en el VPS: grupo real (`setup --team` y la puerta con SELinux), E7 con otra persona, E8 y E9, y la prueba desde Windows.
+  - **Grupo real (2026-11-26).** Se creó `copysse-prueba` (por SSHorus, con los scripts de `copysse`) con ana (la llave dedicada) y beto (una llave temporal), y un tope de 1 GiB. Resultado: `/bin/sh`, sin sudo, `sshd=ok`.
+    - **Ataques de beto, todos fallidos:**
+      - `id`, `;` con `cat`, leer `gate.sh`, entrar sin orden y `hub fetch ../../../etc/passwd` → código 10;
+      - `-tt bash` → no hay pty;
+      - sftp y scp → «Connection closed»;
+      - `-W`, `-R` y `-L` → «administratively prohibited».
+
+      `hub probe` sí funciona.
+    - **Flujo:**
+      - `team init` sin `--accept team_share` → código 3; con él, crea el grupo;
+      - la vista previa del push avisa de lo que se tapa (10 registros);
+      - beto se une con `team join` y `pull`, y recibe la orden de rama (`--fork-session`, `fork:true`);
+      - en el chat recibido no aparecen el email, `accountUuid`, `organizationUuid`, `userEmail`, el texto del CLAUDE.md global ni `/home/mael`, y hay 11 registros «omitido al compartir».
+    - **Quitar a beto** → «Permission denied», y ana sigue entrando.
+    - **Limpieza:** se borraron el usuario y los archivos de la prueba, y solo queda el usuario `copysse` personal.
+    - **Fallos menores:**
+      - [ ] El texto de `team_share` en `team init` termina en «…que el agente leyó del grupo prueba».
+      - [ ] `server add --team … --default` devuelve `"default":false`.
+      - [ ] `push --team --dry-run` no enseña los avisos (`team_share` y `team_scrub`); solo los enseña la vista previa sin `-y`.
+  - [ ] Falta: E7 con otra persona, E8 (Codex), E9 y la prueba desde Windows.
 - [x] Fase 2, chat sin cuenta y grupo, en el motor y la CLI (commit `a84cbc8`). Ver [SERVIDOR.md](SERVIDOR.md) §16.
 - [x] Auditoría independiente de la fase 2 ([AUDITORIA_FASE2.md](AUDITORIA_FASE2.md)): sin críticos. Hay 1 ALTO: la memoria, el CLAUDE.md, el AGENTS.md y el email viajan al grupo dentro del registro del chat. Hay 3 MEDIOS: un token en el remoto git, saltarse `team_new` y llenar el disco.
 - [x] Auditoría de la fase 2 corregida (2026-11-26).
