@@ -204,8 +204,10 @@ func TestAuthSendAndReceive(t *testing.T) {
 		t.Errorf("salida:\n%s", out)
 	}
 	argv, _ := os.ReadFile(filepath.Join(logs, "ssh-argv"))
-	if want := "--\nuser@otro\n~/'bin/my copysse'\nauth\nreceive\n--account\nwork\n"; string(argv) != want {
-		t.Fatalf("argv de ssh:\n%q\nse esperaba\n%q", argv, want)
+	// Delante del destino solo van las opciones fijas de infra/remote (sin reenvíos).
+	if want := "\n--\nuser@otro\n~/'bin/my copysse'\nauth\nreceive\n--account\nwork\n"; !strings.HasSuffix(string(argv), want) ||
+		!strings.HasPrefix(string(argv), "-a\n-x\n") {
+		t.Fatalf("argv de ssh:\n%q\nse esperaba …%q", argv, want)
 	}
 	in, _ := os.ReadFile(filepath.Join(logs, "ssh-stdin"))
 	p, err := secret.ParsePayload(bytes.TrimSpace(in))

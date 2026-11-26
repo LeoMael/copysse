@@ -41,6 +41,17 @@ func usageError(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrUsage, fmt.Sprintf(format, a...))
 }
 
+// hubUnsupportedError: la herramienta no puede usar el servidor. Es
+// ErrUnsupported y, para la CLI, ErrUsage (código 2), con el texto para el
+// usuario.
+type hubUnsupportedError struct{ msg string }
+
+func (e *hubUnsupportedError) Error() string { return e.msg }
+
+func (e *hubUnsupportedError) Is(target error) bool {
+	return target == ErrUnsupported || target == ErrUsage
+}
+
 // integrityError es un fallo de integridad con su contexto.
 func integrityError(format string, a ...any) error {
 	return fmt.Errorf("%w: %s", ErrIntegrity, fmt.Sprintf(format, a...))

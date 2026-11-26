@@ -15,9 +15,9 @@ import (
 var ErrWrongPassphrase = errors.New("frase de paso incorrecta o archivo dañado")
 
 // MaxWorkFactor es el factor de trabajo de scrypt más alto que se acepta al
-// descifrar (2^20, unos 1 GiB de memoria; Encrypt usa el de age, 2^18). Sin
-// este límite un archivo hostil podría pedir 2^22 (unos 4 GiB).
-const MaxWorkFactor = 20
+// descifrar (2^20, unos 1 GiB de memoria: el de key.age). Sin este límite un
+// archivo hostil podría pedir 2^22 (unos 4 GiB).
+const MaxWorkFactor = KeyWorkFactor
 
 // binaryAgeHeader es el principio de un archivo de age sin armadura.
 const binaryAgeHeader = "age-encryption.org/"
@@ -30,9 +30,14 @@ func LooksSealed(head []byte) bool {
 	return bytes.HasPrefix(t, []byte(armor.Header)) || bytes.HasPrefix(t, []byte(binaryAgeHeader))
 }
 
-// Encrypt cifra payload con age usando una frase de paso (scrypt) y devuelve
-// el resultado en formato ASCII armado.
+// Encrypt cifra payload con age usando una frase de paso (scrypt con
+// PayloadWorkFactor) y devuelve el resultado en formato ASCII armado.
 func Encrypt(payload []byte, passphrase string) ([]byte, error) {
+	return encrypt(payload, passphrase, cost.payload)
+}
+
+// encrypt es Encrypt con el factor de trabajo logN.
+func encrypt(payload []byte, passphrase string, logN int) ([]byte, error) {
 	if passphrase == "" {
 		return nil, errors.New("falta la frase de paso")
 	}
@@ -40,6 +45,7 @@ func Encrypt(payload []byte, passphrase string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	r.SetWorkFactor(logN)
 	var buf bytes.Buffer
 	aw := armor.NewWriter(&buf)
 	w, err := age.Encrypt(aw, r)

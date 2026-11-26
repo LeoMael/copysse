@@ -61,6 +61,15 @@ describe("Conversaciones en tu servidor: estado en palabras del usuario, Subir y
     expect(screen.queryByRole("button", { name: /^Subir \d/ })).toBeNull();
   });
 
+  it("solo ofrece cuentas de herramientas que admiten el servidor: llegar con una de Antigravity abre la de Claude", async () => {
+    const { user, bridge } = renderWithBridge(<HubChatsScreen tool="agy" account="trabajo" onNavigate={() => {}} />);
+    const push = vi.spyOn(bridge, "StartPush");
+    await list();
+    expect(screen.queryByText(/Antigravity/)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Subir 3" }));
+    expect(push).toHaveBeenCalledWith(expect.objectContaining({ tool: "claude" }));
+  });
+
   it("sin servidor lo dice y lleva a prepararlo", async () => {
     const onNavigate = vi.fn();
     const { user } = renderWithBridge(<HubChatsScreen onNavigate={onNavigate} />, createMockBridge({ delayMs: 0, noServer: true }));

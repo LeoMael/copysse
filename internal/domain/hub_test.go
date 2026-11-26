@@ -59,3 +59,25 @@ func TestIndexHelpers(t *testing.T) {
 		t.Fatal("estados")
 	}
 }
+
+// TestValidHubDir (B6): la ruta se limpia antes de mirarla, así que no se
+// puede rodear la regla de /tmp ni llegar a la carpeta personal.
+func TestValidHubDir(t *testing.T) {
+	bad := []string{"", "-x", "~", "/", ".", "./", "~/.", "~/./", "~//", "~/a/..", "a/../b", "../x", "~root/x", "~x",
+		"/tmp", "/tmp/x", "//tmp/x", "/./tmp/x", "/tmp/./x", "///tmp", "/var/tmp/a", "/var//tmp/a", "/dev/shm/x", "/run/shm/x",
+		"/private/tmp/x", "/private/var/tmp/x", "~/a b", "~/a;b", "~/a$b"}
+	for _, s := range bad {
+		if ValidHubDir(s) == nil {
+			t.Errorf("%q debería ser inválida", s)
+		}
+	}
+	good := []string{DefaultHubDir, ".copysse-hub", "~/x/", "~/a/./b", "hub", "/srv/copysse", "/var/lib/copysse", "/tmpx/hub", "a~b"}
+	for _, s := range good {
+		if err := ValidHubDir(s); err != nil {
+			t.Errorf("%q: %v", s, err)
+		}
+	}
+	if ValidUnixUser("root") == nil || ValidUnixUser("copysse") != nil {
+		t.Fatal("root nunca es el usuario dedicado")
+	}
+}

@@ -3,7 +3,6 @@ package app
 import (
 	"bytes"
 	"crypto/hmac"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -12,11 +11,9 @@ import (
 	"copysse/internal/ids"
 )
 
-// macLabel separa la llave del MAC de cualquier otro uso de la identidad.
-const macLabel = "copysse-hub-index-mac-1\x00"
-
 // sealedIndex es lo que va dentro de index/<rev>.age: el índice y un
-// HMAC-SHA256 con una llave que sale de la identidad del espacio. age con
+// HMAC-SHA256 con una llave que sale de la identidad del espacio
+// (SpaceCipher.IndexMAC: HKDF sobre sus bytes). age con
 // destinatario X25519 no autentica a quien cifra, y el destinatario es
 // público (space.json): sin el MAC, el propio servidor podría fabricar un
 // índice y objetos que se descifrarían bien. Con él, solo quien tiene la
@@ -31,20 +28,17 @@ func newIndex(space string) *domain.HubIndex {
 	return &domain.HubIndex{Format: domain.HubIndexFormat, Space: space, Chats: map[string]*domain.HubChat{}}
 }
 
-func indexMAC(identity string, body []byte) []byte {
-	k := sha256.Sum256([]byte(macLabel + identity))
-	m := hmac.New(sha256.New, k[:])
-	m.Write(body)
-	return m.Sum(nil)
-}
-
 // encodeIndex serializa, autentica y cifra el índice.
 func encodeIndex(c SpaceCipher, identity, recipient string, idx *domain.HubIndex) ([]byte, error) {
 	body, err := json.Marshal(idx)
 	if err != nil {
 		return nil, err
 	}
-	plain, err := json.Marshal(sealedIndex{MAC: hex.EncodeToString(indexMAC(identity, body)), Index: body})
+	mac, err := c.IndexMAC(identity, body)
+	if err != nil {
+		return nil, err
+	}
+	plain, err := json.Marshal(sealedIndex{MAC: hex.EncodeToString(mac), Index: body})
 	if err != nil {
 		return nil, err
 	}
@@ -65,8 +59,12 @@ func decodeIndex(c SpaceCipher, identity string, enc []byte) (*domain.HubIndex, 
 	if err := json.Unmarshal(plain.Bytes(), &s); err != nil {
 		return nil, integrityError("el índice del servidor no es válido")
 	}
+	want, err := c.IndexMAC(identity, s.Index)
+	if err != nil {
+		return nil, err
+	}
 	got, err := hex.DecodeString(s.MAC)
-	if err != nil || !hmac.Equal(got, indexMAC(identity, s.Index)) {
+	if err != nil || !hmac.Equal(got, want) {
 		return nil, integrityError("el índice del servidor no lo escribió nadie con la llave del espacio")
 	}
 	idx := &domain.HubIndex{}

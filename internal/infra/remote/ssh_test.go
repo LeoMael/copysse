@@ -33,22 +33,46 @@ func TestQuote(t *testing.T) {
 }
 
 func TestArgsOptions(t *testing.T) {
-	got := SSH{Batch: true, NoPTY: true, ControlDir: "/run/c"}.Args("vps", []string{"sh", "-c", "echo a; b"})
-	want := []string{"-T", "-o", "BatchMode=yes"}
-	if runtime.GOOS != "windows" {
-		want = append(want, "-o", "ControlMaster=auto", "-o", "ControlPersist=60", "-o", "ControlPath=/run/c/%C")
-	}
-	want = append(want, "--", "vps", "sh", "-c", "'echo a; b'")
-	if strings.Join(got, "|") != strings.Join(want, "|") {
+	s := SSH{Batch: true, NoPTY: true, ControlDir: "/run/c"}
+	argv := []string{"sh", "-c", "echo a; b"}
+	base := append(append([]string{}, hardening...), "-T", "-o", "BatchMode=yes")
+	tail := []string{"--", "vps", "sh", "-c", "'echo a; b'"}
+	// Exec (y Args) nunca multiplexa: la conexión del administrador no deja
+	// una maestra viva, aunque haya ControlDir.
+	want := append(append(append([]string{}, base...), noMux...), tail...)
+	if got := s.Args("vps", argv); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("argv = %q\nse esperaba %q", got, want)
 	}
-	for _, a := range got {
+	mux := noMux
+	if runtime.GOOS != "windows" {
+		mux = []string{"-o", "ControlMaster=auto", "-o", "ControlPersist=60", "-o", "ControlPath=/run/c/%C"}
+	}
+	want = append(append(append([]string{}, base...), mux...), tail...)
+	if got := s.argsFor(domain.Server{Target: "vps"}, argv, true); strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("compartido: argv = %q\nse esperaba %q", got, want)
+	}
+	if got := (SSH{}).argsFor(domain.Server{Target: "vps"}, argv, true); !strings.Contains(strings.Join(got, " "), "ControlPath=none") {
+		t.Fatalf("sin ControlDir no se multiplexa: %q", got)
+	}
+	for _, a := range s.Args("vps", argv) {
 		if strings.Contains(a, "StrictHostKeyChecking") {
 			t.Fatal("nunca se desactiva la comprobación de la huella")
 		}
 	}
-	if d := (SSH{}).Describe("h", []string{"x"}); d != "ssh -- h x" {
-		t.Fatalf("Describe = %q", d)
+}
+
+// Nada se reenvía (ni lo que diga ~/.ssh/config) y un servidor caído no
+// deja la orden esperando sin fin.
+func TestArgsHardening(t *testing.T) {
+	got := " " + strings.Join(SSH{}.Args("h", nil), " ") + " "
+	for _, want := range []string{" -a ", " -x ", "ClearAllForwardings=yes", "ForwardAgent=no", "PermitLocalCommand=no",
+		"ConnectTimeout=10", "ServerAliveInterval=15", "ServerAliveCountMax=3", "ControlMaster=no"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("falta %q en %q", want, got)
+		}
+	}
+	if !strings.HasSuffix(got, " -- h ") {
+		t.Fatalf("el destino va tras --: %q", got)
 	}
 }
 
@@ -90,7 +114,7 @@ func TestExec(t *testing.T) {
 		t.Fatalf("code=%d err=%v out=%q", code, err, out.String())
 	}
 	argv, _ := os.ReadFile(filepath.Join(logs, "argv"))
-	if string(argv) != "--\nu@h\nsh\n-c\n'x y'\n" {
+	if !strings.HasSuffix(string(argv), "\n--\nu@h\nsh\n-c\n'x y'\n") || !strings.HasPrefix(string(argv), "-a\n-x\n") {
 		t.Fatalf("argv = %q", argv)
 	}
 	if in, _ := os.ReadFile(filepath.Join(logs, "stdin")); string(in) != "datos" {
@@ -98,11 +122,16 @@ func TestExec(t *testing.T) {
 	}
 }
 
-func TestExecHidesSecretEnv(t *testing.T) {
+// ssh solo recibe las variables de envAllow: ni los tokens de las
+// herramientas ni ninguna otra (con un SendEnv llegarían al servidor).
+func TestExecPassesOnlyAllowedEnv(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("ssh falso en sh")
 	}
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat01-no-debe-llegar")
+	t.Setenv("MI_TOKEN_PROPIO", "tampoco-debe-llegar")
+	t.Setenv("LC_ALL", "es_ES.UTF-8")
+	t.Setenv("SSH_AUTH_SOCK", "/run/agente")
 	logs := t.TempDir()
 	bin := filepath.Join(t.TempDir(), "ssh")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nenv > '"+logs+"/env'\n"), 0o755); err != nil {
@@ -111,8 +140,22 @@ func TestExecHidesSecretEnv(t *testing.T) {
 	if _, err := (SSH{Bin: bin}).Exec(context.Background(), domain.Server{Target: "h"}, nil, nil, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
-	if env, _ := os.ReadFile(filepath.Join(logs, "env")); strings.Contains(string(env), "no-debe-llegar") {
-		t.Fatal("ssh heredó un secreto del entorno")
+	env, _ := os.ReadFile(filepath.Join(logs, "env"))
+	if strings.Contains(string(env), "debe-llegar") {
+		t.Fatal("ssh heredó una variable que no está en la lista")
+	}
+	for _, want := range []string{"LC_ALL=es_ES.UTF-8", "SSH_AUTH_SOCK=/run/agente", "PATH="} {
+		if !strings.Contains(string(env), want) {
+			t.Errorf("falta %s", want)
+		}
+	}
+}
+
+func TestAllowedEnv(t *testing.T) {
+	got := allowedEnv([]string{"HOME=/h", "Path=C:\\x", "LC_CTYPE=C", "LC_=x", "LCX=1", "GITHUB_TOKEN=t", "OPENAI_API_KEY=k", "SystemRoot=C:\\Windows"})
+	want := "HOME=/h|Path=C:\\x|LC_CTYPE=C|SystemRoot=C:\\Windows"
+	if strings.Join(got, "|") != want {
+		t.Fatalf("allowedEnv = %q", got)
 	}
 }
 

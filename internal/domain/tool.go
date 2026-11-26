@@ -55,4 +55,7 @@ type Capabilities struct {
 	LoginGuide   bool // explica cómo iniciar sesión a mano
 	Extensions   bool // lista extensiones (skills, MCP…)
 	ExtInstall   bool // instala extensiones traducidas del modelo canónico
+	// Hub: sus conversaciones pueden ir al servidor propio (catálogo,
+	// exportar, importar y registro principal; docs/SERVIDOR.md).
+	Hub bool
 }

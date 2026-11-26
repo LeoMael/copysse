@@ -126,8 +126,10 @@ func (h *Hub) takeAndInstall(ctx context.Context, v *view, d *domain.HubDelivery
 	return ir, err
 }
 
-// openDelivery comprueba el sha256 del nombre antes de descifrar y abre
-// las dos capas: la identidad del espacio y la frase de entrega.
+// openDelivery comprueba el sha256 del nombre antes de descifrar, abre las
+// dos capas (la identidad del espacio y la frase de entrega) y exige que la
+// carga sea la del registro: mismo id y caducidad (sellados dentro) y misma
+// herramienta y modo (el modo decide las confirmaciones de peligro).
 func (h *Hub) openDelivery(v *view, d *domain.HubDelivery, sealed []byte, pass string) (domain.SecretPayload, error) {
 	sum := sha256.Sum256(sealed)
 	want := strings.TrimSuffix(d.Object[strings.IndexByte(d.Object, '-')+1:], ".age")
@@ -139,9 +141,13 @@ func (h *Hub) openDelivery(v *view, d *domain.HubDelivery, sealed []byte, pass s
 		return domain.SecretPayload{}, err
 	}
 	defer clear(inner.Bytes())
-	p, err := h.d.Pass.UnlockPayload(inner.Bytes(), pass)
+	p, seal, err := h.d.Pass.UnlockDelivery(inner.Bytes(), pass)
 	if err != nil {
 		return domain.SecretPayload{}, fmt.Errorf("abrir la entrega: %w", err)
+	}
+	if !d.Sealed(p, seal) {
+		return domain.SecretPayload{}, integrityError("la entrega no es la que dice el registro del servidor " +
+			"(otro id, otra caducidad, otra herramienta u otro modo): no la instalo")
 	}
 	return p, nil
 }

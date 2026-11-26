@@ -53,26 +53,25 @@ func sum(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// Fetch descarga los objetos a dir/<objeto>.age en una sola llamada ssh.
-// Cada uno se escribe en un temporal, se comprueba su sha256 y solo
-// entonces pasa a su nombre: un objeto cambiado en el servidor nunca llega
-// a descifrarse.
-func (c Client) Fetch(ctx context.Context, s domain.Server, space string, objs []string, dir string) error {
+// FetchObjects descarga los objetos a dir/<objeto>.age en una sola llamada
+// ssh. Cada uno tiene que llegar con el tamaño que fija el índice (entre
+// todos, como mucho maxFetch) y se escribe en un temporal; solo pasa a su
+// nombre si su sha256 coincide: un objeto cambiado en el servidor nunca
+// llega a descifrarse.
+func (c Client) FetchObjects(ctx context.Context, s domain.Server, space string, objs []app.HubObject, dir string) error {
 	if err := domain.ValidSpaceName(space); err != nil {
 		return err
 	}
-	if len(objs) == 0 {
-		return nil
+	want, err := wantedObjects(objs)
+	if err != nil || len(want) == 0 {
+		return err
 	}
-	want := map[string]bool{}
+	names := make([]string, 0, len(want))
 	for _, o := range objs {
-		if !domain.ValidObject(o) {
-			return fmt.Errorf("objeto no válido: %q", o)
-		}
-		want[o] = true
+		names = append(names, o.Name)
 	}
 	fw := &frameWriter{dir: dir, want: want}
-	err := c.call(ctx, s, "fetch", append([]string{space}, objs...), nil, fw)
+	err = c.call(ctx, s, "fetch", append([]string{space}, names...), nil, fw)
 	if cerr := fw.close(); err == nil {
 		err = cerr
 	}
@@ -83,4 +82,28 @@ func (c Client) Fetch(ctx context.Context, s domain.Server, space string, objs [
 		return fmt.Errorf("%w: el servidor no envió todos los objetos", app.ErrIntegrity)
 	}
 	return nil
+}
+
+// wantedObjects valida los nombres y los tamaños esperados (sin repetir
+// objetos) y el total.
+func wantedObjects(objs []app.HubObject) (map[string]int64, error) {
+	want := map[string]int64{}
+	var total int64
+	for _, o := range objs {
+		if !domain.ValidObject(o.Name) {
+			return nil, fmt.Errorf("objeto no válido: %q", o.Name)
+		}
+		if _, dup := want[o.Name]; dup {
+			return nil, fmt.Errorf("objeto repetido: %s", o.Name)
+		}
+		if o.Size <= 0 || o.Size > maxObject {
+			return nil, fmt.Errorf("%w: el índice da al objeto %s… un tamaño no válido (%d)", app.ErrIntegrity, o.Name[:12], o.Size)
+		}
+		if total += o.Size; total > maxFetch {
+			return nil, fmt.Errorf("%w: lo que hay que bajar pasa de %d GiB; trae menos conversaciones de una vez",
+				app.ErrUsage, maxFetch>>30)
+		}
+		want[o.Name] = o.Size
+	}
+	return want, nil
 }

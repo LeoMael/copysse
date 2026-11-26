@@ -58,7 +58,7 @@ func capsOf(t app.Tool) Caps {
 	_, login := app.As[app.AccountLoginer](t)
 	_, live := app.As[app.LiveProber](t)
 	return Caps{Sessions: c.Sessions, Export: c.Export, Import: c.Import, Auth: c.Auth,
-		Accounts: c.Accounts, Credentials: c.Credentials, Login: login, LiveCheck: live}
+		Accounts: c.Accounts, Credentials: c.Credentials, Login: login, LiveCheck: live, Hub: c.Hub}
 }
 
 // authModesOf son los modos que admite el adaptador: "token" si sabe

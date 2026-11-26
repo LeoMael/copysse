@@ -10,6 +10,7 @@ const (
 	ruleFuncLength  = "func-length"
 	ruleFileLength  = "file-length"
 	ruleDuplication = "duplication"
+	ruleTestHook    = "test-hook"
 )
 
 // Límites de docs/ARQUITECTURA.md §4 ("Reglas medibles").
@@ -22,7 +23,7 @@ const (
 
 // allRules fija el orden del resumen.
 var allRules = []string{
-	ruleImport, ruleCmdIO, ruleComplexity, ruleFuncLength, ruleFileLength, ruleDuplication,
+	ruleImport, ruleCmdIO, ruleTestHook, ruleComplexity, ruleFuncLength, ruleFileLength, ruleDuplication,
 }
 
 const (
@@ -34,6 +35,7 @@ const (
 var severityOf = map[string]string{
 	ruleImport:      sevHigh,
 	ruleCmdIO:       sevHigh,
+	ruleTestHook:    sevHigh,
 	ruleComplexity:  sevMedium,
 	ruleFuncLength:  sevMedium,
 	ruleFileLength:  sevMedium,
@@ -79,7 +81,7 @@ func (v Violation) location() string {
 
 func (v Violation) valueText() string {
 	switch v.Rule {
-	case ruleImport, ruleCmdIO:
+	case ruleImport, ruleCmdIO, ruleTestHook:
 		return "-"
 	case ruleDuplication:
 		return fmt.Sprintf("%d lín. (≥%d)", v.Value, v.Limit)

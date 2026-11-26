@@ -38,8 +38,8 @@ jobs:
           cache-dependency-path: desktop/frontend/package-lock.json
       - name: Dependencias del sistema
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libgtk-3-dev libwebkit2gtk-4.1-dev
-      - name: Go (gofmt, vet, arquitectura, pruebas)
-        run: make fmt-check vet lint-strict test
+      - name: Go (gofmt, vet, arquitectura, pruebas con -race y de punta a punta del servidor)
+        run: make fmt-check vet lint-strict test-full
       - name: Frontend (lint, pruebas, build)
         working-directory: desktop/frontend
         run: |

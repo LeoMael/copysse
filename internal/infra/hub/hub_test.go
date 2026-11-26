@@ -24,8 +24,9 @@ import (
 // recibiría la shell de login) con sh en una carpeta que hace de servidor.
 type localExec struct {
 	home string
-	pre  string // texto que imprime la shell antes (un .bashrc ruidoso)
-	code int    // si no es 0, se devuelve sin ejecutar nada
+	pre  string   // texto que imprime la shell antes (un .bashrc ruidoso)
+	code int      // si no es 0, se devuelve sin ejecutar nada
+	env  []string // variables de más (p. ej. un PATH con órdenes falsas)
 }
 
 func (l localExec) Exec(ctx context.Context, _ domain.Server, argv []string, in io.Reader, out io.Writer) (int, error) {
@@ -38,7 +39,7 @@ func (l localExec) Exec(ctx context.Context, _ domain.Server, argv []string, in 
 	}
 	cmd := exec.CommandContext(ctx, "sh", "-c", line)
 	cmd.Dir, cmd.Stdin, cmd.Stdout = l.home, in, out
-	cmd.Env = append(os.Environ(), "HOME="+l.home)
+	cmd.Env = append(append(os.Environ(), "HOME="+l.home), l.env...)
 	err := cmd.Run()
 	var ee *exec.ExitError
 	if errors.As(err, &ee) {
@@ -140,7 +141,8 @@ func TestCommitFetch(t *testing.T) {
 		t.Fatalf("stale: %v", err)
 	}
 	dst := t.TempDir()
-	if err := c.Fetch(ctx, srv, "personal", []string{name}, dst); err != nil {
+	want := []app.HubObject{{Name: name, Size: int64(len(obj))}}
+	if err := c.FetchObjects(ctx, srv, "personal", want, dst); err != nil {
 		t.Fatal(err)
 	}
 	if got, _ := os.ReadFile(filepath.Join(dst, name+".age")); !bytes.Equal(got, obj) {
@@ -149,10 +151,11 @@ func TestCommitFetch(t *testing.T) {
 	// Un objeto cambiado en el servidor no pasa la comprobación de sha256.
 	sp := filepath.Join(home, ".copysse-hub", "spaces", "personal")
 	writeTemp(t, filepath.Join(sp, "objects"), name+".age", []byte("cambiado!!"))
-	if err := c.Fetch(ctx, srv, "personal", []string{name}, t.TempDir()); !errors.Is(err, app.ErrIntegrity) {
+	if err := c.FetchObjects(ctx, srv, "personal", want, t.TempDir()); !errors.Is(err, app.ErrIntegrity) {
 		t.Fatalf("sha: %v", err)
 	}
-	if err := c.Fetch(ctx, srv, "personal", []string{strings.Repeat("0", 64)}, t.TempDir()); !errors.Is(err, app.ErrIntegrity) {
+	missing := []app.HubObject{{Name: strings.Repeat("0", 64), Size: 1}}
+	if err := c.FetchObjects(ctx, srv, "personal", missing, t.TempDir()); !errors.Is(err, app.ErrIntegrity) {
 		t.Fatalf("falta: %v", err)
 	}
 	// Un índice cambiado tampoco.
@@ -205,6 +208,63 @@ func TestLock(t *testing.T) {
 	}
 	if c.lockWait() != "1" || (Client{}).lockWait() != "15" {
 		t.Fatal("espera del candado")
+	}
+	if left, _ := filepath.Glob(lock + ".stale.*"); len(left) != 0 {
+		t.Fatalf("restos del candado roto: %v", left)
+	}
+}
+
+// TestLockBreakRace (B2): quien ve un candado abandonado y va a romperlo,
+// pero llega tarde (otro ya lo rompió y puso uno nuevo), no rompe el nuevo.
+// El mv falso hace de ese otro proceso: justo antes de apartar el candado,
+// lo cambia por uno recién hecho.
+func TestLockBreakRace(t *testing.T) {
+	c, home := newClient(t)
+	initSpace(t, c)
+	sp := filepath.Join(home, ".copysse-hub", "spaces", "personal")
+	lock := filepath.Join(sp, "lock")
+	must(t, os.Mkdir(lock, 0o700))
+	old := "otro 1 " + itoa(time.Now().Add(-5*time.Minute).Unix()) + " commit\n"
+	writeTemp(t, lock, "owner", []byte(old))
+	fresh := "nuevo 2 " + itoa(time.Now().Unix()) + " commit\n"
+	realMv, err := exec.LookPath("mv")
+	must(t, err)
+	bin := t.TempDir()
+	fake := "#!/bin/sh\ncase $1 in */lock) if [ ! -e " + bin + "/hecho ]; then : >" + bin + "/hecho\n" +
+		"  rm -rf \"$1\" && mkdir \"$1\" && printf '" + strings.TrimSuffix(fresh, "\n") + "\\n' >\"$1/owner\"; fi ;; esac\n" +
+		"exec " + realMv + " \"$@\"\n"
+	writeTemp(t, bin, "mv", []byte(fake))
+	must(t, os.Chmod(filepath.Join(bin, "mv"), 0o700))
+	c.SSH = localExec{home: home, env: []string{"PATH=" + bin + ":" + os.Getenv("PATH")}}
+	if _, err := commitIndex(t, c, 0, []byte("i"), nil, nil); !errors.Is(err, app.ErrHubLocked) {
+		t.Fatalf("el candado nuevo debe seguir ocupado: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(lock, "owner")); err != nil || string(got) != fresh {
+		t.Fatalf("se rompió el candado nuevo: %q %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(sp, "HEAD")); !os.IsNotExist(err) {
+		t.Fatal("se confirmó sin el candado")
+	}
+}
+
+// TestHubIsHome (B6): ni la carpeta personal ni una que la contenga, tampoco
+// a través de un enlace: purge haría rm -rf de ellas.
+func TestHubIsHome(t *testing.T) {
+	c, home := newClient(t)
+	ctx := context.Background()
+	writeTemp(t, home, "hub.json", []byte("{}"))
+	for name, target := range map[string]string{"casa": ".", "arriba": ".."} {
+		must(t, os.Symlink(target, filepath.Join(home, name)))
+		s := domain.Server{Name: "x", Target: "u@h", HubDir: "~/" + name}
+		if err := c.Purge(ctx, s); !errors.Is(err, app.ErrMisconfig) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if _, err := c.Spaces(ctx, s); !errors.Is(err, app.ErrMisconfig) {
+			t.Errorf("%s spaces: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, "hub.json")); err != nil {
+		t.Fatal("se borró la carpeta personal")
 	}
 }
 

@@ -85,6 +85,9 @@ func TestAll(t *testing.T, newTool NewToolFunc) {
 	if _, ok := app.As[app.AccountProvisioner](tool); ok {
 		t.Run("Provisioner", func(t *testing.T) { TestProvisioner(t, newTool) })
 	}
+	if caps.Hub {
+		t.Run("Hub", func(t *testing.T) { TestHub(t, newTool) })
+	}
 }
 
 // runImportTests ejecuta las pruebas de importación que corresponden a los

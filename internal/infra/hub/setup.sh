@@ -1,11 +1,27 @@
 # copysse: preparación del usuario dedicado en el servidor (docs/SERVIDOR.md,
 # «Usuario dedicado en el servidor»). Se ejecuta como:
-#   sh -c "<este script>" setup sudomode                 (como el administrador)
-#   [sudo -S -p ''] sh -c "<este script>" setup provision USUARIO ALMACÉN LLAVE (como root)
+#   sh -c "<este script>" setup sudomode                  (como el administrador)
+#   [sudo -S -p ''] sh -c "<este script>" setup provision USUARIO ALMACÉN LLAVE ADOPTAR "<setup_user.sh>"
+#                                                         (como root)
 # La contraseña de sudo, si hace falta, la lee sudo de stdin; nunca va en argv.
+#
+# Root solo toca la cuenta (useradd, usermod, gpasswd, loginctl): nunca crea,
+# escribe, cambia permisos ni dueño de nada dentro de la carpeta del usuario,
+# porque el usuario puede cambiar esas rutas en cualquier momento (enlaces
+# simbólicos). Eso lo hace el propio usuario con setup_user.sh (runuser,
+# setpriv o su), que recibe la carpeta, el almacén y la llave por stdin.
+# Después root solo mira el resultado, sin seguir enlaces.
+#
+# Una cuenta que ya existe solo se repara si la creó copysse (GECOS
+# "copysse"); una ajena no se toca, salvo con ADOPTAR=1 (--adopt), y nunca
+# si es root, del sistema, el propio administrador, tiene contraseña o
+# puede hacerse root.
 set -u
 umask 077
 MARK=@@copysse-hub-1@@
+GECOS=copysse
+# Grupos que dan root o algo equivalente (sudo, contenedores, discos).
+ADMIN_GROUPS="sudo wheel admin root docker lxd incus incus-admin libvirt libvirtd disk"
 
 op=${1:-}
 if [ "$op" = sudomode ]; then
@@ -23,71 +39,154 @@ fi
 user=${2:-}
 hub=${3:-}
 key=${4:-}
+adopt=${5:-}
+userscript=${6:-}
 case $user in '' | [!a-z_]* | *[!a-z0-9_-]*) exit 10 ;; esac
 [ ${#user} -le 32 ] || exit 10
-case $hub in '' | /* | -* | *..*) exit 10 ;; esac
+case $hub in '' | /* | -* | *..* | . | ./* | */. | */./*) exit 10 ;; esac
 case $hub in *[!A-Za-z0-9_./-]*) exit 10 ;; esac
 case $key in "ssh-ed25519 "* | "ecdsa-sha2-nistp"* | "sk-ssh-ed25519@openssh.com "* | "sk-ecdsa-sha2-nistp256@openssh.com "* | "ssh-rsa "*) ;; *) exit 10 ;; esac
 case $key in *[!A-Za-z0-9@.+/=\ -]*) exit 10 ;; esac
+case $adopt in 0 | 1) ;; *) exit 10 ;; esac
+[ -n "$userscript" ] || exit 10
 [ "$(id -u)" = 0 ] || exit 21
 
-created=0
-if ! id "$user" >/dev/null 2>&1; then
+num() { case $1 in '' | *[!0-9]*) return 1 ;; esac; return 0; }
+pwfield() { awk -F: -v u="$user" -v n="$1" '$1 == u { print $n; exit }' /etc/passwd; }
+logindef() {
+	v=$(awk -v k="$1" '$1 == k { print $2; exit }' /etc/login.defs 2>/dev/null)
+	if num "$v"; then echo "$v"; else echo "$2"; fi
+}
+
+create() {
 	shell=/bin/sh
 	[ -x /bin/bash ] && shell=/bin/bash
 	if command -v useradd >/dev/null 2>&1; then
-		useradd -m -s "$shell" "$user" || exit 22
+		useradd -m -c "$GECOS" -s "$shell" "$user" || exit 22
 	elif command -v adduser >/dev/null 2>&1; then
-		adduser -D -s "$shell" "$user" || exit 22
+		adduser -D -g "$GECOS" -s "$shell" "$user" || exit 22
 	else
 		exit 23
 	fi
-	created=1
-fi
+}
+
+# haspass: la cuenta tiene una contraseña (o ninguna, que deja entrar sin
+# ella). "*", "!", "!!" y "*LK*" son "sin contraseña"; "!" delante de un
+# hash es una contraseña bloqueada, que sigue siendo una contraseña.
+haspass() {
+	pw=$(awk -F: -v u="$user" '$1 == u { print $2; exit }' /etc/shadow 2>/dev/null)
+	case $pw in '*' | '!' | '!!' | '*LK*') return 1 ;; esac
+	return 0
+}
+
+# privileged: puede hacerse root (grupo de administración, sudo o doas).
+privileged() {
+	for g in $(id -nG "$user"); do
+		case " $ADMIN_GROUPS " in *" $g "*) return 0 ;; esac
+	done
+	if command -v sudo >/dev/null 2>&1 && sudo -l -U "$user" 2>/dev/null | grep -q '^ *(.*)'; then return 0; fi
+	doasrule
+}
+
+# doasrule: alguna regla "permit" de doas nombra al usuario o a uno de sus
+# grupos (:grupo).
+doasrule() {
+	ids=" $user $(id -nG "$user" | sed 's/[^ ][^ ]*/:&/g') "
+	for f in /etc/doas.conf /etc/doas.d/*.conf; do
+		[ -f "$f" ] || continue
+		awk -v ids="$ids" '$1 == "permit" { for (i = 2; i <= NF; i++) if (index(ids, " " $i " ")) found = 1 }
+			END { exit !found }' "$f" && return 0
+	done
+	return 1
+}
+
+# classify para (sin tocar nada) si la cuenta no puede ser la dedicada y
+# marca la ajena que se adopta.
+classify() {
+	uid=$(id -u "$user") || exit 24
+	[ "$user" != root ] && [ "$uid" -ge "$(logindef UID_MIN 1000)" ] && [ "$uid" -le "$(logindef UID_MAX 60000)" ] || exit 27
+	[ "$user" != "${SUDO_USER:-}" ] || exit 28
+	if [ "$created" = 1 ] || [ "$(pwfield 5)" = "$GECOS" ]; then return 0; fi
+	haspass && exit 30
+	privileged && exit 31
+	[ "$adopt" = 1 ] || exit 29
+	usermod -c "$GECOS" "$user" >/dev/null 2>&1 || exit 33
+	adopted=1
+}
 
 # Sin contraseña válida ("*"): no se entra con contraseña, pero sí con la
 # llave (con "!" algunos sshd sin PAM rechazan también la llave).
-if command -v usermod >/dev/null 2>&1; then
-	usermod -p '*' "$user" >/dev/null 2>&1
-elif command -v chpasswd >/dev/null 2>&1; then
-	printf '%s:*\n' "$user" | chpasswd -e >/dev/null 2>&1
-fi
-pw=$(awk -F: -v u="$user" '$1 == u { print $2 }' /etc/shadow 2>/dev/null)
-locked=0
-case $pw in '*'* | '!'*) locked=1 ;; esac
-
-home=$(awk -F: -v u="$user" '$1 == u { print $6 }' /etc/passwd)
-ushell=$(awk -F: -v u="$user" '$1 == u { print $7 }' /etc/passwd)
-case $home in /?*) ;; *) exit 24 ;; esac
-group=$(id -gn "$user")
-
-# Sin sudo: fuera de los grupos de administración habituales.
-for g in sudo wheel admin; do
-	if id -nG "$user" | tr ' ' '\n' | grep -qx "$g"; then
-		gpasswd -d "$user" "$g" >/dev/null 2>&1 || delgroup "$user" "$g" >/dev/null 2>&1
+lockpass() {
+	if command -v usermod >/dev/null 2>&1; then
+		usermod -p '*' "$user" >/dev/null 2>&1
+	elif command -v chpasswd >/dev/null 2>&1; then
+		printf '%s:*\n' "$user" | chpasswd -e >/dev/null 2>&1
 	fi
-done
-hassudo=0
-id -nG "$user" | tr ' ' '\n' | grep -qxE 'sudo|wheel|admin' && hassudo=1
-if command -v sudo >/dev/null 2>&1 && sudo -l -U "$user" 2>/dev/null | grep -q '^ *(.*)'; then hassudo=1; fi
+	locked=1
+	haspass && locked=0
+}
 
-# Nunca se sigue un enlace simbólico como root (el usuario podría apuntarlo
-# a cualquier archivo del sistema).
-for p in "$home" "$home/.ssh" "$home/.ssh/authorized_keys" "$home/$hub"; do
-	[ -L "$p" ] && exit 25
-done
-mkdir -p "$home" && chown "$user:$group" "$home" && chmod 700 "$home" || exit 26
-mkdir -p "$home/.ssh" && chmod 700 "$home/.ssh" || exit 26
-ak=$home/.ssh/authorized_keys
-[ -e "$ak" ] || : >"$ak"
-chmod 600 "$ak"
+dropgroups() {
+	for g in $ADMIN_GROUPS; do
+		if id -nG "$user" | tr ' ' '\n' | grep -qx "$g"; then
+			gpasswd -d "$user" "$g" >/dev/null 2>&1 || delgroup "$user" "$g" >/dev/null 2>&1
+		fi
+	done
+	hassudo=0
+	privileged && hassudo=1
+}
+
+# asuser ejecuta el script $1 con sh como el usuario, sin privilegios.
+# setpriv solo vale el de util-linux (el de busybox no cambia de usuario):
+# se prueba antes.
+asuser() {
+	if command -v runuser >/dev/null 2>&1; then
+		runuser -u "$user" -- sh -c "$1"
+	elif command -v setpriv >/dev/null 2>&1 && setpriv --reuid="$uid" --regid="$gid" --init-groups -- true 2>/dev/null; then
+		setpriv --reuid="$uid" --regid="$gid" --init-groups -- sh -c "$1"
+	elif command -v su >/dev/null 2>&1; then
+		su -s /bin/sh -c "$1" "$user"
+	else
+		exit 32
+	fi
+}
+
+# owned: p es de tipo t (d o f), del usuario y con el modo m, sin seguir
+# enlaces (find no sigue el punto de partida).
+owned() { [ -n "$(find "$2" -maxdepth 0 -type "$1" -user "$user" -perm "$3" 2>/dev/null)" ]; }
+
+# verify mira, sin seguir enlaces, lo que dejó el usuario.
+verify() {
+	p=$home
+	for c in $(printf '%s\n' "$hub" | tr '/' ' '); do
+		p=$p/$c
+		[ -L "$p" ] && exit 25
+	done
+	for p in "$home" "$home/.ssh" "$home/.ssh/authorized_keys"; do
+		[ -L "$p" ] && exit 25
+	done
+	owned d "$home" 700 && owned d "$home/.ssh" 700 && owned f "$home/.ssh/authorized_keys" 600 &&
+		owned d "$home/$hub" 700 || exit 26
+}
+
+created=0
+adopted=0
+id "$user" >/dev/null 2>&1 || { create; created=1; }
+classify
+home=$(pwfield 6)
+ushell=$(pwfield 7)
+case $home in /?*) ;; *) exit 24 ;; esac
+[ -L "$home" ] && exit 25
+gid=$(id -g "$user") || exit 24
+lockpass
+dropgroups
+
+# Lo de dentro de la carpeta lo hace el usuario. Su salida y sus errores
+# nunca llegan al administrador: de lo que imprime solo cuenta key_added.
+out=$(printf '%s\n%s\n%s\n' "$home" "$hub" "$key" | asuser "$userscript" 2>/dev/null) || exit $?
 added=0
-if ! grep -qxF -- "$key" "$ak"; then
-	printf '%s\n' "$key" >>"$ak" || exit 26
-	added=1
-fi
-chown -R "$user:$group" "$home/.ssh" || exit 26
-mkdir -p "$home/$hub" && chmod 700 "$home/$hub" && chown "$user:$group" "$home/$hub" || exit 26
+printf '%s\n' "$out" | grep -qx 'key_added=1' && added=1
+verify
 
 linger=na
 if command -v loginctl >/dev/null 2>&1; then
@@ -95,5 +194,5 @@ if command -v loginctl >/dev/null 2>&1; then
 fi
 
 printf '%s\n' "$MARK"
-printf 'created=%s\nkey_added=%s\nlocked=%s\nsudo=%s\nlinger=%s\nhome=%s\nshell=%s\n' \
-	"$created" "$added" "$locked" "$hassudo" "$linger" "$home" "$ushell"
+printf 'created=%s\nadopted=%s\nkey_added=%s\nlocked=%s\nsudo=%s\nlinger=%s\nhome=%s\nshell=%s\n' \
+	"$created" "$adopted" "$added" "$locked" "$hassudo" "$linger" "$home" "$ushell"

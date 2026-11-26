@@ -28,6 +28,11 @@ func TestExitCodes(t *testing.T) {
 	if ErrorCode(app.ErrDeliveryGone) != "delivery_gone" || ErrorCode(errors.New("x")) != "error" {
 		t.Fatal("ErrorCode")
 	}
+	// La cuenta del servidor no vale (server setup): código 1 y su id.
+	foreign, unsafe := fmt.Errorf("la cuenta x %w", app.ErrForeignUser), fmt.Errorf("la cuenta x %w", app.ErrUnsafeUser)
+	if ExitCode(foreign) != 1 || ErrorCode(foreign) != "foreign_user" || ExitCode(unsafe) != 1 || ErrorCode(unsafe) != "unsafe_user" {
+		t.Fatal("foreign_user / unsafe_user")
+	}
 }
 
 func encode(t *testing.T, e Envelope) map[string]any {

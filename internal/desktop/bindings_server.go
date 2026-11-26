@@ -8,6 +8,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/secret"
 	"copysse/internal/present"
 )
 
@@ -135,11 +136,12 @@ func (a *API) hubWith(c app.Confirmer, p *opPhrases) (ServersService, HubService
 	return s, h, nil
 }
 
-// checkNewPhrase: una frase del espacio o de entrega cumple el mínimo (si
-// el espacio ya existe, la suya también lo cumplía) y cabe en una línea.
+// checkNewPhrase: una frase del espacio o de entrega sigue la regla de las
+// frases nuevas del servidor (secret.CheckNewPassphrase; si el espacio ya
+// existe, la suya también la cumplía) y cabe en una línea.
 func checkNewPhrase(p string) error {
 	if err := checkPhraseLine(p); err != nil {
 		return err
 	}
-	return checkNewPassphrase(p)
+	return secret.CheckNewPassphrase(strings.TrimSpace(p))
 }

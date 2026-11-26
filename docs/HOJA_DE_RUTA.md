@@ -19,17 +19,17 @@ Fecha: 2026-11-24.
 
 ### Servidor propio: estado a 2026-11-25
 
-- [x] Fase 1, en el motor y en la CLI (commit `15c0bc4`) y en la app (commit `063efad`). **Solo en local, sin push.**
-- [ ] **Corregir la auditoría de seguridad** ([AUDITORIA_FASE1.md](AUDITORIA_FASE1.md)). Hay un hallazgo ALTO (A1: el usuario copysse puede hacerse root al repetir el setup), dos MEDIOS y varios BAJOS. Hay que hacerlo antes de subir a GitHub. La tarea se lanzó y se detuvo a petición del usuario, sin cambios.
+- [x] Fase 1, en el motor y en la CLI (commit `15c0bc4`) y en la app (commit `063efad`).
+- [x] **Corregir la auditoría de seguridad** ([AUDITORIA_FASE1.md](AUDITORIA_FASE1.md)): A1, M1, M2 y B1-B8 corregidos el 2026-11-26, con una revisión independiente.
+- [ ] Reservas de severidad baja R1-R10 de la revisión (AUDITORIA_FASE1.md, al final).
 - [ ] Prueba real en el VPS. Requisito: conectar SSHorus por MCP (emparejamiento de la beta.4 o token).
 - [ ] Fases 2, 3 y 4 ([SERVIDOR.md](SERVIDOR.md) §11).
 
 ### Pruebas rápidas (pedido del usuario, 2026-11-25)
 
-- [ ] `make test` rápido (< 1 min) para iterar: sin `-race`, con coste de scrypt bajo solo en tests y sin contenedor SSH.
-- [ ] `make test-full` con `-race` y `test-ssh`: se ejecuta una vez antes del commit y en CI.
-- [ ] El candado de las pruebas SSH, configurable (1 s en tests en lugar de 15 s).
-- [ ] `make test` limitado a 2-3 paquetes en paralelo para no disparar la RAM.
+- [x] `make test` rápido para iterar: pasa de 1:12 y 2,2 GB a **9,4 s y 214 MB**, sin `-race`, con `-p 3` y con scrypt barato solo en las pruebas (ARQUITECTURA.md §4).
+- [x] `make test-full` con `-race` y `test-ssh`, en 1:41: se ejecuta una vez antes del commit y en CI.
+- [x] El candado de las pruebas SSH espera 1 s en lugar de 15 s.
 
 ## 2. Próxima fase: servidor propio, opcional
 

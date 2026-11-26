@@ -93,7 +93,10 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 	if err != nil {
 		return nil, err
 	}
-	inner, err := h.d.Pass.LockPayload(p, pass)
+	if err := h.checkDeliveryPass(ctx, v, pass); err != nil {
+		return nil, err
+	}
+	inner, err := h.d.Pass.LockDelivery(p, d.Seal(), pass)
 	if err != nil {
 		return nil, err
 	}
@@ -102,6 +105,25 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 		return nil, err
 	}
 	return &AccountPushResult{Server: v.srv.Name, Rev: rev, Delivery: *d, Preview: pv}, nil
+}
+
+// checkDeliveryPass rechaza una frase de entrega que abre key.age: sería
+// la del espacio, y quien la conociera tendría las dos capas de la entrega.
+func (h *Hub) checkDeliveryPass(ctx context.Context, v *view, pass string) error {
+	wrapped, err := h.d.Reader.SpaceKey(ctx, v.srv, v.space)
+	if err != nil {
+		return fmt.Errorf("comprobar que la frase de entrega no es la del espacio: %w", err)
+	}
+	defer clear(wrapped)
+	_, err = h.d.Pass.UnlockKey(wrapped, pass)
+	switch {
+	case errors.Is(err, ErrWrongPassphrase):
+		return nil
+	case err == nil:
+		return errors.New("la frase de entrega no puede ser la del espacio: elige otra distinta " +
+			"(si alguien conociera una, tendría las dos capas de la entrega)")
+	}
+	return fmt.Errorf("comprobar que la frase de entrega no es la del espacio: %w", err)
 }
 
 func checkAccountRequest(team, space string, ttl time.Duration) (time.Duration, error) {

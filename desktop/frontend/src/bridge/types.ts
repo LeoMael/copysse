@@ -1,5 +1,4 @@
-// Tipos del contrato normativo docs/DESKTOP_BRIDGE.md. Mismo nombre en Go y en TS.
-// No cambiar sin aprobación del arquitecto.
+// Tipos del contrato normativo docs/DESKTOP_BRIDGE.md (mismo nombre en Go y en TS); no cambiar sin aprobación del arquitecto.
 
 export type LineKind = "info" | "ok" | "warn" | "danger" | "error";
 /** Texto ya saneado: se pinta como texto, nunca como HTML. */
@@ -18,6 +17,7 @@ export interface Caps {
   credentials: boolean;
   login: boolean; // sabe iniciar sesión sola (StartAccountLogin); sin ella, Mis cuentas no ofrece «Iniciar sesión»
   liveCheck: boolean; // sabe comprobar la sesión contra el servidor (StartLiveCheck)
+  hub: boolean; // sus conversaciones pueden ir al servidor propio; sin ella, «Conversaciones en tu servidor» no la ofrece
 }
 export interface Tool {
   id: string;

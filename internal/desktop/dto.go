@@ -24,6 +24,9 @@ type Caps struct {
 	// (StartLiveCheck). Sin ellos, Mis cuentas no ofrece esos botones.
 	Login     bool `json:"login"`
 	LiveCheck bool `json:"liveCheck"`
+	// Hub: sus conversaciones pueden ir al servidor propio (app.Capabilities).
+	// Sin ella, «Conversaciones en tu servidor» no ofrece sus cuentas.
+	Hub bool `json:"hub"`
 }
 
 // Tool es una herramienta registrada.

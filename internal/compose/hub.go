@@ -5,6 +5,7 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -21,7 +22,7 @@ import (
 // sin pty, con BatchMode en --json y multiplexado fuera de Windows.
 func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	ssh := remote.SSH{Batch: o.Batch, NoPTY: true, ControlDir: controlDir()}
-	client := hub.Client{SSH: ssh}
+	client := hub.Client{SSH: ssh, LockWait: hubLockWait()}
 	store := hubstate.Store{}
 	space := secret.Space{}
 	phrases := &secret.Passphrases{Prompt: g.Prompt, FromStdin: o.PassphraseStdin, NoPrompt: o.Batch && !o.PassphraseStdin}
@@ -34,6 +35,20 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Me: me, NewID: ids.NewUUID}
 	g.Servers, g.Hub, err = g.HubWith(phrases)
 	return err
+}
+
+// lockWait es la espera al candado del almacén. Vacía (siempre, salvo en las
+// pruebas de punta a punta, que la acortan al compilar con
+// -ldflags "-X copysse/internal/compose.lockWait=1s") = hub.DefaultLockWait.
+// No es una opción ni una variable de entorno.
+var lockWait string
+
+func hubLockWait() time.Duration {
+	d, err := time.ParseDuration(lockWait)
+	if err != nil || d < time.Second {
+		return 0
+	}
+	return d
 }
 
 // HubWith son un Servers y un Hub iguales que g.Servers y g.Hub pero con

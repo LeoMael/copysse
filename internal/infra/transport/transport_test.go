@@ -24,8 +24,8 @@ func payload() domain.SecretPayload {
 
 func TestDescribe(t *testing.T) {
 	r := app.Remote{Host: "user@otro", Account: "work", Bin: "~/bin/my copysse"}
-	want := "ssh -- user@otro ~/'bin/my copysse' auth receive --account work"
-	if got := (SSH{}).Describe(r); got != want {
+	want := " -- user@otro ~/'bin/my copysse' auth receive --account work"
+	if got := (SSH{}).Describe(r); !strings.HasPrefix(got, "ssh -a -x ") || !strings.HasSuffix(got, want) {
 		t.Errorf("Describe = %q", got)
 	}
 }
@@ -67,7 +67,7 @@ func TestSend(t *testing.T) {
 		t.Fatal(err)
 	}
 	argv, _ := os.ReadFile(filepath.Join(logs, "argv"))
-	if want := "--\nuser@otro\n~/'bin/my copysse'\nauth\nreceive\n--account\nwork\n"; string(argv) != want {
+	if want := "\n--\nuser@otro\n~/'bin/my copysse'\nauth\nreceive\n--account\nwork\n"; !strings.HasSuffix(string(argv), want) {
 		t.Fatalf("argv:\n%q\nse esperaba\n%q", argv, want)
 	}
 	if strings.Contains(string(argv), tok) || strings.Contains(s.Describe(r), tok) {

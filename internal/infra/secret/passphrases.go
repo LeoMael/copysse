@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"unicode/utf8"
 
 	"copysse/internal/app"
 )
@@ -28,8 +27,8 @@ var passLabels = map[string]string{
 	app.PassSudo:     "Contraseña de sudo del administrador en el servidor (no se guarda)",
 }
 
-// Passphrase pide la frase kind; isNew exige MinPassphrase caracteres y,
-// en una terminal, escribirla dos veces.
+// Passphrase pide la frase kind; isNew aplica CheckNewPassphrase y, en una
+// terminal, pide escribirla dos veces.
 func (p *Passphrases) Passphrase(ctx context.Context, kind string, isNew bool) (string, error) {
 	if p.NoPrompt {
 		return "", fmt.Errorf("%w: con --json la frase de paso se pasa con --passphrase-stdin", app.ErrUsage)
@@ -43,7 +42,7 @@ func (p *Passphrases) Passphrase(ctx context.Context, kind string, isNew bool) (
 		pr = &Prompt{}
 	}
 	if isNew {
-		label += fmt.Sprintf(" (nueva, mínimo %d caracteres)", MinPassphrase)
+		label += fmt.Sprintf(" (nueva: mínimo %d caracteres, con letras y números, símbolos o espacios)", MinPassphrase)
 	}
 	pass, err := pr.ReadHiddenCtx(ctx, label+": ")
 	if err != nil {
@@ -52,8 +51,8 @@ func (p *Passphrases) Passphrase(ctx context.Context, kind string, isNew bool) (
 	if !isNew {
 		return pass, nil
 	}
-	if utf8.RuneCountInString(pass) < MinPassphrase {
-		return "", fmt.Errorf("la frase de paso debe tener al menos %d caracteres", MinPassphrase)
+	if err := CheckNewPassphrase(pass); err != nil {
+		return "", err
 	}
 	if p.FromStdin || !pr.IsTerminal() {
 		return pass, nil

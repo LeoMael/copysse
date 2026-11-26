@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -57,12 +58,26 @@ func TestNormalizeRemote(t *testing.T) {
 		sameProject(domain.HubProject{Name: "x", Remote: "a"}, domain.HubProject{Name: "x", Remote: "b"}) {
 		t.Fatal("sameProject")
 	}
-	if got := projectDest("/raiz", domain.HubProject{Subdir: "../../etc"}); got != "/raiz/etc" {
-		t.Fatalf("projectDest no sale de la raíz: %s", got)
-	}
+	testProjectDest(t)
 	p := hubProject(domain.Project{Cwd: "/r/sub", Root: "/r", Git: &domain.GitInfo{Remote: "git@h:a/b"}})
 	if p.Name != "r" || p.Subdir != "sub" || p.Remote != "h/a/b" {
 		t.Fatalf("hubProject: %+v", p)
+	}
+}
+
+// La subcarpeta de un chat sale del índice (otro equipo): nada que en
+// Windows o en Unix pueda salir de la raíz del proyecto.
+func testProjectDest(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "raiz")
+	for _, bad := range []string{"../../etc", "a/../../b", "..", `..\..\x`, `a\b`, "C:/x", "c:x", "/etc", "//srv/x", "a/\x00b"} {
+		if got, err := projectDest(root, domain.HubProject{Subdir: bad}); !errors.Is(err, ErrIntegrity) {
+			t.Errorf("%q: %q %v", bad, got, err)
+		}
+	}
+	for sub, want := range map[string]string{"": root, "web": filepath.Join(root, "web"), "a/b": filepath.Join(root, "a", "b")} {
+		if got, err := projectDest(root, domain.HubProject{Subdir: sub}); err != nil || got != want {
+			t.Errorf("%q: %q %v", sub, got, err)
+		}
 	}
 }
 
@@ -238,11 +253,12 @@ func (fakeCipher) Seal(string, io.Reader, io.Writer) error      { return nil }
 func (fakeCipher) Open(string, io.Reader, io.Writer) error      { return nil }
 func (fakeCipher) LockKey(id, _ string) ([]byte, error)         { return []byte(id), nil }
 func (fakeCipher) UnlockKey(b []byte, _ string) (string, error) { return string(b), nil }
-func (fakeCipher) LockPayload(domain.SecretPayload, string) ([]byte, error) {
+func (fakeCipher) IndexMAC(string, []byte) ([]byte, error)      { return []byte("mac"), nil }
+func (fakeCipher) LockDelivery(domain.SecretPayload, domain.DeliverySeal, string) ([]byte, error) {
 	return nil, nil
 }
-func (fakeCipher) UnlockPayload([]byte, string) (domain.SecretPayload, error) {
-	return domain.SecretPayload{}, nil
+func (fakeCipher) UnlockDelivery([]byte, string) (domain.SecretPayload, domain.DeliverySeal, error) {
+	return domain.SecretPayload{}, domain.DeliverySeal{}, nil
 }
 
 type fakePhrases struct{ asked []string }

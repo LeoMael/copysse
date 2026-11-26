@@ -16,15 +16,24 @@ type ServerRepo interface {
 	RemoveServer(ctx context.Context, name string) error
 }
 
+// HubObject es un objeto del espacio con el tamaño que fija el índice.
+type HubObject struct {
+	Name string // sha256 del cifrado
+	Size int64
+}
+
 // HubReader lee un espacio del servidor sin bloquearlo (infra/hub).
 type HubReader interface {
 	// Head devuelve HEAD y el índice cifrado al que apunta, ya comprobado
 	// contra el sha256 de HEAD (ErrIntegrity si no coincide). Rev 0 y nil
 	// si el espacio aún no tiene índice; ErrHubMissing si no existe.
 	Head(ctx context.Context, s domain.Server, space string) (domain.HubHead, []byte, error)
-	// Fetch descarga los objetos a dir/<objeto>.age (0600). Cada uno se
-	// comprueba contra su sha256 antes de dejarlo en dir (ErrIntegrity).
-	Fetch(ctx context.Context, s domain.Server, space string, objs []string, dir string) error
+	// FetchObjects descarga los objetos a dir/<objeto>.age (0600). Cada uno
+	// tiene que llegar con su tamaño y su sha256 antes de dejarlo en dir
+	// (ErrIntegrity), y entre todos no pueden pasar de un tope.
+	FetchObjects(ctx context.Context, s domain.Server, space string, objs []HubObject, dir string) error
+	// SpaceKey devuelve key.age: la identidad envuelta con la frase del espacio.
+	SpaceKey(ctx context.Context, s domain.Server, space string) ([]byte, error)
 }
 
 // HubUpload es un archivo local que se sube con su nombre en el servidor.
@@ -96,6 +105,8 @@ type SpaceCipher interface {
 	Recipient(identity string) (string, error)
 	Seal(recipient string, src io.Reader, dst io.Writer) error
 	Open(identity string, src io.Reader, dst io.Writer) error
+	// IndexMAC autentica el índice con una llave derivada de la identidad.
+	IndexMAC(identity string, body []byte) ([]byte, error)
 }
 
 // PassCipher cifra con una frase de paso (scrypt de age, la ruta de
@@ -103,8 +114,10 @@ type SpaceCipher interface {
 type PassCipher interface {
 	LockKey(identity, pass string) ([]byte, error)
 	UnlockKey(data []byte, pass string) (string, error) // ErrWrongPassphrase
-	LockPayload(p domain.SecretPayload, pass string) ([]byte, error)
-	UnlockPayload(data []byte, pass string) (domain.SecretPayload, error) // ErrWrongPassphrase
+	// LockDelivery cifra la carga de una entrega junto con su sello (id y
+	// caducidad), que UnlockDelivery devuelve para compararlo con el índice.
+	LockDelivery(p domain.SecretPayload, seal domain.DeliverySeal, pass string) ([]byte, error)
+	UnlockDelivery(data []byte, pass string) (domain.SecretPayload, domain.DeliverySeal, error) // ErrWrongPassphrase
 }
 
 // ObjectFiles prepara y abre en disco local los objetos de un espacio.

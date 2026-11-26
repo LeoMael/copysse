@@ -15,12 +15,14 @@ import (
 )
 
 // frameWriter recibe la salida de `fetch`: por cada objeto, una línea
-// "<sha> <tamaño>" y sus bytes. Escribe cada objeto en un temporal 0600 y
-// solo lo deja con su nombre si el sha256 coincide. Tras un error descarta
-// el resto (sin bloquear a ssh) y close lo devuelve.
+// "<sha> <tamaño>" y sus bytes. Solo acepta los objetos pedidos, una vez y
+// con el tamaño exacto que fija el índice (want: nombre → tamaño), escribe
+// cada uno en un temporal 0600 y solo lo deja con su nombre si el sha256
+// coincide. Tras un error descarta el resto (sin bloquear a ssh) y close lo
+// devuelve.
 type frameWriter struct {
 	dir  string
-	want map[string]bool
+	want map[string]int64
 	done map[string]bool
 
 	head []byte
@@ -62,8 +64,12 @@ func (w *frameWriter) header(p []byte) []byte {
 func (w *frameWriter) open(line string) error {
 	sha, sizeText, _ := strings.Cut(line, " ")
 	size, err := strconv.ParseInt(sizeText, 10, 64)
-	if err != nil || size < 0 || size > maxObject || !w.want[sha] || w.done[sha] {
+	want, asked := w.want[sha]
+	if err != nil || !asked || w.done[sha] {
 		return fmt.Errorf("%w: el servidor envió un objeto que no se pidió", app.ErrIntegrity)
+	}
+	if size != want {
+		return fmt.Errorf("%w: el objeto %s… llega con %d bytes y el índice dice %d", app.ErrIntegrity, sha[:12], size, want)
 	}
 	f, err := os.OpenFile(filepath.Join(w.dir, sha+".age.part"), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {

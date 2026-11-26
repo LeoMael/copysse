@@ -36,13 +36,22 @@ const (
 	maxKey    = 64 << 10
 	maxCred   = 8 << 20
 	maxSmall  = 1 << 20
-	maxObject = 4 << 30
+	maxObject = 4 << 30  // un objeto
+	maxFetch  = 16 << 30 // todos los de un FetchObjects
 )
 
 // Exec ejecuta una orden en el servidor (lo implementa infra/remote, el
-// único sitio que lanza ssh).
+// único sitio que lanza ssh) sin multiplexar.
 type Exec interface {
 	Exec(ctx context.Context, s domain.Server, argv []string, in io.Reader, out io.Writer) (int, error)
+}
+
+// sharedExec es opcional: Exec multiplexado (remote.SSH.ExecShared). Solo
+// lo usan las órdenes del almacén (call), que entran con el usuario
+// dedicado; las del administrador (setup.go) van por Exec y nunca dejan una
+// conexión maestra viva.
+type sharedExec interface {
+	ExecShared(ctx context.Context, s domain.Server, argv []string, in io.Reader, out io.Writer) (int, error)
 }
 
 // Client habla con el almacén de un servidor.
@@ -81,7 +90,7 @@ func (c Client) call(ctx context.Context, s domain.Server, op string, args []str
 	}
 	argv := append([]string{"sh", "-c", script, "hub", op, s.Hub()}, args...)
 	mw := &markWriter{dst: out}
-	code, err := c.SSH.Exec(ctx, s, argv, in, mw)
+	code, err := c.storeExec(ctx, s, argv, in, mw)
 	if err != nil {
 		return err
 	}
@@ -95,6 +104,14 @@ func (c Client) call(ctx context.Context, s domain.Server, op string, args []str
 		return errors.New("el servidor no respondió como se esperaba (¿la shell de login no es sh, bash, zsh ni fish?)")
 	}
 	return nil
+}
+
+// storeExec ejecuta una orden del almacén, multiplexada si SSH lo permite.
+func (c Client) storeExec(ctx context.Context, s domain.Server, argv []string, in io.Reader, out io.Writer) (int, error) {
+	if sh, ok := c.SSH.(sharedExec); ok {
+		return sh.ExecShared(ctx, s, argv, in, out)
+	}
+	return c.SSH.Exec(ctx, s, argv, in, out)
 }
 
 // small ejecuta op y devuelve su salida (como mucho limit bytes).

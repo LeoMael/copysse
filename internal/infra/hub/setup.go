@@ -16,6 +16,12 @@ import (
 //go:embed setup.sh
 var setupScript string
 
+// setupUserScript es lo que hace el propio usuario dentro de su carpeta
+// (setup.sh lo ejecuta con runuser, setpriv o su): root nunca escribe allí.
+//
+//go:embed setup_user.sh
+var setupUserScript string
+
 var _ app.ServerProvisioner = Client{}
 
 // sudoPrefix es lo que va delante de sh para hacerse root. Con contraseña,
@@ -43,7 +49,15 @@ func provisionArgv(req app.ProvisionRequest) ([]string, error) {
 	if strings.ContainsAny(req.PublicKey, "\r\n'\"\\$`") {
 		return nil, errors.New("la llave pública tiene caracteres no válidos")
 	}
-	return append(pre, "sh", "-c", setupScript, "setup", "provision", req.User, req.HubDir, req.PublicKey), nil
+	return append(pre, "sh", "-c", setupScript, "setup", "provision", req.User, req.HubDir, req.PublicKey,
+		adoptArg(req.Adopt), setupUserScript), nil
+}
+
+func adoptArg(adopt bool) string {
+	if adopt {
+		return "1"
+	}
+	return "0"
 }
 
 // SudoMode pregunta al servidor, como el administrador, si es root o si
@@ -66,7 +80,7 @@ func (c Client) Describe(admin domain.Server, req app.ProvisionRequest) string {
 	pre, _ := sudoPrefix(req.Sudo)
 	parts := append([]string{"ssh", "--", admin.Target}, pre...)
 	parts = append(parts, "sh", "-c", "'<script de preparación de copysse>'", "setup", "provision", req.User, req.HubDir,
-		"'"+text.Trunc(req.PublicKey, 40)+"'")
+		"'"+text.Trunc(req.PublicKey, 40)+"'", adoptArg(req.Adopt), "'<script del usuario>'")
 	return strings.Join(parts, " ")
 }
 
@@ -105,26 +119,38 @@ func (c Client) run(ctx context.Context, s domain.Server, argv []string, in []by
 	return lw.buf.String(), nil
 }
 
+// setupErrors son las salidas de setup.sh (y de setup_user.sh, que corre
+// como el usuario).
+var setupErrors = map[int]error{
+	21: errors.New("la preparación no se ejecutó como root"),
+	22: errNoUseradd,
+	23: errNoUseradd,
+	24: errors.New("el usuario no tiene carpeta personal"),
+	25: errors.New("la carpeta del usuario tiene enlaces simbólicos donde van la llave o el almacén: no se siguen"),
+	26: errors.New("no se pudieron preparar la carpeta, la llave o el almacén del usuario (tienen que quedar suyos, " +
+		"las carpetas en 0700 y authorized_keys en 0600)"),
+	27: fmt.Errorf("%w: es root o una cuenta del sistema (uid fuera de UID_MIN–UID_MAX de /etc/login.defs)", app.ErrUnsafeUser),
+	28: fmt.Errorf("%w: es el propio administrador", app.ErrUnsafeUser),
+	29: app.ErrForeignUser,
+	30: fmt.Errorf("%w: ya existe y tiene contraseña", app.ErrUnsafeUser),
+	31: fmt.Errorf("%w: ya existe y puede hacerse root (sudo, doas o un grupo como docker, lxd o disk)", app.ErrUnsafeUser),
+	32: errors.New("el servidor no tiene runuser, setpriv (de util-linux) ni su para actuar como el usuario"),
+	33: errors.New("no se pudo marcar la cuenta como de copysse (falta usermod)"),
+
+	exitUsage: fmt.Errorf("%w: el servidor rechazó los datos de la preparación", app.ErrMisconfig),
+}
+
+var errNoUseradd = errors.New("no se pudo crear el usuario (falta useradd o adduser, o el sistema lo rechazó)")
+
 func setupExit(code int) error {
-	switch code {
-	case 21:
-		return errors.New("la preparación no se ejecutó como root")
-	case 22, 23:
-		return errors.New("no se pudo crear el usuario (falta useradd o adduser, o el sistema lo rechazó)")
-	case 24:
-		return errors.New("el usuario no tiene carpeta personal")
-	case 25:
-		return errors.New("la carpeta del usuario tiene enlaces simbólicos donde van la llave o el almacén: no los sigo como root")
-	case 26:
-		return errors.New("no se pudieron ajustar la carpeta, la llave o el almacén del usuario")
-	case exitUsage:
-		return fmt.Errorf("%w: el servidor rechazó los datos de la preparación", app.ErrMisconfig)
+	if err, ok := setupErrors[code]; ok {
+		return err
 	}
 	return fmt.Errorf("sudo no aceptó la contraseña o la preparación falló (código %d)", code)
 }
 
 func provisionError(err error) error {
-	if errors.Is(err, app.ErrConnect) {
+	if errors.Is(err, app.ErrConnect) || errors.Is(err, app.ErrForeignUser) || errors.Is(err, app.ErrUnsafeUser) {
 		return err
 	}
 	return fmt.Errorf("preparar el usuario en el servidor: %w", err)
@@ -138,6 +164,8 @@ func parseFacts(out string) *app.ProvisionFacts {
 		switch k {
 		case "created":
 			f.Created = v == "1"
+		case "adopted":
+			f.Adopted = v == "1"
 		case "key_added":
 			f.KeyAdded = v == "1"
 		case "locked":

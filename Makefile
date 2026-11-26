@@ -8,7 +8,7 @@ LDFLAGS := -s -w -X main.Version=$(VERSION)
 # Plataformas de vet-all y dist (GOOS/GOARCH).
 PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64
 
-.PHONY: build test test-ssh vet vet-all fmt-check lint lint-strict dist clean \
+.PHONY: build test test-full test-ssh vet vet-all fmt-check lint lint-strict dist clean \
 	desktop-deps desktop-frontend desktop-dev desktop-build desktop-windows desktop-macos \
 	desktop-vet desktop-clean icons package package-linux package-windows package-macos package-clean
 
@@ -16,10 +16,17 @@ PLATFORMS := linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 win
 build:
 	$(GO) build -trimpath -ldflags "-X main.Version=$(VERSION)" -o copysse$(shell $(GO) env GOEXE) $(PKG)
 
-## test: ejecuta todas las pruebas con el detector de carreras (necesita cgo; sin él, make test RACE=)
-RACE ?= -race
+## test: pruebas rápidas para iterar (< 1 min): sin el detector de carreras y como mucho 3 paquetes a la vez
+## (scrypt ya es barato en las pruebas: secret.CheapScryptForTests)
 test:
+	$(GO) test -p 3 -count=1 ./...
+
+## test-full: todas las pruebas con el detector de carreras (necesita cgo; sin él, make test-full RACE=)
+## y después las de punta a punta del servidor (test-ssh); es lo que ejecuta CI
+RACE ?= -race
+test-full:
 	$(GO) test $(RACE) -count=1 ./...
+	$(MAKE) --no-print-directory test-ssh
 
 ## test-ssh: pruebas de punta a punta del servidor propio contra un contenedor
 ## openssh-server con podman (etiqueta sshit; sin podman se saltan)

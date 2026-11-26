@@ -35,6 +35,7 @@ func Capabilities(t Tool) domain.Capabilities {
 		LoginGuide:   guide,
 		Extensions:   extCat,
 		ExtInstall:   extWrite,
+		Hub:          hubTool(t),
 	}
 }
 

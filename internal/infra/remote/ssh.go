@@ -2,6 +2,9 @@
 // ssh del sistema con su known_hosts (nunca StrictHostKeyChecking=no), "--"
 // delante del destino, los argumentos de la orden remota citados con Quote
 // y los datos solo por stdin y stdout. Con Batch (--json) no pregunta nada.
+// Nunca reenvía nada (agente, X11, puertos, ni los de ~/.ssh/config), solo
+// pasa a ssh las variables de envAllow y da por caído un servidor que no
+// responde.
 package remote
 
 import (
@@ -22,10 +25,20 @@ import (
 // DefaultTimeout limita una orden remota (subidas grandes incluidas).
 const DefaultTimeout = 30 * time.Minute
 
-// secretEnv son variables con secretos que ssh nunca hereda: con un
-// SendEnv en su configuración llegarían al servidor.
-var secretEnv = []string{"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY",
-	"CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "GITHUB_TOKEN", "GH_TOKEN"}
+// hardening va en cada ssh, delante de lo demás (las opciones de la línea
+// de órdenes ganan a ~/.ssh/config): sin reenvío del agente ni de X11, sin
+// ningún reenvío de puertos ni túnel (tampoco los de la configuración), sin
+// LocalCommand, y un servidor que no contesta se da por caído (10 s para
+// conectar; sin respuesta durante 3 × 15 s) en lugar de esperar sin fin.
+var hardening = []string{"-a", "-x",
+	"-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-o", "Tunnel=no",
+	"-o", "PermitLocalCommand=no",
+	"-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15", "-o", "ServerAliveCountMax=3"}
+
+// noMux: ni crea ni usa un socket de multiplexado (tampoco uno de
+// ~/.ssh/config). Es lo de Exec: la conexión del administrador en
+// `server setup` nunca deja una conexión maestra viva.
+var noMux = []string{"-o", "ControlMaster=no", "-o", "ControlPath=none"}
 
 // connectExit es el código con el que ssh dice que no pudo conectar.
 const connectExit = 255
@@ -42,8 +55,9 @@ type SSH struct {
 	Batch bool
 	// NoPTY añade -T: los datos binarios por stdin nunca pasan por una pty.
 	NoPTY bool
-	// ControlDir, fuera de Windows, multiplexa las conexiones con un
-	// socket por servidor en esa carpeta (0700); "" = sin multiplexar.
+	// ControlDir, fuera de Windows, multiplexa las conexiones de
+	// ExecShared con un socket por servidor en esa carpeta (0700); "" =
+	// sin multiplexar. Exec nunca multiplexa.
 	ControlDir string
 	// Stderr recibe los mensajes de ssh y del servidor; nil = se capturan
 	// para explicar un fallo de conexión.
@@ -54,6 +68,7 @@ type SSH struct {
 
 var _ interface {
 	Exec(context.Context, domain.Server, []string, io.Reader, io.Writer) (int, error)
+	ExecShared(context.Context, domain.Server, []string, io.Reader, io.Writer) (int, error)
 } = SSH{}
 
 func (s SSH) bin() string {
@@ -63,17 +78,17 @@ func (s SSH) bin() string {
 	return s.Bin
 }
 
-// Args es el argv de ssh tras el binario: las opciones, "--" delante del
-// destino (para que ssh nunca lo lea como una opción ni busque más opciones
-// detrás) y la orden remota ya citada.
+// Args es el argv de ssh tras el binario (el de Exec, sin multiplexar):
+// las opciones, "--" delante del destino (para que ssh nunca lo lea como
+// una opción ni busque más opciones detrás) y la orden remota ya citada.
 func (s SSH) Args(target string, argv []string) []string {
-	return s.argsFor(domain.Server{Target: target}, argv)
+	return s.argsFor(domain.Server{Target: target}, argv, false)
 }
 
 // argsFor es Args con la llave propia del servidor, si la tiene (-i y
-// IdentitiesOnly: ssh no prueba otras llaves).
-func (s SSH) argsFor(srv domain.Server, argv []string) []string {
-	out := s.options()
+// IdentitiesOnly: ssh no prueba otras llaves), y multiplexado si shared.
+func (s SSH) argsFor(srv domain.Server, argv []string, shared bool) []string {
+	out := s.options(shared)
 	if srv.Identity != "" {
 		out = append(out, "-i", srv.Identity, "-o", "IdentitiesOnly=yes")
 	}
@@ -81,19 +96,19 @@ func (s SSH) argsFor(srv domain.Server, argv []string) []string {
 	return append(out, QuoteAll(argv)...)
 }
 
-func (s SSH) options() []string {
-	var out []string
+func (s SSH) options(shared bool) []string {
+	out := append([]string{}, hardening...)
 	if s.NoPTY {
 		out = append(out, "-T")
 	}
 	if s.Batch {
 		out = append(out, "-o", "BatchMode=yes")
 	}
-	if s.ControlDir != "" && runtime.GOOS != "windows" {
-		out = append(out, "-o", "ControlMaster=auto", "-o", "ControlPersist=60",
-			"-o", "ControlPath="+s.ControlDir+"/%C")
+	if !shared || s.ControlDir == "" || runtime.GOOS == "windows" {
+		return append(out, noMux...)
 	}
-	return out
+	return append(out, "-o", "ControlMaster=auto", "-o", "ControlPersist=60",
+		"-o", "ControlPath="+s.ControlDir+"/%C")
 }
 
 // Describe es la línea de comandos que ejecutará Exec (nunca lleva datos).
@@ -101,10 +116,22 @@ func (s SSH) Describe(target string, argv []string) string {
 	return strings.Join(append([]string{s.bin()}, s.Args(target, argv)...), " ")
 }
 
-// Exec ejecuta argv en el servidor con in como entrada y out como salida.
-// Devuelve el código de salida de la orden remota; si ssh no pudo conectar
-// (255), el error es app.ErrConnect con una pista en castellano.
+// Exec ejecuta argv en el servidor con in como entrada y out como salida,
+// sin multiplexar. Devuelve el código de salida de la orden remota; si ssh
+// no pudo conectar (255), el error es app.ErrConnect con una pista en
+// castellano.
 func (s SSH) Exec(ctx context.Context, srv domain.Server, argv []string, in io.Reader, out io.Writer) (int, error) {
+	return s.exec(ctx, srv, argv, in, out, false)
+}
+
+// ExecShared es Exec multiplexado con ControlDir (las órdenes del almacén
+// con el usuario dedicado: una conexión maestra sirve a las siguientes
+// durante 60 s, siempre con las opciones de hardening).
+func (s SSH) ExecShared(ctx context.Context, srv domain.Server, argv []string, in io.Reader, out io.Writer) (int, error) {
+	return s.exec(ctx, srv, argv, in, out, true)
+}
+
+func (s SSH) exec(ctx context.Context, srv domain.Server, argv []string, in io.Reader, out io.Writer, shared bool) (int, error) {
 	if err := domain.ValidSSHTarget(srv.Target); err != nil {
 		return 0, err
 	}
@@ -119,8 +146,8 @@ func (s SSH) Exec(ctx context.Context, srv domain.Server, argv []string, in io.R
 	if in == nil {
 		in = bytes.NewReader(nil)
 	}
-	res, err := s.Runner.Run(ctx, sys.Cmd{Bin: s.bin(), Args: s.argsFor(srv, argv), Stdin: in,
-		Stdout: out, Stderr: stderr, Timeout: s.timeout(), Unset: secretEnv})
+	res, err := withAllowedEnv(s.Runner).Run(ctx, sys.Cmd{Bin: s.bin(), Args: s.argsFor(srv, argv, shared), Stdin: in,
+		Stdout: out, Stderr: stderr, Timeout: s.timeout()})
 	if err != nil {
 		return 0, fmt.Errorf("no se pudo ejecutar ssh: %w", err)
 	}

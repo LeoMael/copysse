@@ -175,8 +175,8 @@ func (h *Hub) pullItem(ctx context.Context, v *view, req PullRequest, ch *domain
 			return it, err
 		}
 		it.dest = it.local.session.Cwd
-	} else {
-		it.dest = pullDest(req, root, ch)
+	} else if it.dest, err = pullDest(req, root, ch); err != nil {
+		return it, err
 	}
 	it.status = classify(st, v.state.Chats[domain.ChatKey(ch.Tool, ch.ID)], ch.Head())
 	return it, nil
@@ -184,12 +184,12 @@ func (h *Hub) pullItem(ctx context.Context, v *view, req PullRequest, ch *domain
 
 // pullDest: --cwd; si no, la raíz del proyecto local más la subcarpeta del
 // chat; con --all o ids de otro proyecto, "" (la del paquete, confirmada).
-func pullDest(req PullRequest, root string, ch *domain.HubChat) string {
+func pullDest(req PullRequest, root string, ch *domain.HubChat) (string, error) {
 	if req.Cwd != "" {
-		return req.Cwd
+		return req.Cwd, nil
 	}
 	if root == "" {
-		return ""
+		return "", nil
 	}
 	return projectDest(root, ch.Project)
 }

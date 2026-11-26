@@ -71,6 +71,22 @@ func (f *fakeTool) FindSession(ctx context.Context, acc domain.Account, id strin
 	return out, nil
 }
 
+// SessionLog (app.SessionLogger): el archivo de la sesión. "log-outside"
+// da uno fuera de la cuenta y "log-unknown" no falla con un id que no existe.
+func (f *fakeTool) SessionLog(_ context.Context, acc domain.Account, id string) (string, error) {
+	p := filepath.Join(acc.Home, "sessions", id+".jsonl")
+	switch {
+	case f.broken == "log-outside":
+		return filepath.Join(f.base, "fuera.jsonl"), nil
+	case f.broken == "log-unknown":
+		return p, nil
+	}
+	if _, err := os.Stat(p); err != nil {
+		return "", err
+	}
+	return p, nil
+}
+
 func (f *fakeTool) scan(acc domain.Account) ([]domain.Session, error) {
 	dir := filepath.Join(acc.Home, "sessions")
 	ents, err := os.ReadDir(dir)

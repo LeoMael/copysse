@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"copysse/internal/domain"
 )
@@ -25,7 +26,8 @@ type chatSelection struct {
 	cwd string   // carpeta del proyecto (sin ids ni all)
 }
 
-// hubTool dice si la herramienta tiene todo lo que necesita el servidor.
+// hubTool dice si la herramienta tiene todo lo que necesita el servidor
+// (la capacidad Hub de Capabilities).
 func hubTool(t Tool) bool {
 	_, cat := As[SessionCatalog](t)
 	_, exp := As[SessionExporter](t)
@@ -42,7 +44,7 @@ func (h *Hub) hubTools(tool domain.ToolID) ([]Tool, error) {
 			return nil, err
 		}
 		if !hubTool(t) {
-			return nil, fmt.Errorf("subir conversaciones de %s al servidor: %w", tool, ErrUnsupported)
+			return nil, h.hubUnsupported(t)
 		}
 		return []Tool{t}, nil
 	}
@@ -53,6 +55,19 @@ func (h *Hub) hubTools(tool domain.ToolID) ([]Tool, error) {
 		}
 	}
 	return out, nil
+}
+
+// hubUnsupported dice que t no puede usar el servidor y cuáles sí.
+func (h *Hub) hubUnsupported(t Tool) error {
+	var names []string
+	for _, o := range h.d.Tools.All() {
+		if hubTool(o) {
+			names = append(names, toolName(h.d.Tools, o.ID()))
+		}
+	}
+	name, _ := Describe(t)
+	return &hubUnsupportedError{msg: fmt.Sprintf("las conversaciones en tu servidor no están disponibles para %s "+
+		"(sí para %s)", name, strings.Join(names, " y "))}
 }
 
 // localChats lista las conversaciones de la selección con su registro.

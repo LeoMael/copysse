@@ -27,6 +27,8 @@ func TestServer(t *testing.T) {
 	b := w.newMachine("B", bKey)
 
 	t.Run("setup", func(t *testing.T) { testSetup(t, w, a, b) })
+	t.Run("setup_race", func(t *testing.T) { testSetupRace(t, w, a) })
+	t.Run("setup_accounts", func(t *testing.T) { testSetupAccounts(t, w, a) })
 	t.Run("check", func(t *testing.T) { testCheck(t, w, a) })
 	t.Run("push_pull_resume", func(t *testing.T) { testPushPull(t, w, a, b) })
 	t.Run("opaque_and_perms", func(t *testing.T) { testOpaque(t, w) })
@@ -62,6 +64,13 @@ func testSetup(t *testing.T, w *world, a, b *machine) {
 	}
 	if groups := w.exec("id -nG copysse"); strings.Contains(groups, "wheel") || strings.Contains(groups, "sudo") {
 		t.Fatalf("grupos: %s", groups)
+	}
+	// Marcado como de copysse y con la llave limitada (sin reenvíos).
+	if gecos := w.exec("awk -F: '$1==\"copysse\"{print $5}' /etc/passwd"); strings.TrimSpace(gecos) != "copysse" {
+		t.Fatalf("GECOS: %q", gecos)
+	}
+	if ak := w.exec("cat /home/copysse/.ssh/authorized_keys"); !strings.HasPrefix(ak, "restrict,pty ssh-ed25519 ") {
+		t.Fatalf("authorized_keys: %s", ak)
 	}
 	// Idempotente, y B se conecta con su propia llave.
 	r = a.run(adminPass+"\n", "server", "setup", "admin@vps", "--name", "vps", "--passphrase-stdin", "--accept", "server_setup", "--json")
@@ -222,15 +231,16 @@ func testOlderHead(t *testing.T, w *world, a *machine) {
 	expect(t, a.run("", "pull", "--list", "--json"), 0, "HEAD restaurado")
 }
 
-// testLocked: con el candado ocupado más de 15 s, el código 7.
+// testLocked: con el candado ocupado más de la espera (aquí 1 s; en el
+// binario normal, 15 s), el código 7.
 func testLocked(t *testing.T, w *world, a *machine) {
 	sp := hubDir + "/spaces/personal"
 	w.exec("mkdir " + sp + "/lock && echo \"otro 1 $(date +%s) commit\" > " + sp + "/lock/owner")
 	a.appendLine(chatID, "con candado")
 	start := time.Now()
 	r := a.run("", "push", "-y", "--json")
-	if r.code != 7 || errCode(r) != "busy" || time.Since(start) < 15*time.Second {
-		t.Fatalf("candado: %d en %s: %s", r.code, time.Since(start), r.stdout)
+	if took := time.Since(start); r.code != 7 || errCode(r) != "busy" || took < lockWait || took > 14*time.Second {
+		t.Fatalf("candado: %d en %s: %s", r.code, took, r.stdout)
 	}
 	w.exec("rm -rf " + sp + "/lock")
 	expect(t, a.run("", "push", "-y", "--json"), 0, "push sin candado")

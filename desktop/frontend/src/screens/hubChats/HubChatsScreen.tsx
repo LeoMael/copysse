@@ -15,7 +15,7 @@ import { HubChatsPanel } from "./HubChatsPanel";
 export function HubChatsScreen({ tool, account, onNavigate }: WizardProps) {
   const servers = useServers();
   const server = defaultServer(servers.data);
-  const choice = useAccountChoice("export", { tool, account });
+  const choice = useAccountChoice("hub", { tool, account });
   const description = server
     ? `Súbelas, cifradas, a ${server.name} y tráelas en cualquier equipo para seguir donde lo dejaste.`
     : "Súbelas, cifradas, a tu servidor y tráelas en cualquier equipo para seguir donde lo dejaste.";

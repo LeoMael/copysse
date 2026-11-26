@@ -125,8 +125,11 @@ func spaceCheck(f *ServerFacts) DoctorCheck {
 	return DoctorCheck{Level: CheckOK, Kind: "space", Msg: free}
 }
 
-// adminGroups son los grupos que suelen dar sudo.
-var adminGroups = map[string]bool{"sudo": true, "wheel": true, "admin": true, "root": true}
+// adminGroups son los grupos que dan root o algo equivalente: sudo y, sin
+// contraseña, los de contenedores, máquinas virtuales y discos (los mismos
+// que quita setup.sh).
+var adminGroups = map[string]bool{"sudo": true, "wheel": true, "admin": true, "root": true, "docker": true, "lxd": true,
+	"incus": true, "incus-admin": true, "libvirt": true, "libvirtd": true, "disk": true}
 
 // sudoCheck: el usuario del servidor no debe poder hacerse root, porque un
 // agente que corra allí podría usarlo.
@@ -136,7 +139,7 @@ func sudoCheck(f *ServerFacts) DoctorCheck {
 	case f.UID == "0":
 		why = "es root"
 	case f.Sudo:
-		why = "puede usar sudo sin contraseña"
+		why = "puede hacerse root con sudo o doas"
 	default:
 		for _, g := range f.Groups {
 			if adminGroups[g] {

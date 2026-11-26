@@ -35,11 +35,13 @@ func newCLI(out, errOut io.Writer) *cli {
 	return &cli{out: out, errOut: errOut, stdin: os.Stdin, flagOut: errOut, notify: notifySignals}
 }
 
-// notifySignals cancela el contexto con SIGINT o SIGTERM. Mientras el
-// comando no termina, las señales siguientes también se capturan: un
-// segundo Ctrl-C no corta una instalación a medias.
+// notifySignals cancela el contexto con SIGINT, SIGTERM o SIGHUP (se
+// cerró la terminal). Mientras el comando no termina, las señales
+// siguientes también se capturan: un segundo Ctrl-C no corta una
+// instalación a medias, y los defer borran las carpetas temporales (los
+// paquetes en claro del servidor) antes de salir con 130.
 func notifySignals(ctx context.Context) (context.Context, context.CancelFunc) {
-	return signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	return signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 }
 
 // noteInterrupted avisa de que llegó Ctrl-C mientras se hacía what, que se

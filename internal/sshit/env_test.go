@@ -20,6 +20,7 @@ const (
 	image     = "lscr.io/linuxserver/openssh-server:latest"
 	adminPass = "admin-pass-prueba"
 	spacePass = "frase-del-espacio-123"
+	lockWait  = time.Second
 )
 
 // world es el contenedor, el binario y la configuración de ssh compartida.
@@ -73,7 +74,9 @@ func must(t *testing.T, err error) {
 
 func (w *world) build() {
 	w.bin = filepath.Join(w.binDir, "copysse")
-	out, err := exec.Command("go", "build", "-o", w.bin, "copysse/cmd/copysse").CombinedOutput()
+	// El candado ocupado espera 1 s en vez de 15 (solo este binario de prueba).
+	out, err := exec.Command("go", "build", "-ldflags", "-X copysse/internal/compose.lockWait="+lockWait.String(),
+		"-o", w.bin, "copysse/cmd/copysse").CombinedOutput()
 	if err != nil {
 		w.t.Fatalf("compilar copysse: %v\n%s", err, out)
 	}
@@ -154,8 +157,10 @@ func (w *world) knownHosts() {
 // sshWrapper es el ssh del sistema con la configuración de la prueba (ssh
 // lee ~/.ssh del usuario real, no de $HOME). Anota argv y entorno.
 func (w *world) sshWrapper() {
-	cfg := fmt.Sprintf("Host vps\n  HostName 127.0.0.1\n  Port %d\n  UserKnownHostsFile %s\n  StrictHostKeyChecking yes\n  LogLevel ERROR\n",
-		w.port, filepath.Join(w.root, "known_hosts"))
+	// vpsadm es el mismo servidor con el administrador en el alias (sin
+	// usuario en el destino): así solo el servidor sabe quién es.
+	cfg := fmt.Sprintf("Host vps vpsadm\n  HostName 127.0.0.1\n  Port %d\n  UserKnownHostsFile %s\n  StrictHostKeyChecking yes\n"+
+		"  LogLevel ERROR\nHost vpsadm\n  User admin\n", w.port, filepath.Join(w.root, "known_hosts"))
 	must(w.t, os.WriteFile(filepath.Join(w.root, "ssh_config"), []byte(cfg), 0o600))
 	script := fmt.Sprintf("#!/bin/sh\nprintf 'ARGV %%s\\n' \"$*\" >> %q\nenv | sed 's/^/ENV /' >> %q\n"+
 		"exec /usr/bin/ssh -F %q -i \"$HOME/.ssh/id_ed25519\" \"$@\"\n", w.sshLog, w.sshLog, filepath.Join(w.root, "ssh_config"))

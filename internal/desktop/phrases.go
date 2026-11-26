@@ -29,7 +29,8 @@ var errNoPhrase = errors.New("falta la frase de paso")
 // sudoPrompt es lo que se pregunta si el administrador necesita contraseña.
 const sudoPrompt = "Contraseña de sudo del administrador en el servidor (solo se usa ahora y no se guarda)"
 
-// Passphrase da la frase kind. Una frase nueva cumple el mínimo de siempre.
+// Passphrase da la frase kind. Una frase nueva sigue la regla de las frases
+// del servidor (checkNewPhrase).
 func (p *opPhrases) Passphrase(ctx context.Context, kind string, isNew bool) (string, error) {
 	var v string
 	switch kind {
@@ -46,7 +47,7 @@ func (p *opPhrases) Passphrase(ctx context.Context, kind string, isNew bool) (st
 		return "", errNoPhrase
 	}
 	if isNew {
-		if err := checkNewPassphrase(v); err != nil {
+		if err := checkNewPhrase(v); err != nil {
 			return "", err
 		}
 	}

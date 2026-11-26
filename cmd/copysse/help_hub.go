@@ -4,7 +4,7 @@ package main
 const serverHelp = `copysse server — tu servidor SSH propio, opcional (docs/SERVIDOR.md)
 
 Uso:
-  copysse server setup ADMIN@HOST [--user copysse] [--name NOMBRE] [--key RUTA]
+  copysse server setup ADMIN@HOST [--user copysse] [--name NOMBRE] [--key RUTA] [--adopt]
                        [--hub-dir RUTA] [--default] [--passphrase-stdin] [-y] [--accept IDS] [--json]
       Recomendado. Conecta UNA vez con un usuario con sudo y crea un usuario Unix
       dedicado (copysse por defecto): sin contraseña, sin sudo, con tu llave ssh y el
@@ -15,6 +15,10 @@ Uso:
       primera línea de la entrada estándar (después, la frase de tu espacio). Nunca
       va en la línea de órdenes. Si no hay llave ssh, ofrece crear
       ~/.ssh/copysse_ed25519 (confirmación create_key).
+      Una cuenta que ya existe solo se repara si la creó copysse. Una ajena no se
+      toca; --adopt la usa igual (peligro: --accept adopt_user) si no tiene
+      contraseña ni forma de hacerse root. root, las del sistema y la del propio
+      administrador nunca valen.
   copysse server add NOMBRE DESTINO [--hub-dir RUTA] [--identity LLAVE] [--default]
                        [--passphrase-stdin] [--json]
       Registra un servidor ya preparado (DESTINO es usuario@host o un alias de

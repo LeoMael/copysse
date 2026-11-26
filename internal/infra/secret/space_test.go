@@ -8,10 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"copysse/internal/app"
-	"copysse/internal/domain"
 )
 
 func TestSpaceCipher(t *testing.T) {
@@ -56,29 +54,6 @@ func TestSpaceCipher(t *testing.T) {
 	notID, _ := Encrypt([]byte("no es una identidad"), "frase-de-doce-car")
 	if _, err := s.UnlockKey(notID, "frase-de-doce-car"); !errors.Is(err, app.ErrIntegrity) {
 		t.Fatalf("no es identidad: %v", err)
-	}
-}
-
-func TestPayloadLock(t *testing.T) {
-	s := Space{}
-	p := domain.SecretPayload{Format: 1, Tool: domain.ToolClaude, Mode: domain.AuthToken, Account: "default",
-		CreatedAt: time.Now().UTC(), Data: "sk-ant-oat01-secreto"}
-	data, err := s.LockPayload(p, "frase-de-entrega-1")
-	if err != nil || bytes.Contains(data, []byte("secreto")) {
-		t.Fatalf("lock: %v", err)
-	}
-	got, err := s.UnlockPayload(data, "frase-de-entrega-1")
-	if err != nil || got.Data != p.Data {
-		t.Fatalf("unlock: %v", err)
-	}
-	if _, err := s.UnlockPayload(data, "frase-incorrecta-1"); !errors.Is(err, app.ErrWrongPassphrase) || strings.Contains(err.Error(), "secreto") {
-		t.Fatalf("frase incorrecta: %v", err)
-	}
-	if _, err := s.LockPayload(domain.SecretPayload{}, "frase-de-entrega-1"); err == nil {
-		t.Fatal("carga vacía")
-	}
-	if _, err := s.LockPayload(p, "corta"); err == nil {
-		t.Fatal("frase corta")
 	}
 }
 

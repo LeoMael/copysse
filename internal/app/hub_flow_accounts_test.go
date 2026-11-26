@@ -65,6 +65,14 @@ func TestHubFlowAccounts(t *testing.T) {
 	if !errors.As(err, &nc) || !nc.Missing[0].Danger {
 		t.Fatalf("sin --accept: %v", err)
 	}
+	// La frase de entrega no puede ser la del espacio ni una débil.
+	if _, err := a.graph(flowPass).Hub.PushAccount(ctx, req, gate(true, domain.ConfirmAccountShare)); err == nil ||
+		!strings.Contains(err.Error(), "no puede ser la del espacio") {
+		t.Fatalf("frase de entrega = la del espacio: %v", err)
+	}
+	if _, err := a.graph("aaaaaaaaaaaaaaaa").Hub.PushAccount(ctx, req, gate(true, domain.ConfirmAccountShare)); err == nil {
+		t.Fatal("frase de entrega débil")
+	}
 	pr, err := a.graph(flowDeliv).Hub.PushAccount(ctx, req, gate(true, domain.ConfirmAccountShare))
 	if err != nil || pr.Delivery.Mode != domain.AuthToken {
 		t.Fatalf("push --account: %+v %v", pr, err)

@@ -26,13 +26,20 @@ type preparedRev struct {
 }
 
 // exportChat exporta lc con el flujo de siempre (Sessions.ExportSessions,
-// sin preguntar: el plan ya se aceptó) y cifra el paquete en dir.
-func (h *Hub) exportChat(ctx context.Context, v *view, lc localChat, withMemory bool, dir string) (*preparedRev, error) {
+// sin preguntar: el plan ya se aceptó) y cifra el paquete en dir. El paquete
+// en claro vive en una carpeta temporal propia que se borra en cuanto está
+// cifrado, también si algo falla o se cancela.
+func (h *Hub) exportChat(ctx context.Context, v *view, lc localChat, withMemory bool, dir string) (_ *preparedRev, err error) {
 	st, err := h.stat(lc)
 	if err != nil {
 		return nil, err
 	}
-	out := filepath.Join(dir, string(lc.tool.ID())+"-"+lc.session.ID+BundleExt)
+	plainDir, done, err := h.scratch()
+	if err != nil {
+		return nil, err
+	}
+	defer done(&err)
+	out := filepath.Join(plainDir, string(lc.tool.ID())+"-"+lc.session.ID+BundleExt)
 	req := ExportRequest{IDs: []string{lc.session.ID}, ProjectCwd: lc.session.Cwd, WithMemory: withMemory, Output: out}
 	res, err := h.d.Sessions.ExportSessions(ctx, Target{Tool: lc.tool.ID(), Account: lc.acc.Name}, req, approved{})
 	if err != nil {
@@ -48,9 +55,16 @@ func (h *Hub) exportChat(ctx context.Context, v *view, lc localChat, withMemory 
 }
 
 // importChat descifra el objeto (ya bajado y comprobado en dir) e instala
-// el paquete con Sessions.ImportSessions.
-func (h *Hub) importChat(ctx context.Context, v *view, obj, dir string, tg Target, req ImportRequest, c Confirmer) (*ImportResult, error) {
-	plain := filepath.Join(dir, obj+BundleExt)
+// el paquete con Sessions.ImportSessions. El paquete en claro vive en una
+// carpeta temporal propia que se borra al terminar, también si la
+// instalación falla o se cancela.
+func (h *Hub) importChat(ctx context.Context, v *view, obj, dir string, tg Target, req ImportRequest, c Confirmer) (_ *ImportResult, err error) {
+	plainDir, done, err := h.scratch()
+	if err != nil {
+		return nil, err
+	}
+	defer done(&err)
+	plain := filepath.Join(plainDir, obj+BundleExt)
 	if err := h.d.Objects.OpenFile(v.identity, filepath.Join(dir, obj+".age"), plain); err != nil {
 		return nil, err
 	}
@@ -105,8 +119,37 @@ func sameProject(chat domain.HubProject, local domain.HubProject) bool {
 }
 
 // projectDest es la carpeta local de un chat del proyecto: la raíz local
-// más su subcarpeta (sin salir de la raíz).
-func projectDest(root string, chat domain.HubProject) string {
-	sub := path.Clean("/" + chat.Subdir)
-	return filepath.Join(root, filepath.FromSlash(strings.TrimPrefix(sub, "/")))
+// más su subcarpeta. La subcarpeta sale del índice, que escribió otro
+// equipo: con «\», «:», «..» o una ruta absoluta se rechaza (en Windows
+// saldría de la raíz), y el resultado se comprueba con filepath.Rel.
+func projectDest(root string, chat domain.HubProject) (string, error) {
+	if chat.Subdir == "" {
+		return root, nil
+	}
+	if !validSubdir(chat.Subdir) {
+		return "", badSubdir(chat.Subdir)
+	}
+	dest := filepath.Join(root, filepath.FromSlash(chat.Subdir))
+	if rel, err := filepath.Rel(root, dest); err != nil || !filepath.IsLocal(rel) {
+		return "", badSubdir(chat.Subdir)
+	}
+	return dest, nil
+}
+
+func badSubdir(sub string) error {
+	return integrityError("la conversación trae una subcarpeta que no es válida (%q): elige la carpeta con --cwd", sub)
+}
+
+// validSubdir: una ruta relativa con «/» y sin «\», «:», NUL ni «..» (ni
+// nombres reservados de Windows, por filepath.IsLocal).
+func validSubdir(sub string) bool {
+	if strings.ContainsAny(sub, "\\:\x00") || path.IsAbs(sub) || !filepath.IsLocal(filepath.FromSlash(sub)) {
+		return false
+	}
+	for _, part := range strings.Split(sub, "/") {
+		if part == ".." {
+			return false
+		}
+	}
+	return true
 }

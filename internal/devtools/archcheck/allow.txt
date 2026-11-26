@@ -1,6 +1,6 @@
 # Excepciones explícitas a archcheck. Una por línea:
 #   <regla> <ruta> <motivo obligatorio>
-# <regla>: import | cmd-io | complexity | func-length | file-length | duplication
+# <regla>: import | cmd-io | test-hook | complexity | func-length | file-length | duplication
 # <ruta>: archivo relativo a la raíz del módulo, patrón de path.Match o
 #         directorio terminado en "/" (incluye todo lo que cuelga de él).
 # Cada excepción debe tener fecha y motivo; se revisan en cada etapa.

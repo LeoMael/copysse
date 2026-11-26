@@ -45,7 +45,8 @@ Etiquetas: **[DOC]** documentación o `--help` oficial; **[LOCAL]** observado aq
 ### 2.2 Cifrado: el servidor nunca descifra
 
 - Cada espacio tiene una **identidad age X25519** (`filippo.io/age`, ya en el proyecto). Los objetos y el índice se cifran con un solo destinatario, el `recipient` del espacio.
-- La identidad viaja **envuelta con la frase de paso del espacio** en `key.age`. Es la misma ruta scrypt de `SecretVault`, con un mínimo de 12 caracteres.
+- La identidad viaja **envuelta con la frase de paso del espacio** en `key.age`, con scrypt 2^20. Es más que el 2^18 de `SecretVault` porque `key.age` está en el servidor y él podría probar frases sin límite. Solo se abre una vez por equipo.
+  - **Fortaleza de las frases del servidor** (la del espacio y la de entrega; auditoría B8): al menos 12 caracteres, al menos 8 distintos, y letras mezcladas con números, símbolos o espacios (`secret/strength.go`). Lo comprueban la CLI y la app.
   - El primer equipo crea el espacio.
   - Los demás, al conectarse, escriben la frase una vez y guardan la identidad en `<config>/hub/<servidor>/<espacio>.key` (0600, con `secretwrite`).
   - La frase no se guarda nunca.
@@ -100,6 +101,7 @@ No hace falta mirar las fechas: la prueba de prefijo es exacta y barata, porque 
   4. Si sigue en esa `rev`, se mueven los objetos, se escribe `index/<rev+1>.age`, se hace `mv HEAD.tmp HEAD`, se borran los objetos que sobran (solo nombres `^[0-9a-f]{64}\.age$`) y se suelta el candado.
 - **Candado abandonado:** si `lock/owner` tiene más de 120 s, se da por abandonado. Con el candado solo se hacen `mv`, así que nunca dura tanto.
 - **Índice más antiguo:** el cliente recuerda la `rev` más alta que vio. Si el servidor devuelve una menor, es un error de integridad (código 8).
+- **Límite frente a un servidor malicioso (auditoría B3):** el MAC del índice impide que el servidor **invente o cambie** contenido, pero no que **lo esconda o lo devuelva antiguo** ante un equipo que nunca vio la `rev` nueva. La detección de vuelta atrás solo protege a cada equipo frente a lo que ya vio. Un servidor comprometido puede, por tanto, devolver un índice antiguo a un equipo nuevo, o no borrar lo que se le pide borrar. La confidencialidad no depende de esto, porque el servidor nunca tiene las llaves.
 - **Órdenes remotas:** son un único script POSIX `sh` embebido (`//go:embed hub.sh`), que se ejecuta como `sh -c '<script>' hub <orden> <args>`.
   - Los argumentos están validados (`rev` numérica, sha hexadecimal, nombres de espacio) y se citan con `remoteQuote`.
   - Los datos van **solo por stdin o stdout**.
@@ -489,6 +491,9 @@ Los DTO salen de los mismos tipos que `jsonv1`.
 - **`.env`:** nunca sale por defecto. Con `--with-file` se pide una confirmación de peligro, se escribe con 0600 y se borra al volver.
 - **Permisos en el servidor:** `umask 077` en cada orden, 0700 en las carpetas y 0600 en los archivos. `server check` los revisa y ofrece `chmod`. Nada en `/tmp`.
 - **SSH:** se usa el `ssh` del sistema, con su `known_hosts`. Nunca se pasa `StrictHostKeyChecking=no`. Con `--json`, `BatchMode=yes`: si haría falta preguntar algo, sale con el código 5 y la pista.
+  - **Sin reenvíos** aunque `~/.ssh/config` los pida (auditoría M2): cada `ssh` lleva `-a -x -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o Tunnel=no -o PermitLocalCommand=no`, `ConnectTimeout=10` y `ServerAliveInterval=15`/`ServerAliveCountMax=3`. Así un servidor caído da error en unos segundos en vez de quedarse en «Comprobando…».
+  - `remote.Exec` nunca multiplexa (`ControlMaster=no`, `ControlPath=none`); la conexión de administrador de `server setup` va siempre por ahí. Solo las órdenes del almacén, ya como `copysse@HOST`, usan `ExecShared` con `ControlPersist`.
+  - El entorno del `ssh` hijo sale de una **lista blanca** (`remote/env.go`), no de una lista negra. `auth send` lleva las mismas opciones.
 - **Inyección:** el script remoto es fijo, los argumentos están validados y citados, los datos van solo por stdin y hay `--` delante del destino.
 - **Integridad:**
   - los objetos se verifican por sha256 antes de descifrarlos;
@@ -565,6 +570,7 @@ El usuario pide además **compartir la sesión (la cuenta) por el servidor**, no
 1. **Almacén aparte.** Las credenciales van en `credenciales/` del espacio personal. Nunca se mezclan con los chats y **nunca van a un grupo**: `push --account --team` es un error de uso.
 2. **Doble cifrado.** El paquete de la cuenta (el `SecretPayload` actual) se cifra con la identidad del espacio **y además** con una frase de paso de entrega que se pide en cada subida y en cada bajada. Esa frase no se guarda en ningún sitio, ni en el llavero: así, si alguien obtiene la frase del espacio, sigue sin poder sacar las cuentas.
 3. **Un solo uso y caducidad.** Por defecto la entrega se borra del servidor en cuanto se instala bien en otro equipo (`pull --account` la consume) y caduca a las 24 h (`--ttl` entre 1 h y 7 d). Cada orden contra el servidor borra antes lo caducado. `--keep` la deja para varios equipos, con una confirmación de peligro aparte.
+   - **Solo con un servidor honesto (auditoría B3).** El borrado tras el uso y el borrado por caducidad los ejecuta el servidor. Uno comprometido puede guardar una copia del archivo cifrado, aunque sin las dos frases no la puede abrir. Por eso se recomiendan TTL cortos y, en Claude, la llave de acceso (`claude setup-token`), que se puede revocar sin tocar la cuenta. La caducidad sí la comprueba también el cliente contra `ExpiresAt`, que va autenticado, así que una entrega caducada no se instala aunque el servidor no la haya borrado.
 4. **Confirmación de peligro** al subir y al bajar, que explica: "quien tenga el servidor y las dos frases puede usar tu cuenta" y lo de la rotación del refresh token.
 5. **Llave de acceso recomendada.** Para Claude, la recomendación es `claude setup-token` (oficial y no rota). Si se sube "Copiar mi sesión", se avisa de que uno de los dos equipos se quedará fuera en la próxima renovación. Codex mantiene la semántica de *mover*.
 6. **Registro de entregas** dentro del índice cifrado: equipo de origen, equipo que la consumió y fecha. `copysse server ls --accounts` lo muestra. Nunca incluye valores secretos.
@@ -584,22 +590,33 @@ Requisito del usuario (2026-11-25): en el servidor, copysse trabaja con un **usu
 
 1. **Llave local.** Usa `--key`, o `~/.ssh/copysse_ed25519`, o la primera de las de ssh por defecto (`id_ed25519`, `id_ecdsa`, `id_rsa`…). Si no hay ninguna, ofrece crear `~/.ssh/copysse_ed25519` (ed25519, `ssh-keygen`), con la confirmación normal `create_key`. El comentario de la llave pública se sustituye por `copysse`: viaja como argumento y no debe llevar nada del usuario.
 2. **Una sola conexión como administrador** para saber cómo hacerse root (`setup sudomode`: `root`, `nopasswd`, `password` o `none`; con `--json`, con `BatchMode`).
-3. **Vista previa y confirmación de peligro `server_setup`**, que solo se acepta con `--accept server_setup`. La vista previa muestra la orden como root (`ssh -- ADMIN@HOST sudo -S -p '' sh -c '<script>' setup provision copysse .copysse-hub '<llave>'`).
+3. **Vista previa y confirmación de peligro `server_setup`**, que solo se acepta con `--accept server_setup`. La vista previa muestra la orden como root (`ssh -- ADMIN@HOST sudo -S -p '' sh -c '<script>' setup provision copysse .copysse-hub '<llave>' 0|1 '<script del usuario>'`; el `0|1` es `--adopt`).
 4. **Contraseña de sudo:** se pide en la terminal o, con `--passphrase-stdin`, es la primera línea de la entrada estándar (la segunda, la frase del espacio). Viaja **solo por la entrada estándar de ssh** a `sudo -S -p ''`: nunca en argv ni en el entorno. SSHorus puede dársela igual, por stdin.
-5. **Como root** (`internal/infra/hub/setup.sh`, embebido; argumentos validados en Go y otra vez en el script):
-   - crea el usuario (`useradd -m` o `adduser -D`) con `/bin/bash` o `/bin/sh`;
+5. **Root solo toca la cuenta, nunca su contenido** (auditoría A1; `internal/infra/hub/setup.sh`, embebido; argumentos validados en Go y otra vez en el script):
+   - crea el usuario (`useradd -m` o `adduser -D`) con `/bin/bash` o `/bin/sh` y GECOS `copysse`, que marca las cuentas creadas por copysse;
    - le deja la contraseña en `*`: no se puede entrar con contraseña, y la llave sí funciona (con `!`, algunos sshd sin PAM rechazan también la llave);
-   - lo saca de `sudo`, `wheel` y `admin`, y comprueba con `sudo -l -U` que no tenga sudo;
-   - carpeta personal 0700, `~/.ssh` 0700, `authorized_keys` 0600 con la llave (sin duplicarla) y `~/.copysse-hub` 0700, todo del usuario;
-   - **nunca sigue un enlace simbólico como root**: si la carpeta, `.ssh`, `authorized_keys` o el almacén son enlaces, para (código 25);
-   - `loginctl enable-linger` si existe (para que tmux sobreviva en la fase 3); si no puede, avisa;
-   - es **idempotente**: si el usuario ya existe, solo revisa y repara permisos, la llave y los grupos, y lo dice.
+   - lo saca de los grupos que equivalen a root (`sudo`, `wheel`, `admin`, `root`, `docker`, `lxd`, `incus`, `incus-admin`, `libvirt`, `libvirtd`, `disk`) y comprueba con `sudo -l -U` y con las reglas de doas (`/etc/doas.conf`, `/etc/doas.d/*.conf`) que no pueda hacerse root;
+   - `loginctl enable-linger` si existe (para que tmux sobreviva en la fase 3); si no puede, avisa.
+   - **Lo de dentro del home lo hace el propio usuario** con `setup_user.sh` (embebido), lanzado con `runuser -u`, o con `setpriv` de util-linux (el de busybox no cambia de usuario), o con `su -s /bin/sh`; sin ninguno, código 32. La carpeta, el almacén y la llave le llegan por stdin, y su salida no llega al administrador (root solo lee `key_added`). Deja el home, `~/.ssh` y el almacén en 0700 exacto (sin el setgid que pone `adduser -D`) y `authorized_keys` en 0600. La línea es `restrict,pty <llave> copysse` (hace falta OpenSSH 7.2 o posterior): se quitan las líneas antiguas con la misma llave y se conservan las demás. Ese script tampoco sigue enlaces (código 25).
+   - Después, root **comprueba sin seguir enlaces y sin escribir** (`find -maxdepth 0 -type -user -perm` y `[ -L ]`) el tipo, el dueño y los permisos de cada parte (códigos 25 y 26).
+   - Es **idempotente** sobre una cuenta marcada: revisa y repara contraseña, grupos y llave, y lo dice.
+   - La prueba `internal/sshit/setup_race_test.go` hace de atacante: el usuario alterna `.copysse-hub`, `.ssh` y `authorized_keys` entre «no existe» y un enlace a una carpeta o archivo de root mientras root repite la preparación 300 veces. El canario de root sigue intacto, y con `--hub-dir a/b` y `~/a` enlace también.
 6. **Registra el servidor** como `copysse@HOST` con esa llave (`Server.Identity`, que se pasa a ssh con `-i` e `IdentitiesOnly=yes`) mediante `server add`, que comprueba que la llave entra y crea o abre el espacio personal. Si ya estaba registrado con el mismo destino, no hace nada más.
 7. **Resumen** (también en `--json`): usuario creado o no, llave añadida, contraseña bloqueada, sudo, linger, carpeta y si se registró.
 
 A partir de ahí `push`, `pull`, las cuentas y, después, `handoff` usan `copysse@HOST`. `server add` sigue existiendo para servidores ya preparados.
 
-**`server check`** comprueba además que el usuario del servidor no pueda hacerse root: uid 0, grupos `sudo`/`wheel`/`admin`/`root` o `sudo -n -l` con privilegios. Si puede, sale un **aviso de peligro** (`"danger":true`), porque un agente que corra allí podría usarlo. Límite conocido: un sudo que pide contraseña no se distingue de «sin sudo» sin la contraseña; un usuario sin contraseña, como el dedicado, nunca podría usarlo.
+**Cuentas que ya existen** (auditoría M1). `--user X` nunca «repara» una cuenta que no es de copysse:
+- **Nunca valen**, ni con `--adopt`:
+  - root o un uid fuera de `UID_MIN`–`UID_MAX` de `/etc/login.defs`, por defecto 1000–60000 (código 27);
+  - el propio administrador, por `SUDO_USER` o porque coincide con el `usuario@` del destino (28);
+  - una cuenta con contraseña, también `!hash` (30);
+  - una cuenta que puede hacerse root por grupo, sudo o doas (31).
+- **Cuenta ajena y limpia:** sin `--adopt`, solo se informa (29) y no se toca nada. Con `--adopt` (confirmación de peligro `adopt_user`, que solo vale con `--accept`), se marca con GECOS `copysse` (33 si falla) y desde entonces se trata como propia.
+- **`--json`:** `foreign_user` y `unsafe_user`, los dos con salida 1, y el campo `user_adopted`. El mensaje dice cómo adoptarla desde la terminal, y la app de escritorio lo muestra tal cual.
+- **Migración:** las cuentas que creó la primera versión de la fase 1 (`15c0bc4`) no llevan la marca, así que hay que adoptarlas una vez con `--adopt`.
+
+**`server check`** comprueba además que el usuario del servidor no pueda hacerse root: uid 0, los grupos de la lista anterior, `sudo -n -l` con privilegios o doas (`doas -n true`, `doas -C`). Si puede, sale un **aviso de peligro** (`"danger":true`), porque un agente que corra allí podría usarlo. Límite conocido: un sudo que pide contraseña no se distingue de «sin sudo» sin la contraseña; un usuario sin contraseña, como el dedicado, nunca podría usarlo.
 
 **Grupos (fase 2, solo diseño).** Un usuario dedicado por grupo, `copysse-<grupo>`, con la llave de cada miembro en su `authorized_keys` limitada con `restrict,command="sh -c '<hub.sh>' hub \"$SSH_ORIGINAL_COMMAND\"…"` (el script del almacén se instala allí y la orden original se valida dentro): un miembro solo puede usar el almacén del grupo, sin shell, sin reenvíos y sin pty. Añadir o quitar un miembro es añadir o quitar su línea (con el mismo `server setup`, en modo grupo). La frase del grupo sigue siendo la que da la identidad del espacio (§4).
 
@@ -610,7 +627,7 @@ Hecho: backend, CLI y app de escritorio (Mi servidor, Conversaciones en tu servi
 **Órdenes:** `server setup|add|ls [--accounts]|rm [--purge]|check`, `push` y `pull` (con `--list`, `--dry-run`, `--all`, `--from`, `--cwd`), `push --account` y `pull --account`. Todas con `--json` (un solo objeto `v:1`), `-y`, `--accept` y los códigos de §7 (0, 1, 2, 3, 5, 6, 7, 8 y 130; el 4 llega con `handoff back`).
 
 **Paquetes:**
-- `internal/infra/remote` (ssh: el único que lo lanza; `transport.SSH` lo usa, y `auth send` no cambia), `infra/hub` (`hub.sh`, `setup.sh`, cliente, objetos locales), `infra/hubstate` (llaves, estado y medida de registros), `infra/serverrepo` y `sys.Projects`;
+- `internal/infra/remote` (ssh: el único que lo lanza; `transport.SSH` lo usa, también para `auth send`, con las mismas opciones de §10), `infra/hub` (`hub.sh`, `setup.sh`, cliente, objetos locales), `infra/hubstate` (llaves, estado y medida de registros), `infra/serverrepo` y `sys.Projects`;
 - `secret.Space` (X25519 y envoltura scrypt) y `secret.Passphrases`;
 - en `app`: `Servers` (`servers*.go`), `Hub` (`hub*.go`) y `ConfirmGate`; puertos en `ports_hub.go` y `ports_setup.go`;
 - en los adaptadores: `SessionLogger` y `SessionForker` de Claude y Codex;
@@ -619,19 +636,27 @@ Hecho: backend, CLI y app de escritorio (Mi servidor, Conversaciones en tu servi
 - pruebas: `internal/sshit` (`make test-ssh`) y pruebas con un ssh falso en `make test`.
 
 **Decisiones que cambian el diseño:**
-- **Índice autenticado.** age con destinatario X25519 no autentica a quien cifra, y el destinatario es público (`space.json`): el propio servidor podría fabricar un índice y objetos que se descifrarían bien. Dentro de `index/<rev>.age` va el índice con un HMAC-SHA256 cuya llave sale de la identidad del espacio; el índice fija el sha256 de cada objeto y de cada entrega. Además, el índice lleva su `rev` y su espacio, que tienen que coincidir con HEAD: así no se puede reutilizar un índice viejo con otro número.
+- **Índice autenticado.** age con destinatario X25519 no autentica a quien cifra, y el destinatario es público (`space.json`): el propio servidor podría fabricar un índice y objetos que se descifrarían bien. Dentro de `index/<rev>.age` va el índice con un HMAC-SHA256 cuya llave sale de la identidad del espacio (HKDF-SHA256 sobre sus 32 bytes, no sobre el texto bech32: `secret/space_mac.go`); el índice fija el sha256 de cada objeto y de cada entrega. Además, el índice lleva su `rev` y su espacio, que tienen que coincidir con HEAD: así no se puede reutilizar un índice viejo con otro número.
 - **La base se mide en este equipo** (§2.4): al instalar se reescriben las rutas, así que la prueba «extiende la base» se hace con los bytes locales. Con eso, «extiende» y «se reescribió» llevan a lo mismo, y basta comparar tamaño y sha256 (`LogStatter.LogStat(path)`, sin prefijo). Un chat que está en los dos lados sin base local se da por igual si los bytes coinciden con los que subió el servidor; si no, se separaron.
 - **Ramas desde la fase 1.** Lo exige la aceptación (dos subidas a la vez). `SessionForker` ya está en Claude y Codex. La rama se crea **antes** de confirmar: copia con id nuevo, instalación de H en el id original (con respaldo) y estado guardado; después se sube como chat nuevo con `parent`. Si la subida falla, el siguiente `push` sube la rama sin crear otra.
 - **Objetos que sobran:** se borran los que el índice nuevo ya no nombra (las versiones más allá de las 5 de cada chat), no los que faltan en los 10 últimos índices. Nadie baja versiones antiguas, solo la última.
 - **Puertos:** `RemoteExec` está definido donde se consume (`infra/hub.Exec`), no en `app`. `RemoteProbe` es `HubProber` y devuelve hechos (`ServerFacts`); los niveles los decide `app`. `Fetch` deja los objetos ya verificados en una carpeta, en lugar de un callback. Hay además `HubCreds`, `ObjectFiles`, `SpaceKeys`, `Passphrases`, `ProjectProber`, `LocalSSHKeys` y `ServerProvisioner`.
 - **Formato de las órdenes remotas:** cada respuesta empieza tras la marca `@@copysse-hub-1@@`, para descartar lo que imprima un `.bashrc` ruidoso. `fetch` devuelve `"<sha> <tamaño>"` y los bytes (sin tar), y `commit` sube un tar plano (nombres validados al crearlo y al moverlos). `init` recibe la llave envuelta por stdin y el destinatario como argumento. Las órdenes necesitan una shell de login de la familia sh (sh, bash, zsh o fish): con csh no funcionan.
-- **Candado:** además de los 120 s, un candado sin `owner` durante 5 s se da por abandonado (quien lo crea escribe el dueño enseguida). La espera de 15 s es `hub.Client.LockWait`.
+- **Candado:** además de los 120 s, un candado sin `owner` durante 5 s se da por abandonado (quien lo crea escribe el dueño enseguida). La espera de 15 s es `hub.Client.LockWait`. En sshit es de 1 s: se fija al compilar con `-ldflags -X …/compose.lockWait`, nunca con una opción ni con el entorno.
+  - El dueño se escribe con `set -C` (noclobber) y se comprueba en el acto.
+  - Un candado abandonado se aparta con `mv lock lock.stale.$$` y solo se borra si su dueño es el mismo abandonado que se vio; si es uno nuevo, vuelve a su sitio (auditoría B2).
+  - Antes de escribir el índice y HEAD se comprueba que el candado sigue siendo propio (`held`), y `unlock` solo borra el candado propio.
 - **Entregas de cuenta:** `credenciales/<caducidad unix>-<sha256>.age`. El servidor solo sabe la caducidad por el nombre, y cada orden borra antes lo caducado y las subidas a medias de más de 1 h. `pull --account` **aparta** la entrega con un `mv` atómico antes de bajarla, así que solo un equipo puede tomarla; si algo falla (frase incorrecta, instalación cancelada), vuelve a su sitio, y al instalarla bien se borra. Una entrega que el servidor ya borró se marca como caducada en el registro.
+- **Sello de la entrega** (auditoría B5): la capa interna, la que se abre con la frase de entrega, lleva `{format, delivery:{id, expires_at}, payload}`. Al bajarla se exige que el id, la caducidad, la herramienta y el modo coincidan con los del índice: el servidor no puede cambiar una entrega por otra ni alargar su vida. Una frase de entrega igual a la del espacio se rechaza: se comprueba abriendo `key.age` con ella, lo que cuesta un scrypt 2^20 en cada `push --account`.
+- **Objetos con tamaño** (auditoría B1): `FetchObjects` recibe el nombre y el tamaño que da el índice. Exige ese tamaño exacto (más de 0 y como mucho 4 GiB) y un total de como mucho 16 GiB.
+- **Destino de un proyecto** (auditoría B4): la subcarpeta que viene del índice se rechaza si lleva `\`, `:`, NUL o `..`, si es absoluta o si es un nombre reservado de Windows (`filepath.IsLocal`). Después se comprueba con `filepath.Rel`. El error es de integridad y sugiere `--cwd`.
+- **Paquetes en claro:** cada uno va en su propia carpeta temporal, que se borra en cuanto se cifra o se instala, también si hay un error o con Ctrl+C (código 130) o SIGHUP.
+- **Capacidad `hub`:** `domain.Capabilities.Hub` dice qué herramientas pueden llevar conversaciones al servidor: hoy Claude Code y Codex. Con otra, la CLI dice «no están disponibles para X (sí para …)» (código 2) y la app no la ofrece.
 - **Modo de la entrega:** por defecto, la llave de acceso si la cuenta tiene una guardada y, si no, «Copiar mi sesión» (con `creds_shared`, de peligro). `--mode` lo fuerza.
 - **`--account` en push y pull:** sin valor (al final o antes de otra opción) significa «llevar la cuenta» (§13). Con valor sigue eligiendo la cuenta local (§7). Para llevar la sesión de una cuenta que no es la principal se usa `--share-account --account NOMBRE`.
 - **Confirmaciones:** las de peligro **solo** se aceptan con `--accept`, en cualquier modo, también en la terminal (§7 literal). Las normales se aceptan con `-y` o en la terminal. Con `--json` y sin `-y`, código 3. `ConfirmGate` reúne todas las que faltan y las devuelve juntas.
 - **`server check`, en esta fase:** lo imprescindible para el almacén (ssh, sistema, órdenes, espacio libre de al menos 100 MiB) es un fallo, y sale con el código 6. Lo que solo necesita pasar el trabajo (tmux, git, copysse y los agentes allí, o menos de 1 GiB libre) es un aviso. Si `perms` falla, ofrece `chmod -R go-rwx` con `fix_perms`.
-- **Ruta del almacén:** nunca en `/tmp`, `/var/tmp` ni `/dev/shm`, y nunca con `..`. `server rm --purge` solo borra una carpeta que tenga `hub.json`.
+- **Ruta del almacén** (auditoría B6): se limpia con `path.Clean` antes de validarla. Nunca va en `/tmp`, `/var/tmp`, `/dev/shm`, `/run/shm`, `/private/tmp` ni `/private/var/tmp`, nunca lleva `..` y nunca es `~`, `.`, `/` ni `~usuario/…`. Además, `hub.sh` rechaza (código 10) un almacén que sea el home, una carpeta que lo contenga o la raíz, también a través de un enlace (`pwd -P`). `server rm --purge` solo borra una carpeta que tenga `hub.json`.
 
 **Huecos de seguridad cerrados:**
 - índice falsificable por el servidor (MAC);
@@ -655,7 +680,8 @@ Los textos en claro (cargas, llaves, entregas) se ponen a cero tras usarlos dond
   - dos subidas a la vez: una rama y ninguna línea perdida;
   - matar la subida en 5 momentos deja HEAD coherente;
   - un HEAD antiguo da el código 8;
-  - el candado ocupado más de 15 s da el código 7;
+  - el candado ocupado más que la espera (1 s en sshit) da el código 7;
+  - la carrera del atacante contra `setup` (`setup_race`) y las cuentas que ya existen (`setup_accounts`: root, daemon, el administrador, ajena, `--adopt`, con contraseña o en docker);
   - las cuentas (§13.8): sin `--accept`, código 3; `--team`, código 2; una frase incorrecta da el código 8, no revela nada y la entrega vuelve a su sitio; la consumida desaparece; la caducada se borra y no se baja; `--keep` vale para dos bajadas; el token no aparece en el servidor, en argv ni en el entorno de ssh, en ninguna salida `--json` ni en el estado local.
 - En `make test`, las mismas rutas con un ssh falso (sh local), además de un índice falsificado, objetos e índices cambiados, la tabla de §2.4 y `server setup` con dobles.
 

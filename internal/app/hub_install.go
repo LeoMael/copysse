@@ -89,15 +89,16 @@ func (h *Hub) resolveDiverged(ctx context.Context, v *view, lc localChat, chat *
 	return branch, ForkedChat{Tool: lc.tool.ID(), ID: lc.session.ID, NewID: newID, Reason: "diverged"}, nil
 }
 
-// fetchHeads baja a dir la última versión de cada chat.
+// fetchHeads baja a dir la última versión de cada chat, cada una con el
+// tamaño que fija el índice.
 func (h *Hub) fetchHeads(ctx context.Context, v *view, chats []*domain.HubChat, dir string) error {
 	seen := map[string]bool{}
-	var objs []string
+	var objs []HubObject
 	for _, ch := range chats {
-		if o := ch.Head().Object; !seen[o] {
-			seen[o] = true
-			objs = append(objs, o)
+		if r := ch.Head(); !seen[r.Object] {
+			seen[r.Object] = true
+			objs = append(objs, HubObject{Name: r.Object, Size: r.Size})
 		}
 	}
-	return h.d.Reader.Fetch(ctx, v.srv, v.space, objs, dir)
+	return h.d.Reader.FetchObjects(ctx, v.srv, v.space, objs, dir)
 }

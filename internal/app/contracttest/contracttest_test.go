@@ -46,6 +46,8 @@ func TestContractDetectsDefects(t *testing.T) {
 		{"provision-outside", checkProvisioner},
 		{"provision-unknown", checkProvisioner},
 		{"plan-writes", checkImportDeclined},
+		{"log-outside", checkHub},
+		{"log-unknown", checkHub},
 	}
 	for _, c := range cases {
 		t.Run(c.broken, func(t *testing.T) {

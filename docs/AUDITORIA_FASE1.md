@@ -1,7 +1,7 @@
 # Auditoría de seguridad: fase 1 del servidor propio
 
 Fecha: 2026-11-25. Commit auditado: `15c0bc4`. La auditoría fue independiente: primero se revisó el código y solo después se comparó con `docs/SERVIDOR.md`.
-**Estado: PENDIENTE DE CORREGIR.** No subir `15c0bc4` a una release hasta cerrar A1, M1 y M2.
+**Estado (2026-11-26): A1, M1, M2 y B1-B8 CORREGIDOS**, con una revisión independiente de las correcciones. Quedan las reservas de severidad baja del final de este documento (R1-R10).
 
 No hay hallazgos críticos. La criptografía y la defensa frente a un servidor malicioso están bien (ver «Bien hecho»).
 
@@ -71,3 +71,37 @@ No hay hallazgos críticos. La criptografía y la defensa frente a un servidor m
 - **ConfirmGate:** `-y` nunca acepta una confirmación de peligro.
 - **Salida:** textos saneados, y `--json` y los errores sin secretos.
 - **Purge:** solo borra si existe `hub.json`.
+
+## Revisión de las correcciones (2026-11-26)
+
+Las correcciones las revisó un agente independiente que solo leyó el código y ejecutó pruebas locales. `make test-full` (con `-race` y las 12 pruebas SSH, entre ellas `setup_race` y `setup_accounts`) pasa entero en 1 min 41 s.
+
+| Hallazgo | Estado |
+|---|---|
+| A1 | Cerrado. Root ya no escribe, crea, cambia permisos ni cambia de dueño nada dentro del home. Lo de dentro lo hace `setup_user.sh` como el usuario, y root solo comprueba, sin seguir enlaces. |
+| M1 | Cerrado, con las reservas R2 y R3. |
+| M2 | Cerrado, con la reserva funcional R6. |
+| B1, B2, B5, HKDF, `restrict,pty`, capacidad `hub` | Cerrados. |
+| B3 | Documentado en `SERVIDOR.md` §2.5 y §13.3. |
+| B4 | Cerrado, con la reserva funcional R7. |
+| B6 | Cerrado, con la reserva R10. |
+| B7 | Cerrado, con la reserva R4. |
+| B8 | Cerrado, con la reserva R9. |
+| Temporal | Cerrado, con la reserva R8. |
+
+Los ganchos de prueba (`secret.CheapScryptForTests` y `compose.lockWait`) no se pueden activar en un binario de producción.
+
+**Límite:** no se ha demostrado que `setup_race` falle con el `setup.sh` anterior, porque el contraste se bloqueó en el entorno. Que el script anterior era vulnerable lo demostró esta auditoría por su cuenta.
+
+### Reservas pendientes (todas de severidad baja, sin escalada)
+
+- **R1.** `setup.sh` lee sin límite lo que escribe el proceso del usuario. Otro proceso del mismo uid puede llenarlo o colgarlo vía `/proc/<pid>/fd/1`, lo que es solo una denegación de servicio. Hay que limitar la lectura a unos bytes, pasar el código de salida por otro canal y aplicar un `timeout`.
+- **R2.** Con `--adopt`, la marca GECOS se pone antes de terminar, y si algo falla después la cuenta queda marcada. Además, una cuenta marcada se salta `haspass` y `privileged`, y con el `chfn` de util-linux un usuario puede marcarse a sí mismo. Hay que marcar al final, y no saltarse las comprobaciones de contraseña ni de privilegios por la marca.
+- **R3.** La comprobación de sudo no falla de forma segura: si `sudo -l -U` no puede evaluar las reglas (LDAP o SSSD caídos), la cuenta pasa por no privilegiada. Hay que usar `LC_ALL=C` y tratarla como privilegiada salvo una respuesta clara.
+- **R4.** Si la cuenta sigue pudiendo hacerse root después de repararla (por su grupo primario o por una regla de sudoers o de doas que la nombra), solo se avisa. Debe ser un error. Faltan además `microk8s`, `kmem`, `shadow` y `staff`.
+- **R5.** Dos `server setup` a la vez pueden perder una llave de `authorized_keys`, porque comparten el temporal. Hay que poner un candado y un temporal con `$$`.
+- **R6.** La lista blanca de entorno rompe los ProxyCommand que dependen del entorno (AWS SSM, gcloud IAP, `https_proxy`…). Hay que añadir las variables de proxy y documentarlo.
+- **R7.** Una subcarpeta rechazada aborta todo el `pull` del proyecto. Debe saltarse ese chat con un aviso.
+- **R8.** Quedan paquetes en claro en el temporal con SIGKILL, SIGQUIT o SIGPIPE en la CLI, y con SIGTERM en la app de escritorio. Hay que barrer los `copysse-hub-*` antiguos al arrancar y capturar las señales también en la app.
+- **R9.** La regla de fortaleza acepta frases de diccionario («password1234»). Hay que añadir una lista corta de frases prohibidas o exigir varias palabras. Aparte: scrypt 2^20 pide 1 GiB de RAM.
+- **R10.** `--hub-dir .ssh` es válido, y después `purge` borraría `~/.ssh`. En un servidor macOS, la comprobación de `/tmp` distingue mayúsculas.

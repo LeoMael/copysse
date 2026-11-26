@@ -37,11 +37,15 @@ type ProvisionRequest struct {
 	PublicKey string
 	HubDir    string // relativa a la carpeta del usuario
 	Sudo      string // SudoRoot, SudoNoPasswd o SudoPassword
+	// Adopt deja usar una cuenta que ya existe y no creó copysse (--adopt):
+	// se marca como suya si no tiene contraseña ni forma de hacerse root.
+	Adopt bool
 }
 
 // ProvisionFacts es lo que el servidor dice que hizo.
 type ProvisionFacts struct {
 	Created        bool   // el usuario no existía
+	Adopted        bool   // existía, no era de copysse y se adoptó (--adopt)
 	KeyAdded       bool   // la llave no estaba en authorized_keys
 	PasswordLocked bool   // no se puede entrar con contraseña
 	HasSudo        bool   // el usuario sigue pudiendo usar sudo (peligro)
@@ -55,6 +59,8 @@ type ServerProvisioner interface {
 	SudoMode(ctx context.Context, admin domain.Server) (string, error)
 	// Provision crea o repara el usuario; con SudoPassword, pass va por la
 	// entrada estándar de ssh a `sudo -S` (nunca en argv ni en el entorno).
+	// Una cuenta ajena da ErrForeignUser (sin Adopt) y una que nunca puede
+	// ser la dedicada, ErrUnsafeUser; en los dos casos no se toca nada.
 	Provision(ctx context.Context, admin domain.Server, req ProvisionRequest, pass string) (*ProvisionFacts, error)
 	// Describe es la orden que se ejecutará como root, para mostrarla.
 	Describe(admin domain.Server, req ProvisionRequest) string

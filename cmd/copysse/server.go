@@ -65,6 +65,7 @@ func (c *cli) cmdServerSetup(ctx context.Context, args []string) error {
 	fs.StringVar(&req.KeyPath, "key", "", "llave ssh de este equipo (por defecto ~/.ssh/copysse_ed25519 o la de ssh)")
 	fs.StringVar(&req.HubDir, "hub-dir", "", "carpeta del almacén dentro de la del usuario (por defecto ~/.copysse-hub)")
 	fs.BoolVar(&req.Default, "default", false, "usarlo cuando no se indique --server")
+	fs.BoolVar(&req.Adopt, "adopt", false, "usar una cuenta que ya existe y no creó copysse (peligro: --accept adopt_user)")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {

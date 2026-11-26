@@ -3,7 +3,9 @@ package domain
 import (
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -66,26 +68,36 @@ func ValidSSHTarget(s string) error {
 	return nil
 }
 
-// tmpRoots son carpetas compartidas donde nunca va el almacén.
-var tmpRoots = []string{"/tmp", "/var/tmp", "/dev/shm"}
+// tmpRoots son carpetas compartidas donde nunca va el almacén (con las de
+// macOS, donde /tmp es un enlace a /private/tmp).
+var tmpRoots = []string{"/tmp", "/var/tmp", "/dev/shm", "/run/shm", "/private/tmp", "/private/var/tmp"}
 
 // ValidHubDir valida la carpeta del almacén: relativa al $HOME del servidor,
-// con "~/" o absoluta; sin "..", sin opciones y nunca en una carpeta temporal
-// compartida (docs/SERVIDOR.md §10: nada en /tmp).
+// con "~/" o absoluta; sin "..", sin opciones, nunca la carpeta personal ni
+// la raíz (purge la borraría) y nunca en una carpeta temporal compartida
+// (docs/SERVIDOR.md §10: nada en /tmp). Se mira la ruta ya limpia
+// (path.Clean): "//tmp/x", "/./tmp/x" o "~/." no la rodean.
 func ValidHubDir(s string) error {
 	if s == "" || s[0] == '-' || !hubDirRe.MatchString(s) {
 		return fmt.Errorf("carpeta del almacén no válida: %q", s)
 	}
-	for _, part := range strings.Split(s, "/") {
-		if part == ".." {
-			return fmt.Errorf("carpeta del almacén no válida (sin ..): %q", s)
-		}
+	if slices.Contains(strings.Split(s, "/"), "..") {
+		return fmt.Errorf("carpeta del almacén no válida (sin ..): %q", s)
 	}
-	if s == "~" || s == "/" || s == "." {
-		return fmt.Errorf("el almacén necesita una carpeta propia, no %q", s)
+	c := path.Clean(s)
+	if c == "~" || c == "/" || c == "." || otherHome(c) {
+		return fmt.Errorf("el almacén necesita una carpeta propia dentro de la tuya, no %q", s)
 	}
+	return notSharedTmp(c)
+}
+
+// otherHome: "~usuario/…" es la carpeta de otro usuario.
+func otherHome(c string) bool { return strings.HasPrefix(c, "~") && !strings.HasPrefix(c, "~/") }
+
+// notSharedTmp falla si la ruta limpia c está en una carpeta temporal compartida.
+func notSharedTmp(c string) error {
 	for _, t := range tmpRoots {
-		if s == t || strings.HasPrefix(s, t+"/") {
+		if c == t || strings.HasPrefix(c, t+"/") {
 			return fmt.Errorf("el almacén no puede estar en %s: es una carpeta compartida", t)
 		}
 	}
@@ -127,10 +139,16 @@ func ValidIdentityPath(p string) error {
 
 var unixUserRe = regexp.MustCompile(`^[a-z_][a-z0-9_-]{0,31}$`)
 
-// ValidUnixUser es la forma de un usuario del servidor (useradd).
+// ValidUnixUser es la forma de un usuario del servidor (useradd). root
+// nunca vale: el usuario dedicado no puede hacerse root (el servidor
+// rechaza además las cuentas del sistema, el administrador y las que tienen
+// contraseña o sudo).
 func ValidUnixUser(s string) error {
 	if !unixUserRe.MatchString(s) {
 		return fmt.Errorf("usuario no válido %q: minúsculas, dígitos, '_' y '-' (máx. 32)", s)
+	}
+	if s == "root" {
+		return errors.New("el usuario dedicado no puede ser root")
 	}
 	return nil
 }

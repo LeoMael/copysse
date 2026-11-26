@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path"
 	"strings"
 
 	"copysse/internal/domain"
@@ -18,6 +20,19 @@ const DefaultServerUser = "copysse"
 const (
 	ConfirmServerSetup = "server_setup" // ejecutar la preparación como root (peligro)
 	ConfirmCreateKey   = "create_key"   // crear la llave ssh dedicada
+	// ConfirmAdoptUser: --adopt, usar una cuenta que ya existe y no creó
+	// copysse (peligro).
+	ConfirmAdoptUser = "adopt_user"
+)
+
+// Errores de la cuenta del servidor en `server setup` (docs/SERVIDOR.md §14).
+// En los dos casos el servidor no toca nada.
+var (
+	// ErrForeignUser: la cuenta ya existe y no la creó copysse (sin --adopt).
+	ErrForeignUser = errors.New("ya existe en el servidor y no la creó copysse")
+	// ErrUnsafeUser: la cuenta nunca puede ser la dedicada (root, del
+	// sistema, el administrador, con contraseña o con forma de hacerse root).
+	ErrUnsafeUser = errors.New("no puede ser el usuario dedicado de copysse")
 )
 
 // ServerSetupRequest es `copysse server setup ADMIN@HOST`.
@@ -28,6 +43,9 @@ type ServerSetupRequest struct {
 	KeyPath string // llave ssh local ("" = la dedicada o la de ssh por defecto)
 	HubDir  string
 	Default bool
+	// Adopt: si la cuenta ya existe y no la creó copysse, usarla igual
+	// (--adopt, con la confirmación de peligro adopt_user).
+	Adopt bool
 }
 
 // ServerSetupPreview es lo que se hará como root antes de confirmarlo.
@@ -66,7 +84,7 @@ func (s *Servers) Setup(ctx context.Context, req ServerSetupRequest, c Confirmer
 	}
 	admin, srv, err := setupTargets(req)
 	if err != nil {
-		return nil, err
+		return nil, userAccountError(err, req.Admin, userOf(req))
 	}
 	key, err := s.d.SSHKeys.FindKey(ctx, req.KeyPath)
 	if err != nil {
@@ -79,26 +97,47 @@ func (s *Servers) Setup(ctx context.Context, req ServerSetupRequest, c Confirmer
 	if sudo == SudoNone {
 		return nil, fmt.Errorf("%w: %s no es root ni tiene sudo", ErrEnvIncomplete, admin.Target)
 	}
-	preq := ProvisionRequest{User: userOf(req), HubDir: hubRel(srv.Hub()), Sudo: sudo, PublicKey: "ssh-ed25519 …"}
+	preq := ProvisionRequest{User: userOf(req), HubDir: hubRel(srv.Hub()), Sudo: sudo, PublicKey: "ssh-ed25519 …", Adopt: req.Adopt}
 	if key != nil {
 		preq.PublicKey = key.Public
 	}
 	pv := &ServerSetupPreview{Admin: admin.Target, Target: srv.Target, User: preq.User, Key: key, CreateKey: key == nil,
 		Sudo: sudo, Command: s.d.Provisioner.Describe(admin, preq)}
-	if err := gateAsk(ctx, c, pv, setupConfirmations(pv)...); err != nil {
+	if err := gateAsk(ctx, c, pv, setupConfirmations(pv, req.Adopt)...); err != nil {
 		return nil, err
 	}
-	return s.runSetup(ctx, admin, srv, preq, pv)
+	res, err := s.runSetup(ctx, admin, srv, preq, pv)
+	return res, userAccountError(err, req.Admin, preq.User)
 }
 
-func setupConfirmations(pv *ServerSetupPreview) []domain.Confirmation {
+func setupConfirmations(pv *ServerSetupPreview, adopt bool) []domain.Confirmation {
 	var out []domain.Confirmation
 	if pv.CreateKey {
 		out = append(out, domain.Confirmation{ID: ConfirmCreateKey,
 			Text: "No hay llave ssh en este equipo. ¿Crear la llave dedicada ~/.ssh/copysse_ed25519?"})
 	}
-	return append(out, domain.Confirmation{ID: ConfirmServerSetup, Danger: true, Text: fmt.Sprintf(
+	out = append(out, domain.Confirmation{ID: ConfirmServerSetup, Danger: true, Text: fmt.Sprintf(
 		"Se ejecutará como root en %s la orden de arriba: crea o repara el usuario %s. ¿Seguir?", pv.Admin, pv.User)})
+	if adopt {
+		out = append(out, domain.Confirmation{ID: ConfirmAdoptUser, Danger: true, Text: fmt.Sprintf(
+			"--adopt: si la cuenta %s ya existe y no la creó copysse, pasará a ser suya: se marcará como de copysse, "+
+				"se le dejará sin contraseña (\"*\") y recibirá la llave de este equipo y el almacén. Hazlo solo si es una "+
+				"cuenta dedicada que no usa nadie más (una con contraseña o con sudo nunca se adopta). ¿Seguir?", pv.User)})
+	}
+	return out
+}
+
+// userAccountError explica qué hacer cuando la cuenta del servidor no vale.
+func userAccountError(err error, admin, user string) error {
+	switch {
+	case errors.Is(err, ErrForeignUser):
+		return fmt.Errorf("la cuenta %s %w: no la toco. Elige otro usuario o, si es una cuenta que preparaste solo para "+
+			"copysse, adóptala desde la terminal con «copysse server setup %s --user %s --adopt --accept %s,%s»",
+			user, err, admin, user, ConfirmServerSetup, ConfirmAdoptUser)
+	case errors.Is(err, ErrUnsafeUser):
+		return fmt.Errorf("la cuenta %s %w. Elige otro usuario: por defecto copysse crea uno propio, «%s»", user, err, DefaultServerUser)
+	}
+	return err
 }
 
 func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq ProvisionRequest, pv *ServerSetupPreview) (*ServerSetupResult, error) {
@@ -159,8 +198,8 @@ func (s *Servers) register(ctx context.Context, srv domain.Server, res *ServerSe
 func setupWarnings(f *ProvisionFacts, user string) []domain.Warning {
 	var out []domain.Warning
 	if f.HasSudo {
-		out = append(out, domain.Warning{Code: WarnServerSudo, Text: fmt.Sprintf("PELIGRO: %s puede usar sudo en el "+
-			"servidor; un agente que corra allí podría usarlo. Quítale los permisos de sudo.", user)})
+		out = append(out, domain.Warning{Code: WarnServerSudo, Text: fmt.Sprintf("PELIGRO: %s puede hacerse root en el "+
+			"servidor (sudo, doas o un grupo como docker o disk); un agente que corra allí podría usarlo. Quítale esos permisos.", user)})
 	}
 	if !f.PasswordLocked {
 		out = append(out, domain.Warning{Code: domain.WarnGeneric, Text: fmt.Sprintf("no se pudo comprobar que %s no "+
@@ -189,7 +228,11 @@ func setupTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) 
 	if err := domain.ValidUnixUser(user); err != nil {
 		return domain.Server{}, domain.Server{}, usageError("%v", err)
 	}
-	host := req.Admin[strings.LastIndex(req.Admin, "@")+1:]
+	at := strings.LastIndex(req.Admin, "@")
+	if at > 0 && req.Admin[:at] == user {
+		return domain.Server{}, domain.Server{}, fmt.Errorf("%w: es el propio administrador", ErrUnsafeUser)
+	}
+	host := req.Admin[at+1:]
 	name := req.Name
 	if name == "" {
 		name = serverNameFor(host)
@@ -236,7 +279,8 @@ func serverNameFor(host string) string {
 	return n
 }
 
-// hubRel es la carpeta del almacén relativa a la del usuario.
+// hubRel es la carpeta del almacén relativa a la del usuario, limpia (sin
+// "./" ni "//", que setup.sh rechaza).
 func hubRel(hub string) string {
-	return strings.TrimPrefix(strings.TrimPrefix(hub, "~/"), "/")
+	return strings.TrimPrefix(strings.TrimPrefix(path.Clean(hub), "~/"), "/")
 }

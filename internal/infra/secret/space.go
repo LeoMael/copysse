@@ -5,12 +5,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"unicode/utf8"
 
 	"filippo.io/age"
 
 	"copysse/internal/app"
-	"copysse/internal/domain"
 )
 
 // Space cifra con la identidad age X25519 de un espacio del servidor
@@ -74,12 +72,13 @@ func (Space) Open(identity string, src io.Reader, dst io.Writer) error {
 	return nil
 }
 
-// LockKey envuelve la identidad del espacio con la frase de paso.
+// LockKey envuelve la identidad del espacio con la frase de paso (scrypt
+// con KeyWorkFactor: protege todo el espacio y se abre una vez por equipo).
 func (Space) LockKey(identity, pass string) ([]byte, error) {
 	if err := checkNewPass(pass); err != nil {
 		return nil, err
 	}
-	return Encrypt([]byte(identity), pass)
+	return encrypt([]byte(identity), pass, cost.key)
 }
 
 // UnlockKey abre lo que hizo LockKey y comprueba que es una identidad.
@@ -99,40 +98,6 @@ func (Space) UnlockKey(data []byte, pass string) (string, error) {
 	return id, nil
 }
 
-// LockPayload cifra una carga secreta con la frase de entrega. El JSON en
-// claro se pone a cero al terminar.
-func (Space) LockPayload(p domain.SecretPayload, pass string) ([]byte, error) {
-	if err := checkNewPass(pass); err != nil {
-		return nil, err
-	}
-	if err := p.Validate(); err != nil {
-		return nil, err
-	}
-	plain, err := MarshalPayload(p)
-	if err != nil {
-		return nil, err
-	}
-	defer clear(plain)
-	return Encrypt(plain, pass)
-}
-
-// UnlockPayload abre lo que hizo LockPayload y valida la carga. Con una
-// frase incorrecta solo devuelve app.ErrWrongPassphrase: ningún dato.
-func (Space) UnlockPayload(data []byte, pass string) (domain.SecretPayload, error) {
-	plain, err := Decrypt(data, pass)
-	if errors.Is(err, ErrWrongPassphrase) {
-		return domain.SecretPayload{}, app.ErrWrongPassphrase
-	}
-	if err != nil {
-		return domain.SecretPayload{}, err
-	}
-	defer clear(plain)
-	return ParsePayload(plain)
-}
-
-func checkNewPass(pass string) error {
-	if utf8.RuneCountInString(pass) < MinPassphrase {
-		return fmt.Errorf("la frase de paso debe tener al menos %d caracteres", MinPassphrase)
-	}
-	return nil
-}
+// checkNewPass vuelve a aplicar la regla al cifrar: ninguna ruta (CLI, app
+// de escritorio) puede envolver con una frase débil.
+func checkNewPass(pass string) error { return CheckNewPassphrase(pass) }

@@ -27,6 +27,14 @@ case $dir in
 /*) ;;
 *) dir=$HOME/$dir ;;
 esac
+# Nunca la carpeta personal, una que la contenga ni la raíz (purge haría
+# rm -rf de ellas), tampoco a través de un enlace.
+if [ -d "$dir" ]; then
+	real=$(cd "$dir" 2>/dev/null && pwd -P) || die 10
+	home=$(cd "$HOME" 2>/dev/null && pwd -P) || die 10
+	case $real in / | "$home") die 10 ;; esac
+	case $home/ in "$real"/*) die 10 ;; esac
+fi
 now=$(date +%s)
 
 # Borra antes de cada orden lo caducado: entregas de cuenta cuya caducidad
@@ -55,31 +63,62 @@ space() {
 	sd=$dir/spaces/$1
 }
 
-# Candado: mkdir es atómico. Uno de más de 120 s, o sin dueño durante 5 s,
-# se da por abandonado (con el candado solo se hacen mv).
+# Candado: mkdir es atómico y el dueño se escribe enseguida sin pisar
+# (noclobber): el candado es de quien crea lock/owner. Uno de más de 120 s,
+# o sin dueño durante 5 s, se da por abandonado (con el candado solo se
+# hacen mv). Para romperlo se aparta con mv, que solo uno consigue, y solo se
+# borra si lo apartado es el mismo candado abandonado que se vio; si era uno
+# nuevo, se devuelve. Así dos procesos nunca rompen un candado recién hecho.
 lock() {
 	waited=0
 	orphan=0
-	while ! mkdir "$sd/lock" 2>/dev/null; do
-		t=
-		[ -f "$sd/lock/owner" ] && read -r _ _ t _ <"$sd/lock/owner"
-		if num "${t:-}"; then
-			orphan=0
-			if [ $(($(date +%s) - t)) -gt 120 ]; then rm -rf "$sd/lock"; continue; fi
-		else
-			orphan=$((orphan + 1))
-			if [ "$orphan" -gt 5 ]; then rm -rf "$sd/lock"; continue; fi
+	me="$(uname -n) $$ $(date +%s) $op"
+	while :; do
+		mkdir "$sd/lock" 2>/dev/null && claim && break
+		o=$(cat "$sd/lock/owner" 2>/dev/null)
+		if abandoned "$o"; then
+			breaklock "$o"
+			continue
 		fi
 		[ "$waited" -ge "$lockwait" ] && return 1
 		sleep 1
 		waited=$((waited + 1))
 	done
-	printf '%s %s %s %s\n' "$(uname -n)" "$$" "$(date +%s)" "$op" >"$sd/lock/owner"
 	locked=1
 }
 
+claim() {
+	(set -C && printf '%s\n' "$me" >"$sd/lock/owner") 2>/dev/null && held
+}
+
+held() { [ "$(cat "$sd/lock/owner" 2>/dev/null)" = "$me" ]; }
+
+# abandoned OWNER: el dueño es de hace más de 120 s o no hay dueño (y ya van
+# más de 5 vueltas así).
+abandoned() {
+	t=$(printf '%s\n' "$1" | { read -r _ _ t _ && printf '%s' "$t"; })
+	if num "${t:-}"; then
+		orphan=0
+		[ $(($(date +%s) - t)) -gt 120 ]
+		return
+	fi
+	orphan=$((orphan + 1))
+	[ "$orphan" -gt 5 ]
+}
+
+breaklock() {
+	orphan=0
+	aside=$sd/lock.stale.$$
+	rm -rf "$aside"
+	mv "$sd/lock" "$aside" 2>/dev/null || return 0
+	if [ "$(cat "$aside/owner" 2>/dev/null)" != "$1" ] && [ ! -e "$sd/lock" ]; then
+		mv "$aside" "$sd/lock" 2>/dev/null
+	fi
+	rm -rf "$aside"
+}
+
 unlock() {
-	[ "${locked:-0}" = 1 ] && rm -rf "$sd/lock"
+	[ "${locked:-0}" = 1 ] && held && rm -rf "$sd/lock"
 	locked=0
 }
 
@@ -97,13 +136,22 @@ op_probe() {
 	done
 	printf 'df=%s\n' "$(df -Pk "$HOME" 2>/dev/null | tail -n 1)"
 	printf 'user=%s\nuid=%s\ngroups=%s\n' "$(id -un)" "$(id -u)" "$(id -nG)"
-	if command -v sudo >/dev/null 2>&1 && sudo -n -l 2>/dev/null | grep -q '^ *(.*)'; then printf 'sudo=1\n'; fi
+	canroot && printf 'sudo=1\n'
 	if [ -d "$dir" ]; then
 		printf 'hub=1\nmode=%s\n' "$(ls -ld "$dir")"
 		printf 'open=%s\n' "$(find "$dir" ! -type l \( -perm -0004 -o -perm -0040 -o -perm -0002 -o -perm -0020 -o -perm -0001 -o -perm -0010 \) 2>/dev/null | wc -l)"
 	else
 		printf 'hub=0\n'
 	fi
+}
+
+# canroot: el usuario puede hacerse root con sudo (sin contraseña) o con doas
+# (sin contraseña, o con una regla que lo nombre si doas.conf se puede leer).
+canroot() {
+	if command -v sudo >/dev/null 2>&1 && sudo -n -l 2>/dev/null | grep -q '^ *(.*)'; then return 0; fi
+	command -v doas >/dev/null 2>&1 || return 1
+	doas -n true </dev/null >/dev/null 2>&1 && return 0
+	doas -C /etc/doas.conf true 2>/dev/null | grep -q '^permit'
 }
 
 op_spaces() {
@@ -122,7 +170,7 @@ op_init() {
 	case $3 in *[!a-z0-9]*) die 10 ;; esac
 	num "${4:-}" || die 10
 	mkdir -p "$dir/spaces" || die 1
-	chmod 700 "$dir" "$dir/spaces"
+	chmod 700 "$dir" "$dir/spaces" || die 1
 	[ -f "$dir/hub.json" ] || printf '{"format":1,"created_at":%s}\n' "$now" >"$dir/hub.json"
 	mkdir "$sd" 2>/dev/null || die 12
 	mkdir "$sd/index" "$sd/objects" "$sd/tmp" "$sd/credenciales" || die 1
@@ -188,6 +236,8 @@ op_commit() {
 	new=$((base + 1))
 	move objects "$up" || die 15
 	move credenciales "$up" || die 15
+	# Antes de tocar el índice y HEAD: el candado sigue siendo nuestro.
+	held || die 14
 	mv "$up/index.age" "$sd/index/$new.age" || die 1
 	printf '%s %s\n' "$new" "$sha" >"$sd/HEAD.tmp" && mv "$sd/HEAD.tmp" "$sd/HEAD" || die 1
 	[ -f "$up/drop" ] && drop <"$up/drop"

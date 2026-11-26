@@ -92,6 +92,7 @@ type ServerSetupData struct {
 	Target         string `json:"target"`
 	User           string `json:"user"`
 	UserCreated    bool   `json:"user_created"`
+	UserAdopted    bool   `json:"user_adopted"`
 	KeyAdded       bool   `json:"key_added"`
 	KeyCreated     bool   `json:"key_created"`
 	Key            string `json:"key"`
@@ -111,6 +112,7 @@ func ServerSetup(r *app.ServerSetupResult) ServerSetupData {
 	if f := r.Facts; f != nil {
 		d.UserCreated, d.KeyAdded, d.PasswordLocked, d.Sudo, d.Linger, d.Home = f.Created, f.KeyAdded, f.PasswordLocked,
 			f.HasSudo, san(f.Linger), san(f.Home)
+		d.UserAdopted = f.Adopted
 	}
 	if reg := r.Registered; reg != nil {
 		d.Registered, d.SpaceCreated = true, reg.Created

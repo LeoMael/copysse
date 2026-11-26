@@ -132,6 +132,13 @@ El flujo de importación es siempre el mismo y vive en `app.ImportSessions`:
 | Duplicación | ninguna rutina de staging, respaldo o reescritura fuera de `infra/fsx` y `infra/pathmap` |
 | Errores | se envuelven con contexto (`fmt.Errorf("…: %w", err)`); los mensajes al usuario van en español y saneados |
 | Tests | cada adaptador pasa `contracttest`; la cobertura de `app` e `infra` es ≥ 80 % |
+| Ganchos de prueba (`test-hook`, severidad alta) | una función `…ForTests` solo se usa desde un `_test.go` (`archcheck/testhooks.go`) |
+
+**Pruebas rápidas y completas** (pedido del usuario, 2026-11-25):
+- `make test` es para iterar: sin `-race`, con `-p 3`, unos 10 s y menos de 250 MB por binario de prueba.
+- `make test-full` lleva `-race` y después `make test-ssh`. Se ejecuta una vez antes del commit y es lo que usa CI. Sin cgo: `make test-full RACE=`.
+- scrypt sale barato **solo en las pruebas**: `secret.CheapScryptForTests()`, llamado desde `TestMain`, baja los factores a 2^10/2^11. Entra en pánico fuera de un binario de `go test` (`testing.Testing()`), y la regla `test-hook` impide usarlo fuera de un `_test.go`. No hay flag ni variable de entorno. `secret/cost_test.go` comprueba que producción sigue en 2^18 para las cargas y en 2^20 para `key.age`.
+- La espera del candado en sshit (1 s en lugar de 15 s) se fija al compilar con `-ldflags -X …/compose.lockWait`.
 
 ## 5. Plan de migración
 

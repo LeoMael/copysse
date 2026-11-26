@@ -102,6 +102,7 @@ func capNames(c domain.Capabilities) []string {
 		{c.Import && !c.NativeImport, "importar"}, {c.NativeImport, "importar (con su CLI)"},
 		{c.Auth, "autenticación"}, {c.Accounts, "varias cuentas"},
 		{c.Credentials, "credenciales"}, {c.LoginGuide, "guía de inicio de sesión"},
+		{c.Hub, "servidor propio"},
 	}
 	var out []string
 	for _, x := range all {
