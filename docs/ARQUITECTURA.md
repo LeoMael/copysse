@@ -2,6 +2,7 @@
 
 Documento normativo. Todo código nuevo o refactorizado lo cumple, y una revisión que lo incumpla se rechaza.
 Fecha: 2026-11-13.
+De un vistazo: [diagrama interactivo de la arquitectura](diagrama-arquitectura.html), con un recorrido animado por escenario.
 
 ## 1. Principios
 
