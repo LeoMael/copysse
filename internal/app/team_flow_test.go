@@ -89,6 +89,10 @@ func TestTeamFlow(t *testing.T) {
 	if !errors.As(err, &nc) || nc.Missing[0].ID != domain.ConfirmTeamShare || !nc.Missing[0].Danger {
 		t.Fatalf("team init sin --accept team_share (aunque haya -y): %v", err)
 	}
+	// Prueba real en el VPS: el texto terminaba en «…que el agente leyó del grupo prueba».
+	if q := nc.Missing[0].Text; !strings.HasPrefix(q, "Grupo "+teamName+": ") || strings.Contains(q, "leyó del grupo") {
+		t.Fatalf("texto de team_share: %q", q)
+	}
 	if r, err := a.team(t, false, "mael", domain.ConfirmTeamShare); err != nil || !r.Created || r.Members != 1 {
 		t.Fatalf("team init: %+v %v", r, err)
 	}

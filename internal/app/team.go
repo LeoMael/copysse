@@ -97,8 +97,8 @@ func (t *Team) connect(ctx context.Context, req TeamRequest, action string, c Co
 // teamShareAsk es la confirmación de peligro del consentimiento (§4.3).
 func teamShareAsk(team string) domain.Confirmation {
 	return domain.Confirmation{ID: domain.ConfirmTeamShare, Danger: true, Text: fmt.Sprintf(
-		"%s del grupo %s. Lo que subas al grupo no se puede retirar de quien ya lo bajó. ¿Seguir?",
-		domain.TeamShareText, team)}
+		"Grupo %s: %s. Lo que subas al grupo no se puede retirar de quien ya lo bajó. ¿Seguir?",
+		team, domain.TeamShareText)}
 }
 
 // target valida el grupo y el nombre y elige el servidor del grupo.

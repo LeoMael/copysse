@@ -27,9 +27,9 @@ Fecha: 2026-11-24.
   - **Registro y comprobación:** `server add vps copysse@2.25.131.217 --identity ~/.ssh/copysse_ed25519` crea el espacio. `server check` da bien todo lo del almacén y solo avisa de lo que hará falta para la fase 3 (tmux, claude, codex y copysse en el servidor).
   - **Subir y bajar:** `push` de un chat (57 KB → 16 KB cifrado, rev 1). En el servidor, `grep` del id, la ruta y el email no encuentra nada, y no queda nada en `/tmp`. Un «segundo PC» (HOME vacío) se une con la frase (`created:false`), lo ve con `pull --list` y lo baja con `--cwd` a otra carpeta: las 18 líneas `cwd` quedan reescritas.
   - **Fallos encontrados:**
-    - [ ] `attachment.snapshot.workingDirectory` (registro `environment` de Claude) no se reescribe al bajar.
-    - [ ] La vista previa de `push --dry-run` da `project.name` vacío; `pull --list` sí lo da.
-    - [ ] `server key --create` no crea la llave dedicada si ya hay otra (`id_ed25519`), y `--create` no va con `--key`: falta una forma de pedir siempre la dedicada. `server setup` necesita, además, acceso de administrador por ssh desde este equipo, y en este VPS solo lo había por SSHorus. Lo resuelve la fase 4: SSHorus hace el paso de root.
+    - [x] `attachment.snapshot.workingDirectory` (registro `environment` de Claude) no se reescribe al bajar. Corregido: está en las reglas de reescritura de Claude (`TestImportRewritesEnvironmentSnapshot`).
+    - [x] La vista previa de `push --dry-run` da `project.name` vacío; `pull --list` sí lo da. Corregido: un chat que aún no está en el servidor toma el proyecto de su carpeta (`TestHubFlowChats`).
+    - [x] `server key --create` no crea la llave dedicada si ya hay otra (`id_ed25519`), y `--create` no va con `--key`: falta una forma de pedir siempre la dedicada. **Corregido:** `server key --dedicated` usa siempre `~/.ssh/copysse_ed25519` y la crea si falta (`create_key`); no va con `--key`. La app la usa en «Mostrar mi llave pública» (`TestServerKeyDedicated`). `server setup` necesita, además, acceso de administrador por ssh desde este equipo, y en este VPS solo lo había por SSHorus. Lo resuelve la fase 4: SSHorus hace el paso de root.
   - **E7, parcial (2026-11-26):** se bajó el chat del VPS a la cuenta 2 (`pull --account 2`), y `claude2 -p --resume <id>` lo continuó con el mismo id y el contexto intacto. Una copia «tapada» como la de un grupo, sin `accountUuid`, `organizationUuid` ni `userEmail`, también se reanudó bien con `claude2`.
     - Límite: las dos cuentas tienen el mismo email y el chat no tenía bloques de razonamiento firmados. Falta probarlo con una cuenta de **otra persona** y con un chat con razonamiento.
   - **Grupo real (2026-11-26).** Se creó `copysse-prueba` (por SSHorus, con los scripts de `copysse`) con ana (la llave dedicada) y beto (una llave temporal), y un tope de 1 GiB. Resultado: `/bin/sh`, sin sudo, `sshd=ok`.
@@ -48,9 +48,9 @@ Fecha: 2026-11-24.
     - **Quitar a beto** → «Permission denied», y ana sigue entrando.
     - **Limpieza:** se borraron el usuario y los archivos de la prueba, y solo queda el usuario `copysse` personal.
     - **Fallos menores:**
-      - [ ] El texto de `team_share` en `team init` termina en «…que el agente leyó del grupo prueba».
-      - [ ] `server add --team … --default` devuelve `"default":false`.
-      - [ ] `push --team --dry-run` no enseña los avisos (`team_share` y `team_scrub`); solo los enseña la vista previa sin `-y`.
+      - [x] El texto de `team_share` en `team init` termina en «…que el agente leyó del grupo prueba». Ahora empieza por «Grupo prueba: …» (`TestTeamFlow`).
+      - [x] `server add --team … --default` devuelve `"default":false`. Ahora es un error de uso (código 2), también en `server setup --team`: el servidor de un grupo se elige con `--team` y el de por defecto es el personal (`TestAddTeamChecks`).
+      - [x] `push --team --dry-run` no enseña los avisos (`team_share` y `team_scrub`); solo los enseña la vista previa sin `-y`. Ahora `--dry-run --json` (push y pull) lleva los avisos de la vista previa y `data.preview`, como el código 3 (`TestAuditLeakEmbedded`).
   - [ ] Falta: E7 con otra persona, E8 (Codex), E9 y la prueba desde Windows.
 - [x] Fase 2, chat sin cuenta y grupo, en el motor y la CLI (commit `a84cbc8`). Ver [SERVIDOR.md](SERVIDOR.md) §16.
 - [x] Auditoría independiente de la fase 2 ([AUDITORIA_FASE2.md](AUDITORIA_FASE2.md)): sin críticos. Hay 1 ALTO: la memoria, el CLAUDE.md, el AGENTS.md y el email viajan al grupo dentro del registro del chat. Hay 3 MEDIOS: un token en el remoto git, saltarse `team_new` y llenar el disco.

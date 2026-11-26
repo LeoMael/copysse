@@ -10,9 +10,10 @@ import (
 	"copysse/internal/infra/pathmap"
 )
 
-// cwdKeys: solo se traduce el cwd de primer nivel de cada línea; los cwd
-// anidados (p. ej. dentro de message) se conservan tal cual.
-var cwdKeys = []pathmap.KeyPath{{"cwd"}}
+// cwdKeys: se traduce el cwd de primer nivel de cada línea y la carpeta de
+// trabajo de la foto del entorno (registro attachment de tipo environment);
+// los cwd anidados en otros sitios (p. ej. dentro de message) se conservan.
+var cwdKeys = []pathmap.KeyPath{{"cwd"}, {"attachment", "snapshot", "workingDirectory"}}
 
 // memoryIndex es el índice de la memoria, que se fusiona por líneas.
 const memoryIndex = "MEMORY.md"

@@ -288,6 +288,12 @@ func (p *fakeProv) Describe(domain.Server, ProvisionRequest) string { return "su
 type fakeSSHKeys struct{ key *SSHKey }
 
 func (k *fakeSSHKeys) FindKey(context.Context, string) (*SSHKey, error) { return k.key, nil }
+func (k *fakeSSHKeys) FindDedicated(context.Context) (*SSHKey, error) {
+	if k.key != nil && strings.HasSuffix(k.key.Path, "copysse_ed25519.pub") {
+		return k.key, nil
+	}
+	return nil, nil
+}
 func (k *fakeSSHKeys) CreateKey(context.Context) (*SSHKey, error) {
 	k.key = &SSHKey{Public: "ssh-ed25519 AAAA copysse", Private: "/h/.ssh/copysse_ed25519", Path: "/h/.ssh/copysse_ed25519.pub"}
 	return k.key, nil

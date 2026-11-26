@@ -83,7 +83,7 @@ func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *Push
 	if err != nil {
 		return nil, err
 	}
-	pv := pushPreview(v, items, req)
+	pv := h.pushPreview(ctx, v, items, req)
 	if err := h.completePush(ctx, v, pv, items); err != nil {
 		return nil, err
 	}

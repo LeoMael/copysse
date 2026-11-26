@@ -72,6 +72,22 @@ func (k Keys) FindKey(ctx context.Context, path string) (*app.SSHKey, error) {
 	return nil, nil
 }
 
+// FindDedicated lee solo ~/.ssh/copysse_ed25519 (nil si no existe).
+func (k Keys) FindDedicated(ctx context.Context) (*app.SSHKey, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	dir, err := k.dir()
+	if err != nil {
+		return nil, err
+	}
+	key, err := readKey(filepath.Join(dir, DedicatedKey))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return key, err
+}
+
 // readKey lee <priv>.pub y comprueba su forma. El comentario se cambia por
 // "copysse": viaja como argumento y no debe llevar nada del usuario.
 func readKey(priv string) (*app.SSHKey, error) {

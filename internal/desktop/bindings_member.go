@@ -15,11 +15,11 @@ import (
 // key) para pasársela a quien administra el servidor, y salir de un grupo
 // (server rm del servidor del grupo, nunca --purge).
 
-// SSHKey es la llave pública ssh que usaría copysse en este equipo (la
-// misma búsqueda que al preparar el servidor), sin crear nada. Sin ninguna,
-// Found es false: la crea StartSSHKeyCreate.
+// SSHKey es la llave dedicada de copysse en este equipo
+// (~/.ssh/copysse_ed25519; nunca otra, como id_ed25519), sin crear nada.
+// Sin ella, Found es false: la crea StartSSHKeyCreate.
 func (a *API) SSHKey() (SSHKeyInfo, error) {
-	res, err := a.d.Server.Servers.Key(a.base, app.ServerKeyRequest{}, nil)
+	res, err := a.d.Server.Servers.Key(a.base, app.ServerKeyRequest{Dedicated: true}, nil)
 	if errors.Is(err, app.ErrNoSSHKey) {
 		return SSHKeyInfo{}, nil
 	}
@@ -29,12 +29,12 @@ func (a *API) SSHKey() (SSHKeyInfo, error) {
 	return SSHKeyInfo{Found: true, Path: san(res.Key.Path), Public: san(res.Key.Public), Type: san(res.Type)}, nil
 }
 
-// StartSSHKeyCreate crea la llave dedicada ~/.ssh/copysse_ed25519 si este
-// equipo no tiene ninguna, tras op:confirm (create_key); si ya hay una, no
-// crea nada. Después, SSHKey la enseña.
+// StartSSHKeyCreate crea la llave dedicada ~/.ssh/copysse_ed25519 si falta
+// (aunque haya otras), tras op:confirm (create_key); si ya está, no crea
+// nada. Después, SSHKey la enseña.
 func (a *API) StartSSHKeyCreate() (string, error) {
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
-		res, err := a.d.Server.Servers.Key(ctx, app.ServerKeyRequest{Create: true}, c)
+		res, err := a.d.Server.Servers.Key(ctx, app.ServerKeyRequest{Dedicated: true, Create: true}, c)
 		if err != nil {
 			return outcome{}, err
 		}

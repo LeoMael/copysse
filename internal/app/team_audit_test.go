@@ -26,6 +26,7 @@ import (
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/serverrepo"
 	"copysse/internal/present"
+	"copysse/internal/present/jsonv1"
 )
 
 const (
@@ -109,6 +110,12 @@ func TestAuditLeakEmbedded(t *testing.T) {
 	}
 	if sh := dry.Preview.Chats[0].Share; sh == nil || sh.Memory < 3 || sh.Identity < 3 {
 		t.Fatalf("la vista previa no cuenta lo que se tapa: %+v", sh)
+	}
+	// Prueba real en el VPS: --dry-run --json da los mismos avisos que la
+	// vista previa sin -y (team_share, team_scrub…).
+	_, dws := jsonv1.Push(dry)
+	if !hasJSONWarning(dws, domain.WarnTeamShare) || !hasJSONWarning(dws, domain.WarnTeamScrub) {
+		t.Fatalf("dry-run sin los avisos de la vista previa: %+v", dws)
 	}
 	text := present.Join(present.HubPushPreview(dry.Preview))
 	if strings.Contains(text, "No va la memoria del proyecto") || !strings.Contains(text, "se taparon") {
@@ -294,4 +301,13 @@ func TestTeamRepair(t *testing.T) {
 	if p, err := a.teamPush(app.PushRequest{}, true, domain.ConfirmTeamNew); err != nil || len(p.Pushed) != 1 {
 		t.Fatalf("subir después de reparar: %+v %v", p, err)
 	}
+}
+
+func hasJSONWarning(ws []jsonv1.Warning, code string) bool {
+	for _, w := range ws {
+		if w.Code == code {
+			return true
+		}
+	}
+	return false
 }

@@ -98,6 +98,9 @@ func teamTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) {
 	if req.MemberKey != "" && req.RemoveMember != "" {
 		return domain.Server{}, domain.Server{}, usageError("--member-key añade un miembro y --remove-member lo quita: elige uno")
 	}
+	if req.Default {
+		return domain.Server{}, domain.Server{}, errTeamDefault
+	}
 	if req.Adopt {
 		return domain.Server{}, domain.Server{}, usageError("--adopt no va con --team: la cuenta de un grupo la crea " +
 			"siempre copysse, y una que ya existía solo vale si es suya")

@@ -133,6 +133,8 @@ func TestAddTeamChecks(t *testing.T) {
 	for _, srv := range []domain.Server{
 		{Name: "g1", Target: "mael@vps", Team: "acme"},
 		{Name: "g2", Target: "copysse-otro@vps", Team: "acme"},
+		// Prueba real en el VPS: --team --default daba "default":false.
+		{Name: "g4", Target: "copysse-acme@vps", Team: "acme", Default: true},
 	} {
 		if _, err := s.Add(ctx, ServerAddRequest{Server: srv}); !errors.Is(err, ErrUsage) {
 			t.Errorf("%s: %v", srv.Target, err)

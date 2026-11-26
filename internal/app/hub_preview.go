@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"time"
 
 	"copysse/internal/domain"
@@ -63,10 +64,14 @@ type HubSkippedChat struct {
 func (*HubPushPreview) isPreview() {}
 func (*HubPullPreview) isPreview() {}
 
-func pushPreview(v *view, items []pushItem, req PushRequest) *HubPushPreview {
+func (h *Hub) pushPreview(ctx context.Context, v *view, items []pushItem, req PushRequest) *HubPushPreview {
 	pv := &HubPushPreview{Server: v.srv, Space: v.space, WithMemory: req.WithMemory, DryRun: req.DryRun}
+	projects := map[string]domain.HubProject{}
 	for _, it := range items {
 		line := localLine(it)
+		if line.Project.Name == "" {
+			line.Project = h.localProject(ctx, it.lc.session.Cwd, projects)
+		}
 		switch {
 		case uploads(it.status):
 			pv.Chats = append(pv.Chats, line)
@@ -77,6 +82,21 @@ func pushPreview(v *view, items []pushItem, req PushRequest) *HubPushPreview {
 		}
 	}
 	return pv
+}
+
+// localProject es el proyecto de un chat que aún no está en el servidor, como
+// lo dirá el índice al subirlo (sin rutas ni credenciales). Se mira una vez
+// por carpeta; si la carpeta ya no existe, basta el nombre.
+func (h *Hub) localProject(ctx context.Context, cwd string, seen map[string]domain.HubProject) domain.HubProject {
+	if p, ok := seen[cwd]; ok || cwd == "" {
+		return p
+	}
+	p, err := h.d.Projects.Project(ctx, cwd)
+	if err != nil {
+		p = domain.Project{Cwd: cwd, Root: cwd}
+	}
+	seen[cwd] = hubProject(p)
+	return seen[cwd]
 }
 
 // uploads: push sube el chat (o lo separa y sube la rama).

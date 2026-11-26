@@ -157,3 +157,20 @@ func TestImportReplaceRunning(t *testing.T) {
 		t.Errorf("falta el aviso de sesión abierta: %v", p.Warnings)
 	}
 }
+
+// La foto del entorno (attachment.snapshot.workingDirectory) se reescribe
+// con la carpeta nueva igual que el cwd (prueba real en el VPS).
+func TestImportRewritesEnvironmentSnapshot(t *testing.T) {
+	base := isolate(t)
+	tool := newTestTool(t, nil)
+	line := `{"type":"attachment","attachment":{"type":"environment","snapshot":{"workingDirectory":"/home/origen/repo/sub","shell":"zsh"}},"cwd":"/home/origen/repo"}` + "\n"
+	b := handBundle(t, nil, map[string]string{"claude/session/" + testID + ".jsonl": line})
+	dest := filepath.Join(base, "nuevo")
+	cfg := filepath.Join(base, "c")
+	apply(t, planImport(t, tool, account(cfg), b, app.ImportRequest{DestCwd: dest}))
+	got := read(t, filepath.Join(cfg, "projects", enc(dest), testID+".jsonl"))
+	want := `{"type":"attachment","attachment":{"type":"environment","snapshot":{"workingDirectory":"` + filepath.ToSlash(dest) + `/sub","shell":"zsh"}},"cwd":"` + filepath.ToSlash(dest) + `"}` + "\n"
+	if got != want {
+		t.Errorf("foto del entorno sin reescribir:\n got %s\nwant %s", got, want)
+	}
+}

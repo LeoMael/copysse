@@ -82,3 +82,31 @@ func TestServerKeyUsage(t *testing.T) {
 		t.Fatalf("sin SSHKeys: %v", err)
 	}
 }
+
+// TestServerKeyDedicated (prueba real en el VPS): con otra llave ya aquí
+// (id_ed25519), Dedicated no la usa: crea la dedicada tras create_key; y no
+// va con --key.
+func TestServerKeyDedicated(t *testing.T) {
+	ctx := context.Background()
+	keys := &pathKeys{fakeSSHKeys: fakeSSHKeys{key: &SSHKey{Public: "ssh-ed25519 AAAAotra copysse", Path: "/h/.ssh/id_ed25519.pub"}}}
+	s, _, _ := newSetupServers(&fakeProv{}, nil)
+	s.d.SSHKeys = keys
+	if _, err := s.Key(ctx, ServerKeyRequest{Dedicated: true}, nil); !errors.Is(err, ErrNoSSHKey) {
+		t.Fatalf("sin la dedicada ni Create: %v", err)
+	}
+	_, err := s.Key(ctx, ServerKeyRequest{Dedicated: true, Create: true}, NewConfirmGate(false, nil, nil))
+	var nc *NeedsConfirmation
+	if !errors.As(err, &nc) || nc.Missing[0].ID != ConfirmCreateKey || keys.created != 0 {
+		t.Fatalf("sin -y: %v", err)
+	}
+	res, err := s.Key(ctx, ServerKeyRequest{Dedicated: true, Create: true}, NewConfirmGate(true, nil, nil))
+	if err != nil || !res.Created || keys.created != 1 || res.Key.Path != "/h/.ssh/copysse_ed25519.pub" {
+		t.Fatalf("crear la dedicada: %+v %v", res, err)
+	}
+	if res, err := s.Key(ctx, ServerKeyRequest{Dedicated: true, Create: true}, nil); err != nil || res.Created {
+		t.Fatalf("ya está: %+v %v", res, err)
+	}
+	if _, err := s.Key(ctx, ServerKeyRequest{Dedicated: true, KeyPath: "/x"}, nil); !errors.Is(err, ErrUsage) {
+		t.Fatalf("--dedicated con --key: %v", err)
+	}
+}

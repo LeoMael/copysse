@@ -68,7 +68,7 @@ func TestSetupTeamStoreAndCleanup(t *testing.T) {
 		t.Fatalf("sin --max-store: %+v %v", prov.got, err)
 	}
 	for _, bad := range []ServerSetupRequest{{Admin: "admin@vps", Team: "acme", Adopt: true},
-		{Admin: "admin@vps", Team: "acme", MaxStore: "mucho"}, {Admin: "admin@vps", Team: "acme", MaxStore: "1M"}} {
+		{Admin: "admin@vps", Team: "acme", Default: true}, {Admin: "admin@vps", Team: "acme", MaxStore: "mucho"}, {Admin: "admin@vps", Team: "acme", MaxStore: "1M"}} {
 		if _, err := s.Setup(ctx, bad, accept); !errors.Is(err, ErrUsage) {
 			t.Errorf("%+v: %v", bad, err)
 		}

@@ -53,3 +53,21 @@ func TestKeys(t *testing.T) {
 		t.Fatal("sin ssh-keygen")
 	}
 }
+
+// TestFindDedicated: solo la dedicada, aunque haya otra (id_ed25519).
+func TestFindDedicated(t *testing.T) {
+	ctx := context.Background()
+	k := Keys{Dir: t.TempDir()}
+	if err := os.WriteFile(filepath.Join(k.Dir, "id_ed25519.pub"), []byte("ssh-ed25519 AAAAotra yo@pc\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if key, err := k.FindDedicated(ctx); err != nil || key != nil {
+		t.Fatalf("con solo id_ed25519: %+v %v", key, err)
+	}
+	if err := os.WriteFile(filepath.Join(k.Dir, DedicatedKey+".pub"), []byte("ssh-ed25519 AAAAded copysse\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if key, err := k.FindDedicated(ctx); err != nil || key.Public != "ssh-ed25519 AAAAded copysse" {
+		t.Fatalf("dedicada: %+v %v", key, err)
+	}
+}

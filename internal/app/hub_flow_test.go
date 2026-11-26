@@ -183,6 +183,9 @@ func TestHubFlowChats(t *testing.T) {
 	}
 	if r := a.push(t, app.PushRequest{DryRun: true}); !r.DryRun || len(r.Pushed) != 0 || len(r.Preview.Chats) != 1 {
 		t.Fatalf("dry-run: %+v", r)
+	} else if got, want := r.Preview.Chats[0].Project.Name, filepath.Base(a.proj); got != want {
+		// Prueba real en el VPS: la vista previa daba project.name vacío.
+		t.Fatalf("dry-run: proyecto %q, quería %q", got, want)
 	}
 	if r := a.push(t, app.PushRequest{}); len(r.Pushed) != 1 || r.Rev != 1 {
 		t.Fatalf("push A: %+v", r)

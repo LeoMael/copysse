@@ -177,20 +177,23 @@ func (c *cli) cmdServerCheck(ctx context.Context, args []string) error {
 
 // cmdServerKey muestra la llave pública ssh que usaría copysse en este
 // equipo (la que un miembro pasa al administrador del grupo) y, con
-// --create, crea la dedicada si no hay ninguna.
+// --create, crea la dedicada si no hay ninguna. --dedicated pide siempre la
+// dedicada (y la crea si falta), aunque haya otras.
 func (c *cli) cmdServerKey(ctx context.Context, args []string) error {
 	fs := c.newFlags("server key")
 	req := app.ServerKeyRequest{}
 	fs.StringVar(&req.KeyPath, "key", "", "llave ssh de este equipo (por defecto ~/.ssh/copysse_ed25519 o la de ssh)")
 	fs.BoolVar(&req.Create, "create", false, "si no hay ninguna, crear ~/.ssh/copysse_ed25519 (confirmación create_key)")
+	fs.BoolVar(&req.Dedicated, "dedicated", false, "siempre ~/.ssh/copysse_ed25519, aunque haya otras; la crea si falta")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
 		return usageErr(err)
 	}
 	if len(pos) != 0 {
-		return usageErr(errors.New("uso: copysse server key [--create] [--key RUTA]"))
+		return usageErr(errors.New("uso: copysse server key [--dedicated | --create | --key RUTA]"))
 	}
+	req.Create = req.Create || req.Dedicated
 	return c.hubRun(ctx, "server key", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.servers.Key(ctx, req, g)
 		if err != nil {

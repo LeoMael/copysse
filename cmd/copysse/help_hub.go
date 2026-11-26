@@ -47,11 +47,13 @@ Uso:
       registro y la llave del grupo (las conversaciones ya traídas se quedan) y tu
       llave ssh sigue en el servidor hasta que la quite el administrador. --purge
       no vale para un grupo.
-  copysse server key   [--create] [--key RUTA] [-y] [--json]
+  copysse server key   [--dedicated | --create | --key RUTA] [-y] [--json]
       Muestra la llave pública ssh que usaría copysse en este equipo (la misma que
       busca server setup: --key, ~/.ssh/copysse_ed25519 o la de ssh por defecto). Es
       la que un miembro pasa al administrador del grupo. --create crea
       ~/.ssh/copysse_ed25519 si no hay ninguna (confirmación create_key).
+      --dedicated usa siempre ~/.ssh/copysse_ed25519, aunque haya otras (id_ed25519…),
+      y la crea si falta (create_key).
   copysse server check [NOMBRE] [-y] [--json]
       Revisa ssh, sistema, órdenes, espacio libre, que el usuario NO tenga sudo y los
       permisos del almacén (ofrece chmod; -y lo acepta).

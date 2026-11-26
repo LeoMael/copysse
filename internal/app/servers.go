@@ -134,12 +134,20 @@ func (s *Servers) requireBasics(ctx context.Context, srv domain.Server) (*Server
 	return f, nil
 }
 
+// errTeamDefault: el servidor de un grupo nunca es el de por defecto (ese
+// es el de tu espacio personal): se elige con --team.
+var errTeamDefault = usageError("--default no va con --team: el servidor de un grupo se elige siempre con " +
+	"--team EQUIPO, y el de por defecto es el de tu espacio personal")
+
 // checkTeamTarget exige que el servidor de un grupo sea su usuario,
 // copysse-<grupo>@… (I2): registrar otro usuario como grupo no debe depender
-// de que allí falte una orden «hub».
+// de que allí falte una orden «hub». Tampoco puede ser el de por defecto.
 func checkTeamTarget(srv domain.Server) error {
 	if srv.Team == "" {
 		return nil
+	}
+	if srv.Default {
+		return errTeamDefault
 	}
 	user, _, ok := strings.Cut(srv.Target, "@")
 	if !ok || user != domain.TeamUser(srv.Team) {

@@ -19,6 +19,9 @@ type LocalSSHKeys interface {
 	// FindKey usa path (pública o privada) o, si es "", la dedicada de
 	// copysse y después las de ssh por defecto. nil si no hay ninguna.
 	FindKey(ctx context.Context, path string) (*SSHKey, error)
+	// FindDedicated lee solo la llave dedicada ~/.ssh/copysse_ed25519 (nil
+	// si no existe), aunque haya otras.
+	FindDedicated(ctx context.Context) (*SSHKey, error)
 	// CreateKey crea la llave ed25519 dedicada ~/.ssh/copysse_ed25519.
 	CreateKey(ctx context.Context) (*SSHKey, error)
 }

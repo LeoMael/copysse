@@ -52,6 +52,13 @@ func TestSSHKey(t *testing.T) {
 	if js := jsonOf(t, k); strings.Contains(js, `copysse_ed25519"`) {
 		t.Errorf("la ruta de la privada no cruza el puente: %s", js)
 	}
+	// Prueba real en el VPS: «Mostrar mi llave pública» pide siempre la
+	// dedicada, aunque haya otra (id_ed25519).
+	for _, r := range reqs {
+		if !r.Dedicated {
+			t.Errorf("sin Dedicated: %+v", r)
+		}
+	}
 	if len(reqs) != 3 || reqs[0].Create || !reqs[1].Create || reqs[2].Create || reqs[1].KeyPath != "" {
 		t.Errorf("peticiones: %+v", reqs)
 	}

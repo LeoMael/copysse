@@ -65,19 +65,25 @@ type PushData struct {
 	Unchanged int        `json:"unchanged"`
 	DryRun    bool       `json:"dry_run,omitempty"`
 	Plan      []ChatLine `json:"plan,omitempty"`
+	// Preview: con --dry-run, la misma vista previa que trae el código 3.
+	Preview *Preview `json:"preview,omitempty"`
 }
 
 // Push traduce Hub.Push. Las ramas automáticas son también avisos "forked".
+// Con --dry-run van además los avisos de la vista previa (team_share,
+// team_scrub, secrets…), los mismos que enseña la vista previa sin -y.
 func Push(r *app.PushResult) (PushData, []Warning) {
 	d := PushData{Server: r.Server, Space: r.Space, Rev: r.Rev, Pushed: []Pushed{}, Forked: forked(r.Forked),
 		Behind: lines(r.Behind), Unchanged: r.Unchanged, DryRun: r.DryRun}
 	for _, p := range r.Pushed {
 		d.Pushed = append(d.Pushed, Pushed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Rev: p.Rev, Size: p.Size})
 	}
+	ws := forkWarnings(r.Forked)
 	if r.DryRun && r.Preview != nil {
-		d.Plan = lines(r.Preview.Chats)
+		d.Plan, d.Preview = lines(r.Preview.Chats), PreviewOf(r.Preview)
+		ws = append(ws, Warnings(r.Preview.Warnings)...)
 	}
-	return d, forkWarnings(r.Forked)
+	return d, ws
 }
 
 // Installed es un chat instalado.
@@ -113,10 +119,12 @@ type PullData struct {
 	UpToDate   int         `json:"up_to_date"`
 	DryRun     bool        `json:"dry_run,omitempty"`
 	Plan       []ChatLine  `json:"plan,omitempty"`
+	Preview    *Preview    `json:"preview,omitempty"` // con --dry-run, como en el código 3
 }
 
 // Pull traduce Hub.Pull. Las ramas y los chats que se saltan son también
-// avisos ("forked" y "chat_skipped").
+// avisos ("forked" y "chat_skipped"); con --dry-run, también los de la
+// vista previa.
 func Pull(r *app.PullResult) (PullData, []Warning) {
 	d := PullData{Server: r.Server, Space: r.Space, Rev: r.Rev, Installed: []Installed{}, Forked: forked(r.Forked),
 		LocalNewer: lines(r.LocalNewer), Skipped: skipped(r.Skipped), UpToDate: r.UpToDate, DryRun: r.DryRun}
@@ -128,10 +136,12 @@ func Pull(r *app.PullResult) (PullData, []Warning) {
 		}
 		d.Installed = append(d.Installed, in)
 	}
+	ws := append(forkWarnings(r.Forked), skipWarnings(r.Skipped)...)
 	if r.DryRun && r.Preview != nil {
-		d.Plan = lines(r.Preview.Chats)
+		d.Plan, d.Preview = lines(r.Preview.Chats), PreviewOf(r.Preview)
+		ws = append(ws, Warnings(r.Preview.Warnings)...)
 	}
-	return d, append(forkWarnings(r.Forked), skipWarnings(r.Skipped)...)
+	return d, ws
 }
 
 func skipped(ss []app.HubSkippedChat) []Skipped {

@@ -18,6 +18,9 @@ var ErrNoSSHKey = errors.New("no hay llave ssh en este equipo")
 type ServerKeyRequest struct {
 	KeyPath string // llave indicada ("" = la dedicada o la primera de ssh por defecto)
 	Create  bool   // si no hay ninguna, crear la dedicada (confirmación create_key)
+	// Dedicated: solo la llave dedicada ~/.ssh/copysse_ed25519, aunque haya
+	// otras (id_ed25519…); con Create, se crea si falta. No va con KeyPath.
+	Dedicated bool
 }
 
 // ServerKeyPreview es la llave dedicada que se va a crear.
@@ -39,6 +42,13 @@ func createKeyAsk() domain.Confirmation {
 		Text: "No hay llave ssh en este equipo. ¿Crear la llave dedicada ~/.ssh/copysse_ed25519?"}
 }
 
+// createDedicatedAsk es create_key cuando se pide la dedicada (puede haber
+// otras llaves, que no se tocan).
+func createDedicatedAsk() domain.Confirmation {
+	return domain.Confirmation{ID: ConfirmCreateKey,
+		Text: "Aún no tienes la llave dedicada de copysse. ¿Crear ~/.ssh/copysse_ed25519 (tus otras llaves no cambian)?"}
+}
+
 // Key muestra la llave pública que usaría copysse en este equipo: la misma
 // búsqueda que `server setup` (docs/SERVIDOR.md §14, paso 1). Es la que un
 // miembro pasa a quien administra el servidor del grupo. Con Create, si no
@@ -48,26 +58,27 @@ func (s *Servers) Key(ctx context.Context, req ServerKeyRequest, c Confirmer) (*
 	if s.d.SSHKeys == nil {
 		return nil, fmt.Errorf("%w: a Servers le falta SSHKeys", ErrMisconfig)
 	}
-	if req.Create && req.KeyPath != "" {
-		return nil, usageError("--create crea la llave dedicada ~/.ssh/copysse_ed25519: no va con --key")
+	if (req.Create || req.Dedicated) && req.KeyPath != "" {
+		return nil, usageError("--create y --dedicated usan la llave dedicada ~/.ssh/copysse_ed25519: no van con --key")
 	}
-	key, err := s.d.SSHKeys.FindKey(ctx, req.KeyPath)
+	key, err := s.findKey(ctx, req)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, usageError("no encuentro la llave %s", req.KeyPath)
-		}
 		return nil, err
 	}
 	if key != nil {
 		return keyResult(*key, false), nil
 	}
 	if !req.Create {
-		return nil, fmt.Errorf("%w: créala con «copysse server key --create»", ErrNoSSHKey)
+		return nil, fmt.Errorf("%w: créala con «copysse server key --dedicated»", ErrNoSSHKey)
 	}
 	if c == nil {
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
 	}
-	if err := gateAsk(ctx, c, &ServerKeyPreview{}, createKeyAsk()); err != nil {
+	ask := createKeyAsk()
+	if req.Dedicated {
+		ask = createDedicatedAsk()
+	}
+	if err := gateAsk(ctx, c, &ServerKeyPreview{}, ask); err != nil {
 		return nil, err
 	}
 	k, err := s.d.SSHKeys.CreateKey(ctx)
@@ -75,6 +86,19 @@ func (s *Servers) Key(ctx context.Context, req ServerKeyRequest, c Confirmer) (*
 		return nil, fmt.Errorf("crear la llave ssh: %w", err)
 	}
 	return keyResult(*k, true), nil
+}
+
+// findKey busca la llave indicada, la dedicada (con Dedicated) o la de la
+// búsqueda por defecto.
+func (s *Servers) findKey(ctx context.Context, req ServerKeyRequest) (*SSHKey, error) {
+	if req.Dedicated {
+		return s.d.SSHKeys.FindDedicated(ctx)
+	}
+	key, err := s.d.SSHKeys.FindKey(ctx, req.KeyPath)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, usageError("no encuentro la llave %s", req.KeyPath)
+	}
+	return key, err
 }
 
 func keyResult(k SSHKey, created bool) *ServerKeyResult {

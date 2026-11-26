@@ -22,7 +22,7 @@ func TestServerKey(t *testing.T) {
 	if code != 1 || obj["error"].(map[string]any)["code"] != "no_ssh_key" {
 		t.Fatalf("sin llave: %d %v", code, obj)
 	}
-	if code, _, text := jsonRun(t, "", "server", "key"); code != 1 || !strings.Contains(text, "copysse server key --create") {
+	if code, _, text := jsonRun(t, "", "server", "key"); code != 1 || !strings.Contains(text, "copysse server key --dedicated") {
 		t.Fatalf("sin llave (texto): %d %s", code, text)
 	}
 	code, obj, _ = jsonRun(t, "", "server", "key", "--create", "--json")
@@ -54,7 +54,8 @@ func TestServerKey(t *testing.T) {
 // los argumentos sueltos son errores de uso; la ayuda la nombra.
 func TestServerKeyUsage(t *testing.T) {
 	home := isolate(t)
-	for _, args := range [][]string{{"server", "key", "--create", "--key", "x"}, {"server", "key", "--key", filepath.Join(home, "nada")},
+	for _, args := range [][]string{{"server", "key", "--create", "--key", "x"},
+		{"server", "key", "--dedicated", "--key", "x"}, {"server", "key", "--key", filepath.Join(home, "nada")},
 		{"server", "key", "suelto"}} {
 		if code, _, text := jsonRun(t, "", args...); code != 2 {
 			t.Errorf("%v: %d %s", args, code, text)
@@ -62,5 +63,30 @@ func TestServerKeyUsage(t *testing.T) {
 	}
 	if code, _, text := jsonRun(t, "", "server", "help"); code != 0 || !strings.Contains(text, "copysse server key") {
 		t.Fatalf("ayuda: %s", text)
+	}
+}
+
+// TestServerKeyDedicated (prueba real en el VPS): con id_ed25519 ya aquí,
+// --create no crea nada, y --dedicated crea y enseña copysse_ed25519.
+func TestServerKeyDedicated(t *testing.T) {
+	home := isolate(t)
+	fakeBin(t, home, "ssh-keygen", fakeKeygen)
+	if err := os.MkdirAll(filepath.Join(home, ".ssh"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".ssh", "id_ed25519.pub"), []byte("ssh-ed25519 AAAAOTRA yo@pc\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, obj, _ := jsonRun(t, "", "server", "key", "--create", "-y", "--json"); obj["data"].(map[string]any)["created"] != false {
+		t.Fatalf("--create con otra llave: %v", obj)
+	}
+	code, obj, _ := jsonRun(t, "", "server", "key", "--dedicated", "--json")
+	if code != 3 || !strings.Contains(fmt.Sprint(obj["confirm"]), "create_key") {
+		t.Fatalf("--dedicated sin -y: %d %v", code, obj)
+	}
+	code, obj, _ = jsonRun(t, "", "server", "key", "--dedicated", "-y", "--json")
+	data, _ := obj["data"].(map[string]any)
+	if code != 0 || data["created"] != true || data["path"] != filepath.Join(home, ".ssh", "copysse_ed25519.pub") {
+		t.Fatalf("--dedicated -y: %d %v", code, obj)
 	}
 }
