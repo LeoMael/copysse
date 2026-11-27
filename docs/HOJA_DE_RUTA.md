@@ -166,6 +166,28 @@ En Codex, borrar quita también su línea de `session_index.jsonl`, igual que la
 - el total de espacio que ocupan;
 - un aviso cuando la conversación está abierta.
 
+### Idea del usuario: ver todo lo que hay en el VPS (2026-11-27). Solo documentado
+
+El usuario quiere ver, en un mismo sitio, **todo lo suyo que hay en el servidor**:
+1. **Lo que está funcionando:** los traspasos vivos (el agente trabajando, parado, o que se quedó con `Kept`). Hoy solo lo enseña la tarjeta «En el servidor» de Inicio.
+2. **Lo que subió:** las conversaciones guardadas en su espacio (y en sus grupos), con su título, herramienta, proyecto, autor y equipo de origen (`by`), revisión, tamaño y **fecha de subida**. Hoy está en «Conversaciones en tu servidor» y en `copysse pull --list`.
+
+**Problema que vio:** subió una conversación y no la encontró.
+- **Lo comprobado el 2026-11-27:** en el espacio `personal` del VPS solo hay **una** conversación subida: `fbad7203…`, «hola», de CLAUDE_COPY, con `status: up_to_date`, rev 1 y `by mael@fedora` (la de la prueba de la fase 1).
+- **Cómo lo enseña hoy `pull --list`:** mezcla las conversaciones subidas con las locales que **no** están en el servidor (`status: local_only`, rev 0). Con 9 filas en las que solo 1 está de verdad allí, es fácil no encontrarla o creer que algo se subió cuando no.
+- **Falta averiguar** qué conversación subió el usuario y cómo (app o CLI, a su espacio o a un grupo).
+
+**Qué debería haber:**
+- **Una vista «En tu servidor»** (en la app y en la CLI, p. ej. `copysse server show [--json]`) con dos bloques separados:
+  - **Trabajando allí:** los traspasos, con su estado, proyecto, desde cuándo y las acciones engancharse, traer de vuelta o cerrar;
+  - **Guardado allí:** solo lo que de verdad está en el servidor, agrupado por espacio (personal y cada grupo).
+- **Para cada conversación guardada:**
+  - la fecha de subida y la última actualización, quién la subió y desde qué equipo, la revisión, el tamaño cifrado y el proyecto;
+  - acciones: traer, ver las versiones y **borrar del servidor**, que hoy no existe como orden propia.
+- **`pull --list`:** filtros `--remote` (solo lo que está en el servidor) y `--local` (lo que falta subir), y que la app use el primero por defecto en «Guardado allí».
+- **Lo que no se pudo subir** (error a medias o espacio lleno) tiene que verse como error, no desaparecer.
+- **Relación con la gestión de conversaciones** (apartado anterior): es la misma tabla con una columna «dónde está» (aquí, en el servidor, en los dos, traspasada).
+
 ### Decisión pendiente: usar en el servidor un usuario normal que ya existe (2026-11-27)
 
 El usuario prefiere conectar copysse a un usuario normal que ya tiene en el servidor, sin administrador.
