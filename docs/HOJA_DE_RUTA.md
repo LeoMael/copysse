@@ -126,6 +126,55 @@ Fecha: 2026-11-24.
 - [ ] Guardarlas **cifradas en el espacio personal del servidor** y reinstalarlas en cualquier PC o cuenta con una orden (`ext push` / `ext pull`, o `push --skills`). Mismo almacén, mismo cifrado y misma lista blanca de lo que puede viajar. Nunca secretos sin `--with-secrets`.
 - [ ] Después de la fase 3. Primero la CLI con `--json`; después la app.
 
+### Idea del usuario: gestionar las conversaciones (2026-11-27). Solo documentado; no hay que programarlo todavía
+
+Una sección para ver y limpiar las conversaciones de todas las herramientas y cuentas, y borrar las que ya no se usan. Hoy solo existen `session list`, `export` e `import`, y no hay forma de borrar.
+
+**Qué enseñar de cada conversación:**
+- herramienta, cuenta, proyecto (carpeta) y título (el primer mensaje, recortado);
+- **cuándo se usó por última vez** (la fecha del último registro, no la del archivo) y cuándo se creó;
+- **cuánto pesa en total**: el `.jsonl` más lo que va con ella (`file-history/<id>`, `todos/<id>-*`, `session-env/<id>`, `debug/<id>.txt` y los planes; en Codex, el rollout y sus restos). Son las mismas listas que ya usa la limpieza del traspaso (`SessionPurge`), y hay que reutilizarlas, no duplicarlas;
+- número de mensajes y, si se puede saber, tokens o modelo;
+- **estado**:
+  - **abierta ahora**: un proceso de la herramienta la está usando (ya existe `running.go`);
+  - **en el servidor**: subida con `push`, con su revisión;
+  - **traspasada**: hay un `handoff` vivo o `Kept`;
+  - **sin uso** desde hace N días.
+
+**Acciones:**
+- ver el detalle; ordenar y filtrar por herramienta, cuenta, proyecto, antigüedad, tamaño y estado;
+- **borrar** una o varias, con un respaldo recuperable (una papelera de copysse con fecha y `session restore`), una vista previa con el espacio que se libera y la confirmación normal. Nunca se borra:
+  - una conversación **abierta**;
+  - una **traspasada**;
+  - la **memoria del proyecto**, que es de todas las conversaciones y no de una sola;
+- **limpiar por antigüedad**: `session prune --older-than 90d [--tool …] [--account …] [--dry-run]`, siempre con vista previa;
+- **vaciar la papelera** pasado un tiempo, o a mano.
+
+**CLI primero (borrador):**
+```
+copysse session list  [--all] [--sort used|size|created] [--older-than 90d] [--json]   # campos nuevos: last_used, created, size, messages, state
+copysse session info  ID [--json]
+copysse session rm    ID... [--dry-run] [-y] [--json]        # a la papelera; rechaza las abiertas o traspasadas
+copysse session prune --older-than DUR [--dry-run] [-y] [--json]
+copysse session trash list|restore ID|empty [--older-than DUR]
+```
+En Codex, borrar quita también su línea de `session_index.jsonl`, igual que la purga del traspaso. En Antigravity y OpenCode, lo que permita cada adaptador (por puertos opcionales, como siempre).
+
+**App:** una pantalla «Conversaciones» con:
+- una tabla (título, herramienta y cuenta, proyecto, último uso, tamaño y estado);
+- selección múltiple, «Borrar» y «Limpiar las que no uso»;
+- el total de espacio que ocupan;
+- un aviso cuando la conversación está abierta.
+
+### Decisión pendiente: usar en el servidor un usuario normal que ya existe (2026-11-27)
+
+El usuario prefiere conectar copysse a un usuario normal que ya tiene en el servidor, sin administrador.
+- **Lo que ya funciona hoy:** la CLI lo hace con `server add NOMBRE usuario@host --identity LLAVE`. La app lo hace con «Ya creé el usuario de copysse», pero los textos dan a entender que tiene que ser un usuario dedicado.
+- **Por qué se recomendó uno dedicado** (§14 de SERVIDOR.md, un requisito del 2026-11-25): en «pasar el trabajo», el agente corre como ese usuario y puede leer todo lo suyo (llaves ssh, otros proyectos, `.bashrc`). Si tiene sudo, puede hacerse root.
+  - Para usarlo solo como almacén, el riesgo es bajo: allí no se ejecuta nada y todo va cifrado.
+  - `server check` ya avisa como peligro si el usuario puede hacerse root.
+- **Propuesta:** en la app, «Usar un usuario que ya tengo» como opción de primera clase, al lado de «Crear el usuario de copysse (necesita administrador)», con los textos cambiados. Al pasar el trabajo con un usuario que no es dedicado, mostrar un aviso claro («el agente podrá leer todo lo de este usuario»). Falta que el usuario lo confirme.
+
 ## 2. Próxima fase: servidor propio, opcional
 
 Decisiones acordadas con el usuario. Antes de programar se escribe el diseño detallado en `docs/SERVIDOR.md` y el usuario lo revisa.
