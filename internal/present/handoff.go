@@ -64,9 +64,21 @@ func WithoutCLIFlags(s string) string { return cliFlagNote.ReplaceAllString(s, "
 
 func snapshotText(pv *app.HandoffPreview) string {
 	if pv.Snapshot == domain.SnapshotRsync {
-		return "el árbol entero (sin .git ni los archivos con secretos)"
+		return "el árbol entero (sin .git, lo ignorado ni los archivos que suelen llevar secretos: .env, llaves, " +
+			"credenciales…)"
 	}
-	return fmt.Sprintf("lo que no tiene commit (%s; no los ignorados)", text.Pluralf(pv.Changes, "%d archivo", "%d archivos"))
+	return gitSnapshotText(pv.Changes, pv.History)
+}
+
+// gitSnapshotText dice qué lleva la foto git: el árbol de ahora y, solo con
+// --history, la historia de la rama.
+func gitSnapshotText(changes int, history bool) string {
+	what := "el estado actual sin historia"
+	if history {
+		what = "la historia de la rama"
+	}
+	return fmt.Sprintf("%s y lo que no tiene commit (%s; no los ignorados)", what,
+		text.Pluralf(changes, "%d archivo", "%d archivos"))
 }
 
 func authKind(auth string) Kind {
@@ -112,6 +124,10 @@ func HandoffStatus(ls []app.HandoffLine, now time.Time) Lines {
 		r := l.Record
 		out = out.add(KindInfo, fmt.Sprintf("%s  %s en %s · %s · %s", r.ID, san(r.Project), san(r.Server), san(string(r.Tool)),
 			HandoffLiveText(l, now)))
+		if r.Kept {
+			out = out.add(KindWarn, "  ! Ya lo trajiste, pero el servidor se quedó como estaba (carpeta y conversación "+
+				"en claro): tráelo de vuelta otra vez para traer lo nuevo y limpiarlo.")
+		}
 		if l.Err != "" {
 			out = out.add(KindWarn, "  ! No se pudo preguntar al servidor: "+san(l.Err))
 			continue
@@ -158,21 +174,67 @@ func HandoffBackPreviewWith(pv *app.HandoffBackPreview, o PlanOptions) Lines {
 	out := info(fmt.Sprintf("Traer de vuelta el trabajo de %s (traspaso %s):", san(pv.Server.Name), r.ID),
 		fmt.Sprintf("  Se traen %s y la conversación «%s». Lo que cambiaste aquí se conserva; si los dos tocasteis lo "+
 			"mismo, se marca para que elijas.", text.Pluralf(pv.Live.Changes, "%d cambio", "%d cambios"), text.Trunc(san(r.Title), 60)))
+	if r.Kept {
+		out = out.add(KindInfo, "  Ya lo trajiste antes: se trae lo que haya cambiado allí desde entonces.")
+	}
+	if pv.Stop {
+		out = out.add(KindWarn, "! El agente sigue trabajando en "+san(pv.Server.Name)+": se cerrará cuando termine su "+
+			"respuesta (cuando lleve un rato sin actividad), antes de traer nada. Hasta que confirmes, sigue trabajando.")
+	}
+	out = append(out, handoffMemoryLines(pv.Memory)...)
 	switch {
 	case pv.Clean && pv.KeepAuth:
-		return out.add(KindInfo, "  Después se borran del servidor la carpeta de trabajo y la conversación.").
-			add(KindWarn, "! Tu llave de acceso se queda instalada en la cuenta "+san(r.RemoteAccount)+" del servidor.")
+		out = out.add(KindInfo, "  Después se borran del servidor la carpeta de trabajo y la conversación.")
+		if r.KeepAuth {
+			out = out.add(KindInfo, "  Dejar la llave allí ya lo aceptaste en la vuelta que se quedó a medias, y puede estar "+
+				"ya instalada: se deja también ahora.")
+		}
+		return out.add(KindDanger, "! Tu llave de acceso se queda instalada en la cuenta "+san(r.RemoteAccount)+
+			" del servidor (dura un año): quien entre en esa cuenta podrá usarla hasta que la quites allí.")
 	case pv.Clean:
 		return out.add(KindInfo, "  Después se borran del servidor la carpeta de trabajo, la conversación y la llave.")
 	}
-	return out.add(KindWarn, cliHint(o, "! El servidor se queda como está (--keep-remote).", "! El servidor se queda como está."))
+	return out.add(KindWarn, cliHint(o, "! El servidor se queda como está (--keep-remote): la carpeta de trabajo y la "+
+		"conversación siguen allí en claro. «copysse handoff status» lo enseña y otro «copysse handoff back» trae lo "+
+		"nuevo y lo limpia.", "! El servidor se queda como está: la carpeta de trabajo y la conversación siguen allí. "+
+		"Tráelo de vuelta otra vez para limpiarlo."))
+}
+
+// handoffMemoryLines: lo nuevo que trae la memoria del proyecto (se pide
+// aparte, como confirmación de peligro).
+func handoffMemoryLines(m *app.HandoffMemory) Lines {
+	if m == nil {
+		return nil
+	}
+	var what []string
+	if m.Lines > 0 {
+		what = append(what, text.Pluralf(m.Lines, "%d línea nueva", "%d líneas nuevas"))
+	}
+	if len(m.Files) > 0 {
+		what = append(what, text.Pluralf(len(m.Files), "%d archivo nuevo", "%d archivos nuevos")+" ("+
+			text.Trunc(san(strings.Join(m.Files, ", ")), 160)+")")
+	}
+	return Lines{}.add(KindDanger, "! La memoria del proyecto cambió en el servidor: "+strings.Join(what, " y ")+
+		". Se cargará en todas tus conversaciones de este proyecto aquí ("+san(m.Dir)+").")
 }
 
 // HandoffBackResult dibuja la vuelta.
 func HandoffBackResult(r *app.HandoffBackResult) Lines {
+	return HandoffBackResultWith(r, PlanOptions{})
+}
+
+// HandoffBackResultWith es HandoffBackResult con opciones (NoCLIHints: cómo
+// quitar la llave o seguir con un traspaso que se quedó allí, sin órdenes
+// de la CLI).
+func HandoffBackResultWith(r *app.HandoffBackResult, o PlanOptions) Lines {
 	m := r.Merge
-	out := Lines{}.add(KindOK, fmt.Sprintf("✓ De vuelta: %s (sin commit; revísalos con git status).",
-		text.Pluralf(m.Applied, "%d archivo", "%d archivos")))
+	review := ""
+	if m.Branch != "" {
+		review = "; revísalos con " + handoffReview(m, o)
+	}
+	out := Lines{}.add(KindOK, fmt.Sprintf("✓ De vuelta: %s (sin commit%s).",
+		text.Pluralf(m.Applied, "%d archivo", "%d archivos"), review))
+	out = append(out, handoffHeldLines(m)...)
 	if m.Branch != "" {
 		out = out.add(KindInfo, "  Historia del servidor en la rama "+san(m.Branch)+"; lo de aquí antes de volver, en "+san(m.Backup))
 	} else if m.Backup != "" {
@@ -187,8 +249,74 @@ func HandoffBackResult(r *app.HandoffBackResult) Lines {
 	case app.ChatReplaced, app.ChatInstalled:
 		out = out.add(KindOK, "✓ Conversación traída.")
 	}
-	if r.Cleaned {
-		out = out.add(KindOK, "✓ Servidor limpio: sin carpeta de trabajo, sin conversación y sin llave.")
+	switch r.Memory {
+	case domain.MemoryInstalled:
+		out = out.add(KindWarn, "! Se trajo la memoria nueva del proyecto: revísala.")
+	case domain.MemorySkipped:
+		out = out.add(KindInfo, "  La memoria nueva del servidor no se trajo.")
 	}
-	return out
+	out = append(out, handoffCleanLines(r, o)...)
+	return append(out, HubWarnings(r.Warnings)...)
+}
+
+// handoffReview es la orden de git que enseña lo que escribió una vuelta
+// git: `git diff --stat L W` (también los archivos nuevos, que `git diff L`
+// no enseña); en la app, sin opciones, `git diff L W`. Sin W (una vuelta de
+// una versión anterior), `git diff L`.
+func handoffReview(m domain.MergeResult, o PlanOptions) string {
+	before := san(strings.TrimPrefix(m.Backup, "refs/"))
+	if m.Written == "" {
+		return "git diff " + before
+	}
+	stat := "--stat "
+	if o.NoCLIHints {
+		stat = ""
+	}
+	return "git diff " + stat + before + " " + san(strings.TrimPrefix(m.Written, "refs/"))
+}
+
+// handoffHeldLines: lo que el servidor trajo y no se escribió aquí, y
+// dónde está (handoffHeldWhere).
+func handoffHeldLines(m domain.MergeResult) Lines {
+	if len(m.Held) == 0 {
+		return nil
+	}
+	return Lines{}.add(KindWarn, fmt.Sprintf("! No se escribieron aquí (ignorados aquí, .gitignore, con secretos, enlaces, "+
+		"detrás de un enlace o submódulos; %s): %s", handoffHeldWhere(m), text.Trunc(san(strings.Join(m.Held, ", ")), 400)))
+}
+
+// handoffHeldWhere es dónde está lo retenido: con git, la rama de vuelta,
+// salvo lo sensible que el servidor dejó sin commit (solo en
+// refs/copysse/sensibles/<id>, para que un push o un merge de la rama no lo
+// publique); con rsync, la carpeta de retenidos, que nadie borra por el
+// usuario.
+func handoffHeldWhere(m domain.MergeResult) string {
+	switch {
+	case m.Branch != "" && m.SensitiveRef != "":
+		return "solo están en la rama " + san(m.Branch) + ", y los que suelen llevar secretos, solo en " + san(m.SensitiveRef)
+	case m.Branch != "":
+		return "solo están en la rama " + san(m.Branch)
+	case m.HeldDir != "":
+		return "los del servidor están en " + san(m.HeldDir) + "; bórrala cuando los hayas revisado"
+	}
+	return "el servidor los borró y aquí siguen como estaban"
+}
+
+// handoffCleanLines dice cómo quedó el servidor.
+func handoffCleanLines(r *app.HandoffBackResult, o PlanOptions) Lines {
+	keepAuth := r.Preview != nil && r.Preview.KeepAuth
+	switch {
+	case r.Cleaned && keepAuth:
+		key := "! Tu llave sigue instalada en la cuenta " + san(r.Record.RemoteAccount) + " del servidor"
+		return Lines{}.add(KindOK, "✓ Servidor limpio: sin carpeta de trabajo ni conversación.").
+			add(KindWarn, cliHint(o, key+" (quítala con «copysse auth forget» allí).",
+				key+": quien entre en esa cuenta puede usarla hasta que la quites de ella en el servidor."))
+	case r.Cleaned:
+		return Lines{}.add(KindOK, "✓ Servidor limpio: sin carpeta de trabajo, sin conversación y sin llave.")
+	case r.Kept:
+		return Lines{}.add(KindWarn, cliHint(o, "! El servidor se quedó como estaba: el traspaso sigue en «copysse handoff status».",
+			"! El servidor se quedó como estaba: el trabajo sigue en Inicio → En el servidor; tráelo de vuelta otra vez para "+
+				"traer lo nuevo y limpiarlo."))
+	}
+	return nil
 }

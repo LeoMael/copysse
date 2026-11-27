@@ -15,6 +15,10 @@ export function BackPlanSection({ s }: { s: HandoffBackState }) {
         Se traen {changes} y la conversación «{sessionTitle(e.title)}». Lo que cambiaste aquí se conserva; si los dos tocasteis lo mismo, lo
         marcamos en el archivo para que elijas. Los cambios quedan sin commit, para que los revises.
       </p>
+      {e.kept && <p className="text-sm leading-6">Ya lo trajiste antes y el servidor se quedó como estaba: ahora se trae lo que haya cambiado allí desde entonces y se limpia.</p>}
+      <p className="text-[13px] text-muted-foreground">
+        Si la memoria del proyecto trae algo nuevo del servidor, te lo preguntamos aparte: puede traer instrucciones que se cargarían en tus conversaciones.
+      </p>
       {e.lastActivity && <p className="text-[13px] text-muted-foreground">Última actividad del agente: {formatRelative(e.lastActivity)}.</p>}
     </FlowSection>
   );
@@ -42,11 +46,13 @@ export function BackKeepSection({ s }: { s: HandoffBackState }) {
   return (
     <FlowSection n={3} title="Qué queda en el servidor" status="done"
       description="Por omisión, al traerlo se borran del servidor la carpeta de trabajo, la conversación y la llave: allí estaban en claro.">
-      <CheckField label="Dejar la carpeta de trabajo en el servidor" checked={s.options.keepRemote} onChange={(keepRemote) => s.patch({ keepRemote })}
-        hint="El servidor se queda como está (también la conversación). Úsalo si quieres seguir mirándolo allí." />
+      <CheckField label="Dejar la carpeta de trabajo en el servidor" checked={s.options.keepRemote}
+        onChange={(keepRemote) => s.patch({ keepRemote, ...(keepRemote ? { keepAuth: false } : {}) })}
+        hint="El servidor se queda como está (también la conversación, en claro). El trabajo sigue en Inicio → En el servidor: tráelo otra vez para traer lo nuevo y limpiarlo." />
       {e.auth === "token" && (
-        <CheckField label="Dejar mi llave de acceso en la cuenta del servidor" checked={s.options.keepAuth} onChange={(keepAuth) => s.patch({ keepAuth })}
-          hint="Para usar la herramienta allí más adelante sin volver a llevarla. Quien entre como el usuario de copysse podrá usarla." />
+        <CheckField label="Dejar mi llave de acceso en la cuenta del servidor" checked={s.options.keepAuth} disabled={s.options.keepRemote}
+          onChange={(keepAuth) => s.patch({ keepAuth })}
+          hint="Riesgo: la llave dura un año y quien entre en esa cuenta del servidor podrá usarla hasta que la quites de ella allí. Te lo preguntaremos como acción con riesgo." />
       )}
     </FlowSection>
   );

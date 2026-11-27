@@ -64,7 +64,7 @@ func testHandoff(t *testing.T, w *world, a *machine) {
 		t.Fatalf("--with-file sin --accept: %d %s", r.code, r.stdout)
 	}
 	r = a.runIn(p, "", "handoff", "vps", "--install-copysse", "--auth", "token", "--with-file", ".env", "-y",
-		"--accept", "with_file", "--json")
+		"--accept", "with_file,handoff_token", "--json")
 	d := expect(t, r, 0, "handoff")
 	id, tmux := d["id"].(string), d["tmux"].(string)
 	sum := sha256.Sum256([]byte(p))
@@ -220,13 +220,14 @@ func testHandoffBack(t *testing.T, w *world, a *machine, p, id, tmux string) {
 	if b, err := os.ReadFile(filepath.Join(p, "servidor.txt")); err != nil || string(b) != "del servidor\n" {
 		t.Fatalf("servidor.txt: %q %v", b, err)
 	}
-	a.git(p, "rev-parse", "--verify", "refs/copysse/antes-de-volver/"+id)
+	a.git(p, "rev-parse", "--verify", "refs/copysse/antes-de-volver/"+id+"/1")
+	a.git(p, "rev-parse", "--verify", "refs/copysse/escrito/"+id+"/1")
 	a.git(p, "rev-parse", "--verify", "copysse/vuelta-"+id)
 	if !a.hasText("desde-el-servidor") {
 		t.Fatal("la conversación no volvió con lo del servidor")
 	}
-	if out := w.exec("ls -A " + hoWork); strings.TrimSpace(out) != "" {
-		t.Fatalf("la carpeta de trabajo sigue en el servidor: %s", out)
+	if out, ok := w.execOK("ls -A " + hoWork + " 2>&1"); ok {
+		t.Fatalf("la carpeta de trabajo (o ~/copysse-work vacía) sigue en el servidor: %s", out)
 	}
 	if out, ok := w.execOK("su copysse -s /bin/sh -c 'tmux -L copysse ls' 2>&1"); ok && strings.Contains(out, tmux) {
 		t.Fatalf("la sesión tmux sigue: %s", out)

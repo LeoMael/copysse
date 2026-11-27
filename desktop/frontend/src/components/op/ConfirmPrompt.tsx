@@ -3,6 +3,7 @@ import type { OpQuestion } from "../../hooks/opState";
 import { cn } from "../../lib/cn";
 import { LineList } from "../LineList";
 import { Button } from "../ui/button";
+import { ConfirmDetails } from "./ConfirmDetails";
 import { DialogFooter } from "../ui/dialog";
 import { RiskCheck } from "./RiskCheck";
 
@@ -24,6 +25,7 @@ export function ConfirmPrompt({ question, onAnswer }: Props) {
         {danger && <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.04em] text-danger">Acción con riesgo</p>}
         <LineList lines={[question.question]} className="[&_span]:font-medium" />
       </div>
+      <ConfirmDetails question={question} />
       {danger && <RiskCheck checked={understood} onChange={setUnderstood} />}
       <DialogFooter>
         <Button autoFocus data-autofocus onClick={() => onAnswer(false)}>No</Button>

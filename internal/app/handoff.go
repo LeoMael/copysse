@@ -70,15 +70,6 @@ func remoteBin(s domain.Server, f *ServerFacts) string {
 	return "copysse"
 }
 
-// AttachArgv es la orden para engancharse a la sesión del agente (§5.5).
-func AttachArgv(s domain.Server, tmux string) []string {
-	out := []string{"ssh", "-t"}
-	if s.Identity != "" {
-		out = append(out, "-i", s.Identity)
-	}
-	return append(out, "--", s.Target, "tmux", "-L", domain.TmuxSocket, "attach", "-t", tmux)
-}
-
 // handoffTool comprueba que la herramienta puede pasar el trabajo: la de
 // las conversaciones del servidor y que sabe reanudar. agy no (§3).
 func (h *Handoff) handoffTool(t Tool) error {
@@ -107,14 +98,14 @@ func (h *Handoff) findRecord(ctx context.Context, server, id, root string) (*dom
 			found = append(found, r)
 		}
 	}
+	const look = " (míralos con «copysse handoff status --all»)"
 	switch len(found) {
 	case 0:
-		return nil, usageError("no hay ningún traspaso en marcha%s (míralos con «copysse handoff status --all»)", forWhat(id))
+		return nil, usageHint("no hay ningún traspaso en marcha"+forWhat(id), look, StepHandoffs)
 	case 1:
 		return &found[0], nil
 	}
-	return nil, usageError("hay %d traspasos en marcha: elige uno con --id (míralos con «copysse handoff status --all»)",
-		len(found))
+	return nil, usageHint(fmt.Sprintf("hay %d traspasos en marcha", len(found)), ": elige uno con --id"+look, StepHandoffs)
 }
 
 func forWhat(id string) string {

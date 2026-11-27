@@ -8,24 +8,68 @@ import (
 	"strings"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/sys"
 )
 
 // maxListed es cuántos ignorados sensibles se nombran como mucho.
 const maxListed = 20
 
+// Archivos que suelen llevar secretos (docs/SERVIDOR.md §17, decisión 3;
+// ampliada con las auditorías B3 y R2-3 de la fase 3), por su nombre en
+// minúsculas y sin las colas de una copia (copyTails). Como lo que crea el
+// agente con uno de estos nombres se retiene al volver (N-6), ser amplio no
+// cuesta: credentials.go o secrets.py también cuentan.
+var (
+	sensitiveNames = []string{".env", ".envrc", ".npmrc", ".pypirc", ".netrc", ".git-credentials", ".pgpass",
+		".htpasswd", "kubeconfig", ".vault-token", ".terraformrc", ".s3cfg"}
+	sensitivePrefixes = []string{".env.", ".env-", ".env_", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
+		"credentials", "secrets", "secret.", "service-account", "service_account", "client_secret",
+		"application_default_credentials"}
+	sensitiveSuffixes = []string{".env", ".pem", ".key", ".p12", ".pfx", ".ppk", ".p8", ".jks", ".keystore", ".kdbx",
+		".tfstate", ".tfvars", ".tfvars.json"}
+	// sensitivePaths van por el final de la ruta entera.
+	sensitivePaths = []string{".docker/config.json", ".kube/config"}
+	// copyTails son las colas de una copia o de un descifrado
+	// (credentials.json.bak, service-account.json~, secrets.yaml.dec).
+	copyTails = []string{".bak", ".old", ".orig", "~", ".dec", ".backup"}
+)
+
 // sensitive dice si el nombre de un archivo suele llevar secretos: nunca
 // viaja sin --with-file (ni con git, donde suele estar ignorado, ni con el
-// árbol entero).
+// árbol entero) ni se escribe al volver.
 func sensitive(name string) bool {
-	n := strings.ToLower(path.Base(name))
-	switch {
-	case n == ".env" || strings.HasPrefix(n, ".env."), n == ".envrc", n == ".npmrc", n == ".pypirc", n == ".netrc":
-		return true
-	case strings.HasSuffix(n, ".pem"), strings.HasSuffix(n, ".key"), strings.HasSuffix(n, ".p12"),
-		strings.HasSuffix(n, ".pfx"), strings.HasPrefix(n, "id_rsa"), strings.HasPrefix(n, "id_ed25519"):
-		return true
+	full := stripCopyTails("/" + strings.ToLower(name))
+	n := path.Base(full)
+	return contains(sensitiveNames, n) || hasAny(n, sensitivePrefixes, strings.HasPrefix) ||
+		hasAny(n, sensitiveSuffixes, strings.HasSuffix) || hasAny(full, sensitivePaths, func(s, p string) bool {
+		return strings.HasSuffix(s, "/"+p)
+	})
+}
+
+// stripCopyTails quita del final de p todas las colas de copia que haya
+// («a.key.bak~» es «a.key»), sin dejar vacío el nombre.
+func stripCopyTails(p string) string {
+	for {
+		before := p
+		for _, tail := range copyTails {
+			if strings.HasSuffix(p, tail) && len(path.Base(p)) > len(tail) {
+				p = strings.TrimSuffix(p, tail)
+			}
+		}
+		if p == before {
+			return p
+		}
 	}
-	return strings.HasPrefix(n, "credentials") || strings.HasPrefix(n, "secrets.")
+}
+
+// hasAny dice si match(s, p) es cierto para algún p de list.
+func hasAny(s string, list []string, match func(s, p string) bool) bool {
+	for _, p := range list {
+		if match(s, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // runtimeFiles: el archivo del proyecto que pide cada entorno (§5.4).
@@ -47,7 +91,7 @@ func inspect(ctx context.Context, root string) (*domain.ProjectFacts, error) {
 		f.LFS = strings.Contains(string(data), "filter=lfs")
 	}
 	if !f.Git {
-		files, err := walkTree(root)
+		files, err := walkLocal(ctx, root, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -57,13 +101,21 @@ func inspect(ctx context.Context, root string) (*domain.ProjectFacts, error) {
 	return f, inspectGit(open(ctx, root), f)
 }
 
-// inspectGit cuenta lo que no tiene commit y busca ignorados sensibles.
+// inspectGit cuenta lo que no tiene commit y busca ignorados sensibles. Un
+// repositorio con filtros de cifrado se rechaza ya aquí, antes de preguntar
+// nada (filters.go).
 func inspectGit(r repo, f *domain.ProjectFacts) error {
-	st, err := r.out("status", "--porcelain=v1", "-z", "--untracked-files=all", "--ignore-submodules=all")
+	lfs, err := r.checkFilters()
 	if err != nil {
 		return err
 	}
-	f.Dirty = countLines(st)
+	f.LFS = f.LFS || len(lfs) > 0
+	st, err := r.raw(sys.GitCmd{Args: []string{"status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all",
+		"--ignore-submodules=all"}})
+	if err != nil {
+		return err
+	}
+	f.Dirty = travelling(st)
 	if f.Ignored, err = r.sensitiveLeft(); err != nil {
 		return err
 	}
@@ -77,6 +129,20 @@ func inspectGit(r repo, f *domain.ProjectFacts) error {
 		}
 	}
 	return nil
+}
+
+// travelling cuenta las entradas de `git status --porcelain=v1 -z
+// --no-renames` que viajan en la foto: los sin seguimiento que suelen
+// llevar secretos no entran sin --with-file (untrackedSensitive), así que
+// no cuentan, como con el árbol entero.
+func travelling(status string) int {
+	n := 0
+	for _, e := range strings.Split(status, "\x00") {
+		if len(e) > 3 && !(e[:2] == "??" && sensitive(e[3:])) {
+			n++
+		}
+	}
+	return n
 }
 
 // sensitiveLeft son los archivos sensibles que no viajan: los ignorados y

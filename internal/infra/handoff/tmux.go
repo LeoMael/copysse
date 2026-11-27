@@ -119,7 +119,8 @@ func (t Tmux) SendKeys(ctx context.Context, name string, keys []string) error {
 	return nil
 }
 
-// Kill cierra la sesión (no falla si no estaba).
+// Kill cierra la sesión (no falla si no estaba) y, si era la última del
+// socket de copysse, no deja el socket (tidy).
 func (t Tmux) Kill(ctx context.Context, name string) error {
 	if err := domain.ValidTmuxName(name); err != nil {
 		return err
@@ -128,5 +129,23 @@ func (t Tmux) Kill(ctx context.Context, name string) error {
 	if errors.Is(err, sys.ErrNotInstalled) {
 		return nil
 	}
+	if err == nil {
+		t.tidy(ctx)
+	}
 	return err
+}
+
+// tidy: sin sesiones, el servidor de tmux de -L copysse se cierra (o se
+// cierra aquí, con kill-server), pero tmux deja su socket; se borra si
+// nadie escucha en él (staleSocket). Con alguna sesión, nada. Mejor
+// esfuerzo: un socket que se queda no lleva datos.
+func (t Tmux) tidy(ctx context.Context) {
+	out, code, err := t.run(ctx, "list-sessions", "-F", "#{session_name}")
+	if err != nil || code == 0 && out != "" {
+		return
+	}
+	if code == 0 {
+		_, _, _ = t.run(ctx, "kill-server")
+	}
+	removeStaleSocket(socketPath(domain.TmuxSocket))
 }

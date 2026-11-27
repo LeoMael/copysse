@@ -25,6 +25,10 @@ type op struct {
 	choices map[string]pendingChoice // elecciones de op:choose (ops_choose.go)
 	inputs  map[string]chan string   // datos pedidos con op:input (ops_token.go)
 	nextQ   int
+	// reviewed es el último plan enseñado (op:review): algunas preguntas
+	// llevan sus detalles (confirmDetails). Solo lo usa la gorutina de la
+	// operación.
+	reviewed app.Preview
 }
 
 var (
@@ -111,6 +115,7 @@ func (o *op) finish(res outcome, err error) {
 // Review emite el plan; no espera respuesta (la decisión llega con la
 // pregunta que sigue).
 func (o *op) Review(_ context.Context, p app.Preview) error {
+	o.reviewed = p
 	o.events.Emit(EventReview, ReviewEvent{OpID: o.id,
 		Lines: lines(present.PreviewWith(p, desktopOpts))})
 	return nil
@@ -130,8 +135,10 @@ func (o *op) Confirm(ctx context.Context, q domain.Confirmation) (bool, error) {
 	if q.Danger {
 		kind = present.KindDanger
 	}
-	o.events.Emit(EventConfirm, ConfirmEvent{OpID: o.id, ConfirmID: id, Danger: q.Danger,
-		Question: Line{Kind: kindName(kind), Text: present.Confirmation(q)}})
+	ev := ConfirmEvent{OpID: o.id, ConfirmID: id, Kind: q.ID, Danger: q.Danger,
+		Question: Line{Kind: kindName(kind), Text: present.WithoutCLIFlags(present.Confirmation(q))}}
+	confirmDetails(&ev, q, o.reviewed)
+	o.events.Emit(EventConfirm, ev)
 	select {
 	case yes := <-reply:
 		return yes, nil

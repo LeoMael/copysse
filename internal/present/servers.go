@@ -79,8 +79,8 @@ func ServerChecks(r *app.ServerCheckResult) Lines {
 			k = KindDanger
 		}
 		out = append(out, Check(k, c.Msg))
-		if c.Detail != "" && c.Level != app.CheckOK {
-			out = out.add(KindInfo, "    "+san(c.Detail))
+		if d := c.TerminalDetail(); d != "" && c.Level != app.CheckOK {
+			out = out.add(KindInfo, "    "+san(d))
 		}
 	}
 	if r.Fixed {

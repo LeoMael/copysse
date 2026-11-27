@@ -20,6 +20,8 @@ export interface HandoffReq {
   auth: HandoffAuth;
   /** "" = git si hay repositorio; si no, el árbol entero. */
   snapshot: HandoffSnapshot;
+  /** Con git, llevar también la historia de la rama; sin ella viaja solo el estado de ahora. */
+  history: boolean;
   /** Archivos ignorados que se llevan también (rutas de este equipo dentro del proyecto). Confirmación de peligro. */
   files: string[];
   /** Reemplazar el traspaso del mismo proyecto que sigue allí. Confirmación de peligro. */
@@ -34,7 +36,10 @@ export interface HandoffPlan {
   /** Falta copysse allí o es más antiguo: StartInstallCopysse. */
   needsCopysse: boolean;
   checks: Check[];
-  /** Los que suelen llevar secretos (.env…) y no se llevan si no se eligen en files (relativos al proyecto). */
+  /**
+   * Lo que no viaja: los ignorados o sin seguimiento que suelen llevar secretos (.env…), sin los elegidos en files
+   * (relativos al proyecto; como mucho 20). Llega también con algún fallo.
+   */
   ignored: string[];
   project: string;
   root: string;
@@ -42,6 +47,8 @@ export interface HandoffPlan {
   chat: string;
   title: string;
   snapshot: "git" | "rsync" | "";
+  /** La foto git lleva la historia de la rama. */
+  history: boolean;
   changes: number;
   files: string[];
   /** Lo que viajará: "token" (tu llave de acceso) o "none". */
@@ -82,6 +89,8 @@ export interface HandoffEntry {
   attachArgv: string[];
   /** Ya volvió; falta limpiar el servidor. */
   returned: boolean;
+  /** Ya se trajo, pero el servidor se quedó como estaba (carpeta y conversación en claro): volver otra vez trae lo nuevo y lo limpia. */
+  kept: boolean;
   /** No se pudo preguntar al servidor. */
   error: string;
 }
@@ -92,9 +101,9 @@ export interface HandoffBackReq {
   server: string;
   /** Cerrar el agente si sigue en marcha, cuando lleve un rato sin actividad. */
   stop: boolean;
-  /** No limpiar el servidor. */
+  /** No limpiar el servidor: el trabajo sigue en «En el servidor» y otra vuelta lo trae y lo limpia. */
   keepRemote: boolean;
-  /** Dejar la llave instalada en la cuenta del servidor. */
+  /** Dejar la llave instalada en la cuenta del servidor. Confirmación de peligro keep_auth. */
   keepAuth: boolean;
 }
 
@@ -123,10 +132,36 @@ export interface HandoffReturn {
   conflicts: string[];
   /** copysse/vuelta-ID: la historia del servidor (git). */
   branch: string;
-  /** refs/copysse/antes-de-volver/ID o la carpeta de respaldo. */
+  /** refs/copysse/antes-de-volver/ID/N o la carpeta de respaldo. */
   backup: string;
+  /** Con git, refs/copysse/escrito/ID/N: lo que escribió esta vuelta (se revisa con git diff --stat backup written). */
+  written: string;
   chat: "replaced" | "forked" | "installed" | "returned" | "";
   /** Con forked: lo de aquí sigue entero con este id. */
   forkId: string;
   cleaned: boolean;
+  /** Archivos del servidor que no se escribieron aquí (ignorados aquí, .gitignore, con secretos, enlaces o submódulos): con git, en branch, salvo los que suelen llevar secretos, que solo están en sensitiveRef; con el árbol entero, en heldDir. */
+  held: string[];
+  /** Con el árbol entero, la carpeta (fuera del proyecto) con lo que no se escribió ("" si no hay). */
+  heldDir: string;
+  /** Con git, refs/copysse/sensibles/ID: la foto de vuelta con lo que suele llevar secretos, que la rama no lleva ("" si no hay). */
+  sensitiveRef: string;
+  /** El servidor se quedó como estaba: el trabajo sigue en «En el servidor». */
+  kept: boolean;
+  /** La llave quedó instalada en la cuenta del servidor. */
+  keepAuth: boolean;
+  /** Qué pasó con la memoria nueva del proyecto ("" si no trajo memoria). */
+  memory: "unchanged" | "installed" | "skipped" | "";
+  /** Avisos de la vuelta (p. ej. otras conversaciones de la carpeta de trabajo que se borraron con ella). */
+  warnings: Line[];
+}
+
+/** Lo que la memoria del proyecto que vuelve añadiría aquí (confirmación de peligro memory; «No» trae lo demás sin ella). */
+export interface HandoffMemory {
+  /** La carpeta de la memoria del proyecto en este equipo. */
+  dir: string;
+  /** Líneas nuevas (se cuentan, no se enseñan). */
+  lines: number;
+  /** Archivos nuevos, relativos a dir. */
+  files: string[];
 }

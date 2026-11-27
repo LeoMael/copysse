@@ -30,19 +30,22 @@ const (
 	uiAutoToken   = "Llevar mi cuenta → Llave de acceso → Crear la llave automáticamente"
 	uiLiveCheck   = "Mis cuentas → Comprobar de verdad"
 	uiReceive     = "Traer mi cuenta a este equipo"
+	uiHandoffs    = "Inicio → En el servidor"
+	uiLoginThere  = "elige «Iniciaré sesión yo allí» en «Tu cuenta allí»"
 )
 
 // ErrorText es el texto de err para mostrarlo con el estilo s. Con
 // HintDesktop, la pista para la terminal de un app.HintError se cambia por
-// las acciones de la app; el resto del texto (el contexto que añadieron las
-// capas de fuera) se conserva. Sin sanear: lo hace quien lo muestra.
+// las acciones de la app (sin pasos, solo queda Base); el resto del texto
+// (el contexto que añadieron las capas de fuera) se conserva. Sin sanear:
+// lo hace quien lo muestra.
 func ErrorText(err error, s HintStyle) string {
 	if err == nil {
 		return ""
 	}
 	msg := err.Error()
 	var he *app.HintError
-	if s != HintDesktop || !errors.As(err, &he) || len(he.Steps) == 0 {
+	if s != HintDesktop || !errors.As(err, &he) {
 		return msg
 	}
 	desk := he.Base
@@ -112,6 +115,10 @@ func stepPhrase(st app.NextStep) (string, bool) {
 		return uiAutoToken, true
 	case app.StepRecopyToken:
 		return "vuelve a copiar solo la llave, entera", false
+	case app.StepHandoffs:
+		return uiHandoffs, true
+	case app.StepHandoffLogin:
+		return uiLoginThere, false
 	}
 	return "", false
 }

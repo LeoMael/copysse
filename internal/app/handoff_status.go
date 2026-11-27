@@ -80,7 +80,7 @@ func (h *Handoff) serverStatus(ctx context.Context, name string, recs []domain.H
 		return withErr(out, err)
 	}
 	for i := range out {
-		out[i].Attach = AttachArgv(srv, out[i].Record.Tmux)
+		out[i].Attach = h.d.Link.Attach(srv, out[i].Record.Tmux)
 		for _, l := range live {
 			if l.ID == out[i].Record.ID {
 				out[i].Live = l

@@ -1,5 +1,39 @@
 # Auditoría de seguridad: fase 3 del servidor propio (pasar el trabajo)
 
+## Estado de la corrección (2026-11-26)
+
+Todo corregido, con pruebas de regresión (las PoC de abajo, invertidas), sin commit todavía. Los detalles están en `SERVIDOR.md` §5.2, §5.3, §5.7, §10 y §17.
+
+| Id | Cómo quedó |
+|---|---|
+| A1 | La llave se borra lo primero en `clean` y en `undo`, y `handoff run` borra su archivo al arrancar; `clean` sigue aunque falle un paso (abre las carpetas de solo lectura) y deja el estado para el final; con `Returned` no se pregunta al servidor; `--keep-remote` deja el traspaso `Kept`. |
+| A2 | El manifiesto de vuelta se valida entero (rutas, nombres de Windows y macOS, sensibles, `--with-file`, sha256 y que venga en el tar), y nada se escribe a través de un enlace. |
+| A3 | Un repositorio con filtros de cifrado no se puede pasar (git ni rsync); LFS va como puntero de `HEAD` y lo nuevo o cambiado sin subir se rechaza. |
+| M1 | La vuelta tiene que traer solo `rec.Chat`; la memoria nueva pide la confirmación de peligro `memory` (un «no» trae lo demás). |
+| M2 | Lo ignorado aquí, lo sensible, los `--with-file`, los enlaces, los submódulos y los nombres reservados no se escriben: quedan en la rama de vuelta y en `Held`; la revisión es con `git diff copysse/antes-de-volver/ID`. |
+| M3 | La purga se queda en la carpeta de proyecto de la carpeta de trabajo; `undo` solo purga si la importación llegó a instalar algo. |
+| M4 | `attach` se construye con el endurecimiento de `infra/remote` (`HandoffLink.Attach` → `remote.AttachArgv`). |
+| M5 | La foto git va sin historia por defecto (`S` sin padre); `--history` la lleva y la vista previa y `--json` lo dicen. |
+| B1 | `--keep-auth` es la confirmación de peligro `keep_auth`, con su línea de peligro en la vista previa y el texto final verdadero. |
+| B2 | Mandar la llave es la confirmación de peligro `handoff_token`, también con `--auth auto`. |
+| B3 | Lista de sensibles ampliada, rsync respeta `.gitignore`, `GIT_LITERAL_PATHSPECS=1` en todo `gitsnap` y el texto dice «los que suelen llevar secretos». |
+| B4 | La limpieza purga la carpeta de proyecto entera y las líneas de `history.jsonl` (y de `session_index.jsonl` en Codex), avisa de las otras conversaciones (`handoff_others`) y cada orden del servidor barre los `handoffs/in-*` de más de una hora. |
+| B5 | El script de instalación comprueba el dueño y los permisos de `$HOME`, `~/.local` y `~/.local/bin` (código 3) y el sha256 del binario. |
+| B6 | `fetch` y `bundle verify` con `fetch.fsckObjects` y `transfer.fsckObjects` en los dos lados. |
+| I1 | Dicho en §10 y en la confirmación `handoff_token`: lo que ejecute el agente allí puede leer la llave. El archivo se borra al arrancar. |
+| I2 | `Link.Accept` espera a la gorutina que escribe antes de poner la llave a cero; `Space.TakeToken` y la lectura de `--keep-auth` la devuelven como `[]byte`, que se pone a cero al terminar. |
+| I3 | `pack` guarda lo que vio (`Packed`) y `clean` no borra nada si el agente cambió algo después (código 7; el traspaso queda `Kept`). |
+| I4 | `GIT_CEILING_DIRECTORIES` en la carpeta de trabajo. |
+| I5 | `safePath` y `ValidRelPath` comparten una sola lista de nombres reservados (`domain.ReservedPathPart`: Windows y macOS). |
+
+Decisiones tomadas al corregir:
+- **LFS como puntero:** lo que no cambió viaja como el puntero de `HEAD` (allí el agente ve punteros, sin contenido) y lo nuevo o cambiado sin subir se rechaza, en vez de no llevar LFS o llevarlo entero.
+- **`memory` es de peligro**, no se trae solo con una opción: se pregunta cuando la memoria trae algo nuevo, y un «no» no cancela la vuelta.
+- **`handoff_token` es de peligro también con `auto`:** `auto` sigue eligiendo la llave si no hay sesión allí, pero `-y` ya no basta para mandarla.
+- **`~/.claude.json` del servidor no se toca:** Claude Code lo reescribe entero mientras corre y otra sesión de la misma cuenta perdería lo suyo; solo lleva rutas y ajustes, no mensajes.
+- **rsync no retiene lo ignorado al volver:** no hay rama de vuelta donde dejarlo; el árbol del servidor ya respeta `.gitignore`, lo que se pisa tiene respaldo de fsx, y lo sensible y los `--with-file` se rechazan siempre.
+- **Las líneas de memoria nuevas se cuentan, pero no se enseñan:** la confirmación dice cuántas son y qué archivos son nuevos; el contenido podría ser justo la instrucción plantada y se revisa en la carpeta de la memoria.
+
 Fecha: 2026-11-26. Commit auditado: `7a6048d` (diff `e33fd8c..7a6048d`). La auditoría fue independiente: primero se revisó el código y se sacaron conclusiones propias, y solo después se comparó con `docs/SERVIDOR.md` (§5, §10 y §17) y con los fallos de `AUDITORIA_FASE1.md` y `AUDITORIA_FASE2.md`. Las líneas citadas son las de `7a6048d`.
 
 No hay hallazgos críticos demostrados. La llave nunca aparece en argv, en el entorno de ssh o de tmux, en `--json` ni en los errores. Nada del servidor ejecuta código en este equipo con Linux o macOS. El lado del servidor valida bien los nombres y no tiene inyección. La puerta de un grupo no deja pasar `handoff`. Lo grave está en tres sitios:
@@ -279,3 +313,90 @@ Se ejecutan con `go test -run PoC ./internal/app/ ./internal/infra/gitsnap/` (me
   - la ruta que devuelve se valida;
   - la ruta que da la sonda pasa por `binPathRe`.
 - **Grupos:** `handoff` no llega nunca a un grupo, ni por la CLI (`resolveFor`) ni por la puerta (`gate.sh`).
+
+## Revisión independiente de la corrección (2026-11-26)
+
+La revisión se hizo leyendo el código, sin tener en cuenta la sección «Estado de la corrección». Las PoC están en una copia del árbol: `scratchpad/wt/internal/infra/gitsnap/poc_review_test.go`. `make test-full` pasa.
+
+**Cerrados:** A1, A2, M1, M3, M4, M5, B1, B2, B3, B5, B6, I2, I4 e I5.
+
+**Parciales:**
+- **A3:** con rsync, solo se miran los filtros del repositorio raíz (ver N-3).
+- **M2:** se esquiva con un `.gitignore` nuevo (N-1), y rsync no mira lo ignorado (N-2).
+- **B4:** quedan `todos/<id>-*.json`, `session-env/<id>` y `debug/<id>.txt` [por verificar].
+- **I3:** `stillPacked` compara el número de cambios, no su contenido. Si `changes` falla, se ignora.
+
+### Nuevos
+
+**MEDIOS:**
+- **N-1:** la retención de M2 se esquiva con un `.gitignore` que trae la propia vuelta (`.vscode/.gitignore` con `*` y `.vscode/tasks.json`). Además, `git diff <L>` no enseña los archivos nuevos y enseña como borrados los que no tienen seguimiento.
+  - **Corrección:** retener todo `.gitignore` nuevo o cambiado y lo que haya en su carpeta, o volver a comprobar lo ignorado después de escribir. Guardar T en `refs/copysse/escrito/ID` y que la pista diga `git diff --stat <L> <T>`.
+  - **PoC:** `TestPoCGitignoreStarHides`.
+- **N-2:** la vuelta rsync escribe en lo que aquí está ignorado (`node_modules/.bin/jest` con 0755).
+  - **Corrección:** en `mergeTree`, una ruta nueva que aquí está ignorada no se escribe y se nombra.
+  - **PoC:** `TestPoCRsyncWritesIgnored`.
+- **N-3:** con rsync, un repositorio anidado o un submódulo con git-crypt viaja descifrado.
+  - **Corrección:** `checkFilters` en cada carpeta con `.git` que encuentre `walkTree`, o no llevar su contenido.
+  - **PoC:** `TestPoCNestedCryptRsync`.
+- **N-4 (funcional):** tras una vuelta `Kept`, la siguiente usa la base original. Eso da conflictos sin motivo, y `refBefore+id` se sobrescribe.
+  - **Corrección:** tras una vuelta que deja el traspaso vivo, B pasa a ser la base nueva: el commit con git; el manifiesto con rsync, y en ese caso el servidor manda la diferencia respecto a esa base. Nombrar el respaldo por vuelta (`antes-de-volver/ID/N`). Lo mismo para el camino `Busy`.
+  - **PoC:** `TestPoCKeptSecondBackConflictsGit` y `TestPoCKeptSecondBackConflictsTree`.
+- **N-5 (funcional):** con rsync, si un archivo cambia aquí entre la foto y el tar, la vuelta queda imposible («falta "a.txt"»).
+  - **Corrección:** que el tar lleve solo lo que coincide con el manifiesto (y fallar si algo cambió), o mandar el manifiesto en la cabecera y que el servidor lo use como `Base`.
+  - **PoC:** `TestPoCRsyncRaceBlocksBack`.
+- **N-6 (funcional, lo agrava B3):** lo que el agente crea con un nombre «sensible» (`credentials.go`, `service_account.py`, `client_secret_*.go`, `.env.example` o `prod.tfvars`) se pierde sin aviso: no vuelve, no sale en Held y `Clean` lo borra.
+  - **Corrección:** meterlo en B, en la rama, y retenerlo como Held, o como mínimo listarlo y no limpiar sin confirmación. Afinar los patrones con extensión (`credentials.json`, `service-account*.json`).
+  - **PoC:** `TestPoCSensitiveNamedWorkLost`.
+
+**BAJOS:**
+- **B-1:** un enlace de aquí que el servidor convierte en carpeta hace fallar `check-ignore` («detrás de un enlace simbólico»), y la vuelta queda bloqueada.
+  - **Corrección:** mirar con `Lstat` cada componente antes y retener esas rutas.
+  - **PoC:** `TestPoCBeyondSymlinkBlocksBack`.
+- **B-2:** LFS sin smudge (sin git-lfs o con `GIT_LFS_SKIP_SMUDGE`) se rechaza aunque el archivo sea el puntero de `HEAD`.
+  - **Corrección:** si el blob coincide con el de `HEAD`, contarlo como sin cambios.
+  - **PoC:** `TestPoCLFSPointerOnlyRefused`.
+- **B-3:** tras una limpieza a medias con `--keep-auth`, la repetición dice «sin llave», pero la llave sigue instalada.
+  - **Corrección:** guardar `KeepAuth` en el registro al fallar y usarlo al repetir.
+- **B-4:** `Sweep` puede borrar el temporal de un `pack` que lleva más de una hora en curso.
+  - **Corrección:** marcar la carpeta con el PID, o tocarla mientras se envía.
+- **B-5:** `purgeLines` falla si `history.jsonl` es un enlace (dotfiles), y la limpieza no termina nunca. Además, hay una ventana en la que se puede perder una línea ajena.
+  - **Corrección:** que un archivo que no es normal sea un aviso, no un error; documentar la ventana.
+- **B-6:** el script de `--install-copysse` rechaza `~/.local/bin` con 775 (grupo privado del usuario y `umask 002`) y un `$HOME` que sea un enlace.
+  - **Corrección:** aceptar la escritura de grupo cuando el grupo es el privado del usuario, y resolver `$HOME` con `cd -P`.
+- **B-7:** si `accept` muere entre `PutToken` y `Save` (SIGKILL u OOM), queda `ID.token` sin estado.
+  - **Corrección:** guardar el estado antes que la llave, y que `Sweep` barra los `.token` sin estado de más de una hora.
+- **M3, nota:** se borra `file-history/<id>`, que comparte una copia con el mismo id en otro proyecto. Es improbable.
+
+## Revisión de la segunda ronda (2026-11-26)
+
+**Cerrados:** N-1 a N-6, B-1 a B-7, A3, M2, I3 y la nota de M3. B4 sigue parcial.
+
+Las PoC están en `scratchpad/rev2/repo/internal/infra/gitsnap/r2_poc_test.go` y los scripts de instalación en `scratchpad/rev2/install*.sh`. No se encontró ninguna pérdida de trabajo sin respaldo.
+
+**MEDIOS:**
+- **R2-6 (funcional):** con rsync, un repositorio con submódulos no puede traer el trabajo, porque `check-ignore` muere con «está en el submódulo» (`tree_merge.go:150` → `git_apply.go:141`).
+  - **Corrección:** retener sin preguntar las rutas bajo un gitlink (modo 160000), o tratar el fallo por ruta como «retener».
+  - **PoC:** `TestR2TreeSubmoduleBlocksBack`.
+- **R2-2:** lo sensible que el agente deja sin seguimiento entra en B, que es la rama normal `copysse/vuelta-ID`, y en el padre de W. Un `git push --all` o un `git merge` lo publica.
+  - **Corrección:** que la rama apunte a un B sin sensibles, y los sensibles en un commit aparte que solo esté en `refs/copysse/sensibles/ID`.
+  - **PoC:** `TestR2GitBranchCarriesServerSecret`.
+- **R2-3:** el patrón nuevo de sensibles deja viajar a la ida `secrets.py`, `secrets.sh`, `credentials.json.bak`, `credentials.bak`, `secrets.yaml.dec`, `client_secret.json.orig` y `service-account.json~`. Nunca se cogieron `prod.env`, `app.env`, `.env-prod`, `.env_local`, `secret.yaml`, `.vault-token`, `.terraformrc`, `.s3cfg`, `*.kdbx`, `*.p8` ni `.kube/config`.
+  - **Corrección:** como N-6 retiene, ser amplio no cuesta. Volver a los prefijos amplios, quitar antes las colas de copia (`.bak`, `.old`, `.orig`, `~`, `.dec` y `.backup`) y añadir `*.env`, `.env-*`, `.env_*` y los nombres de arriba.
+  - **PoC:** `TestR2SensitiveNowTravels` y `TestR2SensitiveMisses`.
+
+**BAJOS:**
+- **R2-1:** con rsync, la base nueva es el manifiesto del servidor tal cual (`tree_merge.go:159`). Un archivo ignorado aquí que entra en la base y se «borra» en la vuelta siguiente se va al respaldo.
+  - **Corrección:** que `nextTree` conserve la base vieja para lo retenido, lo ignorado y lo que no se escribió, y que `treeHeld` pregunte también por los borrados.
+  - **PoC:** `TestR2TreeNextDeletesIgnored`.
+- **R2-5 (regresión de B-6):** el script acepta una `~/.local/bin` con ACL de escritura para otros, porque la máscara activa el bit de grupo (`link_pack.go:101-107`).
+  - **Corrección:** rechazar si `ls -ld` enseña `+`, o si `getfacl` tiene entradas con nombre.
+  - **Menores:** con sssd y `enumerate=false`, `getent passwd` solo ve los usuarios locales, y un gid repetido engaña a `getent group`.
+- **R2-4 (funcional):** un `.git` roto dentro del árbol (un submódulo copiado sin `.git/modules`, una carpeta `.git` vacía o una fixture) bloquea la foto rsync con el error crudo de git (`tree_ops.go:56`).
+  - **Corrección:** si `rev-parse --git-dir` falla, mirar `filter=` en sus `.gitattributes` y rechazar solo si lo hay, o apartar esa carpeta con un aviso.
+  - **PoC:** `TestR2BrokenNestedGit`.
+- **R2-7:** los retenidos usan un nombre por segundo (`tree_merge.go:70`), así que dos vueltas en el mismo segundo chocan, y nadie los borra.
+  - **Corrección:** un nombre único (`MkdirTemp`) y una limpieza o un aviso.
+
+**B4, lo que quedó parcial:** quedan restos fuera de la limpieza [por verificar en el servidor].
+- **Claude:** `plans/<slug>.md`, `paste-cache/`, `shell-snapshots/snapshot-*` y `sessions/<pid>.json`.
+- **Codex:** `logs_2.sqlite`, `thread_history_1.sqlite` y `state_5.sqlite`.

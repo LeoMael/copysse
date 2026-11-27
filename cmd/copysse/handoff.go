@@ -52,6 +52,7 @@ func (c *cli) cmdHandoffStart(ctx context.Context, args []string) error {
 	fs.StringVar(&req.RemoteAccount, "remote-account", "", "cuenta en el servidor (por defecto la principal)")
 	fs.StringVar(&req.Auth, "auth", "auto", "cuenta allí: auto, none o token (la llave de acceso)")
 	fs.StringVar(&req.Snapshot, "snapshot", "", "git (por defecto en un repositorio) o rsync (el árbol entero)")
+	fs.BoolVar(&req.History, "history", false, "con git, llevar también la historia de la rama (por defecto solo el estado de ahora)")
 	var files multiFlag
 	fs.Var(&files, "with-file", "llevar también este archivo ignorado (.env…; repetible; --accept with_file)")
 	fs.BoolVar(&req.Replace, "replace", false, "reemplazar un traspaso de este proyecto que ya esté allí (--accept replace)")
@@ -110,8 +111,10 @@ func (c *cli) cmdHandoffBack(ctx context.Context, args []string) error {
 	fs.StringVar(&req.ID, "id", "", "el traspaso (por defecto el único del proyecto)")
 	fs.StringVar(&req.ProjectDir, "project", ".", "carpeta del proyecto")
 	fs.BoolVar(&req.Stop, "stop", false, "si el agente sigue en marcha, cerrarlo cuando lleve un rato sin actividad")
-	fs.BoolVar(&req.KeepRemote, "keep-remote", false, "no limpiar el servidor (carpeta, conversación y llave)")
-	fs.BoolVar(&req.KeepAuth, "keep-auth", false, "dejar la llave de acceso instalada en la cuenta del servidor")
+	fs.BoolVar(&req.KeepRemote, "keep-remote", false, "no limpiar el servidor (carpeta y conversación); el traspaso "+
+		"sigue guardado aquí y otro «handoff back» lo trae y lo limpia")
+	fs.BoolVar(&req.KeepAuth, "keep-auth", false, "dejar tu llave de acceso instalada en la cuenta del servidor "+
+		"(--accept keep_auth)")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) > 1 {
@@ -128,7 +131,8 @@ func (c *cli) cmdHandoffBack(ctx context.Context, args []string) error {
 		if err != nil {
 			return nil, err
 		}
-		return &hubOutput{data: jsonv1.HandoffBack(res), lines: present.HandoffBackResult(res)}, nil
+		return &hubOutput{data: jsonv1.HandoffBack(res), warnings: jsonv1.Warnings(res.Warnings),
+			lines: present.HandoffBackResult(res)}, nil
 	})
 }
 

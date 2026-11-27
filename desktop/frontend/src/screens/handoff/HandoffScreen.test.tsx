@@ -6,6 +6,7 @@ import { HandoffScreen } from "./HandoffScreen";
 type User = ReturnType<typeof renderWithBridge>["user"];
 const API = "/home/mael/proyectos/api";
 const WEB = "/home/mael/proyectos/web";
+const NO_CLI = /copysse (handoff|auth|server|account)|--[a-z]|git status/;
 
 const section = (name: RegExp) => screen.getByRole("region", { name });
 const passButton = () => within(screen.getByRole("group", { name: "Acciones" })).getByRole("button", { name: "Pasar el trabajo al servidor" });
@@ -31,6 +32,7 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     const fix = await within(checks).findByRole("button", { name: /Subir copysse: copysse del servidor es antiguo/ });
     expect(passButton()).toBeDisabled();
     expect(screen.getByRole("group", { name: "Acciones" })).toHaveTextContent("Al servidor le falta algo");
+    expect(document.body).not.toHaveTextContent(NO_CLI);
     await user.click(fix);
     expect(install).toHaveBeenCalledWith("vps");
     const dialog = await screen.findByRole("dialog", { name: "Comprobación del servidor" });
@@ -48,13 +50,19 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     const { user } = renderWithBridge(<HandoffScreen onNavigate={() => {}} />, bridge);
     const start = vi.spyOn(bridge, "StartHandoff");
     const files = await screen.findByRole("region", { name: /^Archivos extra/ });
-    await user.click(await within(files).findByRole("button", { name: "Añadir .env" }));
+    const left = await within(files).findByRole("group", { name: "Lo que no se lleva" });
+    expect(left).toHaveTextContent("2 archivos no se llevan (ignorados o con secretos)");
+    expect(within(left).queryByRole("button", { name: "Añadir .env" })).not.toBeInTheDocument();
+    await user.click(within(left).getByRole("button", { name: "Ver cuáles" }));
+    await user.click(within(left).getByRole("button", { name: "Añadir .env" }));
     expect(files).toHaveTextContent(/Se llevan también/);
+    expect(await within(files).findByText("1 archivo no se lleva (ignorados o con secretos)")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(NO_CLI);
     expect(within(files).getByRole("button", { name: "Quitar .env" })).toBeInTheDocument();
     await screen.findByText("Antes verás lo que se lleva y lo confirmarás.");
     await user.click(passButton());
     expect(start).toHaveBeenCalledWith({ server: "vps", tool: "claude", account: "personal", project: API, chat: "1a2b3c4d-0000-4000-8000-000000000002",
-      remoteAccount: "", auth: "auto", snapshot: "", files: [`${API}/.env`], replace: false });
+      remoteAccount: "", auth: "auto", snapshot: "", history: false, files: [`${API}/.env`], replace: false });
     const dialog = await screen.findByRole("dialog", { name: "Pasar el trabajo al servidor" });
     expect(await within(dialog).findByText(/Se llevan también \(suelen tener secretos\): \.env/)).toBeInTheDocument();
     await answer(user, dialog);
@@ -63,7 +71,7 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     await answer(user, dialog, true);
     expect(await screen.findByRole("heading", { name: "El trabajo sigue en vps" })).toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Comando para ver el agente" }))
-      .toHaveTextContent("ssh -t -- copysse@vps.example.com tmux -L copysse attach -t copysse-claude-api-4be2a1");
+      .toHaveTextContent(/^ssh -a -x -o ClearAllForwardings=yes .* -- copysse@vps\.example\.com tmux -L copysse attach -t copysse-claude-api-4be2a1/);
     expect(screen.getByRole("button", { name: "Copiar comando para ver el agente" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Y ahora" })).toHaveTextContent(/Inicio → En el servidor → Traer de vuelta/);
   });
@@ -95,6 +103,20 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     await user.click(screen.getByRole("radio", { name: /^El árbol entero/ }));
     await user.click(screen.getByRole("radio", { name: /^Iniciaré sesión yo allí/ }));
     expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ snapshot: "rsync", auth: "none" }));
+  });
+
+  it("la historia de la rama va apagada; marcarla la lleva en la petición, y sin git no se ofrece", async () => {
+    const bridge = createMockBridge({ delayMs: 0, copysseReady: true });
+    const { user } = renderWithBridge(<HandoffScreen onNavigate={() => {}} />, bridge);
+    const preview = vi.spyOn(bridge, "HandoffPreview");
+    const history = await screen.findByRole("checkbox", { name: "Llevar también la historia de la rama" });
+    expect(history).not.toBeChecked();
+    await user.click(history);
+    await screen.findByText("Antes verás lo que se lleva y lo confirmarás.");
+    expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ history: true }));
+    await user.click(screen.getByRole("radio", { name: /^El árbol entero/ }));
+    expect(screen.queryByRole("checkbox", { name: "Llevar también la historia de la rama" })).not.toBeInTheDocument();
+    expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ snapshot: "rsync", history: false }));
   });
 
   it("sin servidor, lleva a prepararlo", async () => {

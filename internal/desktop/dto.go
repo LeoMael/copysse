@@ -181,8 +181,14 @@ type ReviewEvent struct {
 type ConfirmEvent struct {
 	OpID      string `json:"opId"`
 	ConfirmID string `json:"confirmId"`
-	Question  Line   `json:"question"`
-	Danger    bool   `json:"danger"`
+	// Kind es qué se pregunta (el id del motor: handoff, handoff_token,
+	// keep_auth, memory…), para que la pantalla pueda explicarlo mejor.
+	Kind     string `json:"kind"`
+	Question Line   `json:"question"`
+	Danger   bool   `json:"danger"`
+	// Memory (solo con kind memory, al traer de vuelta un trabajo): lo que
+	// la memoria del proyecto añadiría aquí.
+	Memory *HandoffMemory `json:"memory,omitempty"`
 }
 
 // DoneEvent es el final con éxito.

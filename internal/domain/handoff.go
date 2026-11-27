@@ -152,6 +152,12 @@ type Snapshot struct {
 	// Manifest (rsync): ruta relativa → sha256 de cada archivo, la base
 	// para volver archivo por archivo.
 	Manifest map[string]string `json:"manifest,omitempty"`
+	// History (git): S lleva la historia de HEAD (--history); sin ella, S
+	// es un commit sin padre.
+	History bool `json:"history,omitempty"`
+	// WithFiles son los --with-file: no entran en la foto (viajan aparte)
+	// y nunca se escriben al volver.
+	WithFiles []string `json:"with_files,omitempty"`
 }
 
 // ProjectFacts es lo que se sabe de la carpeta del proyecto antes de la
@@ -222,21 +228,3 @@ var gitSHARe = regexp.MustCompile(`^[0-9a-f]{40}([0-9a-f]{24})?$`)
 
 // ValidGitSHA: un sha de git completo (sha1 o sha256).
 func ValidGitSHA(s string) bool { return gitSHARe.MatchString(s) }
-
-// ValidRelPath comprueba una ruta relativa con «/» que no sale de su raíz:
-// sin «..», sin «\», «:» ni NUL, nunca dentro de .git y no vacía (salvo
-// con empty). Es la regla de todo lo que se escribe en la carpeta de
-// trabajo y al volver.
-func ValidRelPath(p string, empty bool) error {
-	if p == "" && empty {
-		return nil
-	}
-	bad := p == "" || strings.ContainsAny(p, "\\:\x00\r\n") || strings.HasPrefix(p, "/") || path.Clean(p) != p
-	for _, part := range strings.Split(p, "/") {
-		bad = bad || part == ".." || part == "." || strings.EqualFold(part, ".git")
-	}
-	if bad {
-		return fmt.Errorf("ruta no válida: %q", p)
-	}
-	return nil
-}

@@ -4,10 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"path/filepath"
+	"strings"
 
 	"copysse/internal/domain"
-	"copysse/internal/fsplan"
 	"copysse/internal/infra/text"
 )
 
@@ -21,8 +20,8 @@ type HandoffBackRequest struct {
 	ID         string
 	ProjectDir string
 	Stop       bool // cerrar el agente si sigue en marcha (cuando lleve un rato sin actividad)
-	KeepRemote bool // no limpiar el servidor
-	KeepAuth   bool // dejar la llave instalada en la cuenta del servidor
+	KeepRemote bool // no limpiar el servidor (el traspaso queda guardado aquí como Kept)
+	KeepAuth   bool // dejar la llave instalada en la cuenta del servidor (confirmación de peligro)
 }
 
 // HandoffBackPreview es lo que va a hacer Back.
@@ -32,6 +31,19 @@ type HandoffBackPreview struct {
 	Server   domain.Server
 	Clean    bool
 	KeepAuth bool
+	// Stop: el agente sigue en marcha y, con --stop, se cerrará después de
+	// confirmar (antes, nada cambia en el servidor).
+	Stop bool
+	// Memory, si no es nil, es lo nuevo que trae la memoria del proyecto
+	// (se rellena tras bajar la vuelta, antes de escribir nada).
+	Memory *HandoffMemory
+}
+
+// HandoffMemory es lo que la memoria que vuelve añadiría aquí.
+type HandoffMemory struct {
+	Dir   string   // carpeta de la memoria del proyecto aquí
+	Lines int      // líneas nuevas en los archivos que se fusionan (MEMORY.md)
+	Files []string // archivos nuevos (relativos a Dir)
 }
 
 func (*HandoffBackPreview) isPreview() {}
@@ -43,7 +55,16 @@ type HandoffBackResult struct {
 	Chat    string // replaced | forked | installed | returned
 	ForkID  string // con forked: lo que había aquí sigue entero con este id
 	Cleaned bool
-	Preview *HandoffBackPreview
+	// Kept: el servidor se quedó como estaba y el traspaso sigue guardado
+	// aquí (otro Back trae lo nuevo y limpia).
+	Kept bool
+	// Memory es domain.MemoryUnchanged, MemoryInstalled o MemorySkipped
+	// ("" si no trajo memoria o ya había vuelto).
+	Memory   string
+	Warnings []domain.Warning
+	Preview  *HandoffBackPreview
+
+	memorySHA string // la memoria que trajo (la base de la próxima vuelta)
 }
 
 // HandoffConflicts es el error de una vuelta con conflictos: lleva el
@@ -68,22 +89,29 @@ func (h *Handoff) Back(ctx context.Context, req HandoffBackRequest, c Confirmer)
 	if c == nil {
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
 	}
+	if err := checkKeepAuth(req); err != nil {
+		return nil, err
+	}
 	rec, srv, live, err := h.backTarget(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	pv := &HandoffBackPreview{Record: *rec, Live: *live, Server: srv, Clean: !req.KeepRemote, KeepAuth: req.KeepAuth}
-	ask := domain.Confirmation{ID: domain.ConfirmHandoffBack, Text: fmt.Sprintf("¿Traer de vuelta el trabajo de %s "+
-		"(%s y la conversación)? Lo que cambiaste aquí se conserva.", srv.Name,
-		text.Pluralf(live.Changes, "%d cambio", "%d cambios"))}
-	if err := gateAsk(ctx, c, pv, ask); err != nil {
+	if req.KeepAuth, err = keepAuth(req, rec); err != nil {
 		return nil, err
+	}
+	pv, err := h.backGate(ctx, req, rec, srv, live, c)
+	if err != nil {
+		return nil, err
+	}
+	if pv.Clean {
+		rec.KeepAuth = pv.KeepAuth // por si la limpieza se queda a medias (cleanFailed)
 	}
 	res := &HandoffBackResult{Record: *rec, Chat: ChatReturned}
 	if !rec.Returned {
-		if res, err = h.bringBack(ctx, rec, srv, c); err != nil {
+		if res, err = h.bringBack(ctx, rec, srv, pv, c); err != nil {
 			return nil, err
 		}
+		h.rebase(ctx, rec, res)
 	}
 	res.Preview = pv
 	if err := h.finish(ctx, req, rec, srv, res); err != nil {
@@ -95,8 +123,70 @@ func (h *Handoff) Back(ctx context.Context, req HandoffBackRequest, c Confirmer)
 	return res, nil
 }
 
-// backTarget elige el traspaso y comprueba que el agente ya no trabaja
-// (con --stop, lo cierra).
+// backGate enseña la vista previa y pregunta; solo con todo confirmado, si
+// el agente sigue en marcha (--stop), lo cierra: una vista previa (código 3)
+// no cambia nada en el servidor.
+func (h *Handoff) backGate(ctx context.Context, req HandoffBackRequest, rec *domain.HandoffRecord, srv domain.Server, live *domain.HandoffLive, c Confirmer) (*HandoffBackPreview, error) {
+	pv := &HandoffBackPreview{Record: *rec, Live: *live, Server: srv, Clean: !req.KeepRemote, KeepAuth: req.KeepAuth,
+		Stop: live.State == domain.HandoffRunning}
+	if err := gateAsk(ctx, c, pv, backAsks(pv)...); err != nil {
+		return nil, err
+	}
+	if pv.Stop {
+		got, err := h.stop(ctx, srv, rec)
+		if err != nil {
+			return nil, err
+		}
+		pv.Live = *got
+	}
+	return pv, nil
+}
+
+func checkKeepAuth(req HandoffBackRequest) error {
+	if req.KeepAuth && req.KeepRemote {
+		return usageError("--keep-auth no vale con --keep-remote: con --keep-remote el servidor se queda como está")
+	}
+	return nil
+}
+
+// keepAuth es si la llave se queda allí: con --keep-auth (que exige que
+// viajara una) o porque una vuelta con --keep-auth se quedó a medias y la
+// llave pudo quedar ya instalada: la repetición la deja también, y lo
+// dice, aunque no lleve --keep-auth.
+func keepAuth(req HandoffBackRequest, rec *domain.HandoffRecord) (bool, error) {
+	if req.KeepAuth && rec.Auth != domain.HandoffAuthToken {
+		return false, usageError("--keep-auth: a este traspaso no viajó ninguna llave de acceso")
+	}
+	return req.KeepAuth || rec.KeepAuth && !req.KeepRemote, nil
+}
+
+// backAsks: traer de vuelta (normal) y, con --keep-auth, dejar la llave
+// allí (de peligro: dura un año y la puede usar quien entre en esa cuenta).
+// Si ya se aceptó en la vuelta que se quedó a medias, no se pregunta otra
+// vez: la llave pudo quedar ya instalada.
+func backAsks(pv *HandoffBackPreview) []domain.Confirmation {
+	stop := ""
+	if pv.Stop {
+		stop = " El agente sigue trabajando allí: se cerrará cuando termine su respuesta."
+	}
+	asks := []domain.Confirmation{{ID: domain.ConfirmHandoffBack, Text: fmt.Sprintf("¿Traer de vuelta el trabajo de %s "+
+		"(%s y la conversación)? Lo que cambiaste aquí se conserva.%s", pv.Server.Name,
+		text.Pluralf(pv.Live.Changes, "%d cambio", "%d cambios"), stop)}}
+	if pv.KeepAuth && pv.Clean && !pv.Record.KeepAuth {
+		asks = append(asks, domain.Confirmation{ID: domain.ConfirmKeepAuth, Danger: true, Text: fmt.Sprintf("Tu llave de "+
+			"acceso, que dura un año, se quedará instalada en la cuenta %s de %s: quien entre en esa cuenta podrá usarla "+
+			"hasta que la quites de esa cuenta en el servidor (copysse auth forget, allí). ¿Dejarla?", pv.Record.RemoteAccount,
+			pv.Server.Name)})
+	}
+	return asks
+}
+
+// backTarget elige el traspaso y comprueba que el agente ya no trabaja: sin
+// --stop, uno en marcha es el código 7; con --stop se cierra, pero solo
+// después de confirmar (Back): aquí no se cambia nada en el servidor. Si el
+// trabajo ya había vuelto (Returned), solo falta limpiar: no se pregunta
+// nada al servidor, porque una limpieza a medias pudo dejar la carpeta de
+// trabajo rota.
 func (h *Handoff) backTarget(ctx context.Context, req HandoffBackRequest) (*domain.HandoffRecord, domain.Server, *domain.HandoffLive, error) {
 	rec, err := h.backRecord(ctx, req)
 	if err != nil {
@@ -106,11 +196,15 @@ func (h *Handoff) backTarget(ctx context.Context, req HandoffBackRequest) (*doma
 	if err != nil {
 		return nil, domain.Server{}, nil, err
 	}
-	live, err := h.live(ctx, srv, rec)
-	if err == nil && live.State == domain.HandoffRunning && !rec.Returned {
-		live, err = h.stop(ctx, srv, rec, req.Stop)
+	if rec.Returned {
+		return rec, srv, &domain.HandoffLive{ID: rec.ID, State: domain.HandoffMissing}, nil
 	}
-	if err == nil && !rec.Returned {
+	live, err := h.live(ctx, srv, rec)
+	if err == nil && live.State == domain.HandoffRunning && !req.Stop {
+		err = busyError("el agente sigue trabajando en %s: espera a que termine su respuesta y ciérralo (engánchate "+
+			"con la orden de «copysse handoff status») o usa --stop", srv.Name)
+	}
+	if err == nil {
 		err = h.chatClosed(ctx, rec)
 	}
 	if err != nil {
@@ -152,67 +246,33 @@ func (h *Handoff) live(ctx context.Context, srv domain.Server, rec *domain.Hando
 	return &domain.HandoffLive{ID: rec.ID, State: domain.HandoffMissing}, nil
 }
 
-// stop: sin --stop, un agente en marcha se rechaza (código 7); con --stop,
-// el servidor lo cierra cuando lleva un rato sin actividad.
-func (h *Handoff) stop(ctx context.Context, srv domain.Server, rec *domain.HandoffRecord, stop bool) (*domain.HandoffLive, error) {
-	if !stop {
-		return nil, fmt.Errorf("%w: el agente sigue trabajando en %s: espera a que termine su respuesta y ciérralo "+
-			"(engánchate con la orden de «copysse handoff status») o usa --stop", ErrHubLocked, srv.Name)
-	}
+// stop (--stop, ya confirmado): el servidor cierra el agente cuando lleva
+// un rato sin actividad.
+func (h *Handoff) stop(ctx context.Context, srv domain.Server, rec *domain.HandoffRecord) (*domain.HandoffLive, error) {
 	if err := h.d.Link.Quit(ctx, srv, rec.Bin, rec.ID); err != nil {
 		return nil, err
 	}
 	live, err := h.live(ctx, srv, rec)
 	if err == nil && live.State == domain.HandoffRunning {
-		err = fmt.Errorf("%w: el agente no se cerró en %s", ErrHubLocked, srv.Name)
+		err = busyError("el agente no se cerró en %s", srv.Name)
 	}
 	return live, err
 }
 
-// bringBack baja la vuelta, la combina con el árbol de aquí y trae la
-// conversación. Si algo falla, el servidor no se toca: no se pierde nada.
-func (h *Handoff) bringBack(ctx context.Context, rec *domain.HandoffRecord, srv domain.Server, c Confirmer) (_ *HandoffBackResult, err error) {
-	dir, done, err := h.d.Hub.scratch()
-	if err != nil {
-		return nil, err
+// cleanWarnings son los avisos de la limpieza del servidor: las otras
+// conversaciones de la carpeta de trabajo, que se borraron con ella, y lo
+// que no se tocó por ser un enlace (rutas del servidor: se sanean).
+func cleanWarnings(srv domain.Server, got *HandoffCleaned) []domain.Warning {
+	var out []domain.Warning
+	if got.Others > 0 {
+		out = append(out, domain.Warning{Code: domain.WarnHandoffOthers, Text: fmt.Sprintf("en la carpeta de trabajo de "+
+			"%s había %s (empezadas allí, p. ej. tras /clear): se borraron con ella y no vuelven", srv.Name,
+			text.Pluralf(got.Others, "%d conversación más", "%d conversaciones más"))})
 	}
-	defer done(&err)
-	back, err := h.d.Link.Pack(ctx, srv, rec.Bin, rec.ID, dir)
-	if err != nil {
-		return nil, fmt.Errorf("traer el trabajo de %s: %w", srv.Name, err)
+	if len(got.Skipped) > 0 {
+		out = append(out, domain.Warning{Code: domain.WarnHandoffSkipped, Text: fmt.Sprintf("en %s no se tocó %s: no "+
+			"es un archivo normal o está tras un enlace, y puede guardar restos del traspaso en claro (quítalos allí a mano)",
+			srv.Name, text.Trunc(text.Sanitize(strings.Join(got.Skipped, ", ")), 400))})
 	}
-	m, plan, err := h.d.Snapshots.Merge(ctx, rec.Root, rec.ID, rec.Snapshot, *back, filepath.Join(dir, PartBack))
-	if err != nil {
-		return nil, err
-	}
-	if plan != nil && len(plan.Ops) > 0 {
-		r, err := h.d.Hub.d.FS.Apply(context.WithoutCancel(ctx), *plan, fsplan.ApplyOptions{Now: h.now()})
-		if err != nil {
-			return nil, fmt.Errorf("escribir los cambios del servidor: %w", err)
-		}
-		m.Backup = r.BackupDir
-	}
-	res := &HandoffBackResult{Record: *rec, Merge: *m}
-	res.Chat, res.ForkID, err = h.returnChat(ctx, rec, filepath.Join(dir, PartChat), c)
-	return res, err
-}
-
-// finish limpia el servidor (salvo --keep-remote) y olvida el traspaso aquí.
-func (h *Handoff) finish(ctx context.Context, req HandoffBackRequest, rec *domain.HandoffRecord, srv domain.Server, res *HandoffBackResult) error {
-	if !req.KeepRemote {
-		if err := h.d.Link.Clean(ctx, srv, rec.Bin, rec.ID, req.KeepAuth); err != nil {
-			// Lo de aquí ya está: la próxima vez solo se limpia el servidor.
-			rec.Returned = true
-			if serr := h.d.Records.Save(ctx, *rec); serr != nil {
-				return errors.Join(err, serr)
-			}
-			return fmt.Errorf("el trabajo ya está aquí, pero no se pudo limpiar %s (repite «copysse handoff back --id %s» "+
-				"para limpiarlo): %w", srv.Name, rec.ID, err)
-		}
-		res.Cleaned = true
-	}
-	if err := h.d.Snapshots.Drop(ctx, rec.Root, rec.ID); err != nil {
-		return err
-	}
-	return h.d.Records.Remove(ctx, rec.ID)
+	return out
 }

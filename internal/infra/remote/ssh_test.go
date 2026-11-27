@@ -210,3 +210,25 @@ func TestCapped(t *testing.T) {
 		t.Fatal("lastLine")
 	}
 }
+
+// TestAttachArgv: la orden para engancharse lleva el mismo endurecimiento
+// que Exec (sin reenvíos del agente ni de X11, ni los de ~/.ssh/config),
+// con terminal, sin multiplexar ni BatchMode, y "--" delante del destino.
+func TestAttachArgv(t *testing.T) {
+	srv := domain.Server{Target: "copysse@vps", Identity: "/home/yo/.ssh/id_vps"}
+	got := AttachArgv(srv, []string{"tmux", "-L", "copysse", "attach", "-t", "copysse-x"})
+	line := strings.Join(got, " ")
+	for _, want := range []string{"ssh -a -x ", "ClearAllForwardings=yes", "ForwardAgent=no", "ForwardX11=no", " -t ",
+		"ControlMaster=no", "ControlPath=none", "-i /home/yo/.ssh/id_vps -o IdentitiesOnly=yes",
+		"-- copysse@vps tmux -L copysse attach -t copysse-x"} {
+		if !strings.Contains(line, want) {
+			t.Errorf("falta %q en %q", want, line)
+		}
+	}
+	if strings.Contains(line, "BatchMode") || strings.Contains(line, "ControlPersist") {
+		t.Errorf("attach no puede ir en BatchMode ni multiplexado: %q", line)
+	}
+	if got[len(got)-8] != "--" {
+		t.Errorf("el destino va justo tras «--»: %q", got)
+	}
+}

@@ -14,9 +14,9 @@ import (
 // propio, fase 3"): la vista previa con la comprobación (handoff
 // --dry-run), pasarlo (handoff), mirar cómo va (handoff status), traerlo
 // de vuelta (handoff back) y subir copysse al servidor (server check
-// --install-copysse). Las confirmaciones de peligro (los archivos
-// ignorados, reemplazar un traspaso) son op:confirm con danger, nunca
-// --accept.
+// --install-copysse). Las confirmaciones de peligro (mandar la llave, los
+// archivos ignorados, reemplazar un traspaso; al volver, dejar la llave allí
+// y la memoria nueva) son op:confirm con danger, nunca --accept.
 
 // HandoffPreview revisa el servidor y dice qué haría StartHandoff con la
 // misma petición, sin pasar nada ni preguntar nada. Una comprobación que
@@ -41,7 +41,8 @@ func (a *API) HandoffPreview(req HandoffReq) (HandoffPlan, error) {
 }
 
 // StartHandoff pasa el trabajo al servidor: revisa, enseña el plan
-// (op:review) y pregunta (handoff normal; with_file y replace de peligro).
+// (op:review) y pregunta (handoff normal; handoff_token, with_file y
+// replace de peligro).
 // op:done.handoff trae la orden para ver el agente.
 func (a *API) StartHandoff(req HandoffReq) (string, error) {
 	r, err := handoffRequest(req)
@@ -74,8 +75,11 @@ func (a *API) HandoffStatus() ([]HandoffEntry, error) {
 }
 
 // StartHandoffBack trae el trabajo de vuelta: enseña el plan (op:review) y
-// pregunta (handoff_back, normal). Con conflictos termina igual en op:done
-// (lo del servidor ya está aquí) y op:done.back los lista.
+// pregunta (handoff_back, normal; keep_auth de peligro). Si la memoria del
+// proyecto trae algo nuevo, lo pregunta aparte (memory, de peligro, con
+// sus detalles en op:confirm.memory): «No» trae todo lo demás sin ella.
+// Con conflictos termina igual en op:done (lo del servidor ya está aquí) y
+// op:done.back los lista.
 func (a *API) StartHandoffBack(req HandoffBackReq) (string, error) {
 	id := strings.TrimSpace(req.ID)
 	if id == "" {
@@ -95,7 +99,7 @@ func (a *API) StartHandoffBack(req HandoffBackReq) (string, error) {
 		if err != nil {
 			return outcome{}, backError(err, req.Stop)
 		}
-		return outcome{lines: present.HandoffBackResult(res), back: returnOf(res)}, nil
+		return outcome{lines: present.HandoffBackResultWith(res, desktopOpts), back: returnOf(res)}, nil
 	}), nil
 }
 
@@ -120,7 +124,7 @@ func (a *API) StartInstallCopysse(server string) (string, error) {
 func handoffRequest(req HandoffReq) (app.HandoffRequest, error) {
 	r := app.HandoffRequest{Server: strings.TrimSpace(req.Server), ID: strings.TrimSpace(req.Chat),
 		ProjectDir: strings.TrimSpace(req.Project), Local: target(req.Tool, req.Account),
-		RemoteAccount: strings.TrimSpace(req.RemoteAccount), Auth: req.Auth, Snapshot: req.Snapshot,
+		RemoteAccount: strings.TrimSpace(req.RemoteAccount), Auth: req.Auth, Snapshot: req.Snapshot, History: req.History,
 		Files: append([]string(nil), req.Files...), Replace: req.Replace}
 	if r.ProjectDir == "" {
 		return r, errors.New("elige la carpeta del proyecto")

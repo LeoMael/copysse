@@ -147,8 +147,8 @@ func serverSide(t *testing.T, bundle string, snap domain.Snapshot) domain.Handof
 	git(t, wd, "commit", "-qm", "el agente")
 	write(t, filepath.Join(wd, "c.txt"), "del servidor\n")
 	h := domain.HandoffHere{Spec: spec, WorkDir: wd}
-	if n, err := (Snapshots{}).Changes(ctx, h); err != nil || n != 3 {
-		t.Fatalf("cambios: %d %v", n, err)
+	if n, err := (Snapshots{}).Changes(ctx, h); err != nil || n.Count != 3 || !domain.ValidGitSHA(n.Print) {
+		t.Fatalf("cambios: %+v %v", n, err)
 	}
 	bad := spec
 	bad.Commit = strings.Repeat("0", 40)
@@ -187,8 +187,8 @@ func TestTreeRoundTrip(t *testing.T) {
 	write(t, filepath.Join(wd, "nuevo.txt"), "n\n")
 	_ = os.Remove(filepath.Join(wd, "borrar.txt"))
 	h := domain.HandoffHere{Spec: spec, WorkDir: wd, Base: base}
-	if n, _ := (Snapshots{}).Changes(ctx, h); n != 4 {
-		t.Fatalf("cambios: %d", n)
+	if n, _ := (Snapshots{}).Changes(ctx, h); n.Count != 4 || n.Print == "" {
+		t.Fatalf("cambios: %+v", n)
 	}
 	backFile := filepath.Join(t.TempDir(), "b.tar")
 	back, err := Snapshots{}.Pack(ctx, h, backFile)

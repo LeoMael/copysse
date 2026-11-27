@@ -61,6 +61,7 @@ type HandoffInspectRequest struct {
 
 // Inspect dice lo que el otro equipo necesita saber antes de pasar (§5.4).
 func (s *HandoffServer) Inspect(ctx context.Context, req HandoffInspectRequest) (*HandoffFacts, error) {
+	s.sweep(req.HubDir)
 	if err := validNames(req.Work, req.Tmux, req.Account); err != nil {
 		return nil, err
 	}
@@ -93,8 +94,10 @@ func validNames(work, tmux, account string) error {
 // Accept recibe el trabajo por r: lo valida todo, crea la carpeta de
 // trabajo con la foto, deja los --with-file (0600) y la llave aparte,
 // importa la conversación en la cuenta de aquí y arranca el agente en tmux.
-// Si algo falla, no deja nada.
+// Si algo falla, no deja nada: ni la llave, ni el estado, ni la carpeta y,
+// si llegó a instalarse, ni la conversación.
 func (s *HandoffServer) Accept(ctx context.Context, hubDir string, r io.Reader) (_ *HandoffAccepted, err error) {
+	s.sweep(hubDir)
 	dir, done, err := s.d.Space.Scratch(hubDir, "accept")
 	if err != nil {
 		return nil, err
@@ -115,10 +118,10 @@ func (s *HandoffServer) Accept(ctx context.Context, hubDir string, r io.Reader) 
 	if err := s.makeRoom(ctx, hubDir, spec); err != nil {
 		return nil, err
 	}
-	h := domain.HandoffHere{Spec: spec, StartedAt: clockNow(s.d.Clock).UTC().Truncate(time.Second)}
+	h, installed := domain.HandoffHere{Spec: spec, StartedAt: clockNow(s.d.Clock).UTC().Truncate(time.Second)}, false
 	defer func() {
 		if err != nil {
-			s.undo(context.WithoutCancel(ctx), hubDir, h)
+			s.undo(context.WithoutCancel(ctx), hubDir, h, installed)
 		}
 	}()
 	if err := s.unpack(ctx, hubDir, &h, parts); err != nil {
@@ -127,6 +130,7 @@ func (s *HandoffServer) Accept(ctx context.Context, hubDir string, r io.Reader) 
 	if err := s.importChat(ctx, t, acc, h, parts[PartChat]); err != nil {
 		return nil, err
 	}
+	installed = true
 	if err := s.start(ctx, hubDir, h); err != nil {
 		return nil, err
 	}
@@ -169,38 +173,10 @@ func (s *HandoffServer) toolAccount(ctx context.Context, tool domain.ToolID, acc
 	return t, acc, nil
 }
 
-// makeRoom: si ya hay un traspaso de ese proyecto (sesión tmux o carpeta),
-// sin Replace es el código 7; con Replace se cierra y se borra entero.
-func (s *HandoffServer) makeRoom(ctx context.Context, hubDir string, spec domain.HandoffSpec) error {
-	pane, err := s.d.Tmux.Pane(ctx, spec.Tmux)
-	if err != nil {
-		return err
-	}
-	if !pane.Exists && !s.d.Space.WorkExists(spec.Work) {
-		return nil
-	}
-	if !spec.Replace {
-		return fmt.Errorf("%w: ya hay un traspaso de este proyecto aquí (tráelo de vuelta o usa --replace)", ErrHubLocked)
-	}
-	list, err := s.d.Space.List(hubDir)
-	if err != nil {
-		return err
-	}
-	for _, old := range list {
-		if old.Spec.Work == spec.Work {
-			if err := s.clean(ctx, hubDir, old, false); err != nil {
-				return err
-			}
-		}
-	}
-	if err := s.d.Tmux.Kill(ctx, spec.Tmux); err != nil {
-		return err
-	}
-	return s.d.Space.RemoveWork(spec.Work)
-}
-
 // unpack crea la carpeta de trabajo, la llena con la foto, deja los
-// --with-file y la llave, y guarda el estado.
+// --with-file, guarda el estado y, después, la llave: si la orden muere
+// entre medias (SIGKILL, OOM), nunca queda una llave sin estado que la
+// nombre (auditoría B-7; Sweep barre las que dejara una versión anterior).
 func (s *HandoffServer) unpack(ctx context.Context, hubDir string, h *domain.HandoffHere, parts map[string]string) error {
 	wd, err := s.d.Space.MakeWork(h.Spec.Work, false)
 	if err != nil {
@@ -218,18 +194,11 @@ func (s *HandoffServer) unpack(ctx context.Context, hubDir string, h *domain.Han
 	if h.Cwd, err = s.d.Space.EnsureDir(wd, h.Spec.Subdir); err != nil {
 		return err
 	}
-	if h.Spec.Token {
-		if err := s.putToken(hubDir, h, parts[PartToken]); err != nil {
-			return err
-		}
+	h.Token = h.Spec.Token
+	if err := s.d.Space.Save(hubDir, *h); err != nil || !h.Token {
+		return err
 	}
-	return s.d.Space.Save(hubDir, *h)
-}
-
-// putToken guarda la llave del traspaso aparte del estado (0600).
-func (s *HandoffServer) putToken(hubDir string, h *domain.HandoffHere, part string) error {
-	h.Token = true
-	return s.d.Space.PutToken(hubDir, h.Spec.ID, part)
+	return s.d.Space.PutToken(hubDir, h.Spec.ID, parts[PartToken])
 }
 
 // importChat instala la conversación en la carpeta de trabajo, con la
@@ -257,11 +226,15 @@ func (s *HandoffServer) start(ctx context.Context, hubDir string, h domain.Hando
 	return s.d.Tmux.Start(ctx, h.Spec.Tmux, h.Cwd, []string{self, "handoff", "run", "--hub-dir", hub, h.Spec.ID})
 }
 
-// undo deshace un Accept a medias.
-func (s *HandoffServer) undo(ctx context.Context, hubDir string, h domain.HandoffHere) {
-	if h.WorkDir == "" {
-		_ = s.d.Space.Remove(hubDir, h.Spec.ID)
-		return // la carpeta no es de este traspaso: no se toca
-	}
-	_ = s.clean(ctx, hubDir, h, false)
-}
+// BusyError es un «ocupado» de un traspaso (código 7: errors.Is(err,
+// ErrHubLocked)) con su propio texto. El de ErrHubLocked habla de otra
+// subida al almacén y, envuelto, salía pegado delante del que corresponde.
+type BusyError struct{ Msg string }
+
+func (e *BusyError) Error() string { return e.Msg }
+
+// Is hace que errors.Is(err, ErrHubLocked) funcione.
+func (e *BusyError) Is(target error) bool { return target == ErrHubLocked }
+
+// busyError es un BusyError con su texto.
+func busyError(format string, a ...any) error { return &BusyError{Msg: fmt.Sprintf(format, a...)} }

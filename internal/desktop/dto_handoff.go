@@ -19,6 +19,9 @@ type HandoffReq struct {
 	RemoteAccount string `json:"remoteAccount"`
 	Auth          string `json:"auth"`     // auto | none | token
 	Snapshot      string `json:"snapshot"` // "" = git si hay repositorio; si no, rsync
+	// History: con git, llevar también la historia de la rama (--history);
+	// sin ella viaja solo el estado de ahora.
+	History bool `json:"history"`
 	// Files son los archivos ignorados que se llevan también (--with-file):
 	// rutas de este equipo dentro del proyecto. Confirmación de peligro.
 	Files []string `json:"files"`
@@ -48,6 +51,7 @@ type HandoffPlan struct {
 	Chat          string   `json:"chat"`
 	Title         string   `json:"title"`
 	Snapshot      string   `json:"snapshot"` // git | rsync
+	History       bool     `json:"history"`  // la foto git lleva la historia de la rama
 	Changes       int      `json:"changes"`  // archivos sin commit que viajan (git)
 	Files         []string `json:"files"`    // los que se llevan también (rutas relativas)
 	Auth          string   `json:"auth"`     // none | token: lo que viajará
@@ -86,6 +90,10 @@ type HandoffEntry struct {
 	// Returned: ya volvió, pero falta limpiar el servidor (volver otra vez
 	// solo limpia).
 	Returned bool `json:"returned"`
+	// Kept: ya se trajo, pero el servidor se quedó como estaba (la carpeta
+	// y la conversación siguen allí en claro): volver otra vez trae lo nuevo
+	// y lo limpia.
+	Kept bool `json:"kept"`
 	// Error: no se pudo preguntar al servidor (el resto llega igual).
 	Error string `json:"error"`
 }
@@ -96,9 +104,13 @@ type HandoffBackReq struct {
 	Server string `json:"server"` // "" = el suyo
 	// Stop cierra el agente si sigue en marcha, cuando lleve un rato sin
 	// actividad (--stop).
-	Stop       bool `json:"stop"`
-	KeepRemote bool `json:"keepRemote"` // no limpiar el servidor
-	KeepAuth   bool `json:"keepAuth"`   // dejar la llave instalada en la cuenta del servidor
+	Stop bool `json:"stop"`
+	// KeepRemote no limpia el servidor: el trabajo sigue en «En el
+	// servidor» (Kept) y otra vuelta lo trae y lo limpia.
+	KeepRemote bool `json:"keepRemote"`
+	// KeepAuth deja la llave instalada en la cuenta del servidor.
+	// Confirmación de peligro keep_auth.
+	KeepAuth bool `json:"keepAuth"`
 }
 
 // HandoffStarted es lo que trae op:done de StartHandoff.
@@ -127,8 +139,37 @@ type HandoffReturn struct {
 	// <archivo>.servidor (rsync). Rutas relativas al proyecto.
 	Conflicts []string `json:"conflicts"`
 	Branch    string   `json:"branch"` // copysse/vuelta-ID: la historia del servidor (git)
-	Backup    string   `json:"backup"` // refs/copysse/antes-de-volver/ID o la carpeta de respaldo
-	Chat      string   `json:"chat"`   // replaced | forked | installed | returned
-	ForkID    string   `json:"forkId"` // con forked: lo de aquí sigue entero con este id
-	Cleaned   bool     `json:"cleaned"`
+	Backup    string   `json:"backup"` // refs/copysse/antes-de-volver/ID/N o la carpeta de respaldo
+	// Written (git) es refs/copysse/escrito/ID/N: lo que escribió esta
+	// vuelta; se revisa con `git diff --stat Backup Written`.
+	Written string `json:"written"`
+	Chat    string `json:"chat"`   // replaced | forked | installed | returned
+	ForkID  string `json:"forkId"` // con forked: lo de aquí sigue entero con este id
+	Cleaned bool   `json:"cleaned"`
+	// Held son los archivos del servidor que no se escribieron aquí
+	// (ignorados aquí, .gitignore, con secretos, enlaces o submódulos): con
+	// git solo están en Branch, salvo lo sensible que el servidor dejó sin
+	// commit, que solo está en SensitiveRef; con rsync, en HeldDir. Nunca nil.
+	Held    []string `json:"held"`
+	HeldDir string   `json:"heldDir"`
+	// SensitiveRef (git) es refs/copysse/sensibles/ID: la foto de vuelta con
+	// lo sensible que la rama no lleva ("" si no había nada).
+	SensitiveRef string `json:"sensitiveRef"`
+	// Kept: el servidor se quedó como estaba; el trabajo sigue en «En el
+	// servidor». KeepAuth: la llave quedó instalada en la cuenta de allí.
+	Kept     bool `json:"kept"`
+	KeepAuth bool `json:"keepAuth"`
+	// Memory: unchanged | installed | skipped ("" si no trajo memoria).
+	Memory string `json:"memory"`
+	// Warnings son los avisos de la vuelta (p. ej. otras conversaciones de
+	// la carpeta de trabajo que se borraron con ella).
+	Warnings []Line `json:"warnings"`
+}
+
+// HandoffMemory es lo que la memoria del proyecto que vuelve añadiría aquí
+// (con la confirmación de peligro memory; «No» trae lo demás sin ella).
+type HandoffMemory struct {
+	Dir   string   `json:"dir"`   // la carpeta de la memoria del proyecto aquí
+	Lines int      `json:"lines"` // líneas nuevas (se cuentan, no se enseñan)
+	Files []string `json:"files"` // archivos nuevos (relativos a Dir)
 }

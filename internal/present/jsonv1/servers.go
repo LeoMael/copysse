@@ -87,11 +87,15 @@ type Check struct {
 	Danger bool   `json:"danger,omitempty"`
 }
 
-// ServerCheckData es `server check`.
+// ServerCheckData es `server check` (y los datos del fallo de una
+// comprobación, códigos 6 y 7).
 type ServerCheckData struct {
 	Checks    []Check `json:"checks"`
 	Fixed     bool    `json:"fixed"`
 	Installed string  `json:"installed,omitempty"` // dónde quedó copysse con --install-copysse
+	// Ignored: en el fallo de `handoff`, lo que no viajaría (como en
+	// preview.handoff.ignored).
+	Ignored []string `json:"ignored,omitempty"`
 }
 
 var levelNames = map[app.CheckLevel]string{app.CheckOK: "ok", app.CheckWarn: "warn", app.CheckFail: "fail", app.CheckInfo: "info"}
@@ -100,7 +104,8 @@ var levelNames = map[app.CheckLevel]string{app.CheckOK: "ok", app.CheckWarn: "wa
 func ServerCheck(r *app.ServerCheckResult) ServerCheckData {
 	out := ServerCheckData{Checks: []Check{}, Fixed: r.Fixed, Installed: san(r.Installed)}
 	for _, c := range r.Checks {
-		out.Checks = append(out.Checks, Check{ID: c.Kind, Level: levelNames[c.Level], Text: san(c.Msg), Fix: san(c.Detail), Danger: c.Danger})
+		out.Checks = append(out.Checks, Check{ID: c.Kind, Level: levelNames[c.Level], Text: san(c.Msg), Fix: san(c.TerminalDetail()),
+			Danger: c.Danger})
 	}
 	return out
 }

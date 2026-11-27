@@ -1,6 +1,7 @@
 // Métodos simulados de «Pasar el trabajo al servidor» (el asistente, la tarjeta de Inicio y Traer de vuelta).
 import type { BridgeMethods } from "../api";
-import { handoffBackSteps, handoffPlan, handoffSteps, installCopysseSteps } from "./handoffOps";
+import { handoffBackSteps } from "./handoffBackOps";
+import { handoffPlan, handoffSteps, installCopysseSteps } from "./handoffOps";
 import type { Step } from "./runner";
 import type { MockState } from "./state";
 

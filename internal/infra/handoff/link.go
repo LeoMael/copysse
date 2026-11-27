@@ -12,6 +12,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/remote"
 	"copysse/internal/infra/text"
 )
 
@@ -49,9 +50,10 @@ type envelope struct {
 	} `json:"error"`
 }
 
-// remoteErrors traduce los códigos del otro copysse.
+// remoteErrors traduce los códigos del otro copysse (busy, aparte:
+// remoteError).
 var remoteErrors = map[string]error{
-	"busy": app.ErrHubLocked, "usage": app.ErrUsage, "integrity": app.ErrIntegrity,
+	"usage": app.ErrUsage, "integrity": app.ErrIntegrity,
 	"hub_missing": app.ErrHubMissing, "env_incomplete": app.ErrEnvIncomplete,
 }
 
@@ -95,6 +97,12 @@ func remoteError(env envelope) error {
 		return errors.New("el copysse del servidor falló sin decir por qué")
 	}
 	msg := text.Trunc(text.Sanitize(env.Error.Text), 400)
+	if env.Error.Code == "busy" {
+		// El texto del servidor ya dice por qué está ocupado; el de
+		// ErrHubLocked (otra subida) se quita también si lo trae un
+		// copysse anterior.
+		return &app.BusyError{Msg: "en el servidor: " + strings.TrimPrefix(msg, app.ErrHubLocked.Error()+": ")}
+	}
 	if base, ok := remoteErrors[env.Error.Code]; ok {
 		return fmt.Errorf("%w (en el servidor: %s)", base, msg)
 	}
@@ -141,12 +149,13 @@ func checkNames(work, tmux, account string) error {
 	return nil
 }
 
-// Accept manda la cabecera y las piezas por stdin a `handoff accept`.
+// Accept manda la cabecera y las piezas por stdin a `handoff accept`. La
+// llave se pone a cero al terminar, cuando ya nadie la lee.
 func (l Link) Accept(ctx context.Context, s domain.Server, bin string, spec domain.HandoffSpec, p app.HandoffParts) (*app.HandoffAccepted, error) {
+	defer clear(p.Token)
 	if err := spec.Validate(); err != nil {
 		return nil, err
 	}
-	defer clear(p.Token)
 	parts := []app.WirePart{{Name: partSnapshot, Path: p.Snapshot}, {Name: partChat, Path: p.Chat}}
 	for i, f := range p.Files {
 		if err := checkWithFile(f); err != nil {
@@ -157,14 +166,27 @@ func (l Link) Accept(ctx context.Context, s domain.Server, bin string, spec doma
 	if len(p.Token) > 0 {
 		parts = append(parts, app.WirePart{Name: partToken, Data: p.Token})
 	}
-	pr, pw := io.Pipe()
-	go func() { pw.CloseWithError(l.Wire.Write(pw, spec, parts)) }()
-	defer pr.Close()
 	var out app.HandoffAccepted
-	if err := l.call(ctx, s, argv(s, bin, "accept"), pr, &out); err != nil {
+	if err := l.callWriting(ctx, s, argv(s, bin, "accept"), spec, parts, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
+}
+
+// callWriting es call con lo que escribe Wire por stdin. No vuelve hasta que
+// la gorutina que escribe ha terminado (también si ssh falla antes de
+// leerlo todo): solo entonces se puede poner a cero lo que lleva.
+func (l Link) callWriting(ctx context.Context, s domain.Server, cmd []string, header any, parts []app.WirePart, out any) error {
+	pr, pw := io.Pipe()
+	wrote := make(chan struct{})
+	go func() {
+		defer close(wrote)
+		pw.CloseWithError(l.Wire.Write(pw, header, parts))
+	}()
+	err := l.call(ctx, s, cmd, pr, out)
+	_ = pr.CloseWithError(io.ErrClosedPipe)
+	<-wrote
+	return err
 }
 
 // States pregunta por el agente de cada traspaso.
@@ -191,14 +213,31 @@ func (l Link) Quit(ctx context.Context, s domain.Server, bin, id string) error {
 	return l.call(ctx, s, argv(s, bin, "quit", id), nil, nil)
 }
 
-// Clean deja el servidor sin el traspaso id.
-func (l Link) Clean(ctx context.Context, s domain.Server, bin, id string, keepAuth bool) error {
+// Clean deja el servidor sin el traspaso id. Con token (--keep-auth), la
+// llave va por stdin, nunca en argv, y se pone a cero al terminar.
+func (l Link) Clean(ctx context.Context, s domain.Server, bin, id string, token []byte) (*app.HandoffCleaned, error) {
+	defer clear(token)
 	if err := domain.ValidHandoffID(id); err != nil {
-		return err
+		return nil, err
 	}
 	args := []string{id}
-	if keepAuth {
-		args = append(args, "--keep-auth")
+	var in io.Reader
+	if len(token) > 0 {
+		args, in = append(args, "--keep-auth"), bytes.NewReader(token)
 	}
-	return l.call(ctx, s, argv(s, bin, "clean", args...), nil, nil)
+	var out app.HandoffCleaned
+	if err := l.call(ctx, s, argv(s, bin, "clean", args...), in, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// Attach es la orden para engancharse a la sesión tmux del agente: ssh con
+// el endurecimiento de infra/remote (sin reenvíos), con terminal y sin
+// multiplexar (nil si el nombre no es válido).
+func (Link) Attach(s domain.Server, tmux string) []string {
+	if domain.ValidTmuxName(tmux) != nil {
+		return nil
+	}
+	return remote.AttachArgv(s, []string{"tmux", "-L", domain.TmuxSocket, "attach", "-t", tmux})
 }

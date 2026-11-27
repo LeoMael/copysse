@@ -19,6 +19,19 @@ describe("Inicio: «En el servidor», el trabajo que sigue en tu servidor", () =
     expect(onNavigate).toHaveBeenCalledWith({ screen: "handoff", handoff: "h-20261126-0830-9f2e" });
   });
 
+  it("uno ya traído que dejó el servidor como estaba (kept) lo dice y se puede traer otra vez para limpiarlo", async () => {
+    const onNavigate = vi.fn();
+    const bridge = createMockBridge({ delayMs: 0 });
+    const list = await bridge.HandoffStatus();
+    const { user } = renderWithBridge(<HomeScreen onNavigate={onNavigate} />,
+      { ...bridge, HandoffStatus: () => Promise.resolve(list.map((h) => (h.project === "movil" ? { ...h, kept: true } : h))) });
+    const movil = await screen.findByRole("group", { name: "movil en vps" });
+    expect(movil).toHaveTextContent(/Ya lo trajiste, pero el servidor se quedó como estaba.*tráelo otra vez para traer lo nuevo y limpiarlo/);
+    expect(screen.getByRole("group", { name: "web en vps" })).not.toHaveTextContent("Ya lo trajiste");
+    await user.click(within(movil).getByRole("button", { name: "Traer de vuelta movil" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "handoff", handoff: "h-20261125-1810-41c7" });
+  });
+
   it("sin trabajo en el servidor no sale; si no se pudo mirar, lo dice en una línea", async () => {
     const { unmount } = renderWithBridge(<HomeScreen onNavigate={() => {}} />, createMockBridge({ delayMs: 0, noHandoffs: true }));
     await screen.findByRole("region", { name: "Tus cuentas" });

@@ -118,11 +118,17 @@ func (c *cli) cmdHandoffQuit(ctx context.Context, args []string) error {
 
 func (c *cli) cmdHandoffClean(ctx context.Context, args []string) error {
 	keep := false
-	id, hub, err := c.oneID("clean", args, func(fs *flag.FlagSet) { fs.BoolVar(&keep, "keep-auth", false, "dejar la llave en la cuenta") })
+	id, hub, err := c.oneID("clean", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&keep, "keep-auth", false, "instalar en la cuenta la llave que llega por stdin")
+	})
 	if err != nil {
 		return usageErr(err)
 	}
-	return c.serve(ctx, "clean", func(e *env) (any, error) { return nil, e.handoffServer.Clean(ctx, hub, id, keep) })
+	var auth io.Reader
+	if keep {
+		auth = c.stdin // la llave llega por stdin, nunca en argv
+	}
+	return c.serve(ctx, "clean", func(e *env) (any, error) { return e.handoffServer.Clean(ctx, hub, id, auth) })
 }
 
 // cmdHandoffPack escribe la vuelta (marca y tar) o, si falla antes de

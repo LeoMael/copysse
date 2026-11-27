@@ -20,9 +20,12 @@ type HandoffRequest struct {
 	RemoteAccount string
 	Auth          string // auto | none | token (creds no vale en un traspaso)
 	Snapshot      string // "" = git si hay repositorio; si no, rsync
-	Files         []string
-	Replace       bool
-	DryRun        bool
+	// History (git): la foto lleva la historia de la rama (--history); sin
+	// ella viaja solo el estado de ahora, sin padre.
+	History bool
+	Files   []string
+	Replace bool
+	DryRun  bool
 	// InstallCopysse sube este copysse al servidor si falta (§5.4).
 	InstallCopysse bool
 }
@@ -35,6 +38,7 @@ type handoffPlan struct {
 	root    string
 	subdir  string
 	kind    string
+	history bool // la foto git lleva la historia de la rama
 	facts   *domain.ProjectFacts
 	files   []withFile
 	work    string
@@ -72,6 +76,10 @@ func (h *Handoff) plan(ctx context.Context, req HandoffRequest) (*handoffPlan, e
 	if pl.kind, err = snapshotKind(req.Snapshot, pl.facts.Git); err != nil {
 		return nil, err
 	}
+	if req.History && pl.kind != domain.SnapshotGit {
+		return nil, usageHint("la historia de la rama solo viaja con la foto git", ": --history no va con --snapshot rsync")
+	}
+	pl.history = req.History
 	pl.files, err = withFiles(root, req.Files)
 	return pl, err
 }
@@ -80,8 +88,8 @@ func (h *Handoff) plan(ctx context.Context, req HandoffRequest) (*handoffPlan, e
 func (pl *handoffPlan) place(p domain.Project) error {
 	rel, err := filepath.Rel(pl.root, pl.lc.session.Cwd)
 	if err != nil || !filepath.IsLocal(rel) && rel != "." {
-		return usageError("la conversación %s es de %s, fuera del proyecto %s: indica su carpeta con --project",
-			shortID(pl.lc.session.ID), pl.lc.session.Cwd, pl.root)
+		return usageHint(fmt.Sprintf("la conversación %s es de %s, fuera del proyecto %s", shortID(pl.lc.session.ID),
+			pl.lc.session.Cwd, pl.root), ": indica su carpeta con --project")
 	}
 	if rel != "." {
 		pl.subdir = filepath.ToSlash(rel)
@@ -101,7 +109,7 @@ func snapshotKind(asked string, git bool) (string, error) {
 	case asked == "" && git, asked == domain.SnapshotGit && git:
 		return domain.SnapshotGit, nil
 	case asked == domain.SnapshotGit:
-		return "", usageError("el proyecto no es un repositorio git: usa --snapshot rsync")
+		return "", usageHint("el proyecto no es un repositorio git", ": usa --snapshot rsync")
 	case asked == "" || asked == domain.SnapshotRsync:
 		return domain.SnapshotRsync, nil
 	}
@@ -141,11 +149,14 @@ func inProject(id string) string {
 	return " en este proyecto"
 }
 
+// withFileFlag es la opción de los archivos extra, para la terminal.
+const withFileFlag = " (--with-file)"
+
 // withFiles valida los --with-file: archivos normales dentro del proyecto,
 // cada uno con su ruta relativa.
 func withFiles(root string, paths []string) ([]withFile, error) {
 	if len(paths) > MaxWithFiles {
-		return nil, usageError("como mucho %d --with-file", MaxWithFiles)
+		return nil, usageHint(fmt.Sprintf("como mucho %d archivos extra", MaxWithFiles), withFileFlag)
 	}
 	var out []withFile
 	for _, p := range paths {
@@ -155,11 +166,11 @@ func withFiles(root string, paths []string) ([]withFile, error) {
 		}
 		rel, err := filepath.Rel(root, abs)
 		if err != nil || !filepath.IsLocal(rel) {
-			return nil, usageError("--with-file %s: tiene que estar dentro del proyecto %s", p, root)
+			return nil, usageHint(fmt.Sprintf("%s tiene que estar dentro del proyecto %s", p, root), withFileFlag)
 		}
 		rel = filepath.ToSlash(rel)
 		if err := domain.ValidRelPath(rel, false); err != nil || strings.HasPrefix(rel, ".git/") {
-			return nil, usageError("--with-file %s: ruta no válida", p)
+			return nil, usageHint(p+" no tiene una ruta válida", withFileFlag)
 		}
 		out = append(out, withFile{local: abs, rel: rel})
 	}

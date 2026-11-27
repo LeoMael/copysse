@@ -49,8 +49,11 @@ export function useHandoffForm(choice: AccountChoice): HandoffState {
   const server = form.server || defaultServer(servers)?.name || "";
   const remote = useDebounced(form.remoteAccount, 400);
   const ready = project && chat && server && tool;
-  const plan = useHandoffPlan(ready ? requestOf({ ...form, project }, tool, account, server, chat.id, remote) : null);
   const [git, setGit] = useState<{ project: string; git: boolean } | null>(null);
+  const isGit = git?.project === project ? git.git : undefined;
+  // La historia solo viaja con la foto git (la elegida o, sin elegir, la de un repositorio).
+  const request = () => requestOf({ ...form, project }, tool, account, server, chat!.id, remote, form.snapshot ? form.snapshot === "git" : isGit !== false);
+  const plan = useHandoffPlan(ready ? request() : null);
   const known = plan.data?.ready && !form.snapshot ? plan.data.snapshot === "git" : undefined;
   if (known !== undefined && (git?.project !== project || git.git !== known)) setGit({ project, git: known });
   const op = useOperation();
@@ -58,8 +61,8 @@ export function useHandoffForm(choice: AccountChoice): HandoffState {
   const onFix = (fixId: string) => void fix.run((b) => (fixId === "install-copysse" ? b.StartInstallCopysse(server) : b.StartServerCheck(server)));
   const submit = () => {
     if (!ready || !plan.data?.ready) return;
-    void op.run((b) => b.StartHandoff(requestOf({ ...form, project }, tool, account, server, chat.id, remote)));
+    void op.run((b) => b.StartHandoff(request()));
   };
-  return { form, patch, project, projects, sessions, chats, chat, servers, server, plan, git: git?.project === project ? git.git : undefined,
+  return { form, patch, project, projects, sessions, chats, chat, servers, server, plan, git: isGit,
     op, fix, onFix, submit };
 }

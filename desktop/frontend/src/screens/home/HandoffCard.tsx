@@ -19,7 +19,8 @@ function statusOf(h: HandoffEntry): Status {
 
 /**
  * Un trabajo que sigue en el servidor (Inicio → En el servidor): proyecto, herramienta, estado («en marcha desde hace
- * 2 h · 5 archivos cambiados»), última actividad, el comando para verlo y «Traer de vuelta».
+ * 2 h · 5 archivos cambiados»), última actividad, el comando para verlo y «Traer de vuelta» (también para uno que ya se
+ * trajo pero dejó el servidor como estaba, que así se limpia).
  */
 export function HandoffCard({ entry: h, onBack }: { entry: HandoffEntry; onBack: () => void }) {
   const status = statusOf(h);
@@ -37,6 +38,11 @@ export function HandoffCard({ entry: h, onBack }: { entry: HandoffEntry; onBack:
         {h.error ? `No se pudo preguntar al servidor: ${h.error}` : h.stateLabel}
         {!h.error && h.lastActivity && <span className="text-muted-foreground"> · última actividad {formatRelative(h.lastActivity)}</span>}
       </p>
+      {h.kept && (
+        <p className="text-[13px] leading-5 text-warning-foreground">
+          Ya lo trajiste, pero el servidor se quedó como estaba (la carpeta de trabajo y la conversación siguen allí): tráelo otra vez para traer lo nuevo y limpiarlo.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="primary" onClick={onBack} aria-label={`Traer de vuelta ${h.project}`}><ArrowDownToLine aria-hidden="true" /> Traer de vuelta</Button>
         {h.attach && <CopyButton text={h.attach} label="Copiar comando para verlo" />}

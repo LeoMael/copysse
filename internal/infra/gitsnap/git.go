@@ -23,11 +23,14 @@ import (
 // Referencias de copysse en los repositorios (nunca ramas del usuario,
 // salvo la de vuelta, que se crea a propósito: §5.7).
 const (
-	refHandoff = "refs/copysse/handoff/"         // S, la foto de ida
-	refBack    = "refs/copysse/back/"            // B, la foto de vuelta
-	refBefore  = "refs/copysse/antes-de-volver/" // L, lo de aquí antes de volver
-	branchWork = "copysse/handoff"               // rama de la carpeta de trabajo
-	branchBack = "copysse/vuelta-"               // rama local con la historia del servidor
+	refHandoff = "refs/copysse/handoff/" // S, la foto de ida
+	refBack    = "refs/copysse/back/"    // B, la foto de vuelta
+	// L y W de cada vuelta, en <id>/<n> (git_written.go): lo de aquí antes
+	// de volver y lo que la vuelta escribió.
+	refBefore  = "refs/copysse/antes-de-volver/"
+	refWritten = "refs/copysse/escrito/"
+	branchWork = "copysse/handoff" // rama de la carpeta de trabajo
+	branchBack = "copysse/vuelta-" // rama local con la historia del servidor
 )
 
 // identity es el autor de los commits temporales: nunca el del usuario
@@ -37,11 +40,30 @@ var identity = []string{"GIT_AUTHOR_NAME=copysse", "GIT_AUTHOR_EMAIL=copysse@loc
 
 // repo es git en una carpeta, con un índice temporal propio cuando hace
 // falta (en la carpeta .git, que es privada del repositorio).
-type repo struct{ git sys.GitRepo }
+type repo struct {
+	git sys.GitRepo
+	env []string // en todas sus llamadas (p. ej. GIT_CEILING_DIRECTORIES)
+}
 
 func open(ctx context.Context, dir string) repo { return repo{git: sys.NewGitRepo(ctx, dir)} }
 
-func (r repo) out(args ...string) (string, error) { return r.git.Out(args...) }
+// openWork es git en una carpeta de trabajo del servidor: nunca sube a las
+// carpetas de arriba buscando un repositorio (si la carpeta perdió su .git
+// y el $HOME de allí es un repositorio, git no lo usa).
+func openWork(ctx context.Context, dir string) repo {
+	r := open(ctx, dir)
+	r.env = []string{"GIT_CEILING_DIRECTORIES=" + filepath.Dir(filepath.Clean(dir))}
+	return r
+}
+
+// run ejecuta c con el entorno del repositorio.
+func (r repo) run(c sys.GitCmd) (string, error) {
+	c.Env = append(append([]string{}, r.env...), c.Env...)
+	out, _, err := r.git.Run(c)
+	return out, err
+}
+
+func (r repo) out(args ...string) (string, error) { return r.run(sys.GitCmd{Args: args}) }
 
 // hasHead dice si el repositorio tiene algún commit.
 func (r repo) hasHead() bool {
@@ -66,10 +88,18 @@ func (r repo) tempIndex() (string, func(), error) {
 	return name, func() { _ = os.Remove(name); _ = os.Remove(name + ".lock") }, nil
 }
 
+// snapOpts es cómo se hace un commit temporal del árbol de trabajo.
+type snapOpts struct {
+	skip   []string // no entran: los sensibles sin seguimiento y los --with-file
+	lfs    []string // con el filtro lfs: llevan el puntero de HEAD (lfs.go)
+	strict bool     // un archivo de lfs cambiado o nuevo es un error (la foto de ida)
+	orphan bool     // sin padre: no lleva la historia (la foto de ida sin --history)
+}
+
 // worktreeTree escribe el árbol del árbol de trabajo tal como está (con los
-// archivos sin seguimiento que no están ignorados, salvo skip) sin tocar el
-// índice del usuario.
-func (r repo) worktreeTree(skip []string) (string, error) {
+// archivos sin seguimiento que no están ignorados, salvo o.skip) sin tocar
+// el índice del usuario.
+func (r repo) worktreeTree(o snapOpts) (string, error) {
 	idx, done, err := r.tempIndex()
 	if err != nil {
 		return "", err
@@ -77,21 +107,23 @@ func (r repo) worktreeTree(skip []string) (string, error) {
 	defer done()
 	env := []string{"GIT_INDEX_FILE=" + idx}
 	if r.hasHead() {
-		if _, _, err := r.git.Run(sys.GitCmd{Args: []string{"read-tree", "HEAD"}, Env: env}); err != nil {
+		if _, err := r.run(sys.GitCmd{Args: []string{"read-tree", "HEAD"}, Env: env}); err != nil {
 			return "", err
 		}
 	}
-	if _, _, err := r.git.Run(sys.GitCmd{Args: []string{"add", "-A", "--", "."}, Env: env, Timeout: timeoutBig}); err != nil {
+	if _, err := r.run(sys.GitCmd{Args: []string{"add", "-A", "--", "."}, Env: env, Timeout: timeoutBig}); err != nil {
 		return "", fmt.Errorf("leer el árbol de trabajo: %w", err)
 	}
-	if len(skip) > 0 {
-		args := append([]string{"rm", "-q", "--cached", "--ignore-unmatch", "--"}, skip...)
-		if _, _, err := r.git.Run(sys.GitCmd{Args: args, Env: env}); err != nil {
+	if len(o.skip) > 0 {
+		args := append([]string{"rm", "-q", "--cached", "--ignore-unmatch", "--"}, o.skip...)
+		if _, err := r.run(sys.GitCmd{Args: args, Env: env}); err != nil {
 			return "", err
 		}
 	}
-	tree, _, err := r.git.Run(sys.GitCmd{Args: []string{"write-tree"}, Env: env})
-	return tree, err
+	if err := r.keepPointers(env, o.lfs, o.strict); err != nil {
+		return "", err
+	}
+	return r.run(sys.GitCmd{Args: []string{"write-tree"}, Env: env})
 }
 
 // untrackedSensitive son los archivos sin seguimiento (no ignorados) que
@@ -110,31 +142,30 @@ func (r repo) untrackedSensitive() ([]string, error) {
 	return list, nil
 }
 
-// commitTree hace un commit temporal de tree sobre HEAD (si hay).
-func (r repo) commitTree(tree, msg string) (string, error) {
+// commitTree hace un commit temporal de tree sobre HEAD (si hay y no es
+// orphan).
+func (r repo) commitTree(tree, msg string, orphan bool) (string, error) {
 	args := []string{"commit-tree", tree, "-m", msg}
-	if r.hasHead() {
+	if !orphan && r.hasHead() {
 		args = append(args, "-p", "HEAD")
 	}
-	sha, _, err := r.git.Run(sys.GitCmd{Args: args, Env: identity})
-	return sha, err
+	return r.run(sys.GitCmd{Args: args, Env: identity})
 }
 
 // snapshotWorktree hace el commit temporal del árbol de trabajo y lo guarda
-// en ref (así no lo borra un gc y el usuario lo ve si lo busca).
-func (r repo) snapshotWorktree(ref, msg string, skip []string) (string, error) {
-	tree, err := r.worktreeTree(skip)
-	if err != nil {
-		return "", err
+// en ref (así no lo borra un gc y el usuario lo ve si lo busca). Devuelve
+// el commit y su árbol.
+func (r repo) snapshotWorktree(ref, msg string, o snapOpts) (commit, tree string, err error) {
+	if tree, err = r.worktreeTree(o); err != nil {
+		return "", "", err
 	}
-	sha, err := r.commitTree(tree, msg)
-	if err != nil {
-		return "", err
+	if commit, err = r.commitTree(tree, msg, o.orphan); err != nil {
+		return "", "", err
 	}
-	if _, err := r.out("update-ref", ref, sha); err != nil {
-		return "", err
+	if _, err := r.out("update-ref", ref, commit); err != nil {
+		return "", "", err
 	}
-	return sha, nil
+	return commit, tree, nil
 }
 
 // countLines cuenta las líneas no vacías de s (separadas por NUL o salto).
@@ -149,13 +180,21 @@ func countLines(s string) int {
 }
 
 // takeGit es la foto de ida con git: el commit S en refs/copysse/handoff/<id>.
-func takeGit(ctx context.Context, root, id string) (*domain.Snapshot, error) {
+// Sin want.History, S no tiene padre: viaja el árbol de ahora, no la
+// historia de HEAD (ni lo que se borró de ella: auditoría M5). Los
+// --with-file (want.WithFiles) no entran: viajan aparte.
+func takeGit(ctx context.Context, root, id string, want domain.Snapshot) (*domain.Snapshot, error) {
 	r := open(ctx, root)
+	lfs, err := r.checkFilters()
+	if err != nil {
+		return nil, err
+	}
 	skip, err := r.untrackedSensitive()
 	if err != nil {
 		return nil, err
 	}
-	s, err := r.snapshotWorktree(refHandoff+id, "copysse: foto del traspaso "+id, skip)
+	o := snapOpts{skip: append(skip, want.WithFiles...), lfs: lfs, strict: true, orphan: !want.History}
+	s, _, err := r.snapshotWorktree(refHandoff+id, "copysse: foto del traspaso "+id, o)
 	if err != nil {
 		return nil, fmt.Errorf("foto del proyecto: %w", err)
 	}
@@ -163,7 +202,8 @@ func takeGit(ctx context.Context, root, id string) (*domain.Snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	snap := &domain.Snapshot{Kind: domain.SnapshotGit, Commit: s, Files: countLines(files)}
+	snap := &domain.Snapshot{Kind: domain.SnapshotGit, Commit: s, Files: countLines(files), History: want.History,
+		WithFiles: want.WithFiles}
 	if r.hasHead() {
 		diff, err := r.out("diff-tree", "-r", "-z", "--name-only", "HEAD", s)
 		if err != nil {
@@ -176,10 +216,11 @@ func takeGit(ctx context.Context, root, id string) (*domain.Snapshot, error) {
 	return snap, nil
 }
 
-// writeGit deja en dst el bundle de S (con su historia): lo que viaja.
+// writeGit deja en dst el bundle de S (con su historia solo si se pidió:
+// sin ella, S no tiene padre): lo que viaja.
 func writeGit(ctx context.Context, root, id string, dst string) error {
 	r := open(ctx, root)
-	if _, _, err := r.git.Run(sys.GitCmd{Args: []string{"bundle", "create", "-q", dst, refHandoff + id},
+	if _, err := r.run(sys.GitCmd{Args: []string{"bundle", "create", "-q", dst, refHandoff + id},
 		Timeout: timeoutBig}); err != nil {
 		return fmt.Errorf("empaquetar el proyecto: %w", err)
 	}

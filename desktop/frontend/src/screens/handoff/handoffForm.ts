@@ -11,6 +11,8 @@ export interface HandoffForm {
   /** "" = tu servidor de por defecto. */
   server: string;
   snapshot: HandoffSnapshot;
+  /** Con git, llevar también la historia de la rama (apagado: solo el estado de ahora). */
+  history: boolean;
   auth: HandoffAuth;
   /** La cuenta del servidor ("" = la principal). */
   remoteAccount: string;
@@ -20,7 +22,7 @@ export interface HandoffForm {
   replace: boolean;
 }
 
-export const EMPTY_HANDOFF: HandoffForm = { project: "", chat: "", server: "", snapshot: "", auth: "auto", remoteAccount: "", files: [], replace: false };
+export const EMPTY_HANDOFF: HandoffForm = { project: "", chat: "", server: "", snapshot: "", history: false, auth: "auto", remoteAccount: "", files: [], replace: false };
 
 export interface RecentProject {
   dir: string;
@@ -60,9 +62,10 @@ export function pickChat(chats: Session[], id: string): Session | undefined {
   return free.find((s) => s.id === id) ?? free[0];
 }
 
-export function requestOf(f: HandoffForm, tool: string, account: string, server: string, chat: string, remoteAccount: string): HandoffReq {
+/** La petición; la historia solo viaja con la foto git (git: lo elegido o, sin elegir, lo que diga el plan o el proyecto). */
+export function requestOf(f: HandoffForm, tool: string, account: string, server: string, chat: string, remoteAccount: string, git = true): HandoffReq {
   return { server, tool, account, project: f.project, chat, remoteAccount: remoteAccount.trim(), auth: f.auth, snapshot: f.snapshot,
-    files: f.files, replace: f.replace };
+    history: f.history && git, files: f.files, replace: f.replace };
 }
 
 /** Qué falta o qué va a pasar, en la barra de acciones. */
@@ -84,7 +87,15 @@ export function authText(plan: HandoffPlan | undefined): string | null {
 }
 
 /** Qué foto del código va, en pocas palabras (el panel lateral). */
-export function snapshotText(snapshot: string, changes: number | undefined): string {
+export function snapshotText(snapshot: string, changes: number | undefined, history = false): string {
   if (snapshot === "rsync") return "El árbol entero";
-  return changes === undefined ? "Tu código, con git" : `Tu código, con ${changes === 1 ? "1 cambio" : `${changes} cambios`} sin guardar en git`;
+  const base = changes === undefined ? "Tu código, con git" : `Tu código, con ${changes === 1 ? "1 cambio" : `${changes} cambios`} sin guardar en git`;
+  return history ? `${base} y la historia de la rama` : base;
+}
+
+/** Cuántos archivos no viajan (HandoffPlan.ignored: ignorados o con secretos), en pocas palabras; null sin plan. */
+export function ignoredText(n: number | undefined): string | null {
+  if (n === undefined) return null;
+  if (n === 0) return "Ninguno con secretos";
+  return `${n} ${n === 1 ? "archivo no se lleva" : "archivos no se llevan"} (ignorados o con secretos)`;
 }

@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,10 +106,10 @@ func TestSpace(t *testing.T) {
 	if d, err := s.EnsureDir(wd, "a/b"); err != nil || d != filepath.Join(wd, "a", "b") {
 		t.Fatalf("ensure: %s %v", d, err)
 	}
-	if err := s.Purge(wd, []string{filepath.Join(home, "src")}); err == nil {
+	if _, err := s.Purge(wd, app.SessionPurge{Paths: []string{filepath.Join(home, "src")}}); err == nil || !fileExists(src) {
 		t.Fatal("borró fuera de la cuenta")
 	}
-	if err := s.Purge(home, []string{src}); err != nil || fileExists(src) {
+	if _, err := s.Purge(home, app.SessionPurge{Paths: []string{src}}); err != nil || fileExists(src) {
 		t.Fatalf("purge: %v", err)
 	}
 	testSpaceState(t, s)
@@ -136,8 +137,11 @@ func testSpaceState(t *testing.T, s Space) {
 	if err := s.PutToken("", testID, tok); err != nil || fileExists(tok) {
 		t.Fatalf("token: %v", err)
 	}
-	if v, _ := s.Token("", testID); v != "sk-llave" {
+	if v, _ := s.TakeToken("", testID); string(v) != "sk-llave" {
 		t.Fatalf("token: %q", v)
+	}
+	if v, err := s.TakeToken("", testID); v != nil || err != nil {
+		t.Fatalf("la llave sigue en el disco tras leerla: %q %v", v, err)
 	}
 	if err := s.Remove("", testID); err != nil {
 		t.Fatal(err)
@@ -145,7 +149,7 @@ func testSpaceState(t *testing.T, s Space) {
 	if _, err := s.Load("", testID); !errors.Is(err, app.ErrHubMissing) {
 		t.Fatalf("tras borrar: %v", err)
 	}
-	if v, _ := s.Token("", testID); v != "" {
+	if v, _ := s.TakeToken("", testID); v != nil {
 		t.Fatal("la llave sigue")
 	}
 	if hub, _ := s.HubPath(""); hub != filepath.Join(s.Home, ".copysse-hub") {
@@ -238,13 +242,20 @@ func TestLink(t *testing.T) {
 	if err != nil || len(ls) != 1 || ls[0].Changes != 2 || strings.Join(sh.argv[:5], " ") != "copysse handoff state --hub-dir ~/.copysse-hub" {
 		t.Fatalf("states: %+v %v %v", ls, sh.argv, err)
 	}
-	sh.out = domain.HandoffMark + "\n" + `{"v":1,"ok":false,"error":{"code":"busy","text":"ocupado"}}` + "\n"
-	if err := l.Quit(ctx, srv, "", testID); !errors.Is(err, app.ErrHubLocked) {
+	// busy lleva solo el texto del servidor, sin el genérico de
+	// ErrHubLocked (que trae un copysse anterior) pegado delante.
+	sh.out = domain.HandoffMark + "\n" + `{"v":1,"ok":false,"error":{"code":"busy","text":"` + app.ErrHubLocked.Error() +
+		`: el agente sigue en marcha"}}` + "\n"
+	if err := l.Quit(ctx, srv, "", testID); !errors.Is(err, app.ErrHubLocked) || err.Error() != "en el servidor: el agente sigue en marcha" {
 		t.Fatalf("busy: %v", err)
 	}
 	sh.out, sh.code = "", 127
-	if err := l.Clean(ctx, srv, "", testID, true); !errors.Is(err, app.ErrEnvIncomplete) {
+	tok := []byte("sk-llave")
+	if _, err := l.Clean(ctx, srv, "", testID, tok); !errors.Is(err, app.ErrEnvIncomplete) {
 		t.Fatalf("sin copysse: %v", err)
+	}
+	if string(sh.in) != "sk-llave" || strings.Contains(strings.Join(sh.argv, " "), "sk-llave") || string(tok) == "sk-llave" {
+		t.Fatalf("la llave de --keep-auth va por stdin y se pone a cero: %q %v %q", sh.in, sh.argv, tok)
 	}
 	if _, err := l.States(ctx, srv, "", []string{"x;y"}); err == nil {
 		t.Fatal("id no válido")
@@ -367,5 +378,120 @@ func TestLinkAccept(t *testing.T) {
 	parts.Files = []string{link}
 	if _, err := l.Accept(ctx, domain.Server{Target: "copysse@vps"}, "", s, parts); !errors.Is(err, app.ErrUsage) {
 		t.Fatalf("enlace: %v", err)
+	}
+}
+
+// TestRemoveWorkReadOnly: una carpeta de solo lectura dentro de la carpeta
+// de trabajo (como la caché de módulos de Go) no impide borrarla, y un
+// enlace de dentro no se sigue.
+func TestRemoveWorkReadOnly(t *testing.T) {
+	home := t.TempDir()
+	s := Space{Home: home}
+	wd, err := s.MakeWork("web-abcdef", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ro := filepath.Join(wd, "mod", "cache")
+	outside := filepath.Join(home, "fuera")
+	mustAll(t, os.MkdirAll(ro, 0o700), os.WriteFile(filepath.Join(ro, "x.go"), []byte("x"), 0o444),
+		os.MkdirAll(outside, 0o700), os.WriteFile(filepath.Join(outside, "f"), []byte("f"), 0o600),
+		os.Symlink(outside, filepath.Join(wd, "enlace")), os.Chmod(ro, 0o500), os.Chmod(filepath.Dir(ro), 0o500))
+	if err := s.RemoveWork("web-abcdef"); err != nil || s.WorkExists("web-abcdef") {
+		t.Fatalf("borrar con carpetas de solo lectura: %v", err)
+	}
+	if !fileExists(filepath.Join(outside, "f")) {
+		t.Fatal("siguió el enlace")
+	}
+}
+
+// TestPurgeLines: de un JSONL compartido solo se quitan las líneas que
+// nombran el traspaso; sin nada que quitar, no se reescribe.
+func TestPurgeLines(t *testing.T) {
+	home := t.TempDir()
+	hist := filepath.Join(home, "history.jsonl")
+	body := `{"display":"hola","project":"/w/web"}` + "\n" + `{"display":"otro","project":"/src/web"}` + "\n" + "no es json\n" +
+		`{"display":"y","project":"/w/web"}`
+	mustAll(t, os.WriteFile(hist, []byte(body), 0o600))
+	p := app.SessionPurge{Lines: []app.PurgeLines{{Path: hist, Key: []string{"project"}, Values: []string{"/w/web"}}}}
+	if _, err := (Space{Home: home}).Purge(home, p); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(hist); string(b) != `{"display":"otro","project":"/src/web"}`+"\n"+"no es json\n" {
+		t.Fatalf("history: %q", b)
+	}
+	old := time.Now().Add(-time.Hour).Truncate(time.Second)
+	mustAll(t, os.Chtimes(hist, old, old))
+	if _, err := (Space{Home: home}).Purge(home, p); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(hist); !fi.ModTime().Equal(old) {
+		t.Fatal("se reescribió sin nada que quitar")
+	}
+}
+
+// TestSweep: las carpetas temporales de un accept que murió hace más de una
+// hora se borran; las que siguen recibiendo, no.
+func TestSweep(t *testing.T) {
+	s := Space{Home: t.TempDir()}
+	oldDir, done, err := s.Scratch("", "accept")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done()
+	newDir, done2, err := s.Scratch("", "accept")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer done2()
+	old := time.Now().Add(-2 * time.Hour)
+	part := filepath.Join(oldDir, "part-0")
+	mustAll(t, os.WriteFile(part, []byte("llave"), 0o600), os.Chtimes(part, old, old), os.Chtimes(oldDir, old, old),
+		os.WriteFile(filepath.Join(newDir, "part-0"), []byte("x"), 0o600), os.Chtimes(newDir, old, old))
+	if err := s.Sweep("", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if fileExists(oldDir) || !fileExists(newDir) {
+		t.Fatalf("barrido: viejo %v, nuevo %v", fileExists(oldDir), fileExists(newDir))
+	}
+}
+
+// localShell ejecuta la orden aquí con HOME=home y env (corrupt cambia lo
+// que llega por stdin; swap son pares viejo, nuevo que se cambian en la
+// orden, p. ej. la ruta de /etc/nsswitch.conf).
+type localShell struct {
+	home    string
+	corrupt bool
+	env     []string
+	swap    []string
+}
+
+func (l localShell) ExecShared(ctx context.Context, _ domain.Server, argv []string, in io.Reader, out io.Writer) (int, error) {
+	if l.corrupt {
+		in = io.MultiReader(in, strings.NewReader("\n# cambiado\n"))
+	}
+	if len(l.swap) > 0 {
+		r := strings.NewReplacer(l.swap...)
+		argv = slices.Clone(argv)
+		for i := range argv {
+			argv[i] = r.Replace(argv[i])
+		}
+	}
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Env = append(append(os.Environ(), "HOME="+l.home), l.env...)
+	cmd.Stdin, cmd.Stdout = in, out
+	err := cmd.Run()
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return ee.ExitCode(), nil
+	}
+	return 0, err
+}
+
+func mustAll(t *testing.T, errs ...error) {
+	t.Helper()
+	for _, err := range errs {
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }

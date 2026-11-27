@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"copysse/internal/domain"
@@ -10,9 +11,11 @@ import (
 // Run es lo que ejecuta la sesión tmux del traspaso (`copysse handoff run
 // ID`): reanuda la conversación con el agente en la carpeta de trabajo, en
 // la cuenta de aquí y, si llegó una, con la llave del traspaso, que se lee
-// ahora del archivo 0600 (nunca está en la orden ni en el entorno de tmux).
-// Solo vuelve si no se pudo ejecutar.
+// ahora del archivo 0600 y se borra en el acto: solo queda en el entorno
+// del agente (nunca en la orden, en el de tmux ni en el disco). Solo vuelve
+// si no se pudo ejecutar.
 func (s *HandoffServer) Run(ctx context.Context, hubDir, id string) error {
+	s.sweep(hubDir)
 	h, err := s.d.Space.Load(hubDir, id)
 	if err != nil {
 		return err
@@ -26,14 +29,28 @@ func (s *HandoffServer) Run(ctx context.Context, hubDir, id string) error {
 		return err
 	}
 	if h.Token {
-		v, ok := As[TokenEnvVarer](t)
-		tok, err := s.d.Space.Token(hubDir, id)
-		if err != nil || !ok || tok == "" {
-			return fmt.Errorf("la llave del traspaso no está: %v", err)
+		if env, err = s.withToken(t, hubDir, id, env); err != nil {
+			return err
 		}
-		env = append(env, v.TokenEnvVar()+"="+tok)
 	}
 	return s.d.Exec.Exec(h.Cwd, argv, env)
+}
+
+// withToken añade la llave del traspaso al entorno del agente y borra su
+// archivo. Solo sirve para el primer arranque: si el agente se vuelve a
+// lanzar en el panel, ya no está.
+func (s *HandoffServer) withToken(t Tool, hubDir, id string, env []string) ([]string, error) {
+	v, ok := As[TokenEnvVarer](t)
+	tok, err := s.d.Space.TakeToken(hubDir, id)
+	defer clear(tok)
+	if err != nil {
+		return nil, fmt.Errorf("leer la llave del traspaso: %w", err)
+	}
+	if !ok || len(tok) == 0 {
+		return nil, errors.New("la llave del traspaso ya se usó (solo vale para el primer arranque del agente): " +
+			"inicia sesión aquí o trae el trabajo de vuelta y pásalo otra vez")
+	}
+	return append(env, v.TokenEnvVar()+"="+string(tok)), nil
 }
 
 // agentArgv es la orden de reanudar de la herramienta, siempre con su

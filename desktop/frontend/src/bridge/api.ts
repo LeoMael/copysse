@@ -111,11 +111,11 @@ export interface BridgeMethods {
   // Pasar el trabajo al servidor (DESKTOP_BRIDGE.md, «Ampliación: servidor propio, fase 3»).
   /** handoff --dry-run: revisa el servidor y dice qué se haría, sin pasar ni preguntar nada. Un fallo de la revisión no rechaza. */
   HandoffPreview(req: HandoffReq): Promise<HandoffPlan>;
-  /** Pasa el trabajo: op:review, op:confirm (with_file y replace de peligro) y op:done.handoff con la orden para ver el agente. */
+  /** Pasa el trabajo: op:review, op:confirm (handoff_token, with_file y replace de peligro) y op:done.handoff con la orden para ver el agente. */
   StartHandoff(req: HandoffReq): Promise<string>;
   /** Los traspasos de este equipo con lo que dice cada servidor (una conexión por servidor). */
   HandoffStatus(): Promise<HandoffEntry[]>;
-  /** Trae el trabajo de vuelta: op:review, op:confirm y op:done.back (también con conflictos). */
+  /** Trae el trabajo de vuelta: op:review, op:confirm (keep_auth y memory de peligro; «No» a memory trae lo demás) y op:done.back (también con conflictos). */
   StartHandoffBack(req: HandoffBackReq): Promise<string>;
   /** Sube al servidor el copysse que va junto a la app si allí falta o es antiguo (confirmación normal). */
   StartInstallCopysse(server: string): Promise<string>;

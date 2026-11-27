@@ -4,12 +4,14 @@ import { errorMessage } from "../../bridge/errors";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { useToasts } from "../../components/toasts/ToastProvider";
 import { Button } from "../../components/ui/button";
-import { inside, relativeTo } from "./handoffForm";
+import { Disclosure } from "../../components/ui/collapsible";
+import { ignoredText, inside, relativeTo } from "./handoffForm";
 import type { HandoffState } from "./useHandoffForm";
 
 /**
- * Apartado 6: los archivos que no se llevan porque suelen tener secretos (.env…). Si el agente los necesita, se
- * añaden uno a uno; quedan en el servidor (0600) hasta que vuelvas y se confirman aparte, como peligro.
+ * Apartado 6: los archivos que no se llevan porque están ignorados o suelen tener secretos (.env…): cuántos y, plegada,
+ * la lista (HandoffPlan.ignored). Si el agente los necesita, se añaden uno a uno; quedan en el servidor (0600) hasta que
+ * vuelvas y se confirman aparte, como peligro.
  */
 export function FilesSection({ n, s }: { n: number; s: HandoffState }) {
   const bridge = useBridge();
@@ -26,13 +28,15 @@ export function FilesSection({ n, s }: { n: number; s: HandoffState }) {
     <FlowSection n={n} title="Archivos extra" status={s.project ? "done" : "pending"}
       description="Los archivos ignorados que suelen tener secretos (.env, claves…) no viajan. Añade solo los que el agente necesite.">
       {left.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <p className="text-[13px] font-medium">No se llevan:</p>
-          <ul className="flex flex-wrap gap-2">
-            {left.map((f) => (
-              <li key={f}><Button size="sm" onClick={() => add(`${root}/${f}`)} aria-label={`Añadir ${f}`}><FilePlus2 aria-hidden="true" /> {f}</Button></li>
-            ))}
-          </ul>
+        <div role="group" aria-label="Lo que no se lleva" className="flex flex-col gap-1">
+          <p className="text-[13px] font-medium">{ignoredText(left.length)}</p>
+          <Disclosure label="Ver cuáles">
+            <ul className="flex flex-wrap gap-2">
+              {left.map((f) => (
+                <li key={f}><Button size="sm" onClick={() => add(`${root}/${f}`)} aria-label={`Añadir ${f}`}><FilePlus2 aria-hidden="true" /> {f}</Button></li>
+              ))}
+            </ul>
+          </Disclosure>
         </div>
       )}
       {chosen.length > 0 && (

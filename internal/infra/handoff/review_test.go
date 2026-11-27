@@ -1,0 +1,124 @@
+package handoff
+
+import (
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+
+	"copysse/internal/app"
+)
+
+// Pruebas de regresión de la revisión independiente de la corrección de la
+// auditoría de la fase 3 (docs/AUDITORIA_FASE3.md: B-4, B-5, B-7 y B4).
+
+// TestSweepKeepsLiveScratch (B-4): la carpeta temporal de una orden que
+// sigue en marcha se toca cada poco y Sweep no la barre aunque lo de dentro
+// lleve más de una hora sin cambios; cuando la orden termina, desaparece.
+func TestSweepKeepsLiveScratch(t *testing.T) {
+	s := Space{Home: t.TempDir(), touch: 10 * time.Millisecond}
+	dir, done, err := s.Scratch("", "pack")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	part := filepath.Join(dir, "back")
+	mustAll(t, os.WriteFile(part, []byte("foto"), 0o600), os.Chtimes(part, old, old), os.Chtimes(dir, old, old))
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Since(newest(dir)) > time.Hour && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := s.Sweep("", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if !fileExists(part) {
+		t.Fatal("Sweep borró la carpeta temporal de una orden en marcha")
+	}
+	done()
+	done()
+	if fileExists(dir) {
+		t.Fatal("la carpeta temporal sigue tras terminar")
+	}
+}
+
+// TestSweepOrphanToken (B-7): una llave sin estado de más de una hora (de un
+// accept que murió entre la llave y el estado) se barre; la de un traspaso
+// con estado, o una reciente, no.
+func TestSweepOrphanToken(t *testing.T) {
+	s := Space{Home: t.TempDir()}
+	dir, err := s.states("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const orphan, live, fresh = "h-20261124-1830-aaaa", "h-20261124-1830-bbbb", "h-20261124-1830-cccc"
+	old := time.Now().Add(-2 * time.Hour)
+	for _, id := range []string{orphan, live, fresh} {
+		mustAll(t, os.WriteFile(filepath.Join(dir, id+".token"), []byte("llave"), 0o600))
+	}
+	mustAll(t, os.WriteFile(filepath.Join(dir, live+".json"), []byte("{}"), 0o600),
+		os.Chtimes(filepath.Join(dir, orphan+".token"), old, old), os.Chtimes(filepath.Join(dir, live+".token"), old, old))
+	if err := s.Sweep("", time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	if fileExists(filepath.Join(dir, orphan+".token")) {
+		t.Fatal("queda la llave sin estado")
+	}
+	if !fileExists(filepath.Join(dir, live+".token")) || !fileExists(filepath.Join(dir, fresh+".token")) {
+		t.Fatal("se barrió la llave de un traspaso con estado o una reciente")
+	}
+}
+
+// TestPurgeLinkedHistory (B-5): un history.jsonl que es un enlace (dotfiles)
+// no se toca ni hace fallar la limpieza: se devuelve como aviso, y lo demás
+// se borra igual.
+func TestPurgeLinkedHistory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("enlaces")
+	}
+	home := t.TempDir()
+	dots := filepath.Join(t.TempDir(), "history.jsonl")
+	body := `{"project":"/w/web"}` + "\n"
+	hist, chat := filepath.Join(home, "history.jsonl"), filepath.Join(home, "projects", "w", "x.jsonl")
+	mustAll(t, os.WriteFile(dots, []byte(body), 0o600), os.Symlink(dots, hist), os.MkdirAll(filepath.Dir(chat), 0o700),
+		os.WriteFile(chat, []byte("x"), 0o600))
+	p := app.SessionPurge{Paths: []string{filepath.Dir(chat)},
+		Lines: []app.PurgeLines{{Path: hist, Key: []string{"project"}, Values: []string{"/w/web"}}}}
+	skipped, err := (Space{Home: home}).Purge(home, p)
+	if err != nil || len(skipped) != 1 || skipped[0] != hist {
+		t.Fatalf("history enlazado: %v %v", skipped, err)
+	}
+	if b, _ := os.ReadFile(dots); string(b) != body || fileExists(chat) {
+		t.Fatalf("se tocó el destino del enlace (%q) o no se borró lo demás", b)
+	}
+}
+
+// TestPurgeMatchNoLinks (B4): los restos por id se borran por nombre en su
+// carpeta (solo los que coinciden), y nada tras una carpeta que es un
+// enlace: se devuelve como aviso.
+func TestPurgeMatchNoLinks(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("enlaces")
+	}
+	home := t.TempDir()
+	todos, outside := filepath.Join(home, "todos"), t.TempDir()
+	mustAll(t, os.MkdirAll(todos, 0o700), os.WriteFile(filepath.Join(todos, "abc-agent-1.json"), []byte("t"), 0o600),
+		os.WriteFile(filepath.Join(todos, "abcd-agent-1.json"), []byte("t"), 0o600),
+		os.WriteFile(filepath.Join(outside, "abc.txt"), []byte("ajeno"), 0o600),
+		os.Symlink(outside, filepath.Join(home, "debug")))
+	p := app.SessionPurge{Paths: []string{filepath.Join(home, "debug", "abc.txt"), filepath.Join(home, "session-env", "abc")},
+		Match: []app.PurgeMatch{{Dir: todos, Prefix: "abc-", Suffix: ".json"}, {Dir: filepath.Join(home, "debug"), Prefix: "abc"}}}
+	skipped, err := (Space{Home: home}).Purge(home, p)
+	if err != nil || len(skipped) != 2 {
+		t.Fatalf("purge: %v %v", skipped, err)
+	}
+	if fileExists(filepath.Join(todos, "abc-agent-1.json")) || !fileExists(filepath.Join(todos, "abcd-agent-1.json")) {
+		t.Fatal("todos: no se borró el de la conversación o se borró el de otra")
+	}
+	if !fileExists(filepath.Join(outside, "abc.txt")) {
+		t.Fatal("siguió el enlace de debug/")
+	}
+	if _, err := (Space{Home: home}).Purge(home, app.SessionPurge{Match: []app.PurgeMatch{{Dir: todos, Prefix: "../x"}}}); err == nil {
+		t.Fatal("un nombre con / no se rechaza")
+	}
+}

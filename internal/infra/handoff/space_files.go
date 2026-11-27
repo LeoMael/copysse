@@ -75,25 +75,10 @@ func copyNew(src, dst string) (err error) {
 	return err
 }
 
-// Purge borra paths (dentro de base) sin seguir enlaces: un enlace se borra
-// como enlace.
-func (Space) Purge(base string, paths []string) error {
-	for _, p := range paths {
-		rel, err := filepath.Rel(base, p)
-		if err != nil || !filepath.IsLocal(rel) {
-			return fmt.Errorf("no borro %s: está fuera de %s", p, base)
-		}
-		if err := os.RemoveAll(p); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // List son los traspasos que hay en el servidor.
 func (s Space) List(hubDir string) ([]domain.HandoffHere, error) {
-	dir, err := s.states(hubDir)
-	if err != nil {
+	dir, err := s.statesIn(hubDir)
+	if err != nil || dir == "" {
 		return nil, err
 	}
 	entries, err := os.ReadDir(dir)

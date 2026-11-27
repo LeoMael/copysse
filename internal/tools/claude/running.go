@@ -24,32 +24,37 @@ func runningSessionIDs(home string) map[string]int {
 		if !e.Type().IsRegular() || !strings.HasSuffix(name, ".json") {
 			continue
 		}
-		id, pid := readPidFile(filepath.Join(dir, name))
-		if id != "" && sys.ProcessAlive(pid) {
-			res[id] = pid
+		f := readPidFile(filepath.Join(dir, name))
+		if f.SessionID != "" && sys.ProcessAlive(f.PID) {
+			res[f.SessionID] = f.PID
 		}
 	}
 	return res
 }
 
-// readPidFile devuelve el sessionId y el pid de un sessions/<pid>.json; ""
-// si no se puede leer.
-func readPidFile(p string) (string, int) {
+// pidFile es lo que interesa de un sessions/<pid>.json: el proceso, su
+// conversación y la carpeta donde se abrió.
+type pidFile struct {
+	PID       int    `json:"pid"`
+	SessionID string `json:"sessionId"`
+	Cwd       string `json:"cwd"`
+}
+
+// readPidFile lee un sessions/<pid>.json; vacío si no se puede leer o no
+// tiene sessionId.
+func readPidFile(p string) pidFile {
 	b, err := os.ReadFile(p)
 	if err != nil {
-		return "", 0
+		return pidFile{}
 	}
-	var info struct {
-		PID       int    `json:"pid"`
-		SessionID string `json:"sessionId"`
-	}
+	var info pidFile
 	if json.Unmarshal(b, &info) != nil || info.SessionID == "" {
-		return "", 0
+		return pidFile{}
 	}
 	if info.PID == 0 {
 		info.PID, _ = strconv.Atoi(strings.TrimSuffix(filepath.Base(p), ".json"))
 	}
-	return info.SessionID, info.PID
+	return info
 }
 
 // markRunning marca las sesiones abiertas ahora.

@@ -40,12 +40,16 @@ func TestHandoffNames(t *testing.T) {
 }
 
 func TestValidRelPath(t *testing.T) {
-	for _, ok := range []string{".env", "config/.env.local", "a/b/c.txt"} {
+	for _, ok := range []string{".env", "config/.env.local", "a/b/c.txt", ".gitignore", "a~b", "v1.2~rc", "~x", ".github/x"} {
 		if ValidRelPath(ok, false) != nil {
 			t.Errorf("rechaza %q", ok)
 		}
 	}
-	for _, bad := range []string{"", "/etc/passwd", "../x", "a/../../x", `a\b`, "C:x", ".git/config", "a/.GIT/x", "./a", "a//b", "a/"} {
+	bad := []string{"", "/etc/passwd", "../x", "a/../../x", `a\b`, "C:x", ".git/config", "a/.GIT/x", "./a", "a//b", "a/",
+		// Lo que Windows y macOS normalizan (auditoría A2 de la fase 3).
+		".git./config", ".git /HEAD", "GIT~1/config", "git~1", "PROGRA~1/x", "a/.env.", ".env ", "nota.",
+		".g\u200cit/config", "a\ufeff/b"}
+	for _, bad := range bad {
 		if ValidRelPath(bad, false) == nil {
 			t.Errorf("acepta %q", bad)
 		}

@@ -1,13 +1,17 @@
 // Estado de una operación larga, derivado solo de los eventos del puente.
-import type { HandoffReturn, HandoffStarted } from "../bridge/handoffTypes";
+import type { HandoffMemory, HandoffReturn, HandoffStarted } from "../bridge/handoffTypes";
 import type { ChoiceOption, Line, OpEvent } from "../bridge/types";
 
 export type OpPhase = "idle" | "starting" | "running" | "done" | "error";
 
 export interface OpQuestion {
   confirmId: string;
+  /** Qué se pregunta (el id del motor; "" si no llegó). */
+  kind: string;
   question: Line;
   danger: boolean;
+  /** Con kind "memory": lo que traería la memoria del proyecto. */
+  memory?: HandoffMemory;
 }
 
 export interface OpChoice {
@@ -74,8 +78,8 @@ function onEvent(s: OpState, ev: OpEvent): OpState {
     case "op:review":
       return { ...s, review: ev.payload.lines };
     case "op:confirm": {
-      const { confirmId, question, danger } = ev.payload;
-      return { ...s, question: { confirmId, question, danger } };
+      const { confirmId, kind, question, danger, memory } = ev.payload;
+      return { ...s, question: { confirmId, kind: kind ?? "", question, danger, ...(memory ? { memory } : {}) } };
     }
     case "op:choose": {
       const { chooseId, question, options } = ev.payload;

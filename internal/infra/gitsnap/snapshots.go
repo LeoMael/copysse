@@ -35,18 +35,26 @@ func (Snapshots) GitVersion(ctx context.Context) string {
 	return strings.TrimPrefix(out, "git version ")
 }
 
-// Take hace la foto de ida.
-func (Snapshots) Take(ctx context.Context, root, id, kind string) (*domain.Snapshot, error) {
+// Take hace la foto de ida, sin la historia (S sin padre) y sin
+// --with-file: TakeWith con solo want.Kind.
+func (s Snapshots) Take(ctx context.Context, root, id, kind string) (*domain.Snapshot, error) {
+	return s.TakeWith(ctx, root, id, domain.Snapshot{Kind: kind})
+}
+
+// TakeWith hace la foto de ida que pide want: Kind; History (git: S lleva
+// la historia de HEAD, --history) y WithFiles (no entran en la foto y no
+// se escriben al volver). La foto que devuelve los conserva.
+func (Snapshots) TakeWith(ctx context.Context, root, id string, want domain.Snapshot) (*domain.Snapshot, error) {
 	if err := domain.ValidHandoffID(id); err != nil {
 		return nil, err
 	}
-	switch kind {
+	switch want.Kind {
 	case domain.SnapshotGit:
-		return takeGit(ctx, root, id)
+		return takeGit(ctx, root, id, want)
 	case domain.SnapshotRsync:
-		return takeTree(root)
+		return takeTree(ctx, root, want)
 	}
-	return nil, fmt.Errorf("foto no válida: %q", kind)
+	return nil, fmt.Errorf("foto no válida: %q", want.Kind)
 }
 
 // Write deja en dst lo que viaja.
@@ -54,10 +62,10 @@ func (Snapshots) Write(ctx context.Context, root, id string, snap domain.Snapsho
 	if snap.Kind == domain.SnapshotGit {
 		return writeGit(ctx, root, id, dst)
 	}
-	return writeTreeFile(root, snap, dst)
+	return writeTreeFile(ctx, root, snap, dst)
 }
 
-// Merge trae la vuelta.
+// Merge trae la vuelta; MergeResult.Next es la base de la siguiente.
 func (Snapshots) Merge(ctx context.Context, root, id string, snap domain.Snapshot, back domain.HandoffBackInfo, src string) (*domain.MergeResult, *fsplan.Plan, error) {
 	if back.Snapshot != snap.Kind || back.ID != id {
 		return nil, nil, fmt.Errorf("%w: la vuelta no es de este traspaso", app.ErrIntegrity)
@@ -66,7 +74,7 @@ func (Snapshots) Merge(ctx context.Context, root, id string, snap domain.Snapsho
 		res, err := mergeGit(ctx, root, id, snap, back, src)
 		return res, nil, integrity(err)
 	}
-	res, plan, err := mergeTree(root, snap, back, src)
+	res, plan, err := mergeTree(ctx, root, id, snap, back, src)
 	return res, plan, integrity(err)
 }
 
@@ -92,15 +100,15 @@ func (Snapshots) Pack(ctx context.Context, h domain.HandoffHere, dst string) (*d
 	if h.Spec.Snapshot == domain.SnapshotGit {
 		return packGit(ctx, h, dst)
 	}
-	return packTree(h, dst)
+	return packTree(ctx, h, dst)
 }
 
-// Changes cuenta lo que cambió en el servidor.
-func (Snapshots) Changes(ctx context.Context, h domain.HandoffHere) (int, error) {
+// Changes cuenta lo que cambió en el servidor, con la huella del contenido.
+func (Snapshots) Changes(ctx context.Context, h domain.HandoffHere) (domain.WorkChanges, error) {
 	if h.Spec.Snapshot == domain.SnapshotGit {
 		return changesGit(ctx, h)
 	}
-	return changesTree(h)
+	return changesTree(ctx, h)
 }
 
 // integrity convierte los errores de integridad propios en app.ErrIntegrity.

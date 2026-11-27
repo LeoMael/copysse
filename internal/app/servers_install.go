@@ -18,7 +18,7 @@ func (s *Servers) InstallCopysse(ctx context.Context, name string, c Confirmer) 
 		return "", err
 	}
 	if srv.Bin != "" {
-		return "", usageError("%s usa el copysse de %s (--bin): actualízalo allí", srv.Name, srv.Bin)
+		return "", usageHint(fmt.Sprintf("%s usa el copysse de %s: actualízalo allí", srv.Name, srv.Bin), " (--bin)")
 	}
 	f, err := s.d.Prober.Probe(ctx, srv)
 	if err != nil {

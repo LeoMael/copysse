@@ -1,13 +1,16 @@
 // Ejecuta un guion de pasos como si fuera una operación larga del backend.
-import type { HandoffReturn, HandoffStarted } from "../handoffTypes";
+import type { HandoffMemory, HandoffReturn, HandoffStarted } from "../handoffTypes";
 import type { ChoiceOption, Line } from "../types";
 import type { OpEmitter } from "./emitter";
 
+/** Lo que acompaña a una pregunta: el id del motor (op:confirm.kind) y, con «memory», lo que traería la memoria. */
+interface QuestionInfo { id?: string; memory?: HandoffMemory }
+
 export type Step =
   | { kind: "review"; lines: Line[] }
-  | { kind: "confirm"; question: Line; danger: boolean }
-  /** Pregunta normal en la que "No" no termina la operación: sigue con los pasos de `then`. */
-  | { kind: "ask"; question: Line; then: (yes: boolean) => Step[] }
+  | ({ kind: "confirm"; question: Line; danger: boolean } & QuestionInfo)
+  /** Pregunta en la que "No" no termina la operación: sigue con los pasos de `then` (normal salvo con danger). */
+  | ({ kind: "ask"; question: Line; danger?: boolean; then: (yes: boolean) => Step[] } & QuestionInfo)
   /** Elección entre varias opciones (op:choose); sigue con los pasos de `then`. Cancelar la termina. */
   | { kind: "choose"; question: Line; options: ChoiceOption[]; then: (optionId: string) => Step[] }
   /** La herramienta pide abrir una página (op:open_url). */
@@ -87,7 +90,7 @@ export class OpRunner {
       await this.sleep();
       if (run.cancelled) return this.fail(opId, CANCELLED, true);
       if (step.kind === "ask") {
-        const yes = await this.prompt(opId, run, { confirmId: `c${++n}`, question: step.question, danger: false });
+        const yes = await this.prompt(opId, run, { confirmId: `c${++n}`, question: step.question, danger: step.danger === true, info: step });
         if (run.cancelled) return this.fail(opId, CANCELLED, true);
         queue.unshift(...step.then(yes));
       } else if (step.kind === "choose") {
@@ -129,10 +132,11 @@ export class OpRunner {
     }
   }
 
-  private async prompt(opId: string, run: OpRun, q: { confirmId: string; question: Line; danger: boolean }): Promise<boolean> {
+  private async prompt(opId: string, run: OpRun, q: { confirmId: string; question: Line; danger: boolean; info: QuestionInfo }): Promise<boolean> {
+    const { confirmId, question, danger, info } = q;
     const yes = await new Promise<boolean>((resolve) => {
-      run.pending = { confirmId: q.confirmId, resolve };
-      this.emitter.emit({ type: "op:confirm", payload: { opId, ...q } });
+      run.pending = { confirmId, resolve };
+      this.emitter.emit({ type: "op:confirm", payload: { opId, confirmId, kind: info.id ?? "", question, danger, ...(info.memory ? { memory: info.memory } : {}) } });
     });
     run.pending = undefined;
     return yes;
@@ -157,7 +161,7 @@ export class OpRunner {
   }
 
   private async ask(opId: string, run: OpRun, step: Extract<Step, { kind: "confirm" }>, confirmId: string) {
-    const yes = await this.prompt(opId, run, { confirmId, question: step.question, danger: step.danger });
+    const yes = await this.prompt(opId, run, { confirmId, question: step.question, danger: step.danger, info: step });
     if (yes && !run.cancelled) return true;
     this.fail(opId, run.cancelled ? CANCELLED : DECLINED, true);
     return false;

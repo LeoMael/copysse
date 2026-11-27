@@ -21,6 +21,7 @@ type session struct {
 	Title, FirstPrompt, LastPrompt string
 	LaunchCwd                      string   // el cwd cuya codificación coincide con ProjectDir
 	Cwds, Versions                 []string // sin repetir, en orden de aparición
+	Slugs                          []string // los nombres de sus planes (plans/<slug>.md), sin repetir
 	AccountUUID                    string
 
 	Size     int64     // .jsonl + carpeta hermana
@@ -28,7 +29,7 @@ type session struct {
 	Running  bool
 	BadLines int
 
-	seenCwd, seenVer map[string]bool
+	seenCwd, seenVer, seenSlug map[string]bool
 }
 
 // rawLine tiene solo los campos que interesan; encoding/json salta el resto.
@@ -41,6 +42,7 @@ type rawLine struct {
 	AiTitle     string `json:"aiTitle"`
 	LastPrompt  string `json:"lastPrompt"`
 	AccountUUID string `json:"accountUuid"`
+	Slug        string `json:"slug"`
 }
 
 // scanSession lee un .jsonl completo y devuelve sus metadatos. No marca
@@ -67,12 +69,13 @@ func scanSession(path string) (*session, error) {
 		ModTime:    st.ModTime(),
 		seenCwd:    map[string]bool{},
 		seenVer:    map[string]bool{},
+		seenSlug:   map[string]bool{},
 	}
 	s.addSidecar()
-	if err := s.scanLines(f); err != nil {
+	if err := eachLine(f, s.scanLine); err != nil {
 		return nil, err
 	}
-	s.seenCwd, s.seenVer = nil, nil
+	s.seenCwd, s.seenVer, s.seenSlug = nil, nil, nil
 	s.LaunchCwd = launchCwd(s.Cwds, s.ProjectDir)
 	return s, nil
 }
@@ -86,13 +89,13 @@ func (s *session) addSidecar() {
 	}
 }
 
-// scanLines recorre las líneas sin límite de longitud.
-func (s *session) scanLines(r io.Reader) error {
+// eachLine pasa a fn cada línea no vacía de r, sin límite de longitud.
+func eachLine(r io.Reader, fn func([]byte)) error {
 	br := bufio.NewReaderSize(r, 1<<20)
 	for {
 		b, rerr := br.ReadBytes('\n')
 		if len(bytes.TrimSpace(b)) > 0 {
-			s.scanLine(b)
+			fn(b)
 		}
 		if rerr == io.EOF {
 			return nil
@@ -122,6 +125,7 @@ func (s *session) scanLine(b []byte) {
 	}
 	s.Cwds = appendNew(s.Cwds, s.seenCwd, l.Cwd)
 	s.Versions = appendNew(s.Versions, s.seenVer, l.Version)
+	s.Slugs = appendNew(s.Slugs, s.seenSlug, l.Slug)
 	switch l.Type {
 	case "ai-title":
 		if l.AiTitle != "" {

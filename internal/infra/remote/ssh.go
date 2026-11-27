@@ -111,6 +111,21 @@ func (s SSH) options(shared bool) []string {
 		"-o", "ControlPath="+s.ControlDir+"/%C")
 }
 
+// AttachArgv es la orden entera (con "ssh" delante) para que el usuario se
+// enganche a una sesión interactiva del servidor: con terminal (-t), sin
+// BatchMode (puede tener que preguntar), sin multiplexar y con el mismo
+// endurecimiento que Exec, para que nada del servidor (el agente que corre
+// allí) pueda usar el agente ssh ni otros reenvíos de este equipo aunque
+// ~/.ssh/config los pida.
+func AttachArgv(srv domain.Server, argv []string) []string {
+	out := append(append([]string{"ssh"}, hardening...), "-t")
+	out = append(out, noMux...)
+	if srv.Identity != "" {
+		out = append(out, "-i", srv.Identity, "-o", "IdentitiesOnly=yes")
+	}
+	return append(append(out, "--", srv.Target), QuoteAll(argv)...)
+}
+
 // Describe es la línea de comandos que ejecutará Exec (nunca lleva datos).
 func (s SSH) Describe(target string, argv []string) string {
 	return strings.Join(append([]string{s.bin()}, s.Args(target, argv)...), " ")

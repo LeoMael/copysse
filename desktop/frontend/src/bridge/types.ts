@@ -1,5 +1,5 @@
 // Tipos del contrato normativo docs/DESKTOP_BRIDGE.md (mismo nombre en Go y en TS); no cambiar sin aprobación del arquitecto.
-import type { HandoffReturn, HandoffStarted } from "./handoffTypes";
+import type { HandoffMemory, HandoffReturn, HandoffStarted } from "./handoffTypes";
 
 export type LineKind = "info" | "ok" | "warn" | "danger" | "error";
 /** Texto ya saneado: se pinta como texto, nunca como HTML. */
@@ -153,11 +153,9 @@ export interface OpReviewPayload {
   opId: string;
   lines: Line[];
 }
+/** kind: qué se pregunta (el id del motor: handoff_token, keep_auth, memory…); memory, solo con kind "memory": lo que traería. */
 export interface OpConfirmPayload {
-  opId: string;
-  confirmId: string;
-  question: Line;
-  danger: boolean;
+  opId: string; confirmId: string; kind?: string; question: Line; danger: boolean; memory?: HandoffMemory;
 }
 /** Una elección entre varias opciones; se responde con Choose(opId, chooseId, optionId). */
 export interface OpChoosePayload {

@@ -20,7 +20,11 @@ import (
 //     preguntas por terminal;
 //   - anula los comandos de todos los filtros definidos en la configuración
 //     (con GIT_CONFIG_COUNT, que no tiene problemas de citado con nombres
-//     raros), porque un filtro se ejecuta al comparar archivos "racy".
+//     raros), porque un filtro se ejecuta al comparar archivos "racy";
+//   - toma las rutas tal cual (GIT_LITERAL_PATHSPECS=1): un archivo que se
+//     llame «:!llave.pem» o «:(glob)*» es ese archivo, no un pathspec
+//     mágico. Quien necesite pathspecs (check-ignore no admite «literal»)
+//     lo anula en su llamada con GIT_LITERAL_PATHSPECS=0.
 
 // gitHardening son las opciones globales que van antes de cada subcomando.
 func gitHardening() []string {
@@ -42,12 +46,12 @@ func gitHardening() []string {
 func gitEnv(overrides [][2]string) []string {
 	env := []string{}
 	for _, kv := range os.Environ() {
-		if !strings.HasPrefix(kv, "GIT_CONFIG_COUNT=") && !strings.HasPrefix(kv, "GIT_CONFIG_KEY_") &&
-			!strings.HasPrefix(kv, "GIT_CONFIG_VALUE_") {
+		if !inheritedGitVar(kv) {
 			env = append(env, kv)
 		}
 	}
-	env = append(env, "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_PAGER=cat", "PAGER=cat")
+	env = append(env, "GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_PAGER=cat", "PAGER=cat",
+		"GIT_LITERAL_PATHSPECS=1")
 	if len(overrides) > 0 {
 		env = append(env, "GIT_CONFIG_COUNT="+strconv.Itoa(len(overrides)))
 		for n, o := range overrides {
@@ -55,6 +59,19 @@ func gitEnv(overrides [][2]string) []string {
 		}
 	}
 	return env
+}
+
+// inheritedGitVar: una variable del entorno heredado que cambiaría las
+// protecciones (anulaciones de configuración y la forma de leer las rutas;
+// GIT_GLOB_PATHSPECS y compañía chocan con GIT_LITERAL_PATHSPECS).
+func inheritedGitVar(kv string) bool {
+	for _, p := range []string{"GIT_CONFIG_COUNT=", "GIT_CONFIG_KEY_", "GIT_CONFIG_VALUE_", "GIT_LITERAL_PATHSPECS=",
+		"GIT_GLOB_PATHSPECS=", "GIT_NOGLOB_PATHSPECS=", "GIT_ICASE_PATHSPECS="} {
+		if strings.HasPrefix(kv, p) {
+			return true
+		}
+	}
+	return false
 }
 
 // gitRunner ejecuta git en dir con las protecciones de arriba.

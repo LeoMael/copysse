@@ -83,24 +83,43 @@ func (e *NeedsConfirmation) Is(target error) bool { return target == ErrNeedsCon
 // lleva las comprobaciones para mostrarlas (código 6).
 type CheckFailed struct {
 	Checks []DoctorCheck
-	First  string
-	// Busy: lo que falla es que ya hay un traspaso de ese proyecto en el
-	// servidor (código 7, no 6).
+	First  string // el primer fallo
+	// Busy: entre los fallos está que ya hay un traspaso de ese proyecto en
+	// el servidor (CheckBusy). Si es el único, es el código 7; con otros,
+	// el 6 (primero hay que arreglar el servidor).
 	Busy bool
+	// Ignored (handoff) es lo que no viajaría (HandoffPreview.Ignored).
+	Ignored []string
 }
 
 func (e *CheckFailed) Error() string {
-	if e.Busy {
+	if !e.incomplete() {
 		return e.First
 	}
 	return fmt.Sprintf("%s: %s", ErrEnvIncomplete, e.First)
 }
 
-// Is hace que errors.Is(err, ErrEnvIncomplete) (o ErrHubLocked, con Busy)
-// funcione.
+// Is hace que errors.Is(err, ErrEnvIncomplete) (si falla algo más que
+// Busy) y errors.Is(err, ErrHubLocked) (con Busy) funcionen.
 func (e *CheckFailed) Is(target error) bool {
-	if e.Busy {
-		return target == ErrHubLocked
+	switch target {
+	case ErrHubLocked:
+		return e.Busy
+	case ErrEnvIncomplete:
+		return e.incomplete()
 	}
-	return target == ErrEnvIncomplete
+	return false
+}
+
+// incomplete: falla algo más que Busy.
+func (e *CheckFailed) incomplete() bool {
+	if !e.Busy {
+		return true
+	}
+	for _, c := range e.Checks {
+		if c.Level == CheckFail && c.Kind != CheckBusy {
+			return true
+		}
+	}
+	return false
 }

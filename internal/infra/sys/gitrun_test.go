@@ -30,9 +30,14 @@ func TestGitEnv(t *testing.T) {
 	t.Setenv("GIT_CONFIG_COUNT", "1")
 	t.Setenv("GIT_CONFIG_KEY_0", "core.fsmonitor")
 	t.Setenv("GIT_CONFIG_VALUE_0", "evil")
+	t.Setenv("GIT_GLOB_PATHSPECS", "1")
+	t.Setenv("GIT_LITERAL_PATHSPECS", "0")
 	env := strings.Join(gitEnv([][2]string{{"filter.x.clean", ""}}), "\n")
+	if strings.Contains(env, "GIT_GLOB_PATHSPECS") || strings.Contains(env, "GIT_LITERAL_PATHSPECS=0") {
+		t.Error("se heredó la forma de leer las rutas")
+	}
 	for _, w := range []string{"GIT_OPTIONAL_LOCKS=0", "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_COUNT=1",
-		"GIT_CONFIG_KEY_0=filter.x.clean", "GIT_CONFIG_VALUE_0="} {
+		"GIT_CONFIG_KEY_0=filter.x.clean", "GIT_CONFIG_VALUE_0=", "GIT_LITERAL_PATHSPECS=1"} {
 		if !strings.Contains(env, w+"\n") && !strings.HasSuffix(env, w) {
 			t.Errorf("falta %q", w)
 		}

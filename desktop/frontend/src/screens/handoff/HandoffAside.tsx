@@ -1,11 +1,11 @@
 import { WizardAside } from "../../components/flow/WizardAside";
 import { baseName, sessionTitle } from "../../lib/format";
-import { authText, snapshotText } from "./handoffForm";
+import { authText, ignoredText, snapshotText } from "./handoffForm";
 import type { HandoffState } from "./useHandoffForm";
 
 /** Lo que pasará al pulsar el botón: los mismos pasos que dirá la pantalla de éxito. */
 export const HANDOFF_NEXT = [
-  "Ves lo que se lleva y lo confirmas (los archivos con secretos, aparte).",
+  "Ves lo que se lleva y lo confirmas (tu llave y los archivos que suelen llevar secretos, aparte).",
   "Tu código y la conversación viajan al servidor por ssh; aquí no cambia nada.",
   "El agente sigue allí, en tmux: lo puedes ver con un comando desde cualquier terminal.",
   "Cuando termine, Inicio → En el servidor → Traer de vuelta.",
@@ -20,9 +20,10 @@ export function HandoffAside({ s }: { s: HandoffState }) {
       { label: "Proyecto", value: s.project ? baseName(s.project) : null },
       { label: "Conversación", value: s.chat ? sessionTitle(s.chat.title) : null },
       { label: "Servidor", value: s.server || null },
-      { label: "Tu código", value: s.project ? snapshotText(snap, plan?.snapshot === "git" ? plan.changes : undefined) : null },
+      { label: "Tu código", value: s.project ? snapshotText(snap, plan?.snapshot === "git" ? plan.changes : undefined, snap === "git" && s.form.history) : null },
       { label: "Tu cuenta allí", value: authText(plan) },
-      { label: "Archivos extra", value: s.form.files.length ? `${s.form.files.length} (con secretos)` : "Ninguno" },
+      { label: "No se llevan", value: ignoredText(s.plan.data?.ignored.length) },
+      { label: "Archivos extra", value: s.form.files.length ? `${s.form.files.length} (suelen llevar secretos)` : "Ninguno" },
     ]} />
   );
 }

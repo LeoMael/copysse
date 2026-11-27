@@ -20,13 +20,16 @@ type ProjectSnapshots interface {
 	Inspect(ctx context.Context, root string) (*domain.ProjectFacts, error)
 	// GitVersion es la versión del git de aquí ("" si no está).
 	GitVersion(ctx context.Context) string
-	// Take hace la foto: con git, el commit S (en refs/copysse/handoff/<id>);
-	// con rsync, el manifiesto.
-	Take(ctx context.Context, root, id, kind string) (*domain.Snapshot, error)
+	// TakeWith hace la foto que pide want (Kind, History y WithFiles): con
+	// git, el commit S (en refs/copysse/handoff/<id>; sin History, sin
+	// padre); con rsync, el manifiesto. Los WithFiles no entran en la foto
+	// y la que devuelve los conserva (Merge nunca los escribe).
+	TakeWith(ctx context.Context, root, id string, want domain.Snapshot) (*domain.Snapshot, error)
 	// Write deja en dst lo que viaja: el git bundle de S o el tar del árbol.
 	Write(ctx context.Context, root, id string, snap domain.Snapshot, dst string) error
 	// Merge trae la vuelta src sin perder nada. Con git ya la ha escrito
 	// (plan nil); con rsync devuelve el plan, que ejecuta el Installer.
+	// MergeResult.Next es la base de la próxima vuelta si el traspaso sigue.
 	Merge(ctx context.Context, root, id string, snap domain.Snapshot, back domain.HandoffBackInfo, src string) (*domain.MergeResult, *fsplan.Plan, error)
 	// Drop quita la referencia de la foto de ida.
 	Drop(ctx context.Context, root, id string) error
@@ -37,10 +40,12 @@ type WorkSnapshots interface {
 	// Unpack llena la carpeta de trabajo (vacía) con lo que llegó y
 	// devuelve el manifiesto base (rsync; nil con git).
 	Unpack(ctx context.Context, src, workdir string, spec domain.HandoffSpec) (map[string]string, error)
-	// Pack hace la foto de vuelta y deja en dst lo que viaja.
+	// Pack hace la foto de vuelta y deja en dst lo que viaja; en Work, lo
+	// que vio (para Packed y, con rsync, el nuevo HandoffHere.Sent).
 	Pack(ctx context.Context, h domain.HandoffHere, dst string) (*domain.HandoffBackInfo, error)
-	// Changes cuenta los archivos distintos de la foto de ida.
-	Changes(ctx context.Context, h domain.HandoffHere) (int, error)
+	// Changes cuenta los archivos distintos de la foto de ida, con la
+	// huella del contenido (la misma que daría Pack).
+	Changes(ctx context.Context, h domain.HandoffHere) (domain.WorkChanges, error)
 }
 
 // HandoffFacts es lo que dice `handoff inspect` en el servidor.
@@ -90,9 +95,26 @@ type HandoffLink interface {
 	Quit(ctx context.Context, s domain.Server, bin, id string) error
 	// Pack deja en dir la vuelta (back y chat.copysse) y devuelve su cabecera.
 	Pack(ctx context.Context, s domain.Server, bin, id, dir string) (*domain.HandoffBackInfo, error)
-	Clean(ctx context.Context, s domain.Server, bin, id string, keepAuth bool) error
+	// Clean deja el servidor sin el traspaso. token (--keep-auth) es la
+	// llave que se instala allí en la cuenta del traspaso; nil = ninguna. Se
+	// manda por stdin y se pone a cero.
+	Clean(ctx context.Context, s domain.Server, bin, id string, token []byte) (*HandoffCleaned, error)
 	// Install sube el binario local a ~/.local/bin/copysse (--install-copysse).
 	Install(ctx context.Context, s domain.Server, binary string) (string, error)
+	// Attach es la orden (argv entero) para engancharse a la sesión tmux
+	// del agente (§5.5), con el mismo endurecimiento que el resto de ssh.
+	Attach(s domain.Server, tmux string) []string
+}
+
+// HandoffCleaned es la respuesta de `handoff clean`.
+type HandoffCleaned struct {
+	// Others son las otras conversaciones que había en la carpeta de
+	// trabajo (p. ej. tras /clear): se borraron con ella y no vuelven.
+	Others int `json:"others"`
+	// Skipped son los archivos de la cuenta que la limpieza no tocó porque
+	// no son normales o están tras un enlace (p. ej. un history.jsonl de
+	// dotfiles): pueden quedar allí líneas del traspaso en claro.
+	Skipped []string `json:"skipped,omitempty"`
 }
 
 // HandoffRecords guarda los traspasos en marcha de este equipo (o, en el
@@ -135,18 +157,23 @@ type HandoffSpace interface {
 	EnsureDir(workdir, rel string) (string, error)
 	// PutFile copia src a workdir/rel con 0600, sin seguir enlaces.
 	PutFile(workdir, rel, src string) error
-	// Purge borra paths, que tienen que estar dentro de base (la carpeta de
-	// la cuenta), sin seguir enlaces.
-	Purge(base string, paths []string) error
+	// Purge borra lo de p, que tiene que estar dentro de base (la carpeta
+	// de la cuenta), sin seguir enlaces. Devuelve lo que no tocó porque no
+	// es un archivo normal o está tras un enlace (un aviso, no un error).
+	Purge(base string, p SessionPurge) (skipped []string, err error)
 	List(hubDir string) ([]domain.HandoffHere, error)
 	Load(hubDir, id string) (*domain.HandoffHere, error)
 	Save(hubDir string, h domain.HandoffHere) error
 	Remove(hubDir, id string) error
 	// PutToken guarda la llave del traspaso que llegó en src (0600, aparte
-	// del estado) y borra src; Token la lee y DropToken la borra.
+	// del estado) y borra src; TakeToken la lee y borra el archivo en el
+	// acto (nil si no hay), y DropToken la borra.
 	PutToken(hubDir, id, src string) error
-	Token(hubDir, id string) (string, error)
+	TakeToken(hubDir, id string) ([]byte, error)
 	DropToken(hubDir, id string) error
+	// Sweep borra las carpetas temporales (in-*) en las que nada cambió en
+	// age: las de un accept o un pack que murió a medias (SIGKILL, OOM).
+	Sweep(hubDir string, age time.Duration) error
 	// Self es la ruta de este copysse (para la orden de tmux).
 	Self() (string, error)
 }
@@ -231,8 +258,35 @@ type AgentQuitter interface {
 	QuitKeys() []string
 }
 
-// SessionPurger es opcional en el Tool: los archivos de una conversación
-// en una cuenta (para borrarla del servidor al volver).
+// SessionPurger es opcional en el Tool: lo que hay que borrar de la cuenta
+// del servidor al volver un traspaso. Solo lo de la carpeta de trabajo cwd
+// (que es de copysse): nunca una copia de la conversación id en otro
+// proyecto. Sin nada que borrar, una SessionPurge vacía.
 type SessionPurger interface {
-	SessionFiles(ctx context.Context, acc domain.Account, id string) ([]string, error)
+	SessionPurge(ctx context.Context, acc domain.Account, cwd, id string) (*SessionPurge, error)
+}
+
+// SessionPurge es lo que se borra de la cuenta del servidor al volver.
+type SessionPurge struct {
+	Paths []string     // archivos y carpetas
+	Match []PurgeMatch // archivos de una carpeta por el principio y el final de su nombre
+	Lines []PurgeLines // líneas de registros compartidos (JSONL) que nombran el traspaso
+	// Others son las otras conversaciones de la carpeta de trabajo, que se
+	// borran con ella.
+	Others []string
+}
+
+// PurgeMatch: en la carpeta Dir (no en sus subcarpetas), los archivos
+// normales cuyo nombre empieza por Prefix y acaba en Suffix (p. ej. los
+// todos/<id>-*.json de Claude). Prefix no puede estar vacío.
+type PurgeMatch struct {
+	Dir, Prefix, Suffix string
+}
+
+// PurgeLines: en el JSONL Path, las líneas cuyo valor en Key es uno de
+// Values. Lo demás no se toca, y si nada coincide el archivo no se reescribe.
+type PurgeLines struct {
+	Path   string
+	Key    []string
+	Values []string
 }

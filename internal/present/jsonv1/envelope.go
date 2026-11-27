@@ -144,7 +144,9 @@ func Failure(cmd string, err error) Envelope {
 	}
 	var cf *app.CheckFailed
 	if errors.As(err, &cf) {
-		e.Data = ServerCheck(&app.ServerCheckResult{Checks: cf.Checks})
+		d := ServerCheck(&app.ServerCheckResult{Checks: cf.Checks})
+		d.Ignored = sanAll(cf.Ignored)
+		e.Data = d
 	}
 	var hc *app.HandoffConflicts
 	if errors.As(err, &hc) {

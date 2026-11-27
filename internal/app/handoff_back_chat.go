@@ -31,9 +31,10 @@ func (h *Handoff) localChat(ctx context.Context, rec *domain.HandoffRecord) (*lo
 }
 
 // returnChat instala la conversación que vuelve del servidor en su id (con
-// respaldo de fsx). Si aquí también cambió desde que se fue, antes se copia
-// lo de aquí a una rama con id nuevo: nunca se pisa nada (§5.7, paso 5).
-func (h *Handoff) returnChat(ctx context.Context, rec *domain.HandoffRecord, pkg string, c Confirmer) (string, string, error) {
+// respaldo de fsx), con su memoria si withMemory (ya se preguntó, en
+// askMemory). Si aquí también cambió desde que se fue, antes se copia lo de
+// aquí a una rama con id nuevo: nunca se pisa nada (§5.7, paso 5).
+func (h *Handoff) returnChat(ctx context.Context, rec *domain.HandoffRecord, pkg string, withMemory bool, c Confirmer) (string, string, error) {
 	lc, err := h.localChat(ctx, rec)
 	if err != nil {
 		return "", "", err
@@ -52,7 +53,7 @@ func (h *Handoff) returnChat(ctx context.Context, rec *domain.HandoffRecord, pkg
 			how = ChatForked
 		}
 	}
-	req := ImportRequest{DestCwd: rec.Cwd, Force: lc != nil, WithMemory: true}
+	req := ImportRequest{DestCwd: rec.Cwd, Force: lc != nil, WithMemory: withMemory}
 	ic := scope(c, domain.ConfirmApply, domain.ConfirmReplace, domain.ConfirmMemory)
 	if _, err := h.d.Hub.d.Sessions.ImportSessions(ctx, pkg, Target{Tool: rec.Tool, Account: rec.Account}, req, ic); err != nil {
 		return "", "", fmt.Errorf("traer la conversación: %w", err)

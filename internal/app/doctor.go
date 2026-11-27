@@ -40,7 +40,15 @@ type DoctorCheck struct {
 	// Danger marca un aviso de peligro (p. ej. el usuario del servidor
 	// puede usar sudo).
 	Danger bool
+	// CLIHint es la pista para la terminal, con órdenes u opciones de la
+	// CLI: va justo después de Detail, tal cual (con su separador), y
+	// Detail nunca las nombra. La app de escritorio no la enseña.
+	CLIHint string
 }
+
+// TerminalDetail es la explicación de c en la terminal: Detail y, a
+// continuación, su pista con órdenes de la CLI.
+func (c DoctorCheck) TerminalDetail() string { return c.Detail + c.CLIHint }
 
 // DoctorReport es el resultado de Doctor.Run.
 type DoctorReport struct{ Checks []DoctorCheck }

@@ -12,6 +12,10 @@ import (
 // minHandoffFreeKB: un traspaso necesita al menos 1 GiB libre (§5.4).
 const minHandoffFreeKB = 1 << 20
 
+// CheckBusy es la comprobación de un traspaso de ese proyecto que ya está
+// en el servidor (CheckFailed.Busy).
+const CheckBusy = "busy"
+
 // handoffEnv es lo que se sabe del servidor antes de pasar el trabajo.
 type handoffEnv struct {
 	facts  *ServerFacts
@@ -114,10 +118,10 @@ func (h *Handoff) copysseCheck(f *ServerFacts, willInstall bool) DoctorCheck {
 			"trabajo (--install-copysse)"}
 	case f.CopyssePath == "":
 		return DoctorCheck{Level: CheckFail, Kind: "copysse", Msg: "copysse no está en el servidor",
-			Detail: "instálalo con --install-copysse (sube este mismo binario si el sistema coincide)"}
+			CLIHint: "instálalo con --install-copysse (sube este mismo binario si el sistema coincide)"}
 	case !sameOrNewer(v, h.d.Version):
 		return DoctorCheck{Level: CheckFail, Kind: "copysse", Msg: fmt.Sprintf("copysse del servidor es antiguo (%s; aquí %s)",
-			v, h.d.Version), Detail: "actualízalo con --install-copysse"}
+			v, h.d.Version), CLIHint: "actualízalo con --install-copysse"}
 	}
 	return DoctorCheck{Level: CheckOK, Kind: "copysse", Msg: "copysse en el servidor: " + v}
 }
@@ -172,7 +176,7 @@ func accountCheck(pl *handoffPlan, r *HandoffFacts) DoctorCheck {
 		return DoctorCheck{Level: CheckWarn, Kind: "account", Msg: "no se pudo mirar la cuenta del servidor"}
 	case !r.Account:
 		return DoctorCheck{Level: CheckFail, Kind: "account", Msg: fmt.Sprintf("la cuenta %s no existe en el servidor", pl.account),
-			Detail: "créala allí con «copysse account add» o elige otra con --remote-account"}
+			CLIHint: "créala allí con «copysse account add» o elige otra con --remote-account"}
 	case !r.LoggedIn:
 		return DoctorCheck{Level: CheckWarn, Kind: "account", Msg: fmt.Sprintf("la cuenta %s del servidor no tiene sesión", pl.account)}
 	}
@@ -216,21 +220,44 @@ func major(v string) string {
 }
 
 // ignoredChecks avisan de lo que no viaja: los archivos sensibles que no
-// van con --with-file, los submódulos y LFS.
+// van con --with-file y los submódulos; y de cómo viaja LFS.
 func ignoredChecks(pl *handoffPlan) []DoctorCheck {
-	var left []string
+	var out []DoctorCheck
+	if left := pl.ignored(); len(left) > 0 {
+		out = append(out, DoctorCheck{Level: CheckWarn, Kind: "ignored", Msg: "no se llevan: " + strings.Join(left, ", "),
+			CLIHint: "si el agente los necesita, añádelos con --with-file RUTA (--accept with_file)"})
+	}
+	if pl.facts.Submodules {
+		out = append(out, DoctorCheck{Level: CheckWarn, Kind: "ignored", Msg: "los submódulos no se llevan"})
+	}
+	if pl.facts.LFS {
+		out = append(out, lfsCheck(pl.kind))
+	}
+	return out
+}
+
+// lfsCheck: con git, un archivo de LFS sin cambios viaja como el puntero de
+// HEAD (allí el agente ve el puntero, no el contenido) y uno nuevo o
+// cambiado sin subir hace fallar la foto; con rsync viajan enteros.
+func lfsCheck(kind string) DoctorCheck {
+	if kind == domain.SnapshotRsync {
+		return DoctorCheck{Level: CheckWarn, Kind: "lfs", Msg: "los archivos de git LFS viajan enteros (con el árbol " +
+			"entero no hay punteros)"}
+	}
+	return DoctorCheck{Level: CheckWarn, Kind: "lfs", Msg: "los archivos de git LFS viajan como su puntero: allí el " +
+		"agente no ve su contenido", Detail: "uno nuevo o cambiado sin subir a LFS no se puede llevar: haz commit de él " +
+		"con git lfs antes"}
+}
+
+// ignored es lo que no viaja (HandoffPreview.Ignored): los ignorados y los
+// sin seguimiento que suelen llevar secretos, salvo los --with-file (nunca
+// nil).
+func (pl *handoffPlan) ignored() []string {
+	out := []string{}
 	for _, p := range pl.facts.Ignored {
 		if !hasWithFile(pl.files, p) {
-			left = append(left, p)
+			out = append(out, p)
 		}
-	}
-	var out []DoctorCheck
-	if len(left) > 0 {
-		out = append(out, DoctorCheck{Level: CheckWarn, Kind: "ignored", Msg: "no se llevan: " + strings.Join(left, ", "),
-			Detail: "si el agente los necesita, añádelos con --with-file RUTA (--accept with_file)"})
-	}
-	if pl.facts.Submodules || pl.facts.LFS {
-		out = append(out, DoctorCheck{Level: CheckWarn, Kind: "ignored", Msg: "los submódulos y los archivos de git LFS no se llevan"})
 	}
 	return out
 }
@@ -248,7 +275,7 @@ func busyCheck(pl *handoffPlan, replace bool) DoctorCheck {
 	msg := fmt.Sprintf("ya hay un traspaso de este proyecto en el servidor (sesión %s o carpeta ~/%s)", pl.tmux,
 		domain.WorkDir(pl.work))
 	if replace {
-		return DoctorCheck{Level: CheckWarn, Kind: "busy", Danger: true, Msg: msg + ": se reemplazará (--replace)"}
+		return DoctorCheck{Level: CheckWarn, Kind: CheckBusy, Danger: true, Msg: msg + ": se reemplazará (--replace)"}
 	}
-	return DoctorCheck{Level: CheckFail, Kind: "busy", Msg: msg, Detail: "tráelo de vuelta o usa --replace (--accept replace)"}
+	return DoctorCheck{Level: CheckFail, Kind: CheckBusy, Msg: msg, CLIHint: "tráelo de vuelta o usa --replace (--accept replace)"}
 }

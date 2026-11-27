@@ -20,6 +20,7 @@ const (
 
 // States es el estado del agente de cada traspaso (§5.6).
 func (s *HandoffServer) States(ctx context.Context, hubDir string, ids []string) ([]domain.HandoffLive, error) {
+	s.sweep(hubDir)
 	out := []domain.HandoffLive{}
 	for _, id := range ids {
 		if err := domain.ValidHandoffID(id); err != nil {
@@ -42,7 +43,21 @@ func (s *HandoffServer) States(ctx context.Context, hubDir string, ids []string)
 	return out, nil
 }
 
+// live es el estado del agente, sus cambios y el tamaño de la
+// conversación. Una carpeta de trabajo que ya no está (una limpieza que se
+// quedó a medias) no es un error: no tiene cambios.
 func (s *HandoffServer) live(ctx context.Context, h domain.HandoffHere) (domain.HandoffLive, error) {
+	l, err := s.paneState(ctx, h)
+	if err != nil {
+		return l, err
+	}
+	l.ChatSize = s.chatSize(ctx, h)
+	work, err := s.changes(ctx, h)
+	l.Changes = work.Count
+	return l, err
+}
+
+func (s *HandoffServer) paneState(ctx context.Context, h domain.HandoffHere) (domain.HandoffLive, error) {
 	pane, err := s.d.Tmux.Pane(ctx, h.Spec.Tmux)
 	if err != nil {
 		return domain.HandoffLive{}, err
@@ -55,11 +70,15 @@ func (s *HandoffServer) live(ctx context.Context, h domain.HandoffHere) (domain.
 	case pane.Exists:
 		l.State = domain.HandoffRunning
 	}
-	if l.Changes, err = s.d.Snapshots.Changes(ctx, h); err != nil {
-		return l, err
-	}
-	l.ChatSize = s.chatSize(ctx, h)
 	return l, nil
+}
+
+// changes es lo que cambió en la carpeta de trabajo (nada si ya no está).
+func (s *HandoffServer) changes(ctx context.Context, h domain.HandoffHere) (domain.WorkChanges, error) {
+	if !s.d.Space.WorkExists(h.Spec.Work) {
+		return domain.WorkChanges{}, nil
+	}
+	return s.d.Snapshots.Changes(ctx, h)
 }
 
 // chatSize es el tamaño del registro de la conversación aquí (0 si no se sabe).
@@ -82,6 +101,7 @@ func (s *HandoffServer) chatSize(ctx context.Context, h domain.HandoffHere) int6
 // Quit cierra el agente con sus teclas cuando lleva QuitIdle sin actividad
 // (ya terminó su respuesta) y espera a que se cierre.
 func (s *HandoffServer) Quit(ctx context.Context, hubDir, id string) error {
+	s.sweep(hubDir)
 	h, err := s.d.Space.Load(hubDir, id)
 	if err != nil {
 		return err
@@ -132,7 +152,7 @@ func (s *HandoffServer) waitIdle(ctx context.Context, name string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("%w: el agente no paró de escribir en %s", ErrHubLocked, quitMax)
+	return busyError("el agente no paró de escribir en %s", quitMax)
 }
 
 func (s *HandoffServer) waitExit(ctx context.Context, name string) error {
@@ -142,23 +162,28 @@ func (s *HandoffServer) waitExit(ctx context.Context, name string) error {
 			return err
 		}
 	}
-	return fmt.Errorf("%w: el agente no se cerró", ErrHubLocked)
+	return busyError("el agente no se cerró")
 }
 
 // Pack escribe en w la vuelta: la foto de la carpeta de trabajo y la
-// conversación (con la memoria). Con el agente en marcha, código 7.
+// conversación (con la memoria). Con el agente en marcha, código 7. Guarda
+// lo que vio (Packed, con la huella del contenido), para que la limpieza no
+// borre lo que el agente hiciera después, y, con rsync, las rutas que ya
+// mandó (Sent: las siguientes vueltas las mandan siempre).
 func (s *HandoffServer) Pack(ctx context.Context, hubDir, id string, w io.Writer) error {
+	s.sweep(hubDir)
 	h, err := s.d.Space.Load(hubDir, id)
 	if err != nil {
 		return err
 	}
-	l, err := s.live(ctx, *h)
+	l, err := s.paneState(ctx, *h)
 	if err != nil {
 		return err
 	}
 	if l.State == domain.HandoffRunning {
-		return fmt.Errorf("%w: el agente sigue en marcha", ErrHubLocked)
+		return busyError("el agente sigue en marcha")
 	}
+	chatSize := s.chatSize(ctx, *h)
 	dir, done, err := s.d.Space.Scratch(hubDir, id)
 	if err != nil {
 		return err
@@ -168,68 +193,15 @@ func (s *HandoffServer) Pack(ctx context.Context, hubDir, id string, w io.Writer
 	if err != nil {
 		return err
 	}
+	h.Packed = &domain.HandoffPacked{Changes: back.Work.Count, ChatSize: chatSize, Print: back.Work.Print}
+	h.Sent = back.Work.Sent
+	if err := s.d.Space.Save(hubDir, *h); err != nil {
+		return err
+	}
 	chat := filepath.Join(dir, PartChat)
 	req := ExportRequest{IDs: []string{h.Spec.Chat}, ProjectCwd: h.Cwd, WithMemory: true, Output: chat}
 	if _, err := s.d.Sessions.ExportSessions(ctx, Target{Tool: h.Spec.Tool, Account: h.Spec.Account}, req, approved{}); err != nil {
 		return fmt.Errorf("empaquetar la conversación: %w", err)
 	}
 	return s.d.Wire.Write(w, back, []WirePart{{Name: PartBack, Path: filepath.Join(dir, PartBack)}, {Name: PartChat, Path: chat}})
-}
-
-// Clean deja el servidor sin el traspaso: la sesión tmux, la carpeta de
-// trabajo (con los --with-file), la conversación y la llave. Con keepAuth
-// la llave pasa a la cuenta de aquí (como `auth token install`).
-func (s *HandoffServer) Clean(ctx context.Context, hubDir, id string, keepAuth bool) error {
-	h, err := s.d.Space.Load(hubDir, id)
-	if errors.Is(err, ErrHubMissing) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	return s.clean(ctx, hubDir, *h, keepAuth)
-}
-
-func (s *HandoffServer) clean(ctx context.Context, hubDir string, h domain.HandoffHere, keepAuth bool) error {
-	if err := s.d.Tmux.Kill(ctx, h.Spec.Tmux); err != nil {
-		return err
-	}
-	if err := s.d.Space.RemoveWork(h.Spec.Work); err != nil {
-		return err
-	}
-	if err := s.purgeChat(ctx, h); err != nil {
-		return err
-	}
-	if keepAuth && h.Token {
-		if err := s.keepToken(ctx, hubDir, h); err != nil {
-			return err
-		}
-	}
-	return s.d.Space.Remove(hubDir, h.Spec.ID)
-}
-
-// purgeChat borra la conversación de la cuenta de aquí (estaba en claro).
-func (s *HandoffServer) purgeChat(ctx context.Context, h domain.HandoffHere) error {
-	t, acc, err := s.toolAccount(ctx, h.Spec.Tool, h.Spec.Account)
-	if err != nil {
-		return err
-	}
-	p, ok := As[SessionPurger](t)
-	if !ok {
-		return nil
-	}
-	files, err := p.SessionFiles(ctx, acc, h.Spec.Chat)
-	if err != nil {
-		return err
-	}
-	return s.d.Space.Purge(acc.Home, files)
-}
-
-func (s *HandoffServer) keepToken(ctx context.Context, hubDir string, h domain.HandoffHere) error {
-	tok, err := s.d.Space.Token(hubDir, h.Spec.ID)
-	if err != nil || tok == "" {
-		return err
-	}
-	_, err = s.d.Auth.InstallToken(ctx, Target{Tool: h.Spec.Tool, Account: h.Spec.Account}, tok)
-	return err
 }

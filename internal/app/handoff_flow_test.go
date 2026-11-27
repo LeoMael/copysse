@@ -35,6 +35,7 @@ type handoffFlow struct {
 	tmux   *fakeTmux
 	exec   *fakeExec
 	space  handoff.Space
+	link   *inproc
 }
 
 func newHandoffFlow(t *testing.T) *handoffFlow {
@@ -50,7 +51,8 @@ func newHandoffFlow(t *testing.T) *handoffFlow {
 	hf.server = srv
 	a.add(t)
 	ga := a.graph()
-	hf.local, err = app.NewHandoff(app.HandoffDeps{Hub: ga.Hub, Prober: fakeFacts{}, Link: &inproc{hf: hf},
+	hf.link = &inproc{hf: hf}
+	hf.local, err = app.NewHandoff(app.HandoffDeps{Hub: ga.Hub, Prober: fakeFacts{}, Link: hf.link,
 		Snapshots: gitsnap.Snapshots{}, Records: handoff.Records{Dir: filepath.Join(a.home, "handoffs")},
 		Runtimes: fakeRuntimes{}, Version: "test", Rand: func() string { return "9f2e" }})
 	mustDo(t, err)
@@ -169,7 +171,12 @@ func (hf *handoffFlow) checkBack(rec domain.HandoffRecord) {
 
 // inproc es app.HandoffLink sin ssh: llama al HandoffServer del otro HOME
 // con lo que viajaría por la entrada estándar.
-type inproc struct{ hf *handoffFlow }
+type inproc struct {
+	hf *handoffFlow
+	// afterPack, si no es nil, se ejecuta con la vuelta ya en dir (como un
+	// servidor hostil o un agente que sigue trabajando).
+	afterPack func(dir string)
+}
 
 func (l *inproc) server(f func() error) error {
 	l.hf.s.use()
@@ -221,12 +228,22 @@ func (l *inproc) Pack(ctx context.Context, _ domain.Server, _, id, dir string) (
 	}
 	mustDo(l.hf.t, os.Rename(got[app.PartBack], filepath.Join(dir, app.PartBack)),
 		os.Rename(got[app.PartChat], filepath.Join(dir, app.PartChat)))
+	if l.afterPack != nil {
+		l.afterPack(dir)
+	}
 	return &back, nil
 }
 
-func (l *inproc) Clean(ctx context.Context, _ domain.Server, _, id string, keepAuth bool) error {
-	return l.server(func() error { return l.hf.server.Clean(ctx, "", id, keepAuth) })
+func (l *inproc) Clean(ctx context.Context, _ domain.Server, _, id string, token []byte) (c *app.HandoffCleaned, err error) {
+	var in io.Reader
+	if len(token) > 0 {
+		in = bytes.NewReader(token)
+	}
+	err = l.server(func() error { c, err = l.hf.server.Clean(ctx, "", id, in); return err })
+	return c, err
 }
+
+func (l *inproc) Attach(s domain.Server, tmux string) []string { return handoff.Link{}.Attach(s, tmux) }
 
 func (l *inproc) Install(context.Context, domain.Server, string) (string, error) { return "", io.EOF }
 

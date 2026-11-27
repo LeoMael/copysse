@@ -22,6 +22,9 @@ func TestDesktopSteps(t *testing.T) {
 		{[]app.NextStep{app.StepForgetBadToken}, "Ve a Diagnóstico → Olvidar llave no válida."},
 		{[]app.NextStep{app.StepRecopyToken, app.StepAutoToken},
 			"Vuelve a copiar solo la llave, entera, o ve a Llevar mi cuenta → Llave de acceso → Crear la llave automáticamente."},
+		{[]app.NextStep{app.StepHandoffs}, "Ve a Inicio → En el servidor."},
+		{[]app.NextStep{app.StepNewToken, app.StepHandoffLogin},
+			"Ve a Llevar mi cuenta → Llave de acceso, o elige «Iniciaré sesión yo allí» en «Tu cuenta allí»."},
 		{[]app.NextStep{"desconocido"}, ""},
 		{nil, ""},
 	}
@@ -53,6 +56,11 @@ func TestErrorTextStyles(t *testing.T) {
 	}
 	if !errors.Is(err, app.ErrFallback) {
 		t.Error("se perdió errors.Is")
+	}
+	bare := fmt.Errorf("pasar el trabajo: %w", app.WithSteps(errors.New("uso incorrecto: el proyecto no es un "+
+		"repositorio git: usa --snapshot rsync"), "el proyecto no es un repositorio git"))
+	if got := ErrorText(bare, HintDesktop); got != "pasar el trabajo: el proyecto no es un repositorio git" {
+		t.Errorf("sin pasos, el escritorio solo dice lo que pasó: %q", got)
 	}
 	plain := errors.New("otra cosa: copysse doctor")
 	if ErrorText(plain, HintDesktop) != plain.Error() || ErrorText(nil, HintDesktop) != "" {

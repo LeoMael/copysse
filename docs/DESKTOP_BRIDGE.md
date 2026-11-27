@@ -47,7 +47,7 @@ Cada una se arranca con `Start*` y devuelve un `opId: string`. El backend emite 
 | Evento | Payload |
 |---|---|
 | `op:review` | `{ opId, lines: Line[] }`: el plan completo (present.Preview), antes de la primera pregunta |
-| `op:confirm` | `{ opId, confirmId, question: Line, danger: boolean }` |
+| `op:confirm` | `{ opId, confirmId, kind, question: Line, danger: boolean, memory? }`: `kind` es el id de la confirmación del motor; `memory`, solo en la de la vuelta de un traspaso (fase 3) |
 | `op:done` | `{ opId, lines: Line[], resume: string[] }` |
 | `op:error` | `{ opId, lines: Line[] }`: también los fallos parciales, con la carpeta de respaldo |
 
@@ -266,31 +266,43 @@ Pasar el trabajo al servidor en la app, sobre la API de la fase 3 del motor (`co
 ```ts
 interface Caps         { /* … */ handoff: boolean /* Hub, no experimental y sabe reanudar (app.Resumer): Claude Code y Codex */ }
 interface HandoffReq   { server: string; tool: string; account: string; project: string /* obligatoria */; chat: string /* "" = la más reciente */;
-                         remoteAccount: string; auth: "auto" | "none" | "token"; snapshot: "" | "git" | "rsync"; files: string[] /* --with-file */; replace: boolean }
+                         remoteAccount: string; auth: "auto" | "none" | "token"; snapshot: "" | "git" | "rsync"; history: boolean /* --history */;
+                         files: string[] /* --with-file */; replace: boolean }
 interface HandoffPlan  { ready: boolean; busy: boolean; needsCopysse: boolean; checks: Check[]; ignored: string[];
-                         project: string; root: string; tool: string; chat: string; title: string; snapshot: "git" | "rsync"; changes: number;
+                         project: string; root: string; tool: string; chat: string; title: string; snapshot: "git" | "rsync"; history: boolean; changes: number;
                          files: string[]; auth: "none" | "token"; remoteAccount: string; workDir: string; lines: Line[]; warnings: Line[] }
 interface HandoffEntry { id: string; server: string; project: string; root: string; tool: string; chat: string; title: string;
                          state: "running" | "stopped" | "missing"; stateLabel: string /* present.HandoffLiveText */; exitCode: number /* -1 */;
                          startedAt: string; lastActivity: string; changes: number; chatSize: number; auth: string; snapshot: string;
-                         attach: string /* lista para copiar */; attachArgv: string[] /* para SSHorus */; returned: boolean; error: string }
+                         attach: string /* lista para copiar */; attachArgv: string[] /* para SSHorus */; returned: boolean;
+                         kept: boolean /* ya se trajo y el servidor se quedó como estaba: volver otra vez trae lo nuevo y limpia */; error: string }
 interface HandoffBackReq { id: string; server: string; stop: boolean; keepRemote: boolean; keepAuth: boolean }
 interface OpDonePayload  { /* … */ handoff?: HandoffStarted /* StartHandoff */; back?: HandoffReturn /* StartHandoffBack */ }
 interface HandoffStarted { id: string; server: string; project: string; title: string; workDir: string; auth: string; attach: string; attachArgv: string[] }
 interface HandoffReturn  { id: string; server: string; project: string; root: string; snapshot: string; applied: number; conflicts: string[];
-                           branch: string; backup: string; chat: "replaced" | "forked" | "installed" | "returned"; forkId: string; cleaned: boolean }
+                           branch: string; backup: string /* git: refs/copysse/antes-de-volver/ID/N */;
+                           written: string /* git: refs/copysse/escrito/ID/N, lo que escribió la vuelta */;
+                           chat: "replaced" | "forked" | "installed" | "returned"; forkId: string; cleaned: boolean;
+                           held: string[] /* no se escribieron aquí: git, en branch (lo sensible, solo en sensitiveRef); rsync, en heldDir */; heldDir: string; sensitiveRef: string;
+                           kept: boolean; keepAuth: boolean;
+                           memory: "" | "unchanged" | "installed" | "skipped"; warnings: Line[] }
+interface OpConfirmPayload { /* … */ kind: string /* id del motor: handoff, handoff_token, keep_auth, memory… */; memory?: HandoffMemory }
+interface HandoffMemory  { dir: string; lines: number /* se cuentan, no se enseñan */; files: string[] /* nuevos, relativos a dir */ }
 ```
 
 | Método | Devuelve / Notas |
 |---|---|
 | `HandoffPreview(req)` | `HandoffPlan`: `handoff --dry-run`, sin pasar ni preguntar nada (su `Confirmer` respondería «no»). Dos conexiones (la sonda y `handoff inspect`). Una comprobación con fallo (`app.CheckFailed`, también `Busy`, el código 7) **no** rechaza la promesa: `ready: false` y solo las comprobaciones (y `ignored`). Sí la rechazan no poder conectar, la conversación abierta aquí (`ErrChatOpen`) y las peticiones imposibles |
-| `StartHandoff(req)` | `handoff`: `op:review` (present, sin pistas de la CLI) y `op:confirm` `handoff` (normal); `with_file` y `replace`, **de peligro**. `op:done.handoff` trae la orden para ver el agente. Con un fallo de la comprobación, `op:error` con lo que pide algo |
+| `StartHandoff(req)` | `handoff`: `op:review` (present, sin pistas de la CLI) y `op:confirm` `handoff` (normal); `handoff_token` (va tu llave: lo que ejecute el agente allí puede leerla), `with_file` y `replace`, **de peligro**. `op:done.handoff` trae la orden para ver el agente (con el endurecimiento de ssh). Con un fallo de la comprobación, `op:error` con lo que pide algo |
 | `HandoffStatus()` | `HandoffEntry[]`: `handoff status --all`, una conexión por servidor (sin traspasos, ninguna). Si un servidor no responde, sus traspasos llegan igual con `error` |
-| `StartHandoffBack(req)` | `handoff back --id`: `op:review` y `op:confirm` `handoff_back` (normal). **Con conflictos** (`app.HandoffConflicts`, el código 4) termina en `op:done` con `back.conflicts`: lo del servidor ya está aquí |
+| `StartHandoffBack(req)` | `handoff back --id`: `op:review` y `op:confirm` `handoff_back` (normal); con `keepAuth`, `keep_auth` **de peligro**. Si la memoria del proyecto trae algo nuevo, otro `op:confirm` **de peligro** `memory` con `memory: {dir, lines, files}`; «No» no es un fallo: vuelve todo lo demás sin la memoria (`back.memory: "skipped"`). **Con conflictos** (`app.HandoffConflicts`, el código 4) termina en `op:done` con `back.conflicts`: lo del servidor ya está aquí. Si el trabajo volvió pero el servidor no quedó limpio (`app.HandoffNotCleaned`), `op:error` con la pista de la app («tráelo de vuelta otra vez») |
 | `StartInstallCopysse(server)` | `server check --install-copysse`: sube el copysse que va junto a la app (`Options.CLIBeside`) con la confirmación normal `install_copysse`; si ya está al día, no sube nada. Sin la CLI al lado, el error del motor lo dice |
 
 Reglas:
-- **Pistas de la app.** Las comprobaciones del motor traen pistas de la CLI: el puente cambia su explicación por lo que hay que pulsar (`copysse`, `ignored`, `busy` y `account`, por su `Kind`) y quita de los títulos las notas « (--opción…)» (`present.WithoutCLIFlags`). La que falta copysse lleva `fixId: "install-copysse"` y `fixLabel: "Subir copysse"`. Los planes y el resultado usan `present.HandoffPreviewWith`, `HandoffBackPreviewWith` y `HandoffResultWith` con `NoCLIHints`. Los errores `busy` al pasar y «el agente sigue trabajando» al volver sin `stop` (`ErrHubLocked`) llegan con la pista de la app; el original sigue envuelto.
-- **`ignored`** sale de la comprobación `ignored` del motor («no se llevan: A, B»): si cambia su texto, cambia también `mapping_handoff.go`.
+- **Pistas de la app.** Las comprobaciones del motor llevan la pista de la CLI aparte (`DoctorCheck.CLIHint`; la terminal enseña `Detail` + `CLIHint`, `TerminalDetail`), y el puente solo manda `Detail`. Si había pista, cambia la explicación por lo que hay que pulsar (`copysse`, `ignored`, `busy` y `account`, por su `Kind`) y quita de los títulos las notas « (--opción…)» (`present.WithoutCLIFlags`). Los errores del motor que nombran la CLI (`findRecord`, la llave sin guardar, la foto, los archivos extra, `--bin`) son `app.HintError`: la app enseña `Base` y sus pasos (`StepHandoffs` → «Inicio → En el servidor», `StepHandoffLogin` → «Iniciaré sesión yo allí»; `present.ErrorText`). La que falta copysse lleva `fixId: "install-copysse"` y `fixLabel: "Subir copysse"`. Los planes y el resultado usan `present.HandoffPreviewWith`, `HandoffBackPreviewWith` y `HandoffResultWith` con `NoCLIHints`. Los errores `busy` al pasar y «el agente sigue trabajando» al volver sin `stop` (`ErrHubLocked`) llegan con la pista de la app; el original sigue envuelto.
+- **`ignored`** es `HandoffPreview.Ignored` del motor (y, con un fallo, `CheckFailed.Ignored`): lo que no viaja, sin los `files`. El asistente dice cuántos y los lista plegados en «Archivos extra», y el resumen lateral, cuántos.
+- **`busy`** mira todos los fallos (`CheckFailed.Busy`). Si además falta algo en el servidor, el error dice las dos cosas (código 6 en la CLI).
+- **`op:confirm.kind`** es el id de la confirmación del motor, para que la pantalla explique las de peligro del traspaso (`handoff_token`, `keep_auth`, `memory`). El texto de todas las preguntas llega sin las notas « (--opción…)» ni « (copysse …)» (`present.WithoutCLIFlags`); `memory` sale de la vista previa de la vuelta, que el motor rellena justo antes de preguntar.
+- **Resultado de la vuelta** con `present.HandoffBackResultWith(…, NoCLIHints)`: con `keepAuth`, «quien entre en esa cuenta puede usarla hasta que la quites de ella en el servidor» (en la CLI, `copysse auth forget` allí); con `kept`, «sigue en Inicio → En el servidor».
 - **Sin frases de paso.** Un traspaso no toca el almacén cifrado: la foto, la conversación y la llave viajan en claro por la entrada de ssh y se borran del servidor al volver. La llave la lee el caso de uso; nunca cruza el puente.
 - **Sin carpeta actual.** `project` es obligatorio; la conversación la elige la pantalla (la abierta ahora no se ofrece).

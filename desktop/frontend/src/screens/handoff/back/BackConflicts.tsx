@@ -12,13 +12,17 @@ import { Disclosure } from "../../../components/ui/collapsible";
 import { countText } from "../../../lib/format";
 import type { Navigate } from "../../types";
 import { chatText } from "./BackDone";
+import { BackNotes, reviewCommand, serverText } from "./BackNotes";
 
 /** Cómo seguir, según la foto: con git las marcas van dentro del archivo; con el árbol entero, al lado. */
 function steps(back: HandoffReturn) {
   const fix = back.snapshot === "rsync"
     ? <>Abre cada archivo y su versión del servidor, <strong>&lt;archivo&gt;.servidor</strong>; junta en el tuyo lo que quieras quedarte y borra el .servidor.</>
     : <>Abre cada archivo y busca las marcas <strong>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</strong>, <strong>=======</strong> y <strong>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</strong>: arriba está lo tuyo, abajo lo del servidor. Deja lo que quieras y borra las marcas.</>;
-  return [fix, <>Cuando no quede ninguna marca, revisa todo con <strong>git status</strong> y haz commit.</>, chatText(back)];
+  const cmd = reviewCommand(back);
+  const review = cmd ? <>Cuando no quede ninguna marca, revisa todo con <strong>{cmd}</strong> (enseña también los archivos nuevos) y haz commit.</>
+    : <>Cuando no quede ninguna marca, revisa todo en tu editor y haz commit.</>;
+  return [fix, review, chatText(back), serverText(back)];
 }
 
 /**
@@ -46,6 +50,7 @@ export function BackConflicts({ back, result, onNavigate }: { back: HandoffRetur
         <ul className="flex flex-col gap-1">{back.conflicts.map((c) => <li key={c}><code className="text-[12.5px]">{c}</code></li>)}</ul>
         <div><CopyButton text={back.root} label="Copiar la carpeta del proyecto" /></div>
       </Callout>
+      <BackNotes back={back} />
       <NextSteps title="Cómo seguir" steps={steps(back)} />
       <Disclosure label="Nada se ha perdido: dónde está cada versión">
         <div className="flex flex-col gap-2 text-[13px]">

@@ -37,6 +37,7 @@ type fakeTmux struct {
 	panes   map[string]*app.TmuxPane
 	started []tmuxStart
 	keys    []string
+	killErr error // Kill falla con esto (y no cierra nada)
 }
 
 type tmuxStart struct {
@@ -66,6 +67,9 @@ func (f *fakeTmux) SendKeys(_ context.Context, name string, keys []string) error
 }
 
 func (f *fakeTmux) Kill(_ context.Context, name string) error {
+	if f.killErr != nil {
+		return f.killErr
+	}
 	delete(f.panes, name)
 	return nil
 }

@@ -29,7 +29,8 @@ export function useHandoffBack(id: string): HandoffBackState {
   const mustStop = entry?.state === "running" && !entry.returned && !options.stop;
   const submit = () => {
     if (!entry || mustStop) return;
-    void op.run((b) => b.StartHandoffBack({ id: entry.id, server: entry.server, ...options, keepAuth: options.keepAuth && entry.auth === "token" }));
+    void op.run((b) => b.StartHandoffBack({ id: entry.id, server: entry.server, ...options,
+      keepAuth: options.keepAuth && !options.keepRemote && entry.auth === "token" }));
   };
   return { list, entry, options, patch, mustStop, op, submit };
 }

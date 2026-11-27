@@ -4,6 +4,7 @@ import { SuccessPanel } from "../../../components/SuccessPanel";
 import { Button } from "../../../components/ui/button";
 import { countText } from "../../../lib/format";
 import type { Navigate } from "../../types";
+import { BackNotes, reviewText, serverText } from "./BackNotes";
 
 /** Lo que pasó con la conversación, en llano. */
 export function chatText(back: HandoffReturn): string {
@@ -18,11 +19,9 @@ export function BackDone({ back, result, onNavigate }: { back: HandoffReturn; re
   return (
     <SuccessPanel title="El trabajo ya está aquí" details={result}
       description={`Se trajeron ${countText(back.applied, "archivo", "archivos")} de ${back.server} a ${back.root}, sin commit.`}
-      next={[
-        <>Revisa los cambios en tu editor o con <strong>git status</strong>, y haz commit cuando te parezca bien.</>,
-        chatText(back),
-        back.cleaned ? "El servidor quedó limpio: sin carpeta de trabajo, sin conversación y sin llave." : "El servidor se quedó como estaba.",
-      ]}
-      actions={<Button variant="primary" onClick={() => onNavigate({ screen: "home" })}>Volver al inicio</Button>} />
+      next={[reviewText(back), chatText(back), serverText(back)]}
+      actions={<Button variant="primary" onClick={() => onNavigate({ screen: "home" })}>Volver al inicio</Button>}>
+      <BackNotes back={back} />
+    </SuccessPanel>
   );
 }

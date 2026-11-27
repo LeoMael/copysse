@@ -1,6 +1,7 @@
 package handoff
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -8,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -22,6 +24,9 @@ const stateDir = "handoffs"
 type Space struct {
 	// Home es el $HOME ("" = os.UserHomeDir).
 	Home string
+	// touch es cada cuánto se toca una carpeta temporal en uso (0 =
+	// touchEvery); solo lo cambian las pruebas.
+	touch time.Duration
 }
 
 var _ app.HandoffSpace = Space{}
@@ -83,27 +88,62 @@ func privateDir(d string) error {
 	return os.Chmod(d, 0o700)
 }
 
-// Scratch es una carpeta privada para lo que llega, dentro del almacén.
-func (s Space) Scratch(hubDir, id string) (string, func(), error) {
-	dir, err := s.states(hubDir)
+// statesIn es <almacén>/handoffs sin crear nada: "" si no existe.
+func (s Space) statesIn(hubDir string) (string, error) {
+	hub, err := s.HubPath(hubDir)
 	if err != nil {
-		return "", nil, err
+		return "", err
 	}
-	tmp, err := os.MkdirTemp(dir, "in-"+id+"-")
-	if err != nil {
-		return "", nil, err
-	}
-	return tmp, func() { _ = os.RemoveAll(tmp) }, nil
+	return existingDir(filepath.Join(hub, stateDir))
 }
 
-// workRoot es ~/copysse-work (0700, una carpeta de verdad).
-func (s Space) workRoot() (string, error) {
+// existingDir es d si es una carpeta de verdad, "" si no existe y un error
+// si es otra cosa (un enlace).
+func existingDir(d string) (string, error) {
+	fi, err := os.Lstat(d)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case err != nil:
+		return "", err
+	case !fi.IsDir():
+		return "", fmt.Errorf("%s no es una carpeta (¿un enlace?): no la uso", d)
+	}
+	return d, nil
+}
+
+// workRootPath es ~/copysse-work, sin crearla.
+func (s Space) workRootPath() (string, error) {
 	home, err := s.home()
 	if err != nil {
 		return "", err
 	}
-	root := filepath.Join(home, domain.WorkRoot)
+	return filepath.Join(home, domain.WorkRoot), nil
+}
+
+// workRoot es ~/copysse-work (0700, una carpeta de verdad), creada si falta.
+func (s Space) workRoot() (string, error) {
+	root, err := s.workRootPath()
+	if err != nil {
+		return "", err
+	}
 	return root, privateDir(root)
+}
+
+// workIn es la carpeta de trabajo work sin crear nada: "" si
+// ~/copysse-work no existe (mirar o borrar no deja carpetas nuevas).
+func (s Space) workIn(work string) (string, error) {
+	if err := domain.ValidWorkName(work); err != nil {
+		return "", err
+	}
+	root, err := s.workRootPath()
+	if err != nil {
+		return "", err
+	}
+	if root, err = existingDir(root); err != nil || root == "" {
+		return "", err
+	}
+	return filepath.Join(root, work), nil
 }
 
 func (s Space) workPath(work string) (string, error) {
@@ -118,52 +158,56 @@ func (s Space) workPath(work string) (string, error) {
 }
 
 // MakeWork crea la carpeta de trabajo vacía; con replace quita antes la
-// anterior (solo si es una carpeta de verdad).
+// anterior (solo si es una carpeta de verdad). Si la limpieza de otro
+// traspaso quita ~/copysse-work justo entonces (RemoveWork), se crea otra
+// vez.
 func (s Space) MakeWork(work string, replace bool) (string, error) {
-	p, err := s.workPath(work)
-	if err != nil {
-		return "", err
-	}
 	if replace {
 		if err := s.RemoveWork(work); err != nil {
 			return "", err
 		}
 	}
-	if err := os.Mkdir(p, 0o700); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return "", fmt.Errorf("%w: ya hay una carpeta de trabajo %s", app.ErrHubLocked, p)
+	for try := 0; ; try++ {
+		p, err := s.workPath(work)
+		if err != nil {
+			return "", err
 		}
-		return "", err
+		err = os.Mkdir(p, 0o700)
+		switch {
+		case err == nil:
+			return p, nil
+		case errors.Is(err, fs.ErrExist):
+			return "", &app.BusyError{Msg: "ya hay una carpeta de trabajo " + p}
+		case !errors.Is(err, fs.ErrNotExist) || try > 0:
+			return "", err
+		}
 	}
-	return p, nil
 }
 
-// WorkExists dice si ya hay carpeta de trabajo con ese nombre.
+// WorkExists dice si ya hay carpeta de trabajo con ese nombre (sin crear
+// nada).
 func (s Space) WorkExists(work string) bool {
-	p, err := s.workPath(work)
-	if err != nil {
+	p, err := s.workIn(work)
+	if err != nil || p == "" {
 		return false
 	}
 	_, err = os.Lstat(p)
 	return err == nil
 }
 
-// RemoveWork borra la carpeta de trabajo (un enlace se borra como enlace).
+// RemoveWork borra la carpeta de trabajo (un enlace se borra como enlace),
+// también lo que el agente dejara sin permiso de escritura, y después
+// ~/copysse-work si quedó vacía: la creó copysse y no estaba antes.
 func (s Space) RemoveWork(work string) error {
-	p, err := s.workPath(work)
-	if err != nil {
+	p, err := s.workIn(work)
+	if err != nil || p == "" {
 		return err
 	}
-	fi, err := os.Lstat(p)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil
-	case err != nil:
+	if err := removeTree(p); err != nil {
 		return err
-	case !fi.IsDir():
-		return os.Remove(p)
 	}
-	return os.RemoveAll(p)
+	rmdirEmpty(filepath.Dir(p))
+	return nil
 }
 
 // Load lee el estado del traspaso id.
@@ -220,24 +264,31 @@ func (s Space) PutToken(hubDir, id, src string) error {
 	}
 	defer clear(data)
 	_ = os.Remove(src)
-	if len(strings.TrimSpace(string(data))) == 0 {
+	if len(bytes.TrimSpace(data)) == 0 {
 		return errors.New("la llave llegó vacía")
 	}
 	return secretwrite.Writer{}.Replace(p, data)
 }
 
-// Token lee la llave ("" si no hay).
-func (s Space) Token(hubDir, id string) (string, error) {
+// TakeToken lee la llave y borra su archivo en el acto (nil si no hay): solo
+// la usa el primer arranque del agente, y así no queda nada en el disco.
+func (s Space) TakeToken(hubDir, id string) ([]byte, error) {
 	p, err := s.file(hubDir, id, ".token")
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	data, err := os.ReadFile(p)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", nil
+		return nil, nil
 	}
-	defer clear(data)
-	return strings.TrimSpace(string(data)), err
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Remove(p); err != nil {
+		clear(data)
+		return nil, err
+	}
+	return bytes.TrimSpace(data), nil
 }
 
 // DropToken borra la llave (no falla si no había).

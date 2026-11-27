@@ -23,6 +23,11 @@ const (
 	StepAutoToken NextStep = "auto-token"
 	// StepRecopyToken: volver a copiar la llave, entera y sola.
 	StepRecopyToken NextStep = "recopy-token"
+	// StepHandoffs: mirar los traspasos de este equipo (handoff status).
+	StepHandoffs NextStep = "handoffs"
+	// StepHandoffLogin: no llevar la llave e iniciar sesión en el servidor
+	// (handoff --auth none).
+	StepHandoffLogin NextStep = "handoff-login"
 )
 
 // HintError es un error con siguientes pasos. Error() es el texto para la
@@ -40,4 +45,11 @@ func (e *HintError) Unwrap() error { return e.Err }
 // pasó sin la pista (base) y los siguientes pasos.
 func WithSteps(err error, base string, steps ...NextStep) error {
 	return &HintError{Err: err, Base: base, Steps: steps}
+}
+
+// usageHint es un error de uso (ErrUsage) cuya pista nombra la CLI: la
+// terminal dice base y, a continuación, cli (con su separador); la app de
+// escritorio, solo base y los pasos, si los hay.
+func usageHint(base, cli string, steps ...NextStep) error {
+	return WithSteps(usageError("%s%s", base, cli), base, steps...)
 }

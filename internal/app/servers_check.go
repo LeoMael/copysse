@@ -165,7 +165,7 @@ func sudoCheck(f *ServerFacts) DoctorCheck {
 	}
 	return DoctorCheck{Level: CheckWarn, Kind: "sudo", Danger: true,
 		Msg:    fmt.Sprintf("PELIGRO: el usuario %s %s; un agente que corra en el servidor podría usarlo", f.User, why),
-		Detail: "usa un usuario dedicado sin sudo: copysse server setup ADMIN@HOST"}
+		Detail: "usa un usuario dedicado sin sudo", CLIHint: ": copysse server setup ADMIN@HOST"}
 }
 
 // permsCheck avisa si el almacén no es solo del usuario y ofrece chmod.
@@ -178,9 +178,9 @@ func permsCheck(f *ServerFacts, srv domain.Server) *DoctorCheck {
 	}
 	text := fmt.Sprintf("¿Quitar los permisos del grupo y de otros en %s (chmod -R go-rwx)?", srv.Hub())
 	return &DoctorCheck{Level: CheckWarn, Kind: "perms",
-		Msg:    fmt.Sprintf("%s tiene permisos abiertos (%s; %d archivos)", srv.Hub(), f.HubMode, f.OpenPerms),
-		Detail: "chmod -R go-rwx " + srv.Hub(),
-		Fix:    &DoctorFix{ID: "fix-perms", Kind: FixChmod, Path: srv.Hub(), Mode: 0o700, Text: text, Label: "Corregir permisos"}}
+		Msg:     fmt.Sprintf("%s tiene permisos abiertos (%s; %d archivos)", srv.Hub(), f.HubMode, f.OpenPerms),
+		CLIHint: "chmod -R go-rwx " + srv.Hub(),
+		Fix:     &DoctorFix{ID: "fix-perms", Kind: FixChmod, Path: srv.Hub(), Mode: 0o700, Text: text, Label: "Corregir permisos"}}
 }
 
 var versionRe = regexp.MustCompile(`(\d+)\.(\d+)`)
@@ -194,7 +194,7 @@ func versionCheck(f *ServerFacts, name string, major, minor int) DoctorCheck {
 	v := f.Versions[name]
 	if v == "" {
 		return DoctorCheck{Level: CheckWarn, Kind: kind, Msg: name + " no está en el servidor",
-			Detail: "solo hace falta para pasar el trabajo al servidor (handoff)"}
+			Detail: "solo hace falta para pasar el trabajo al servidor", CLIHint: " (handoff)"}
 	}
 	if major > 0 && !atLeast(v, major, minor) {
 		return DoctorCheck{Level: CheckWarn, Kind: kind, Msg: fmt.Sprintf("%s es antiguo (%s; se necesita %d.%d)", name, v, major, minor)}

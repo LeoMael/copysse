@@ -1,6 +1,6 @@
 // Datos de ejemplo de «Pasar el trabajo al servidor» (puente simulado): un traspaso de «web» en marcha en el VPS y lo que
 // dice la comprobación previa. El copysse del servidor es antiguo (1.3.0) hasta que se sube el de la app. Nunca hay secretos.
-import type { HandoffEntry, HandoffPlan } from "../handoffTypes";
+import type { HandoffEntry, HandoffMemory, HandoffPlan } from "../handoffTypes";
 import type { Check } from "../types";
 
 export const WEB_ROOT = "/home/mael/proyectos/web";
@@ -10,10 +10,14 @@ export const GIT_ROOTS = ["/home/mael/proyectos/api", WEB_ROOT];
 export const IGNORED: Record<string, string[]> = { "/home/mael/proyectos/api": [".env", ".env.local"], [WEB_ROOT]: [".env"] };
 /** Al volver, los archivos que cambiaron en los dos lados (en «web», el trabajo en marcha). */
 export const BACK_CONFLICTS: Record<string, string[]> = { [WEB_ROOT]: ["src/router.ts", "package-lock.json"] };
+/** Al volver, lo que el servidor trae y no se escribe aquí (ignorado aquí, con secretos o enlaces): solo queda en la rama de vuelta. */
+export const BACK_HELD: Record<string, string[]> = { [WEB_ROOT]: ["node_modules/.bin/jest", ".npmrc"] };
 
 const MIN = 60_000;
 const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
-const ATTACH = ["ssh", "-t", "--", "copysse@vps.example.com", "tmux", "-L", "copysse", "attach", "-t"];
+/** Con el mismo endurecimiento que el resto de ssh: sin reenviar tu agente ssh ni nada más al servidor. */
+const ATTACH = ["ssh", "-a", "-x", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ForwardX11=no", "-t",
+  "-o", "ControlMaster=no", "-o", "ControlPath=none", "--", "copysse@vps.example.com", "tmux", "-L", "copysse", "attach", "-t"];
 
 /** La orden para ver el agente de una sesión tmux, como argv y lista para copiar. */
 export function attachFor(tmux: string): { attach: string; attachArgv: string[] } {
@@ -25,6 +29,11 @@ export const tmuxName = (tool: string, project: string) => `copysse-${tool}-${pr
 
 export const MOVIL_ROOT = "/home/mael/proyectos/movil";
 
+/** Al volver, lo nuevo que trae la memoria del proyecto (en «movil», el agente apuntó algo allí): se pregunta aparte. */
+export const BACK_MEMORY: Record<string, HandoffMemory> = {
+  [MOVIL_ROOT]: { dir: "/home/mael/.claude/projects/-home-mael-proyectos-movil/memory", lines: 2, files: ["notificaciones.md"] },
+};
+
 /**
  * Lo que sigue en el servidor: «Refactor del router» (web), en marcha desde hace 2 h con 5 archivos cambiados (al volver
  * trae conflictos), y «Notificaciones push» (movil, de Codex), que ya terminó y vuelve limpio.
@@ -34,12 +43,12 @@ export function initialHandoffs(now = Date.now()): HandoffEntry[] {
     id: "h-20261126-0830-9f2e", server: "vps", project: "web", root: WEB_ROOT, tool: "claude", chat: "1a2b3c4d-0000-4000-8000-000000000003",
     title: "Refactor del router", state: "running", stateLabel: "en marcha desde hace 2 h · 5 archivos cambiados", exitCode: -1,
     startedAt: iso(now - 120 * MIN), lastActivity: iso(now - 3 * MIN), changes: 5, chatSize: 1_480_000, auth: "token", snapshot: "git",
-    ...attachFor(tmuxName("claude", "web")), returned: false, error: "",
+    ...attachFor(tmuxName("claude", "web")), returned: false, kept: false, error: "",
   }, {
     id: "h-20261125-1810-41c7", server: "vps", project: "movil", root: MOVIL_ROOT, tool: "codex", chat: "019a1b2c-3d4e-7f00-8000-000000000009",
     title: "Notificaciones push", state: "stopped", stateLabel: "el agente terminó (código 0) · 2 archivos cambiados", exitCode: 0,
     startedAt: iso(now - 20 * 60 * MIN), lastActivity: iso(now - 14 * 60 * MIN), changes: 2, chatSize: 380_000, auth: "none", snapshot: "git",
-    ...attachFor(tmuxName("codex", "movil")), returned: false, error: "",
+    ...attachFor(tmuxName("codex", "movil")), returned: false, kept: false, error: "",
   }];
 }
 
@@ -84,5 +93,5 @@ export function handoffChecks(c: CheckInput): Check[] {
 /** La vista previa con algún fallo: solo las comprobaciones. */
 export function failedPlan(checks: Check[], busy: boolean, ignored: string[]): HandoffPlan {
   return { ready: false, busy, needsCopysse: checks.some((c) => c.fixId === "install-copysse"), checks, ignored, project: "", root: "", tool: "", chat: "",
-    title: "", snapshot: "", changes: 0, files: [], auth: "", remoteAccount: "", workDir: "", lines: [], warnings: [] };
+    title: "", snapshot: "", history: false, changes: 0, files: [], auth: "", remoteAccount: "", workDir: "", lines: [], warnings: [] };
 }

@@ -59,9 +59,57 @@ Fecha: 2026-11-24.
 - [ ] Revisar si `session export` a un archivo, que viene de antes de la fase de servidor, debe tapar también lo que va dentro del registro (CLAUDE.md, memoria, email) cuando el archivo se da a otra persona.
 - [x] Fase 3, pasar el trabajo, en el motor y la CLI (2026-11-26): `handoff`, `handoff status`, `handoff back`, `server check --install-copysse` y las órdenes del servidor. Ver [SERVIDOR.md](SERVIDOR.md) §17.
 - [x] Fase 3 en la app (commit `ab0d471`): el asistente «Pasar el trabajo», la sección «En el servidor» de Inicio y «Traer de vuelta» con la pantalla de conflictos.
-- [ ] Pendiente de la fase 3: fallos del motor que encontró la app (`CheckFailed.Busy` solo mira el primer fallo; textos con órdenes de la CLI en las comprobaciones y los errores; falta un campo `Ignored` en la vista previa), «Abrir en SSHorus», E10 (`--stop` con Codex) y la prueba real en el VPS (instalar tmux y claude allí).
-- [ ] **Corregir la auditoría de la fase 3** ([AUDITORIA_FASE3.md](AUDITORIA_FASE3.md)) antes de subir `7a6048d`. Tiene 3 ALTOS: la llave de Claude se queda en el servidor si falla la limpieza; la vuelta en modo tar escribe fuera del proyecto; git-crypt y transcrypt suben sus secretos en claro. Hay además 5 MEDIOS y 6 BAJOS. La corrección se lanzó el 2026-11-26 y se detuvo a petición del usuario, sin cambios.
+- [x] Fallos del motor que encontró la app, corregidos el 2026-11-26:
+  - `Busy` ahora mira todos los fallos;
+  - las pistas con órdenes de la CLI van aparte (`CLIHint`/`HintError`), y la app nunca las ve;
+  - `Ignored` sale en la vista previa y en `--json`.
+
+  Quedan órdenes de la CLI en algunos errores poco frecuentes: `servers_resolve.go` (servidor que no existe), `chat()` («elige una con su id») y los errores de `--keep-auth`.
+- [ ] Pendiente de la fase 3: «Abrir en SSHorus», E10 (`--stop` con Codex) y repetir la prueba real **con llave**. Antes, el usuario tiene que guardar la llave de la cuenta 2.
+- [x] **Corregir la auditoría de la fase 3** ([AUDITORIA_FASE3.md](AUDITORIA_FASE3.md)) antes de subir `7a6048d`. Tiene 3 ALTOS: la llave de Claude se queda en el servidor si falla la limpieza; la vuelta en modo tar escribe fuera del proyecto; git-crypt y transcrypt suben sus secretos en claro. Hay además 5 MEDIOS y 6 BAJOS. La corrección se lanzó el 2026-11-26 y se detuvo a petición del usuario, sin cambios.
+  - **Terminada el 2026-11-26.** Tuvo tres rondas: la corrección, la revisión independiente con N-1…B-7 y la segunda revisión con R2-1…R2-7. Después vinieron la prueba real en el VPS y sus 5 fallos, ya corregidos. `make test-full` pasa y está en un commit.
+  - **Relanzada el 2026-11-26 con dos agentes en paralelo, sin commit.** Si se corta (por ejemplo, porque se acaban los tokens), los cambios quedan a medias en el árbol de trabajo: hay que mirar `git status` y `git diff` y relanzar solo lo que falte, con los mismos repartos.
+    - **Agente 1, la foto y la vuelta:** A2, A3, M2, M5, B3, B6, I4 e I5. Toca `internal/infra/gitsnap/**`, `internal/infra/sys/gitrun.go`, `domain.ValidRelPath` y las líneas ~31, ~33 y ~119 de `present/handoff.go`.
+    - **Agente 2, el ciclo del traspaso:** A1, M1, M3, M4, B1, B2, B4, B5, I2 e I3. Toca `internal/app/handoff*.go`, `internal/infra/handoff/**`, `internal/tools/{claude,codex}/handoff.go`, el endurecimiento de `infra/remote`, `cmd/copysse/handoff*.go` y las líneas ~111 y ~136 de `present/handoff.go`.
+    - **Cada agente** escribe de nuevo como pruebas de regresión las PoC de la auditoría que le tocan.
+    - **Estado:** los dos agentes terminaron. Todos los hallazgos están corregidos y con pruebas de regresión. Está en marcha un tercer encargo de integración: `--history`, `WithFiles` y `Held` en la CLI y en `--json`, sshit, el puente y la app de escritorio, y `SERVIDOR.md` y `AUDITORIA_FASE3.md`.
+    - **Integración hecha y `make test-full` en verde.** La revisión independiente dejó 4 parciales y 13 hallazgos nuevos (N-1…N-6 y B-1…B-7), que están al final de `AUDITORIA_FASE3.md`. Está en marcha una segunda ronda con dos agentes:
+      - **gitsnap:** N-1, N-2, N-3, N-4, N-5, N-6, B-1, B-2 e I3;
+      - **servidor:** B-3, B-4, B-5, B-6, B-7, B4 y la nota de M3.
+
+      Después hacen falta otra revisión corta y `make test-full`.
+    - **Después:**
+      1. cablear en `app`, `cmd` y `--json` lo que deje pendiente el agente 1 (por ejemplo, `--history`);
+      2. adaptar la app de escritorio a los campos y confirmaciones nuevos;
+      3. hacer una revisión independiente;
+      4. ejecutar `make test-full` una vez;
+      5. hacer el commit.
 - [ ] Fase 4, SSHorus ([SERVIDOR.md](SERVIDOR.md) §11).
+- [ ] **Prueba real de la fase 3 en el VPS.**
+  - Ya hay tmux 3.3a, instalado **sin root** en `~copysse/.local/bin` con `dnf download` y `rpm2cpio`.
+  - Claude Code 2.1.332 ya está en `~copysse/.local/bin`; lo instaló el usuario.
+  - **2026-11-26:** las tres rondas de la corrección de la auditoría están hechas (rondas 2 y 3 en `AUDITORIA_FASE3.md`) y `make test-full` pasa. Siguen sin commit, con 77 archivos. La prueba real se lanzó con un binario compilado en el scratchpad, proyectos de prueba y la cuenta 2.
+  - **Resultado de la prueba real (2026-11-26):**
+    - **Bien:**
+      - `--install-copysse`;
+      - el traspaso con git y con rsync, tmux y el agente arrancado;
+      - la vuelta con `--keep-remote`, luego una normal con conflicto y Held;
+      - `sensibles/ID` fuera de la rama;
+      - `--history` y el `.env` que no viaja;
+      - la limpieza (un grep de los ids no encuentra nada).
+    - **Sin probar:** la llave y el agente trabajando de verdad, porque la cuenta 2 no tiene llave guardada. Hace falta `copysse auth token setup --account 2`, que tiene que ejecutar el usuario.
+    - **Fallos, ya corregidos:**
+      1. `back --stop` cierra el agente antes de confirmar;
+      2. el texto de `busy` sale duplicado;
+      3. falta la «y» en la confirmación de ida;
+      4. la limpieza deja carpetas vacías y el socket de tmux;
+      5. `changes` cuenta el `.env`, las marcas de conflicto llevan hashes y del commit con sensibles, y hay que decidir entre `held:[]` y omitempty.
+  - Después: `server check --install-copysse` y el ciclo completo (git y rsync, status, attach, back y limpieza).
+  - Idea para más adelante: `server check --install-tmux` sin root, en servidores con dnf o apt.
+- [ ] **Guía de uso** (pedida el 2026-11-26), después de la prueba real: un `README.md` corto, `docs/GUIA_SERVIDOR.md` (chats, grupo y pasar el trabajo, con lo que necesita el servidor) y un escenario de la fase 3 en el diagrama.
+- [ ] **Instalar en el PC del usuario** cuando todo esté estable (pedido el 2026-11-26).
+  - Hoy solo hay `~/.local/bin/copysse`, del 14-nov y anterior a la v0.2.0, y no hay app de escritorio.
+  - Pasos: `make package-linux`, cambiar la CLI y la app con el rpm (el usuario ejecuta el `sudo dnf install`) o con el AppImage (sin root), y comprobar las cuentas y el servidor `vps`.
 
 ### Pruebas rápidas (pedido del usuario, 2026-11-25)
 

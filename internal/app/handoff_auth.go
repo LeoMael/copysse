@@ -17,8 +17,8 @@ import (
 func (h *Handoff) authFor(ctx context.Context, mode string, pl *handoffPlan, r *HandoffFacts) (string, []domain.Warning, error) {
 	switch mode {
 	case "creds":
-		return "", nil, usageError("en un traspaso solo viaja la llave de acceso (--auth token): «Copiar mi sesión» " +
-			"dejaría tu sesión entera en el servidor y a uno de los dos equipos fuera al renovarla")
+		return "", nil, usageHint("en un traspaso solo viaja la llave de acceso: «Copiar mi sesión» dejaría tu sesión "+
+			"entera en el servidor y a uno de los dos equipos fuera al renovarla", " (usa --auth token)")
 	case domain.HandoffAuthNone:
 		return domain.HandoffAuthNone, loginWarning(pl, r), nil
 	case domain.HandoffAuthToken:
@@ -43,15 +43,16 @@ func (h *Handoff) authFor(ctx context.Context, mode string, pl *handoffPlan, r *
 func (h *Handoff) canSendToken(ctx context.Context, pl *handoffPlan) error {
 	name, _ := Describe(pl.lc.tool)
 	if _, ok := As[TokenEnvVarer](pl.lc.tool); !ok {
-		return usageError("%s no tiene llave de acceso: inicia sesión en el servidor (--auth none)", name)
+		return usageHint(name+" no tiene llave de acceso", ": inicia sesión en el servidor (--auth none)", StepHandoffLogin)
 	}
 	has, err := h.d.Hub.d.Auth.d.Tokens.HasToken(ctx, pl.lc.tool.ID(), pl.lc.acc.Name)
 	if err != nil {
 		return err
 	}
 	if !has {
-		return usageError("la cuenta %s no tiene llave de acceso guardada: créala con «copysse auth token setup%s» o "+
-			"inicia sesión en el servidor (--auth none)", pl.lc.acc.Name, accountFlag(pl.lc.acc))
+		return usageHint("la cuenta "+pl.lc.acc.Name+" no tiene llave de acceso guardada", fmt.Sprintf(": créala con "+
+			"«copysse auth token setup%s» o inicia sesión en el servidor (--auth none)", accountFlag(pl.lc.acc)),
+			StepNewToken, StepHandoffLogin)
 	}
 	return nil
 }

@@ -5,34 +5,54 @@ const handoffHelp = `copysse handoff — pasar el trabajo a tu servidor y traerl
 
 Uso:
   copysse handoff SERVIDOR [ID] [--project DIR] [-t H] [--account C] [--remote-account C]
-                  [--auth auto|none|token] [--snapshot git|rsync] [--with-file RUTA]...
-                  [--replace] [--install-copysse] [--dry-run] [-y] [--accept IDS] [--json]
+                  [--auth auto|none|token] [--snapshot git|rsync] [--history]
+                  [--with-file RUTA]... [--replace] [--install-copysse] [--dry-run] [-y]
+                  [--accept IDS] [--json]
       Con la conversación cerrada aquí (sin ID, la más reciente del proyecto), revisa
-      el servidor, hace una foto del proyecto (con git, un commit temporal con lo que
-      no tiene commit y los archivos sin seguimiento, nunca los ignorados ni tu índice
-      o tu rama; con rsync, el árbol entero salvo .git), la manda con la conversación
-      por la entrada estándar de un solo ssh y el agente sigue allí en tmux
-      (socket «copysse»). Los archivos con secretos (.env…) solo van con --with-file
-      (peligro: --accept with_file) y quedan allí con 0600.
+      el servidor, hace una foto del proyecto (con git, un commit temporal sin
+      historia con el estado de ahora, lo que no tiene commit y los archivos sin
+      seguimiento, nunca los ignorados ni tu índice o tu rama; --history lleva
+      también la historia de la rama; con rsync, el árbol entero salvo .git y lo
+      ignorado), la manda con la conversación por la entrada estándar de un solo
+      ssh y el agente sigue allí en tmux (socket «copysse»). Los archivos que suelen
+      llevar secretos (.env, llaves, credenciales…) solo van con --with-file
+      (peligro: --accept with_file), quedan allí con 0600 y no vuelven. Un
+      repositorio con filtros de cifrado (git-crypt…) no se puede llevar; los
+      archivos de git LFS sin cambios van como puntero. La vista previa (y --json, en
+      preview.handoff.ignored) dice cuáles no viajan.
       --auth: auto (la sesión de allí; si no tiene, tu llave de acceso si hay una
-      guardada; si no, ninguna), none o token. «Copiar mi sesión» no viaja nunca en
-      un traspaso. Mientras dure, el código, la conversación y la llave están en claro
-      en el servidor: tiene que ser de confianza.
+      guardada; si no, ninguna), none o token. Mandar la llave es de peligro
+      (--accept handoff_token): mientras dure, lo que ejecute el agente allí puede
+      leerla. «Copiar mi sesión» no viaja nunca en un traspaso. Mientras dure, el
+      código, la conversación y la llave están en claro en el servidor: tiene que
+      ser de confianza.
       --replace reemplaza un traspaso del mismo proyecto que siga allí (peligro:
       --accept replace). --install-copysse sube este copysse a ~/.local/bin si el
       servidor no lo tiene y es del mismo sistema y arquitectura.
   copysse handoff status [SERVIDOR] [--project DIR | --all] [--json]
       Si el agente sigue en marcha, cuántos archivos cambió y la orden para verlo.
   copysse handoff back [SERVIDOR] [--id ID] [--project DIR] [--stop] [--keep-remote]
-                  [--keep-auth] [-y] [--json]
+                  [--keep-auth] [-y] [--accept IDS] [--json]
       Trae los cambios y la conversación. Lo de aquí se conserva: antes queda en
-      refs/copysse/antes-de-volver/ID, la historia del servidor en la rama
-      copysse/vuelta-ID y los cambios sin commit; si los dos lados tocaron lo mismo,
-      quedan las marcas de conflicto (código 4). Si la conversación también cambió
-      aquí, lo de aquí sigue como rama. --stop cierra el agente si sigue en marcha
-      cuando lleva un rato sin actividad. Después, el servidor queda sin carpeta,
-      sin conversación y sin llave, salvo --keep-remote o --keep-auth.
+      refs/copysse/antes-de-volver/ID/N (N, la vuelta), lo escrito en
+      refs/copysse/escrito/ID/N (git diff --stat de una a otra lo enseña todo), la
+      historia del servidor en la rama copysse/vuelta-ID y los cambios sin commit; si
+      los dos lados tocaron lo mismo, quedan las marcas de conflicto (código 4). Si
+      la conversación también cambió aquí, lo de aquí sigue como rama. Lo que trae el
+      servidor y aquí está ignorado, es un .gitignore, suele llevar secretos, es un
+      enlace o un submódulo no se escribe: queda en la rama copysse/vuelta-ID (con
+      --snapshot rsync, en una carpeta de copysse fuera del proyecto). Solo vuelve
+      la conversación del traspaso; si su memoria trae algo nuevo, se pregunta
+      aparte (peligro: --accept memory; si no, vuelve todo lo demás). --stop
+      cierra el agente si sigue en marcha cuando lleva un rato sin actividad.
+      Después, el servidor queda sin carpeta, sin conversación y sin llave. Con
+      --keep-remote se queda como está y el traspaso sigue en «handoff status»:
+      otro «handoff back» trae lo nuevo (desde lo ya traído) y lo limpia.
+      --keep-auth deja tu llave instalada en la cuenta de allí (peligro:
+      --accept keep_auth); si esa limpieza se queda a medias, repetirla la deja
+      también, sin volver a preguntar.
 
 Códigos: 0 hecho, 2 uso, 3 falta confirmación, 4 conflictos, 5 sin conexión,
-6 entorno del servidor incompleto, 7 traspaso ya en marcha o agente trabajando.
+6 entorno del servidor incompleto, 7 traspaso ya en marcha o agente trabajando (si
+además falta algo en el servidor, 6).
 `

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"copysse/internal/domain"
 	"copysse/internal/infra/text"
@@ -19,9 +20,14 @@ type HandoffPreview struct {
 	Title    string
 	Snapshot string
 	Changes  int      // archivos sin commit que viajan
+	History  bool     // la foto git lleva la historia de la rama (--history)
 	Files    []string // --with-file (rutas relativas)
-	Auth     string   // none | token
-	Account  string   // cuenta del servidor
+	// Ignored es lo que no viaja: los ignorados y los sin seguimiento que
+	// suelen llevar secretos (.env, llaves…), salvo los --with-file; rutas
+	// relativas, como mucho 20 (nunca nil).
+	Ignored  []string
+	Auth     string // none | token
+	Account  string // cuenta del servidor
 	Work     string
 	Tmux     string
 	Checks   []DoctorCheck
@@ -55,7 +61,7 @@ func (h *Handoff) Start(ctx context.Context, req HandoffRequest, c Confirmer) (*
 	if err != nil {
 		return nil, err
 	}
-	if err := failed(env); err != nil {
+	if err := failed(pl, env); err != nil {
 		return nil, err
 	}
 	pv, err := h.preview(ctx, req, pl, env)
@@ -72,18 +78,26 @@ func (h *Handoff) Start(ctx context.Context, req HandoffRequest, c Confirmer) (*
 	if err != nil {
 		return nil, err
 	}
-	return &HandoffResult{Record: *rec, Attach: AttachArgv(pl.srv, rec.Tmux), Preview: pv}, nil
+	return &HandoffResult{Record: *rec, Attach: h.d.Link.Attach(pl.srv, rec.Tmux), Preview: pv}, nil
 }
 
-// failed: una comprobación con fallo para el traspaso (código 6; ya en
-// marcha, el 7).
-func failed(env *handoffEnv) error {
+// failed: alguna comprobación falla para el traspaso (código 6; si solo
+// falla que ya está en marcha, el 7). Busy mira todos los fallos.
+func failed(pl *handoffPlan, env *handoffEnv) error {
+	var cf *CheckFailed
 	for _, ch := range env.checks {
-		if ch.Level == CheckFail {
-			return &CheckFailed{Checks: env.checks, First: ch.Msg, Busy: ch.Kind == "busy"}
+		if ch.Level != CheckFail {
+			continue
 		}
+		if cf == nil {
+			cf = &CheckFailed{Checks: env.checks, First: ch.Msg, Ignored: pl.ignored()}
+		}
+		cf.Busy = cf.Busy || ch.Kind == CheckBusy
 	}
-	return nil
+	if cf == nil {
+		return nil
+	}
+	return cf
 }
 
 func (h *Handoff) preview(ctx context.Context, req HandoffRequest, pl *handoffPlan, env *handoffEnv) (*HandoffPreview, error) {
@@ -92,24 +106,33 @@ func (h *Handoff) preview(ctx context.Context, req HandoffRequest, pl *handoffPl
 		return nil, err
 	}
 	pv := &HandoffPreview{Server: pl.srv, Project: pl.project, Root: pl.root, Tool: pl.lc.tool.ID(), Chat: pl.lc.session.ID,
-		Title: pl.lc.session.Label(), Snapshot: pl.kind, Changes: pl.facts.Dirty, Auth: auth, Account: pl.account,
-		Work: pl.work, Tmux: pl.tmux, Checks: env.checks, Warnings: ws}
+		Title: pl.lc.session.Label(), Snapshot: pl.kind, Changes: pl.facts.Dirty, History: pl.history, Auth: auth,
+		Ignored: pl.ignored(), Account: pl.account, Work: pl.work, Tmux: pl.tmux, Checks: env.checks, Warnings: ws}
 	for _, f := range pl.files {
 		pv.Files = append(pv.Files, f.rel)
 	}
 	return pv, nil
 }
 
-// startAsks: pasar el trabajo (normal); los --with-file y reemplazar un
-// traspaso que ya está allí son de peligro.
+// startAsks: pasar el trabajo (normal); mandar la llave de acceso, los
+// --with-file y reemplazar un traspaso que ya está allí son de peligro (-y
+// no los acepta: hace falta --accept).
 func startAsks(pv *HandoffPreview, files, replace bool) []domain.Confirmation {
-	token := ""
+	what := []string{"el código", "la conversación"}
+	if files {
+		what = append(what, text.Pluralf(len(pv.Files), "%d archivo ignorado", "%d archivos ignorados"))
+	}
 	if pv.Auth == domain.HandoffAuthToken {
-		token = ", y tu llave de acceso"
+		what = append(what, "tu llave de acceso")
 	}
 	asks := []domain.Confirmation{{ID: domain.ConfirmHandoff, Text: fmt.Sprintf("¿Pasar el trabajo a %s? Mientras dure, "+
-		"el código, la conversación%s estarán en claro en el servidor; al traerlo de vuelta se borran de allí.",
-		pv.Server.Name, token)}}
+		"%s estarán en claro en el servidor; al traerlo de vuelta se borran de allí.", pv.Server.Name, enumerate(what))}}
+	if pv.Auth == domain.HandoffAuthToken {
+		asks = append(asks, domain.Confirmation{ID: domain.ConfirmHandoffToken, Danger: true, Text: fmt.Sprintf("Va tu "+
+			"llave de acceso, que dura un año, para que el agente siga con tu cuenta en %s. Mientras dure, cualquier "+
+			"programa que el agente ejecute allí (pruebas, dependencias) puede leerla; al volver se borra. ¿Mandarla?",
+			pv.Server.Name)})
+	}
 	if files {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmWithFile, Danger: true, Text: fmt.Sprintf("Se llevan también "+
 			"%s, que suelen tener secretos (claves, contraseñas): quedarán en el servidor (0600) hasta que vuelvas. ¿Seguir?",
@@ -123,6 +146,14 @@ func startAsks(pv *HandoffPreview, files, replace bool) []domain.Confirmation {
 	return asks
 }
 
+// enumerate junta items como una enumeración: «a», «a y b», «a, b y c».
+func enumerate(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " y " + items[len(items)-1]
+}
+
 // send hace la foto y la manda con la conversación; si algo falla, quita la
 // referencia de la foto (el servidor limpia lo suyo).
 func (h *Handoff) send(ctx context.Context, pl *handoffPlan, env *handoffEnv, auth string, replace bool) (_ *domain.HandoffRecord, err error) {
@@ -131,7 +162,7 @@ func (h *Handoff) send(ctx context.Context, pl *handoffPlan, env *handoffEnv, au
 	if err != nil {
 		return nil, err
 	}
-	snap, err := h.d.Snapshots.Take(ctx, pl.root, id, pl.kind)
+	snap, err := h.d.Snapshots.TakeWith(ctx, pl.root, id, pl.want())
 	if err != nil {
 		return nil, err
 	}
@@ -155,7 +186,29 @@ func (h *Handoff) send(ctx context.Context, pl *handoffPlan, env *handoffEnv, au
 		return nil, fmt.Errorf("pasar el trabajo a %s: %w", pl.srv.Name, err)
 	}
 	rec := h.record(pl, id, *snap, *st, env.bin, auth, got)
+	rec.MemorySHA = h.memorySHA(ctx, pl, parts.Chat)
 	return &rec, h.d.Records.Save(ctx, rec)
+}
+
+// memorySHA es la memoria que se va con la conversación (la base para ver,
+// al volver, si cambió). Si no se puede medir, vacía: al volver se
+// preguntará por cualquier memoria nueva.
+func (h *Handoff) memorySHA(ctx context.Context, pl *handoffPlan, pkg string) string {
+	got, err := h.peekChat(ctx, Target{Tool: pl.lc.tool.ID(), Account: pl.lc.acc.Name}, pl.lc.session.Cwd, pkg)
+	if err != nil {
+		return ""
+	}
+	return got.memory.sha
+}
+
+// want es la foto que se pide: la forma, la historia (--history) y los
+// --with-file, que no entran en ella (viajan aparte) y no vuelven.
+func (pl *handoffPlan) want() domain.Snapshot {
+	w := domain.Snapshot{Kind: pl.kind, History: pl.history}
+	for _, f := range pl.files {
+		w.WithFiles = append(w.WithFiles, f.rel)
+	}
+	return w
 }
 
 func (h *Handoff) spec(pl *handoffPlan, id string, snap domain.Snapshot, token, replace bool) domain.HandoffSpec {
