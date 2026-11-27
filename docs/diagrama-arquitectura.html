@@ -282,7 +282,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
 <script id="spec" type="application/json">
 {
   "titulo": "Arquitectura de copysse",
-  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con el servidor propio de las fases 1 y 2. Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, con todo cifrado antes de salir. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
+  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con el servidor propio de las fases 1, 2 y 3. Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, con todo cifrado antes de salir. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
   "enlaces": [
     {
       "texto": "Servidor propio (SERVIDOR.md)",
@@ -293,7 +293,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "href": "ARQUITECTURA.md"
     }
   ],
-  "descripcion": "En tu PC, la CLI y la app de escritorio usan el mismo núcleo de copysse, que habla con un adaptador por herramienta (Claude Code, Codex, Antigravity y OpenCode), escribe en las carpetas de cada cuenta con un instalador transaccional y guarda su configuración y sus llaves. Un único componente ssh endurecido conecta con tu otro PC y con tu servidor, donde sshd da paso al usuario copysse con tu almacén cifrado, al usuario del grupo a través de su puerta y al administrador, que solo se usa al preparar. SSHorus hace el paso de root por MCP.",
+  "descripcion": "En tu PC, la CLI y la app de escritorio usan el mismo núcleo de copysse, que habla con un adaptador por herramienta (Claude Code, Codex, Antigravity y OpenCode), escribe en las carpetas de cada cuenta con un instalador transaccional y guarda su configuración y sus llaves. Un único componente ssh endurecido conecta con tu otro PC y con tu servidor, donde sshd da paso al usuario copysse con tu almacén cifrado, al usuario del grupo a través de su puerta y al administrador, que solo se usa al preparar. Para pasar el trabajo, gitsnap hace la foto del proyecto y, en el servidor, el agente sigue en una sesión de tmux sobre una carpeta de trabajo propia, con el estado del traspaso en el almacén. SSHorus hace el paso de root por MCP.",
   "lienzo": {
     "x": 0,
     "y": 0,
@@ -319,15 +319,15 @@ details.det[open] summary::before{transform:rotate(45deg)}
     {
       "titulo": "Tu servidor (VPS)",
       "x": 795,
-      "y": 135,
+      "y": 105,
       "ancho": 555,
-      "alto": 915
+      "alto": 945
     },
     {
       "titulo": "Usuario copysse · tu espacio",
-      "x": 995,
+      "x": 815,
       "y": 155,
-      "ancho": 340,
+      "ancho": 520,
       "alto": 520
     },
     {
@@ -446,7 +446,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Nada en disco: escribe a través de otras piezas"
       ],
-      "tech": "<p><code>internal/app</code>: <code>Sessions</code>, <code>Accounts</code>, <code>Auth</code>, <code>Doctor</code>, <code>Setup</code>, <code>Servers</code>, <code>Hub</code> (push y pull) y <code>Team</code>. Depende solo de interfaces (<code>ports*.go</code>); las herramientas se descubren por los puertos que implementan.</p><p>La tabla «al día / subir / bajar / se separaron» es <code>hub_sync.go</code>, pura y sin E/S. <code>ConfirmGate</code> junta las confirmaciones que faltan. Recibe el <code>Confirmer</code> en cada llamada.</p>"
+      "tech": "<p><code>internal/app</code>: <code>Sessions</code>, <code>Accounts</code>, <code>Auth</code>, <code>Doctor</code>, <code>Setup</code>, <code>Servers</code>, <code>Hub</code> (push y pull), <code>Team</code> y <code>Handoff</code> (pasar el trabajo; en el servidor, <code>HandoffServer</code>). Depende solo de interfaces (<code>ports*.go</code>); las herramientas se descubren por los puertos que implementan.</p><p>La tabla «al día / subir / bajar / se separaron» es <code>hub_sync.go</code>, pura y sin E/S. <code>ConfirmGate</code> junta las confirmaciones que faltan. Recibe el <code>Confirmer</code> en cada llamada.</p>"
     },
     "present": {
       "x": 455,
@@ -539,6 +539,23 @@ details.det[open] summary::before{transform:rotate(45deg)}
       ],
       "tech": "<ul><li><code>infra/fsx</code>: staging, respaldo, commit, rollback y mtime, una sola vez para todo copysse.</li><li><code>infra/bundle</code>: <code>.copysse</code> = tar.gz con manifiesto y sha256, con límites al extraer.</li><li><code>infra/pathmap</code>: reescribe las rutas del chat (también de Windows a Linux) al instalarlo en otra carpeta.</li></ul>"
     },
+    "gitsnap": {
+      "x": 455,
+      "y": 740,
+      "ic": "download",
+      "k": "server",
+      "n": "gitsnap",
+      "tag": "infra/gitsnap",
+      "simple": "Hace la foto de tu proyecto al ir y junta los cambios al volver, sin tocar tu rama ni lo que tienes a medias. Lo dudoso no lo escribe: lo aparta para que lo revises.",
+      "guarda": [
+        "En tu proyecto, solo al volver:",
+        "rama copysse/vuelta-<id>",
+        "refs/copysse/sensibles/<id>",
+        "refs/copysse/antes-de-volver/<id>/<n>",
+        "refs/copysse/escrito/<id>/<n>"
+      ],
+      "tech": "<p>SERVIDOR.md §5.2 y §5.7. Con el git endurecido de <code>sys.GitRepo</code> y <code>GIT_LITERAL_PATHSPECS=1</code>.</p><ul><li><b>Ida:</b> índice temporal, <code>git add -A</code>, <code>write-tree</code> y <code>commit-tree</code> → <code>S</code>, <b>sin padre</b> (con <code>--history</code>, sobre <code>HEAD</code>). Sin lo ignorado ni lo que suele llevar secretos (<code>.env*</code>, <code>.npmrc</code>, llaves, credenciales…), salvo <code>--with-file</code>, que viaja aparte. Un filtro que no sea <code>lfs</code> (git-crypt, transcrypt) hace fallar la foto; LFS va como puntero.</li><li><b>Vuelta:</b> <code>git merge-tree --write-tree --merge-base=S L B</code>, escrito sin mover <code>HEAD</code> ni el índice; conflictos con marcas «aquí» y «servidor (handoff ID)», código 4. Lo ignorado aquí, los <code>.gitignore</code>, lo sensible, los enlaces, los submódulos y los nombres reservados se retienen (<code>Held</code>).</li><li><code>--snapshot rsync</code> es un tar con manifiesto de sha256; la vuelta valida el manifiesto entero y lo retenido va a <code>&lt;estado&gt;/retenidos/…</code>.</li></ul>"
+    },
     "ssh": {
       "x": 635,
       "y": 740,
@@ -550,7 +567,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Conexiones compartidas 60 s, solo para el almacén"
       ],
-      "tech": "<p>Cada <code>ssh</code> lleva <code>-a -x -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o Tunnel=no -o PermitLocalCommand=no</code>, <code>ConnectTimeout=10</code> y <code>ServerAliveInterval=15</code>/<code>ServerAliveCountMax=3</code>, y <code>--</code> delante del destino. Nunca <code>StrictHostKeyChecking=no</code>; con <code>--json</code>, <code>BatchMode=yes</code>.</p><p>Llave propia con <code>-i</code> e <code>IdentitiesOnly=yes</code>. <code>Exec</code> (administrador) nunca multiplexa; <code>ExecShared</code> (almacén) usa <code>ControlPersist=60</code>.</p><p>Entorno por lista blanca (<code>remote/env.go</code>): nunca pasa una variable con SECRET, TOKEN, PASSWORD o ACCESS_KEY. <code>auth send</code> (<code>infra/transport</code>) va por aquí.</p>"
+      "tech": "<p>Cada <code>ssh</code> lleva <code>-a -x -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o Tunnel=no -o PermitLocalCommand=no</code>, <code>ConnectTimeout=10</code> y <code>ServerAliveInterval=15</code>/<code>ServerAliveCountMax=3</code>, y <code>--</code> delante del destino. Nunca <code>StrictHostKeyChecking=no</code>; con <code>--json</code>, <code>BatchMode=yes</code>.</p><p>Llave propia con <code>-i</code> e <code>IdentitiesOnly=yes</code>. <code>Exec</code> (administrador) nunca multiplexa; <code>ExecShared</code> (almacén) usa <code>ControlPersist=60</code>.</p><p>Entorno por lista blanca (<code>remote/env.go</code>): nunca pasa una variable con SECRET, TOKEN, PASSWORD o ACCESS_KEY. <code>auth send</code> (<code>infra/transport</code>) va por aquí.</p><p>La orden para engancharse a un traspaso (<code>attach</code>, <code>remote.AttachArgv</code>) lleva el mismo endurecimiento, sin reenvíos y sin multiplexar (auditoría M4 de la fase 3).</p>"
     },
     "config": {
       "x": 95,
@@ -565,9 +582,10 @@ details.det[open] summary::before{transform:rotate(45deg)}
         "servers.json",
         "launchers.json",
         "Estado de cada espacio",
-        "Consentimiento del grupo"
+        "Consentimiento del grupo",
+        "handoffs/<id>.json: cada traspaso"
       ],
-      "tech": "<p><code>sys.ConfigDir()</code> (en Linux <code>~/.config/copysse</code>). El estado de cada espacio, con la base de cada chat (tamaño y sha256 del registro), va en <code>hub/&lt;servidor&gt;/&lt;espacio&gt;.state.json</code> (0600); allí queda también el consentimiento del grupo.</p><p>Marca de equipo preparado: <code>setup-done</code>.</p>"
+      "tech": "<p><code>sys.ConfigDir()</code> (en Linux <code>~/.config/copysse</code>). El estado de cada espacio, con la base de cada chat (tamaño y sha256 del registro), va en <code>hub/&lt;servidor&gt;/&lt;espacio&gt;.state.json</code> (0600); allí queda también el consentimiento del grupo.</p><p>Marca de equipo preparado: <code>setup-done</code>.</p><p>Cada traspaso al servidor, en <code>handoffs/&lt;id&gt;.json</code> (0600): servidor, proyecto, conversación, la foto <code>S</code>, la base del chat, la sesión tmux y si quedó <code>Kept</code> o <code>Returned</code>. Sin la llave.</p>"
     },
     "cuentas": {
       "x": 275,
@@ -663,7 +681,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Su llave autorizada"
       ],
-      "tech": "<p>Cada orden es <code>sh -c '&lt;hub.sh&gt;' hub &lt;orden&gt; &lt;args&gt;</code>: el script va embebido en copysse, no se instala nada. Argumentos validados y citados; los datos solo por la entrada y la salida estándar; <code>umask 077</code>.</p><p>Escribir: subida a <code>tmp/</code>, candado <code>mkdir lock</code> (15 s, si no código 7), comprobar que HEAD sigue igual y <code>mv</code>. Un servidor caído o ruidoso no deja nada a medias.</p>"
+      "tech": "<p>Cada orden es <code>sh -c '&lt;hub.sh&gt;' hub &lt;orden&gt; &lt;args&gt;</code>: el script va embebido en copysse, no se instala nada. Argumentos validados y citados; los datos solo por la entrada y la salida estándar; <code>umask 077</code>.</p><p>Escribir: subida a <code>tmp/</code>, candado <code>mkdir lock</code> (15 s, si no código 7), comprobar que HEAD sigue igual y <code>mv</code>. Un servidor caído o ruidoso no deja nada a medias.</p><p>Fase 3: el mismo usuario ejecuta las órdenes ocultas de su copysse (<code>handoff accept|inspect|state|quit|clean|pack|run --hub-dir H</code>), siempre con los datos por stdin y stdout, la marca <code>@@copysse-handoff-1@@</code> delante y la máscara 077.</p>"
     },
     "almacen": {
       "x": 1240,
@@ -693,6 +711,21 @@ details.det[open] summary::before{transform:rotate(45deg)}
       ],
       "tech": "<p>Solo en el espacio personal: <code>push --account --team</code> es el código 2. Dentro va un sello <code>{id, expires_at}</code> que se compara con el índice al bajar. <code>--ttl</code> de 1 h a 7 d; <code>--keep</code>, con su propia confirmación de peligro, la deja para varios PC.</p><p>El borrado lo hace el servidor; uno comprometido podría guardar una copia cifrada, que sin las dos frases no se abre.</p>"
     },
+    "handoffs": {
+      "x": 880,
+      "y": 410,
+      "ic": "file",
+      "k": "data",
+      "n": "Traspasos",
+      "tag": "handoffs/",
+      "simple": "Las notas del servidor sobre cada traspaso. La llave pasa por aquí un momento: se borra en cuanto arranca el agente.",
+      "guarda": [
+        "<almacén>/handoffs/<id>.json (estado)",
+        "<id>.token (0600), solo hasta que arranca el agente",
+        "Packed y Sent: lo que vio pack"
+      ],
+      "tech": "<p>SERVIDOR.md §5.3 y §17. Dentro de <code>~/.copysse-hub</code>, junto a <code>spaces/</code>; la carpeta se queda al limpiar. <code>accept</code> guarda el estado antes que la llave (B-7) y la limpieza borra la llave lo primero y el estado lo último (A1).</p><p>Cada orden del servidor barre las carpetas <code>handoffs/in-*</code> y los <code>.token</code> sin estado de más de una hora. Mirar el servidor (<code>inspect</code>, <code>state</code>) no la crea.</p>"
+    },
     "skills": {
       "x": 1240,
       "y": 245,
@@ -709,25 +742,34 @@ details.det[open] summary::before{transform:rotate(45deg)}
       ],
       "opt": true
     },
+    "tmux": {
+      "x": 880,
+      "y": 245,
+      "ic": "queue",
+      "k": "queue",
+      "n": "Sesión tmux",
+      "tag": "socket -L copysse",
+      "simple": "Donde el agente sigue trabajando aunque cierres tu PC. Es una sesión de tmux propia de copysse: no toca las tuyas ni las de SSHorus.",
+      "guarda": [
+        "Nada en disco: la llave solo en el entorno del agente",
+        "copysse-<herramienta>-<proyecto>-<h6>"
+      ],
+      "tech": "<p>SERVIDOR.md §5.5 y §17 (decisión 5). <code>tmux -L copysse -f /dev/null new-session -d -s copysse-&lt;herramienta&gt;-&lt;proyecto&gt;-&lt;h6&gt; -c &lt;carpeta&gt;</code> con la orden <code>copysse handoff run --hub-dir RUTA ID</code>, por argv y con caracteres seguros, y <code>remain-on-exit on</code>.</p><p><code>handoff run</code> lee <code>handoffs/ID.token</code>, borra el archivo en el acto y lanza el agente con <code>sh -lc 'exec \"$@\"'</code> y <code>--resume &lt;id&gt;</code>: la llave nunca está en el disco, en la orden ni en el entorno de tmux. Al cerrar la última sesión, copysse borra el socket si nadie escucha en él.</p>"
+    },
     "trabajo": {
       "x": 1060,
       "y": 245,
       "ic": "briefcase",
-      "k": "queue",
+      "k": "store",
       "n": "Trabajo allí",
-      "tag": "tmux · ~/copysse-work",
-      "simple": "Fase 3, «pasar el trabajo»: tu código y tu chat siguen en el servidor, el agente trabaja allí, y luego lo traes de vuelta con los cambios.",
+      "tag": "~/copysse-work",
+      "simple": "Una copia de tu proyecto en el servidor, solo para el traspaso. El agente trabaja aquí; al traerlo de vuelta se borra.",
       "guarda": [
-        "repos/<proyecto>-<h6>.git",
         "~/copysse-work/<proyecto>-<h6>",
-        "handoffs/<id>.json"
+        "Su propio git: rama copysse/handoff en S",
+        "Los --with-file, con 0600"
       ],
-      "tech": "<p>SERVIDOR.md §5. Hay código a medias en el árbol (<code>internal/app/handoff*.go</code>, <code>internal/infra/gitsnap</code>, <code>internal/infra/handoff</code>, con tmux en <code>-L copysse</code>), pero todavía no es una orden de la CLI ni una pantalla de la app: no se da por terminado.</p><p>Diseño: foto del proyecto con un commit temporal enviado al servidor (nunca al <code>origin</code>), <code>copysse handoff accept</code> allí, <code>tmux -L copysse new-session … --resume &lt;id&gt;</code>, <code>handoff status</code> y <code>handoff back</code> con <code>git merge-tree</code> (código 4 si hay conflictos) y limpieza por defecto.</p>",
-      "flag": [
-        "dev",
-        "En desarrollo"
-      ],
-      "opt": true
+      "tech": "<p>SERVIDOR.md §5.2 y §17. <code>handoff accept</code> la crea desde el git bundle que llega por stdin (<code>fetch.fsckObjects</code>) y deja la rama <code>copysse/handoff</code> en <code>S</code>. No hay repositorio desnudo ni <code>git push</code> (decisión 1). Su git no sube más allá de <code>~/copysse-work</code> (<code>GIT_CEILING_DIRECTORIES</code>) y anula todos los filtros, porque allí el repositorio es ajeno.</p><p>Al volver, <code>handoff pack</code> hace el commit <code>B</code> sobre su <code>HEAD</code> y guarda la huella del contenido (<code>Packed</code>). La limpieza la borra (abre antes las carpetas de solo lectura de <code>go mod download</code>) y quita <code>~/copysse-work</code> con <code>rmdir</code> si queda vacía.</p>"
     },
     "gate": {
       "x": 1060,
@@ -1052,6 +1094,32 @@ details.det[open] summary::before{transform:rotate(45deg)}
         ]
       ]
     },
+    "core_gitsnap": {
+      "a": "core",
+      "b": "gitsnap",
+      "pts": [
+        [
+          287,
+          476
+        ],
+        [
+          287,
+          500
+        ],
+        [
+          560,
+          500
+        ],
+        [
+          560,
+          728
+        ],
+        [
+          487,
+          728
+        ]
+      ]
+    },
     "core_llaves": {
       "a": "core",
       "b": "llaves",
@@ -1298,11 +1366,15 @@ details.det[open] summary::before{transform:rotate(45deg)}
         ],
         [
           880,
-          410
+          530
         ],
         [
-          1028,
-          410
+          1048,
+          530
+        ],
+        [
+          1048,
+          480
         ]
       ]
     },
@@ -1333,11 +1405,11 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "b": "cu_user",
       "pts": [
         [
-          1060,
+          1072,
           708
         ],
         [
-          1060,
+          1072,
           480
         ]
       ]
@@ -1404,8 +1476,71 @@ details.det[open] summary::before{transform:rotate(45deg)}
           1060,
           318
         ]
-      ],
-      "opt": true
+      ]
+    },
+    "cu_hand": {
+      "a": "cu_user",
+      "b": "handoffs",
+      "pts": [
+        [
+          1028,
+          410
+        ],
+        [
+          912,
+          410
+        ]
+      ]
+    },
+    "cu_tmux": {
+      "a": "cu_user",
+      "b": "tmux",
+      "pts": [
+        [
+          1028,
+          398
+        ],
+        [
+          960,
+          398
+        ],
+        [
+          960,
+          257
+        ],
+        [
+          912,
+          257
+        ]
+      ]
+    },
+    "tmux_hand": {
+      "a": "tmux",
+      "b": "handoffs",
+      "pts": [
+        [
+          880,
+          311
+        ],
+        [
+          880,
+          376
+        ]
+      ]
+    },
+    "tmux_trab": {
+      "a": "tmux",
+      "b": "trabajo",
+      "pts": [
+        [
+          912,
+          233
+        ],
+        [
+          1028,
+          233
+        ]
+      ]
     },
     "cu_skills": {
       "a": "cu_user",
@@ -1472,7 +1607,8 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "<b>App ↔ núcleo:</b> Wails v2 en el mismo proceso; operaciones con <code>opId</code> y eventos <code>op:review</code>, <code>op:confirm</code>, <code>op:done</code>.",
       "<b>PC → servidor:</b> el <code>ssh</code> del sistema con opciones endurecidas y entorno por lista blanca; órdenes cortas de <code>hub.sh</code> embebido, sin demonio.",
       "<b>Cifrado:</b> age X25519 por espacio, llave envuelta con tu frase (scrypt 2^20) e índice con HMAC. Las cuentas, además, con una frase de entrega.",
-      "<b>Servidor:</b> usuario <code>copysse</code> (tu espacio), <code>copysse-&lt;grupo&gt;</code> por grupo tras <code>gate.sh</code>, y el administrador solo al preparar."
+      "<b>Servidor:</b> usuario <code>copysse</code> (tu espacio), <code>copysse-&lt;grupo&gt;</code> por grupo tras <code>gate.sh</code>, y el administrador solo al preparar.",
+      "<b>Pasar el trabajo:</b> <code>handoff</code>, <code>handoff status</code> y <code>handoff back</code>; la foto y la vuelta son <code>infra/gitsnap</code>, y en el servidor, <code>copysse handoff accept|run|pack|clean</code>, tmux en <code>-L copysse</code> y la carpeta <code>~/copysse-work</code> (SERVIDOR.md §5 y §17)."
     ],
     "pista": "Pulsa una ficha para ver su detalle, o abre «Recorrido animado» para seguir un escenario paso a paso."
   },
@@ -2581,8 +2717,26 @@ details.det[open] summary::before{transform:rotate(45deg)}
       ]
     },
     {
-      "n": "Pasar el trabajo al servidor (fase 3, en desarrollo)",
-      "c": "warn",
+      "n": "Pasar el trabajo al servidor",
+      "c": "ok",
+      "estado": {
+        "titulo": "El trabajo",
+        "lista": [
+          [
+            "AQUI",
+            "En este PC"
+          ],
+          [
+            "VIAJANDO",
+            "Viajando"
+          ],
+          [
+            "ALLI",
+            "En el servidor"
+          ]
+        ],
+        "inicial": "AQUI"
+      },
       "pasos": [
         {
           "path": [
@@ -2591,9 +2745,8 @@ details.det[open] summary::before{transform:rotate(45deg)}
           ],
           "w": "handoff vps",
           "t": "Pides pasar el trabajo",
-          "tag": "En desarrollo",
-          "s": "Cuando el agente termina su respuesta, escribes copysse handoff vps para que siga en el servidor.",
-          "d": "SERVIDOR.md §5 y §7. En desarrollo: aún no es una orden de la CLI. Diseño: <code>handoff SERVIDOR [ID] [--auth auto|none|token|creds] [--snapshot git|rsync] [--with-file RUTA]…</code>."
+          "s": "Cuando el agente termina su respuesta, escribes copysse handoff vps (o usas «Pasar el trabajo al servidor» en la app) para que siga trabajando en tu servidor.",
+          "d": "SERVIDOR.md §17: <code>handoff SERVIDOR [ID] [--project DIR] [-t H] [--auth auto|none|token] [--snapshot git|rsync] [--history] [--with-file RUTA]… [--replace] [--install-copysse] [--dry-run]</code>. <code>--auth creds</code> es un error de uso: solo viaja la llave de acceso."
         },
         {
           "path": [
@@ -2603,9 +2756,8 @@ details.det[open] summary::before{transform:rotate(45deg)}
           ],
           "w": "punto de corte",
           "t": "Comprueba que el chat está cerrado",
-          "tag": "En desarrollo",
-          "s": "Si Claude Code sigue abierto con ese chat, te pide que lo cierres cuando termine su respuesta.",
-          "d": "<code>Session.Running</code> (en Claude, <code>sessions/&lt;pid&gt;.json</code>); se anotan tamaño y huella del registro como base.",
+          "s": "Si el chat sigue abierto aquí, se para y te pide cerrarlo. Si no, anota cómo está el chat y la memoria, para saber luego qué cambió allí.",
+          "d": "<code>Session.Running</code> → error <code>chat_open</code> (código 1). Se anotan <code>log_size</code>, <code>log_sha</code> y <code>MemorySHA</code> como base.",
           "ne": "core_claude"
         },
         {
@@ -2617,25 +2769,44 @@ details.det[open] summary::before{transform:rotate(45deg)}
           ],
           "w": "server check",
           "t": "Mira qué hay en el servidor",
-          "tag": "En desarrollo",
-          "s": "Comprueba que el servidor tiene tmux, git, copysse y el agente, y sitio en el disco.",
-          "d": "§5.4. Hoy <code>server check</code> ya avisa de tmux, git, copysse y los agentes; <code>runtime.*</code>, <code>account</code>, <code>busy</code> e <code>ignored</code> son de la fase 3.",
+          "s": "Comprueba que allí hay tmux, git, copysse y el agente, sitio en el disco y que no hay otro traspaso del mismo proyecto. Si falta copysse, puede subirlo él mismo si se lo permites.",
+          "d": "§5.4: <code>ssh</code>, <code>os</code>, <code>copysse</code>, <code>tmux</code>, <code>git</code> (local ≥ 2.40), <code>agent</code>, <code>account</code>, <code>runtime.*</code>, <code>space</code>, <code>ignored</code>, <code>busy</code> (código 7) y <code>perms</code>; un fallo es el código 6. <code>--install-copysse</code> (confirmación <code>install_copysse</code>) sube el binario y comprueba su sha256 y los permisos de <code>~/.local/bin</code>. Mirar no crea carpetas.",
           "ne": "ssh_sshd"
         },
         {
           "path": [
             "core",
-            "ssh",
-            "sshd",
-            "cu_user",
-            "trabajo"
+            "gitsnap"
           ],
-          "w": "git push",
-          "t": "Envía una foto de tu código",
-          "tag": "En desarrollo",
-          "s": "Hace una foto de tu proyecto, con lo que no tiene commit, y la envía a tu servidor, nunca a tu remoto de siempre. Tu rama no cambia.",
-          "d": "Índice temporal, <code>commit-tree</code> → <code>S</code>; <code>git push</code> a <code>.copysse-hub/repos/&lt;proyecto&gt;-&lt;h6&gt;.git</code> en <code>refs/copysse/handoff/&lt;id&gt;</code>. <code>.env</code> solo con <code>--with-file</code>.",
-          "ne": "sshd_cu"
+          "w": "foto",
+          "t": "Hace una foto de tu código",
+          "s": "Copia tu proyecto tal como está ahora, con lo que no tiene commit, pero sin tu historia, sin lo que git ignora y sin los archivos que suelen llevar contraseñas. Tu rama y tu trabajo a medias no cambian.",
+          "d": "Índice temporal → <code>commit-tree</code> → <code>S</code> sin padre (M5; <code>--history</code> lo cuelga de <code>HEAD</code>). Fuera: lo ignorado, <code>.env*</code>, <code>.npmrc</code>, <code>.netrc</code>, llaves, credenciales y <code>*.tfstate</code>, salvo <code>--with-file</code> (peligro <code>with_file</code>, viaja aparte y nunca vuelve). Un filtro de cifrado (git-crypt, transcrypt) <b>rechaza la foto</b> (A3): viajaría en claro. LFS, como puntero.",
+          "set": {
+            "gitsnap": [
+              "S",
+              "info"
+            ]
+          },
+          "wl": "u"
+        },
+        {
+          "path": [
+            "core",
+            "cli",
+            "tu"
+          ],
+          "w": "¿seguro?",
+          "t": "Te enseña qué va a viajar",
+          "s": "Ves qué se lleva, qué se queda y qué avisos hay. Mandar tu llave de acceso es una pregunta aparte, de peligro: mientras dure, lo que ejecute el agente allí podría leerla.",
+          "d": "Código 3 con <code>preview.kind:\"handoff\"</code> (<code>changes</code>, <code>files</code>, <code>ignored</code>, <code>checks</code>…). <code>handoff</code> es normal (<code>-y</code>); <code>handoff_token</code>, <code>with_file</code> y <code>replace</code> son de peligro: solo con <code>--accept</code>, también cuando <code>auto</code> elige la llave (B2).",
+          "ne": "cli_core",
+          "set": {
+            "gitsnap": [
+              "",
+              "info"
+            ]
+          }
         },
         {
           "path": [
@@ -2643,27 +2814,86 @@ details.det[open] summary::before{transform:rotate(45deg)}
             "ssh",
             "sshd",
             "cu_user",
-            "trabajo"
+            "handoffs"
           ],
-          "w": "handoff accept",
-          "t": "Instala el chat allí",
-          "tag": "En desarrollo",
-          "s": "El chat va por ssh al copysse del servidor, que lo instala en la carpeta de trabajo.",
-          "d": "<code>copysse handoff accept</code> (oculta, en el servidor) con <code>--cwd ~/copysse-work/&lt;proyecto&gt;-&lt;h6&gt;</code>. La cuenta, si hace falta, con <code>Auth.Send</code>.",
-          "ne": "cu_trab"
+          "w": "accept",
+          "t": "Lo envía todo en una sola conexión",
+          "s": "La foto, el chat y, si dijiste que sí, la llave viajan juntos por la misma conexión segura. El servidor lo comprueba todo otra vez y guarda la llave en un archivo solo suyo, de paso.",
+          "d": "Un ssh a <code>copysse handoff accept</code> con todo por stdin (git bundle, <code>.copysse</code>, <code>--with-file</code> y la llave): sin <code>git push</code> ni argv con datos. <code>HandoffSpec.Validate</code> en los dos lados. Estado <code>handoffs/ID.json</code> primero y después <code>ID.token</code> (0600). Si algo falla, <code>undo</code> borra la llave lo primero.",
+          "ne": "cu_hand",
+          "st": "VIAJANDO",
+          "set": {
+            "handoffs": [
+              "llave de paso",
+              "warn"
+            ]
+          }
         },
         {
           "path": [
+            "cu_user",
             "trabajo"
           ],
-          "w": "tmux",
-          "t": "El agente sigue en tmux",
-          "tag": "En desarrollo",
-          "s": "Arranca el agente con tu chat en una sesión de tmux propia, que sigue aunque te desconectes.",
-          "d": "<code>tmux -L copysse -f /dev/null new-session -d -s copysse-&lt;herramienta&gt;-&lt;proyecto&gt;-&lt;h6&gt; … copysse launch &lt;comando&gt; -- --resume &lt;id&gt;</code>.",
+          "w": "carpeta",
+          "t": "Monta la carpeta de trabajo",
+          "s": "Crea una copia de tu proyecto en ~/copysse-work e instala allí el chat con su memoria, con las rutas cambiadas a las del servidor.",
+          "d": "<code>~/copysse-work/&lt;proyecto&gt;-&lt;h6&gt;</code> desde el bundle (<code>fetch.fsckObjects</code>), rama <code>copysse/handoff</code> en <code>S</code>; el chat, importado con <code>--cwd</code> en <code>--remote-account</code>.",
           "set": {
             "trabajo": [
-              "en marcha",
+              "copia de S",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "cu_user",
+            "tmux"
+          ],
+          "w": "tmux",
+          "t": "Abre una sesión de tmux",
+          "s": "Abre una sesión propia de copysse, que sigue viva aunque te desconectes.",
+          "d": "<code>tmux -L copysse -f /dev/null new-session -d -s copysse-&lt;herramienta&gt;-&lt;proyecto&gt;-&lt;h6&gt; -c &lt;carpeta&gt; -- copysse handoff run --hub-dir RUTA ID</code>; <code>remain-on-exit on</code>.",
+          "set": {
+            "tmux": [
+              "abierta",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "tmux",
+            "handoffs"
+          ],
+          "w": "lee y borra",
+          "t": "Coge la llave y borra el archivo",
+          "s": "Al arrancar, lee la llave y borra el archivo en el acto. Desde ahí la llave solo está en la memoria del agente, no en el disco.",
+          "d": "<code>handoff run</code> (A1): <code>Space.TakeToken</code> → <code>[]byte</code>, se pone a cero al terminar. Nunca en el disco, la orden ni el entorno de tmux. Si el agente se relanza en el panel, ya no la tiene.",
+          "set": {
+            "handoffs": [
+              "sin llave",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "tmux",
+            "trabajo"
+          ],
+          "w": "--resume",
+          "t": "El agente sigue con tu chat",
+          "s": "El agente retoma tu conversación justo donde la dejaste, ahora trabajando sobre la copia del servidor.",
+          "d": "<code>sh -lc 'exec \"$@\"'</code> con argv tal cual: <code>&lt;herramienta&gt; --resume &lt;id&gt;</code> en la carpeta de trabajo, con la llave solo en su entorno.",
+          "st": "ALLI",
+          "set": {
+            "tmux": [
+              "agente en marcha",
+              "ok"
+            ],
+            "trabajo": [
+              "",
               "info"
             ]
           }
@@ -2673,11 +2903,94 @@ details.det[open] summary::before{transform:rotate(45deg)}
             "core",
             "config"
           ],
-          "w": "handoffs.json",
+          "w": "handoffs/ID.json",
           "t": "Apunta que está en el servidor",
-          "tag": "En desarrollo",
-          "s": "Este PC recuerda que ese chat sigue en el servidor.",
-          "d": "<code>&lt;config&gt;/handoffs.json</code>: id <code>h-AAAAMMDD-HHMM-xxxx</code>, servidor, proyecto, chat, <code>S</code> y la sesión tmux."
+          "s": "Este PC recuerda que ese chat sigue en el servidor. En la app sale en Inicio, en «En el servidor».",
+          "d": "<code>&lt;config&gt;/handoffs/ID.json</code> (0600), id <code>h-AAAAMMDD-HHMM-xxxx</code>: servidor, proyecto, herramienta, chat, <code>S</code>, la base y la sesión tmux. <code>handoff status</code> lo enseña con <code>state</code> (<code>running</code>, <code>stopped</code>, <code>missing</code>) y <code>changes</code>."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "tmux"
+          ],
+          "w": "attach",
+          "t": "Te enganchas cuando quieras",
+          "s": "copysse te da la orden para ver al agente y escribirle. Usa la misma conexión segura de siempre, sin dejar que el servidor use tu llave ssh.",
+          "d": "<code>ssh -t … -a -x -o ClearAllForwardings=yes -o ForwardAgent=no … tmux -L copysse attach -t &lt;nombre&gt;</code> (campo <code>attach</code> del JSON), sin multiplexar (M4).",
+          "ne": "cu_tmux",
+          "k": "ok"
+        }
+      ]
+    },
+    {
+      "n": "Traer el trabajo de vuelta",
+      "c": "ok",
+      "estado": {
+        "titulo": "El trabajo",
+        "lista": [
+          [
+            "ALLI",
+            "En el servidor"
+          ],
+          [
+            "EMPAQUETADO",
+            "Empaquetado"
+          ],
+          [
+            "AQUI",
+            "De vuelta, sin commit"
+          ],
+          [
+            "LIMPIO",
+            "Servidor limpio"
+          ],
+          [
+            "KEPT",
+            "El servidor se queda (Kept)"
+          ]
+        ],
+        "inicial": "ALLI",
+        "alt": 3
+      },
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "handoff back",
+          "t": "Pides traerlo de vuelta",
+          "s": "Cuando el agente termina, escribes copysse handoff back (o «Traer de vuelta» en la app).",
+          "d": "<code>handoff back [SERVIDOR] [--id ID] [--stop] [--keep-remote] [--keep-auth]</code>. Con el agente en marcha, <code>busy</code> (código 7); <code>--stop</code> lo cierra (Claude: <code>C-c C-c</code> tras 20 s sin actividad), pero solo después de confirmar.",
+          "set": {
+            "tmux": [
+              "agente en marcha",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "tmux"
+          ],
+          "w": "¿terminó?",
+          "t": "Mira que el agente terminó",
+          "s": "Pregunta al servidor si el agente sigue trabajando. Solo mira: todavía no cambia nada allí.",
+          "d": "<code>handoff state</code>: <code>running</code>, <code>stopped</code> (con <code>exit_code</code>) o <code>missing</code>. Antes de confirmar, ninguna orden cambia el servidor.",
+          "ne": "cu_tmux",
+          "set": {
+            "tmux": [
+              "terminado",
+              "info"
+            ]
+          }
         },
         {
           "path": [
@@ -2687,17 +3000,294 @@ details.det[open] summary::before{transform:rotate(45deg)}
             "cu_user",
             "trabajo"
           ],
-          "w": "handoff back",
-          "rt": "cambios y chat",
-          "t": "Lo traes de vuelta",
-          "tag": "En desarrollo",
-          "s": "Trae los cambios y el chat. Lo que cambiaste aquí se conserva; si los dos tocasteis lo mismo, lo marca para que elijas. Después limpia el servidor.",
-          "d": "<code>handoff pack</code> → commit <code>B</code>; <code>git merge-tree --write-tree --merge-base=S L B</code> sin mover HEAD; conflictos → código 4; respaldo <code>refs/copysse/antes-de-volver/&lt;id&gt;</code>.",
-          "ne": "core_ssh",
+          "w": "pack",
+          "rt": "B y chat",
+          "t": "Empaqueta lo que hizo",
+          "s": "El servidor hace una foto de lo que cambió el agente y la manda con el chat. Apunta también una huella de lo que vio, para no borrar nada que llegue después.",
+          "d": "<code>handoff pack</code>: commit <code>B</code> sobre el <code>HEAD</code> de la carpeta (con los commits del agente), <code>refs/copysse/back/ID</code>, bundle <code>B ^S</code> y el <code>.copysse</code> por stdout. Guarda <code>Packed</code> (huella del árbol) y <code>Sent</code>.",
+          "ne": "ssh_sshd",
+          "st": "EMPAQUETADO",
           "set": {
             "trabajo": [
-              "limpio",
+              "huella",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "gitsnap"
+          ],
+          "w": "validar",
+          "t": "Comprueba lo que llega",
+          "s": "Antes de escribir nada, revisa el paquete: que los datos estén sanos, que cada ruta sea válida y que traiga tu chat y ningún otro.",
+          "d": "<code>bundle verify</code> y <code>fetch</code> con <code>fsckObjects</code>. Con rsync, el manifiesto entero (rutas, nombres de Windows y macOS, sensibles, <code>--with-file</code> y sha256 en el tar, A2). El paquete trae exactamente <code>rec.Chat</code>; si no, nada (<code>integrity</code>, M1).",
+          "wl": "u"
+        },
+        {
+          "path": [
+            "core",
+            "cli",
+            "tu"
+          ],
+          "w": "¿traer?",
+          "t": "Te pide permiso",
+          "s": "Ves qué vuelve. Si el agente escribió en la memoria del proyecto, te lo pregunta aparte: cuántas líneas y qué archivos son nuevos. Si dices que no, trae todo lo demás sin la memoria.",
+          "d": "Código 3 con <code>preview.kind:\"handoff_back\"</code>. <code>handoff_back</code> es normal; <code>memory</code> y <code>keep_auth</code> son de peligro. Las líneas nuevas se cuentan pero no se enseñan (podrían ser instrucciones plantadas).",
+          "ne": "cli_core"
+        },
+        {
+          "path": [
+            "gitsnap"
+          ],
+          "w": "fusionar",
+          "t": "Junta sus cambios con los tuyos",
+          "s": "Primero guarda una copia de cómo tenías el proyecto. Luego mezcla los cambios del servidor con los tuyos sin hacer commit, para que los revises. Si los dos tocasteis lo mismo, lo marca para que elijas.",
+          "d": "<code>L</code> → <code>refs/copysse/antes-de-volver/ID/N</code>; <code>git merge-tree --write-tree --merge-base=S L B</code>; se escribe sin mover <code>HEAD</code> ni el índice; <code>W</code> → <code>refs/copysse/escrito/ID/N</code>. Conflictos: marcas «aquí» / «servidor (handoff ID)», código 4. Revisión: <code>git diff --stat antes-de-volver/ID/N escrito/ID/N</code>.",
+          "st": "AQUI",
+          "set": {
+            "gitsnap": [
+              "respaldo + W",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "gitsnap"
+          ],
+          "w": "retener",
+          "t": "Aparta lo dudoso",
+          "s": "Lo que podría esconder algo o llevar contraseñas no se escribe en tu carpeta: se guarda aparte y te lo nombra para que lo mires. Lo que suele llevar secretos ni siquiera va en la rama normal.",
+          "d": "<code>Held</code>: lo ignorado aquí, los <code>.gitignore</code>, lo sensible, los <code>--with-file</code>, los enlaces, los submódulos y los nombres reservados. Quedan en la rama <code>copysse/vuelta-ID</code>; lo sensible sin commit, solo en <code>refs/copysse/sensibles/ID</code> (fuera de <code>refs/heads</code>: un <code>git push --all</code> no lo publica). Con rsync, en <code>&lt;estado&gt;/retenidos/…</code>.",
+          "set": {
+            "gitsnap": [
+              "Held",
+              "warn"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "claude",
+            "cuentas"
+          ],
+          "w": "chat",
+          "t": "Instala la conversación",
+          "s": "Trae solo la conversación del traspaso. Si aquí no la tocaste, se pone la del servidor; si también la seguiste aquí, la tuya pasa a ser una rama y no se pierde.",
+          "d": "Igual a la base → <code>Force</code> con respaldo de fsx (<code>chat:\"replaced\"</code>); cambiada aquí → rama (<code>forked</code>, §4.2). La memoria, según la respuesta: <code>installed</code>, <code>skipped</code> o <code>unchanged</code>.",
+          "ne": "core_claude",
+          "set": {
+            "gitsnap": [
+              "",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "handoffs"
+          ],
+          "w": "clean",
+          "t": "Limpia el servidor: la llave, lo primero",
+          "s": "Empieza la limpieza por lo más delicado: la llave. Si el agente cambió algo después de empaquetar, no borra nada.",
+          "d": "<code>handoff clean</code> compara con <code>Packed</code>; si cambió, <code>busy</code> (código 7) y el traspaso queda <code>Kept</code>. Si no, borra la llave lo primero y sigue aunque falle un paso (A1). Con <code>--keep-auth</code> (peligro) este equipo la reenvía por stdin y queda instalada.",
+          "ne": "cu_hand",
+          "set": {
+            "handoffs": [
+              "sin llave",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "cu_user",
+            "trabajo"
+          ],
+          "w": "borrar",
+          "t": "Borra la carpeta y la conversación",
+          "s": "Borra la copia del proyecto y la conversación que quedó allí, con sus restos. Solo lo de este traspaso: nada de otros proyectos.",
+          "d": "Carpeta de trabajo (abre antes las de solo lectura), la carpeta de proyecto de la cuenta, sus líneas de <code>history.jsonl</code> (Codex: <code>session_index.jsonl</code>) y los restos por id (<code>file-history</code>, <code>todos</code>, <code>plans</code>, <code>paste-cache</code>…). Avisa de otras conversaciones (<code>handoff_others</code>). <code>~/.claude.json</code> no se toca; <code>rmdir</code> de <code>~/copysse-work</code> si queda vacía.",
+          "set": {
+            "trabajo": [
+              "borrada",
               "mut"
+            ]
+          }
+        },
+        {
+          "path": [
+            "cu_user",
+            "tmux"
+          ],
+          "w": "cerrar",
+          "t": "Cierra tmux y quita el estado",
+          "s": "Cierra la sesión del agente y, si no queda ninguna, borra el socket de tmux. Lo último, las notas del traspaso.",
+          "d": "<code>kill-session</code>; sin sesiones en <code>-L copysse</code>, el socket (<code>/tmp/tmux-UID/copysse</code>). <code>handoffs/ID.json</code> se borra al final; la carpeta <code>handoffs/</code> se queda. Si algo falla, el traspaso queda <code>Returned</code> y otro <code>handoff back</code> solo limpia.",
+          "st": "LIMPIO",
+          "set": {
+            "tmux": [
+              "cerrada",
+              "mut"
+            ],
+            "handoffs": [
+              "",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "Kept",
+          "t": "O, en vez de limpiar, dejas el servidor como está",
+          "s": "Si usaste --keep-remote, los tres pasos de limpieza no ocurren: traes los cambios, pero la carpeta y el agente siguen allí. Este PC lo recuerda, y el siguiente handoff back trae lo nuevo y limpia.",
+          "d": "Sin <code>--keep-remote</code>, se borra <code>&lt;config&gt;/handoffs/ID.json</code>. Con él, queda <code>Kept</code> (<code>handoff status</code>: «ya lo trajiste, pero el servidor se quedó como estaba») y la base de la próxima vuelta pasa a ser <code>B</code> (N-4). <code>--keep-auth</code> no vale con <code>--keep-remote</code>.",
+          "st": "KEPT",
+          "k": "ok",
+          "set": {
+            "trabajo": [
+              "se queda",
+              "info"
+            ],
+            "tmux": [
+              "se queda",
+              "info"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "n": "Un servidor hostil intenta colar archivos en la vuelta",
+      "c": "err",
+      "pasos": [
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "trabajo"
+          ],
+          "w": "pack trucado",
+          "rt": "vuelta trucada",
+          "t": "El servidor prepara trampas",
+          "s": "Alguien que controla el servidor, o el propio agente, prepara una vuelta con archivos pensados para escaparse o para ejecutarse en tu PC.",
+          "d": "AUDITORIA_FASE3.md: A2, M2, N-1, N-2, B-1 y M1. El servidor manda lo que quiera en el bundle, el tar y el manifiesto: aquí todo se vuelve a comprobar.",
+          "ne": "cu_trab",
+          "set": {
+            "trabajo": [
+              "hostil",
+              "err"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "gitsnap"
+          ],
+          "w": "../",
+          "t": "Intenta escribir fuera del proyecto",
+          "s": "El manifiesto pide escribir en ../algo, en la carpeta de al lado. Cada ruta se comprueba antes de empezar: una sola ruta mala y no se escribe nada.",
+          "d": "A2: <code>../back.d/x</code> → <code>ValidRelPath</code> lo rechaza, igual que <code>.git./config</code>, <code>GIT~1</code> o un espacio al final (Windows y macOS). Cada archivo que cambia tiene que venir en el tar con el sha256 anunciado.",
+          "k": "err",
+          "fail": 2,
+          "bad": "gitsnap",
+          "wl": "u",
+          "set": {
+            "gitsnap": [
+              "rechazado",
+              "err"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "gitsnap"
+          ],
+          "w": ".gitignore *",
+          "t": "Intenta esconder lo que escribe",
+          "s": "Trae un .gitignore con un asterisco, para que git no te enseñe el archivo que deja al lado. Los .gitignore que vienen del servidor nunca se escriben, así que lo de al lado sale a la vista.",
+          "d": "N-1: <code>.vscode/.gitignore</code> con <code>*</code> y <code>.vscode/tasks.json</code>. El <code>.gitignore</code> va a <code>Held</code>; <code>tasks.json</code> se ve en <code>git status</code> y en <code>git diff --stat antes-de-volver/ID/N escrito/ID/N</code>. Lo ignorado aquí (<code>node_modules/.bin/jest</code>) tampoco se escribe (N-2).",
+          "k": "err",
+          "fail": 2,
+          "bad": "gitsnap",
+          "wl": "u",
+          "set": {
+            "gitsnap": [
+              "retenido",
+              "warn"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "gitsnap"
+          ],
+          "w": ".npmrc",
+          "t": "Intenta plantar un .npmrc",
+          "s": "Trae un .npmrc que haría ejecutar su código la próxima vez que uses npm. Los archivos que suelen llevar contraseñas o configuración delicada nunca se escriben en tu carpeta: se guardan aparte, fuera de tu rama normal.",
+          "d": "A2 y R2-2: <code>.npmrc</code> con <code>node-options=--require=…</code>, o un <code>.env</code> que pisaría el tuyo. Se retiene: con git, solo en <code>refs/copysse/sensibles/ID</code>; con rsync, en <code>&lt;estado&gt;/retenidos/…</code> (0600, sin ejecución). Sale en <code>Held</code>.",
+          "k": "err",
+          "fail": 2,
+          "bad": "gitsnap",
+          "wl": "u"
+        },
+        {
+          "path": [
+            "core",
+            "gitsnap"
+          ],
+          "w": "enlace",
+          "t": "Intenta escribir a través de un enlace",
+          "s": "Usa un acceso directo de tu proyecto que apunta a otra carpeta, o trae uno nuevo. copysse nunca escribe a través de un enlace ni los crea.",
+          "d": "A2 y B-1: <code>compartido/x.sh</code> con <code>compartido → ~/dotfiles</code>. Cada carpeta se mira con <code>Lstat</code> y <code>PutFile</code> crea con <code>O_EXCL</code>; los enlaces (modo <code>120000</code>) y los submódulos (<code>160000</code>) se quedan en la rama de vuelta y en <code>Held</code>.",
+          "k": "err",
+          "fail": 2,
+          "bad": "gitsnap",
+          "wl": "u"
+        },
+        {
+          "path": [
+            "core"
+          ],
+          "w": "otro chat",
+          "t": "Intenta colar otra conversación",
+          "s": "El paquete trae una conversación distinta de la que se llevó. Se rechaza entero: no se trae nada.",
+          "d": "M1: la vuelta tiene que traer exactamente <code>rec.Chat</code>; si no, error <code>integrity</code>. La memoria nueva pide la confirmación de peligro <code>memory</code>, sin enseñar sus líneas.",
+          "k": "err",
+          "fail": 2,
+          "bad": "core"
+        },
+        {
+          "path": [
+            "core",
+            "cli",
+            "tu"
+          ],
+          "w": "Held",
+          "t": "Lo que queda, lo revisas tú",
+          "s": "Nada de lo anterior llegó a tu carpeta. Lo apartado se nombra en una lista para que lo mires con calma; tu trabajo y tu rama siguen como estaban.",
+          "d": "<code>data.held[]</code> en <code>--json</code>; en texto, «No se escribieron aquí…». <code>sensitive_ref</code>, <code>backup_ref</code>, <code>written_ref</code> y, con rsync, <code>held_dir</code> («bórrala cuando los hayas revisado»).",
+          "ne": "cli_core",
+          "k": "warn",
+          "set": {
+            "gitsnap": [
+              "",
+              "info"
             ]
           }
         }
@@ -2736,7 +3326,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
             "sshorus",
             "sshd",
             "cu_user",
-            "trabajo"
+            "tmux"
           ],
           "w": "attach",
           "t": "Abre una pestaña con el agente",

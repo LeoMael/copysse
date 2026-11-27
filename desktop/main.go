@@ -50,6 +50,12 @@ var assets embed.FS
 //go:embed build/linux/icon.png
 var windowIcon []byte
 
+// programName es la clase de ventana en Linux (WM_CLASS en X11, app_id en
+// Wayland). Debe coincidir con StartupWMClass de
+// packaging/linux/copysse.desktop: así GNOME asocia la ventana a su entrada
+// del menú y el dock enseña el logo en vez de un icono genérico.
+const programName = "copysse-desktop"
+
 func main() {
 	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "version") {
 		fmt.Println("copysse-desktop", Version)
@@ -75,6 +81,7 @@ func run() error {
 		return err
 	}
 	quitOnSignal(api, rt)
+	setProgramName(programName)
 	return wails.Run(&options.App{
 		Title:       "copysse",
 		Width:       1440,
@@ -86,7 +93,7 @@ func run() error {
 		OnShutdown:  func(context.Context) { desktop.Shutdown(api) },
 		Bind:        []interface{}{api},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
-		Linux:       &linux.Options{Icon: windowIcon},
+		Linux:       &linux.Options{Icon: windowIcon, ProgramName: programName},
 		// Los mensajes del runtime pueden llevar los argumentos de una
 		// llamada (un token, una frase de paso): no se registran.
 		Logger:             quietLogger{},

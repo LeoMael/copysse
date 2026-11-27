@@ -36,11 +36,13 @@ El instalador de Windows solo admite `X.Y.Z` numérico: lo toma de esa misma ver
 
 **Linux** (binario dinámico contra WebKitGTK 4.1 y GTK 3 del sistema; ningún formato los incluye):
 
-- **tar.gz portable**: carpeta `copysse-<v>-linux-amd64/` con `copysse-desktop`, `copysse`, `copysse.desktop`, `copysse.png`, `install-menu.sh` (lo añade al menú del usuario apuntando a esa carpeta), `README.txt` y `LICENSE`.
+- **tar.gz portable**: carpeta `copysse-<v>-linux-amd64/` con `copysse-desktop`, `copysse`, `copysse.desktop`, `icons/hicolor/` (16–512 px y SVG, los mismos que la AppImage y los paquetes), `install-menu.sh`, `uninstall-menu.sh`, `README.txt` y `LICENSE`. `install-menu.sh` (POSIX `sh`, sin root) copia el `.desktop` y los iconos a `${XDG_DATA_HOME:-~/.local/share}`, con `Exec=` e `Icon=` en rutas absolutas (el icono sale aunque falte la caché del tema), copia `index.theme` del sistema si falta y ejecuta, si existen, `gtk-update-icon-cache` y `update-desktop-database`; `uninstall-menu.sh` lo deshace.
 - **AppImage**: `usr/bin/copysse-desktop` y `usr/bin/copysse`, `.desktop`, iconos `hicolor` (16–512 px y SVG) y `usr/share/licenses/copysse/LICENSE`; `AppRun` enlaza a la app. Usa el runtime estático de AppImage (no necesita libfuse2). Se construye igual que appimagetool: runtime + squashfs (zstd) del AppDir.
 - **.deb / .rpm** (nfpm, `packaging/linux/nfpm.yaml`): `/usr/bin/copysse-desktop`, `/usr/bin/copysse`, `/usr/share/applications/copysse.desktop`, iconos en `hicolor` (16–512 px y SVG) y la licencia donde la busca cada formato: `/usr/share/doc/copysse/copyright` (deb) y `/usr/share/licenses/copysse/LICENSE` (rpm, `%license`). Dependencias:
   - deb: `libwebkit2gtk-4.1-0`, `libgtk-3-0t64 | libgtk-3-0`.
   - rpm: por soname, `libwebkit2gtk-4.1.so.0()(64bit)` y `libgtk-3.so.0()(64bit)`: valen en Fedora/RHEL (`webkit2gtk4.1`, `gtk3`) y en openSUSE (`libwebkit2gtk-4_1-0`, `libgtk-3-0`).
+
+Clase de ventana: la app fija el nombre de programa de GLib a `copysse-desktop` antes de iniciar GTK (`desktop/prgname_linux.go`) y en `linux.Options.ProgramName`, así que `WM_CLASS` (X11) y el `app_id` (Wayland) son `copysse-desktop` aunque se lance desde `AppRun` o con otro nombre. Coincide con `StartupWMClass` de `copysse.desktop`: GNOME asocia la ventana a su entrada y el dock enseña el logo. Si cambia uno, hay que cambiar el otro.
 
 **Windows** (WebView2):
 

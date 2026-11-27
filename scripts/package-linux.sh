@@ -22,12 +22,15 @@ PKG_VERSION=$(pkg_version "$VERSION")
 LINUX_WORK="$WORK_DIR/linux"
 HICOLOR="$PACKAGING/icon/hicolor"
 ICON_256="$HICOLOR/256x256/apps/copysse.png"
+ICON_SVG="$PACKAGING/icon/copysse.svg"
 
 # check_inputs: binarios compilados y archivos de empaquetado presentes.
 check_inputs() {
 	need_file "$BIN_DIR/copysse-desktop" "make desktop-build"
 	need_file "$BIN_DIR/copysse" "make desktop-build"
 	need_file "$PACKAGING/linux/copysse.desktop"
+	need_file "$PACKAGING/linux/install-menu.sh"
+	need_file "$PACKAGING/linux/uninstall-menu.sh"
 	need_file "$ICON_256" "make icons"
 	need_file "$ROOT/LICENSE" "es la licencia"
 }
@@ -39,15 +42,27 @@ clean_previous() {
 	fresh_dir "$LINUX_WORK"
 }
 
-# build_tarball: carpeta portable con los dos programas, .desktop, icono, README y LICENSE.
+# install_hicolor DIR: deja en DIR/hicolor los iconos de todos los tamaños
+# (los de `make icons`) y el SVG en scalable/ si existe. Es la misma fuente
+# para el tar.gz, la AppImage y los paquetes (nfpm.yaml).
+install_hicolor() {
+	mkdir -p "$1"
+	cp -R "$HICOLOR" "$1/"
+	if [[ -f "$ICON_SVG" ]]; then
+		install -D -m 0644 "$ICON_SVG" "$1/hicolor/scalable/apps/copysse.svg"
+	fi
+}
+
+# build_tarball: carpeta portable con los dos programas, .desktop, iconos
+# (icons/hicolor), los scripts del menú, README y LICENSE.
 build_tarball() {
 	local name="copysse-$PKG_VERSION-linux-amd64"
 	local dir="$LINUX_WORK/$name"
 	mkdir -p "$dir"
 	install -m 0755 "$BIN_DIR/copysse-desktop" "$BIN_DIR/copysse" \
-		"$PACKAGING/linux/install-menu.sh" "$dir/"
+		"$PACKAGING/linux/install-menu.sh" "$PACKAGING/linux/uninstall-menu.sh" "$dir/"
 	install -m 0644 "$PACKAGING/linux/copysse.desktop" "$ROOT/LICENSE" "$dir/"
-	install -m 0644 "$ICON_256" "$dir/copysse.png"
+	install_hicolor "$dir/icons"
 	cat "$PACKAGING/README-portable.txt" "$PACKAGING/linux/README-extra.txt" >"$dir/README.txt"
 	tar -C "$LINUX_WORK" --owner=0 --group=0 -czf "$OUT_DIR/$name.tar.gz" "$name"
 	log "portable: $name.tar.gz"
@@ -61,8 +76,7 @@ make_appdir() {
 	install -m 0755 "$BIN_DIR/copysse-desktop" "$BIN_DIR/copysse" "$dir/usr/bin/"
 	install -m 0644 "$PACKAGING/linux/copysse.desktop" "$dir/usr/share/applications/"
 	install -m 0644 "$ROOT/LICENSE" "$dir/usr/share/licenses/copysse/"
-	cp -R "$HICOLOR" "$dir/usr/share/icons/"
-	install -D -m 0644 "$PACKAGING/icon/copysse.svg" "$dir/usr/share/icons/hicolor/scalable/apps/copysse.svg"
+	install_hicolor "$dir/usr/share/icons"
 	ln -s usr/share/applications/copysse.desktop "$dir/copysse.desktop"
 	ln -s usr/share/icons/hicolor/256x256/apps/copysse.png "$dir/copysse.png"
 	ln -s copysse.png "$dir/.DirIcon"

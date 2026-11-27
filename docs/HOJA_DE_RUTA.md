@@ -107,7 +107,10 @@ Fecha: 2026-11-24.
   - Después: `server check --install-copysse` y el ciclo completo (git y rsync, status, attach, back y limpieza).
   - Idea para más adelante: `server check --install-tmux` sin root, en servidores con dnf o apt.
 - [ ] **Guía de uso** (pedida el 2026-11-26), después de la prueba real: un `README.md` corto, `docs/GUIA_SERVIDOR.md` (chats, grupo y pasar el trabajo, con lo que necesita el servidor) y un escenario de la fase 3 en el diagrama.
-- [ ] **Instalar en el PC del usuario** cuando todo esté estable (pedido el 2026-11-26).
+- [x] **Instalado en el PC del usuario** (2026-11-27): la versión portable `v0.2.0-23-gf4a5eff` en `~/.local/opt/copysse`, con la CLI enlazada en `~/.local/bin/copysse` y el acceso en el menú (`install-menu.sh`). La CLI antigua se guardó como `~/.local/bin/copysse.old-20261114`. El rpm está en `dist/desktop/` por si prefiere el del sistema.
+- [ ] `copysse account ls` no admite `--json` (incumple «CLI primero»).
+- [x] Diagrama de arquitectura (2026-11-27): «Pasar el trabajo» ya está hecho, con 12 pasos reales; hay escenarios nuevos para «Traer el trabajo de vuelta» y «Un servidor hostil intenta colar archivos», y fichas para gitsnap, tmux y Traspasos.
+- [x] Logo en el menú de Linux (2026-11-27): `install-menu.sh` instala todos los tamaños con `Icon=` absoluto y actualiza las cachés, hay un `uninstall-menu.sh` nuevo y `ProgramName` se fija antes de GTK para que coincida con `StartupWMClass`.
   - Hoy solo hay `~/.local/bin/copysse`, del 14-nov y anterior a la v0.2.0, y no hay app de escritorio.
   - Pasos: `make package-linux`, cambiar la CLI y la app con el rpm (el usuario ejecuta el `sudo dnf install`) o con el AppImage (sin root), y comprobar las cuentas y el servidor `vps`.
 
