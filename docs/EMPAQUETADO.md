@@ -28,7 +28,7 @@ Requisitos de compilación (los mismos que `make desktop-build`): Go, Node/npm c
 | `v1.2.3` | `1.2.3` |
 | `v1.2.3-4-gabc1234` | `1.2.3+4.gabc1234` |
 | `v1.2.3-rc1` | `1.2.3~rc1` (en deb y rpm ordena antes que 1.2.3) |
-| `abc1234-dirty` (sin etiquetas) | `0.1.0~gabc1234+dirty` (0.1.0 = `info.productVersion` de `desktop/wails.json`) |
+| `abc1234-dirty` (sin etiquetas) | `0.3.0~gabc1234+dirty` (0.3.0 = `info.productVersion` de `desktop/wails.json`) |
 
 El instalador de Windows solo admite `X.Y.Z` numérico: lo toma de esa misma versión (`version.nsh`). La versión del recurso del `.exe` y del `Info.plist` de macOS es la fija de `wails.json`.
 
@@ -88,7 +88,7 @@ Si cambia el dibujo, se cambia en los cuatro SVG y en `Logo.tsx` (comparten la r
 
 Al empujar una etiqueta `v*`:
 
-1. **checks** (ubuntu-24.04): `make fmt-check vet lint-strict test`, y en `desktop/frontend` `npm ci`, `npm run lint`, `npm test`, `npm run build`; después `make desktop-vet`. Si falla, no se compila nada más.
+1. **checks** (ubuntu-24.04): `make fmt-check vet lint-strict test-full` (con `-race` y las pruebas del servidor en un contenedor), y en `desktop/frontend` `npm ci`, `npm run lint`, `npm test`, `npm run build`; después `make desktop-vet`. Si falla, no se compila nada más.
 2. En paralelo, en runners nativos: **linux** (ubuntu-24.04, `make package-linux`), **windows** (windows-2025, `make package-windows` con NSIS nativo) y **macos** (macos-15, `make package-macos`). Cada uno comprueba sus paquetes y los sube como artefacto.
 3. **release**: junta los artefactos, calcula `SHA256SUMS` y crea un release **en borrador** con notas que avisan de que nada está firmado.
 

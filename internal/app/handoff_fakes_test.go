@@ -16,7 +16,7 @@ func errorsIs(err, target error) bool     { return errors.Is(err, target) }
 type fakeFacts struct{}
 
 func (fakeFacts) Probe(context.Context, domain.Server) (*app.ServerFacts, error) {
-	return &app.ServerFacts{OS: "Linux", Arch: "x86_64", FreeKB: 50 << 20, User: "copysse", UID: "1001",
+	return &app.ServerFacts{OS: "Linux", Arch: "x86_64", FreeKB: 50 << 20, User: "copysse", UID: "1001", Dedicated: true,
 		CopyssePath: "/home/copysse/.local/bin/copysse", HubExists: true, HubMode: "drwx------",
 		Versions: map[string]string{"tmux": "tmux 3.4", "git": "git version 2.45.0", "claude": "2.1.332 (Claude Code)",
 			"copysse": "copysse test"}, Tools: map[string]bool{}}, nil

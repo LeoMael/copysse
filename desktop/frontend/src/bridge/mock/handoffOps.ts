@@ -5,7 +5,7 @@
 import type { HandoffEntry, HandoffPlan, HandoffReq } from "../handoffTypes";
 import type { Line, Session } from "../types";
 import type { Step } from "./runner";
-import { attachFor, copysseCheck, failedPlan, GIT_ROOTS, handoffChecks, IGNORED, tmuxName } from "./handoffData";
+import { attachFor, copysseCheck, failedPlan, GIT_ROOTS, handoffChecks, IGNORED, sharedWarning, tmuxName } from "./handoffData";
 import { info } from "./hubShared";
 import type { MockState } from "./state";
 
@@ -47,15 +47,19 @@ export function handoffPlan(st: MockState, req: HandoffReq): HandoffPlan {
   const running = st.handoffs.some((h) => h.root === root && h.server === srv.name);
   const work = tmuxName(req.tool, baseName(root));
   const left = (IGNORED[root] ?? []).filter((f) => !sent.includes(f));
-  const checks = handoffChecks({ copysse: st.copysse, git, tool: req.tool, work, busy: running ? (req.replace ? "replace" : "fail") : "", left });
+  const user = st.serverUsers[srv.name] ?? "dedicated";
+  const checks = handoffChecks({ copysse: st.copysse, git, tool: req.tool, work, busy: running ? (req.replace ? "replace" : "fail") : "", left,
+    target: srv.target, sudo: user === "sudo" });
   if (st.copysse !== "ok" || (running && !req.replace)) return failedPlan(checks, running, left);
   const auth = authOf(st, req);
   const history = snapshot === "git" && req.history;
   const workDir = `~/copysse-work/${baseName(root)}-4be2a1`;
   const warnings: Line[] = auth === "none" ? [{ kind: "warn", text: "la cuenta default del servidor no tiene sesión y no viaja ninguna llave: engánchate a la sesión del agente e inicia sesión allí" }] : [];
+  const sharedUser = user !== "dedicated";
+  if (sharedUser) warnings.push(sharedWarning(srv.target));
   return { ready: true, busy: running, needsCopysse: false, checks, ignored: left, project: baseName(root), root, tool: req.tool, chat: chat.id, title: chat.title,
-    snapshot, history, changes: snapshot === "git" ? 3 : 0, files: sent, auth, remoteAccount: req.remoteAccount || "default", workDir, warnings,
-    lines: previewLines(srv.name, srv.target, baseName(root), chat.title, photoText(snapshot, history), sent, auth, workDir) };
+    snapshot, history, sharedUser, changes: snapshot === "git" ? 3 : 0, files: sent, auth, remoteAccount: req.remoteAccount || "default", workDir, warnings,
+    lines: previewLines(srv.name, srv.target, baseName(root), chat.title, photoText(snapshot, history), sent, auth, workDir, warnings) };
 }
 
 /** Qué lleva la foto, como lo dice el motor (present/handoff.go). */
@@ -64,7 +68,7 @@ function photoText(snapshot: string, history: boolean): string {
   return `${history ? "la historia de la rama" : "el estado actual sin historia"} y lo que no tiene commit (3 archivos; no los ignorados)`;
 }
 
-function previewLines(server: string, target: string, project: string, title: string, photo: string, sent: string[], auth: string, workDir: string): Line[] {
+function previewLines(server: string, target: string, project: string, title: string, photo: string, sent: string[], auth: string, workDir: string, warnings: Line[]): Line[] {
   return [
     info(`Pasar el trabajo a ${server} (${target}):`),
     info(`  Proyecto ${project}, con ${photo}`),
@@ -73,12 +77,14 @@ function previewLines(server: string, target: string, project: string, title: st
     ...(sent.length ? [{ kind: "danger" as const, text: `! Se llevan también (suelen tener secretos): ${sent.join(", ")}` }] : []),
     auth === "token" ? { kind: "danger", text: "  Va tu llave de acceso: quedará en el servidor (0600) hasta que vuelvas, y entonces se borra." }
       : info("  No va ninguna cuenta: se usa la sesión que tenga la cuenta del servidor."),
+    ...warnings,
   ];
 }
 
-function asks(plan: HandoffPlan, server: string): Step[] {
+function asks(plan: HandoffPlan, server: string, target: string): Step[] {
   const token = plan.auth === "token" ? " y tu llave de acceso" : "";
   const out: Step[] = [{ kind: "confirm", id: "handoff", danger: false, question: info(`¿Pasar el trabajo a ${server}? Mientras dure, el código, la conversación${token} estarán en claro en el servidor; al traerlo de vuelta se borran de allí.`) }];
+  if (plan.sharedUser) out.push({ kind: "confirm", id: "handoff_shared_user", danger: false, question: info(`El agente correrá en ${server} (${target}) con un usuario que no es dedicado, y podrá leer todo lo de este usuario (llaves, otros proyectos). ¿Seguir?`) });
   if (plan.auth === "token") out.push({ kind: "confirm", id: "handoff_token", danger: true, question: { kind: "danger", text: `Va tu llave de acceso, que dura un año, para que el agente siga con tu cuenta en ${server}. Mientras dure, cualquier programa que el agente ejecute allí (pruebas, dependencias) puede leerla; al volver se borra. ¿Mandarla?` } });
   if (plan.files.length) out.push({ kind: "confirm", id: "with_file", danger: true, question: { kind: "danger", text: `Se llevan también ${plan.files.length === 1 ? "1 archivo ignorado" : `${plan.files.length} archivos ignorados`}, que suelen tener secretos (claves, contraseñas): quedarán en el servidor (0600) hasta que vuelvas. ¿Seguir?` } });
   if (plan.busy) out.push({ kind: "confirm", id: "replace", danger: true, question: { kind: "danger", text: "Ya hay un traspaso de este proyecto en el servidor: se cierra su agente y se borra su carpeta de trabajo, con lo que no hayas traído de vuelta. ¿Reemplazarlo?" } });
@@ -101,7 +107,7 @@ export function handoffSteps(st: MockState, req: HandoffReq): Step[] {
   const add = () => { st.handoffs = [...st.handoffs.filter((h) => h.root !== plan.root), entry]; };
   return [
     { kind: "review", lines: plan.lines },
-    ...asks(plan, srv.name),
+    ...asks(plan, srv.name, srv.target),
     { kind: "install" },
     { kind: "effect", run: add },
     { kind: "done", lines: [{ kind: "ok", text: `✓ El trabajo sigue en ${srv.name} (traspaso ${id}).` }, info(`  Carpeta allí: /home/copysse/copysse-work/${plan.project}-4be2a1`),

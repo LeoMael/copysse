@@ -9,7 +9,7 @@ func Preview(p app.Preview) Lines { return PreviewWith(p, PlanOptions{}) }
 func PreviewWith(p app.Preview, o PlanOptions) Lines {
 	switch v := p.(type) {
 	case *app.ExportPreview:
-		return ExportPlan(v)
+		return ExportPlanWith(v, o)
 	case *app.ImportPreview:
 		return ImportPlanWith(v, o)
 	case *app.AuthPreview:
@@ -44,6 +44,8 @@ func hubPreview(p app.Preview, o PlanOptions) Lines {
 		return ServerSetupPreview(v)
 	case *app.ServerKeyPreview:
 		return ServerKeyPreview()
+	case *app.ChatRemovePreview:
+		return ChatRemovePreviewWith(v, o)
 	case *app.TeamPreview:
 		return TeamPreviewWith(v, o)
 	case *app.HandoffPreview:

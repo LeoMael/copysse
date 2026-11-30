@@ -22,7 +22,8 @@ func (a *API) StartExport(req ExportReq) (string, error) {
 	if len(req.IDs) == 0 {
 		return "", errors.New("elige al menos una sesión")
 	}
-	r := app.ExportRequest{IDs: req.IDs, WithMemory: req.WithMemory, WithCheckpoints: req.WithCheckpoints, Output: req.Out}
+	r := app.ExportRequest{IDs: req.IDs, WithMemory: req.WithMemory, WithCheckpoints: req.WithCheckpoints, Output: req.Out,
+		Share: req.Share}
 	if req.Project != "" {
 		real, err := a.d.RealPath(req.Project)
 		if err != nil {

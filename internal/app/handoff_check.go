@@ -162,7 +162,7 @@ func (h *Handoff) agentCheck(ctx context.Context, pl *handoffPlan, f *ServerFact
 	v := f.Versions[name]
 	if v == "" {
 		return DoctorCheck{Level: CheckFail, Kind: "agent", Msg: name + " no está en el servidor (con la shell de login)",
-			Detail: "instálalo allí con el usuario de copysse"}
+			Detail: "instálalo allí con el usuario con el que entra copysse"}
 	}
 	if here, ok := pl.lc.tool.Detect(ctx); ok && !sameOrNewer(v, here) {
 		return DoctorCheck{Level: CheckWarn, Kind: "agent", Msg: fmt.Sprintf("%s del servidor es más antiguo (%s; aquí %s)", name, v, here)}

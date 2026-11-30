@@ -5,7 +5,7 @@
 // importarlo en una cuenta con sesión iniciada pregunta (op:choose) si agregarla como nueva o reemplazar.
 // DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts. Iniciar sesión,
 // crear varias cuentas y la comprobación real: ver loginOps.ts (la llave de «trabajo» la rechaza el servicio).
-// Servidor propio: ver serverOps.ts y hubOps.ts (por omisión ya hay un VPS preparado; sin él, `noServer`).
+// Servidor propio: ver serverOps.ts, hubOps.ts y contentOps.ts (lo que hay allí; por omisión ya hay un VPS preparado; sin él, `noServer`).
 // Grupos: ver teamOps.ts, teamHubOps.ts y teamSetupOps.ts (ya estás en «acme»; «diseno» está sin unirte); tu llave ssh
 // y salir de un grupo, memberOps.ts. Pasar el trabajo al servidor: ver handoffOps.ts («web» ya está allí).
 import type { Bridge } from "../api";
@@ -18,6 +18,7 @@ import { inspectBundle } from "./inspect";
 import { exportSteps, importSteps } from "./sessionOps";
 import { MockState } from "./state";
 import { accountLoginSteps, addAccountsSteps, liveCheckSteps } from "./loginOps";
+import type { ServerUser } from "./handoffData";
 import { initSetup, setupSteps } from "./setupOps";
 import { serverOpsFor } from "./bridgeServer";
 import { teamOpsFor } from "./bridgeTeam";
@@ -45,6 +46,8 @@ export interface MockOptions {
   noHandoffs?: boolean;
   /** El copysse del servidor ya está al día (sin «Subir copysse»). */
   copysseReady?: boolean;
+  /** Con qué usuario se entra en el servidor (por omisión, el dedicado; unknown: no se pudo saber). */
+  serverUser?: ServerUser;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -61,6 +64,13 @@ function listenDrops(handler: (paths: string[]) => void): () => void {
   return () => window.removeEventListener("drop", listener);
 }
 
+/** El servidor de partida con otro usuario que el dedicado. */
+function withServerUser(st: MockState, user: ServerUser): void {
+  const srv = st.server("");
+  srv.target = `mael@${srv.target.slice(srv.target.lastIndexOf("@") + 1)}`;
+  st.serverUsers[srv.name] = user;
+}
+
 /** El estado de partida según las opciones (sin servidor, sin grupos…). */
 function initialState(opts: MockOptions): MockState {
   const st = new MockState();
@@ -71,6 +81,7 @@ function initialState(opts: MockOptions): MockState {
   if (opts.noSshKey) st.sshKey = { found: false, path: "", public: "", type: "" };
   if (opts.noHandoffs) st.handoffs = [];
   if (opts.copysseReady) st.copysse = "ok";
+  if (opts.serverUser) withServerUser(st, opts.serverUser);
   return st;
 }
 
@@ -95,7 +106,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     DetectFile: (path) => later(() => detectFile(path)),
     Doctor: () => later(() => DOCTOR_LINES),
     ProvisionItems: (tool) => later(() => PROVISION[tool] ?? { all: [], defaults: [] }),
-    PickFile: (_title, pattern) => later(() => (pattern.includes("auth") ? PICKS.authFile : pattern.includes("pub") ? PICKS.pubKey : PICKS.file)),
+    PickFile: (title, pattern) => later(() => (title.includes("ssh privada") ? PICKS.sshKey : pattern.includes("auth") ? PICKS.authFile : pattern.includes("pub") ? PICKS.pubKey : PICKS.file)),
     PickDir: () => later(() => PICKS.dir),
     SaveFile: (_title, defaultName) => later(() => `${PICKS.saveDir}/${defaultName}`),
     StartExport: (req) => op(() => exportSteps(st, req)),

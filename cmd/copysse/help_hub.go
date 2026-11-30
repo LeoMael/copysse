@@ -6,8 +6,9 @@ const serverHelp = `copysse server — tu servidor SSH propio, opcional (docs/SE
 Uso:
   copysse server setup ADMIN@HOST [--user copysse] [--name NOMBRE] [--key RUTA] [--adopt]
                        [--hub-dir RUTA] [--default] [--passphrase-stdin] [-y] [--accept IDS] [--json]
-      Recomendado. Conecta UNA vez con un usuario con sudo y crea un usuario Unix
-      dedicado (copysse por defecto): sin contraseña, sin sudo, con tu llave ssh y el
+      Recomendado si puedes entrar como administrador (si no, con un usuario que ya
+      tienes: copysse server add). Conecta UNA vez con un usuario con sudo y crea un
+      usuario Unix dedicado (copysse por defecto): sin contraseña, sin sudo, con tu llave ssh y el
       almacén ~/.copysse-hub (0700). Después registra el servidor como copysse@HOST:
       push, pull y las cuentas nunca usan al administrador. Es idempotente.
       La orden como root se muestra antes y se acepta con --accept server_setup.
@@ -36,12 +37,30 @@ Uso:
       cambiar nada: las lee el propio usuario del grupo.
   copysse server add NOMBRE DESTINO [--hub-dir RUTA] [--identity LLAVE] [--team EQUIPO] [--default]
                        [--passphrase-stdin] [--json]
-      Registra un servidor ya preparado (DESTINO es usuario@host o un alias de
-      ~/.ssh/config), crea el almacén si no existe y crea o abre tu espacio personal.
+      Registra un usuario que ya existe en el servidor, el que preparó server setup o
+      uno normal tuyo, sin administrador (DESTINO es usuario@host o un alias de
+      ~/.ssh/config). Crea el almacén si no existe y crea o abre tu espacio personal.
       Con --team registra el usuario de ese grupo (copysse-EQUIPO@host), sin espacio
       personal: después, «copysse team join EQUIPO».
   copysse server ls    [--accounts] [--server S] [--json]
       --accounts muestra el registro de entregas de cuenta (sin secretos).
+  copysse server show  [--server S] [--team EQUIPO] [--versions ID] [--json]
+      Lo que hay en el servidor, sin cambiar nada: «Trabajando allí» (los traspasos de
+      este equipo, también los que se trajeron y se quedaron) y «Guardado allí» (las
+      conversaciones subidas a tu espacio y a cada grupo, con su fecha, autor, tamaño
+      y estado respecto a este equipo). Lo que no se puede leer lo dice en su bloque.
+      --versions enseña las versiones guardadas de una conversación.
+  copysse server chat rm ID... [--server S] [--team EQUIPO] [--dry-run] [-y]
+                       [--accept server_chat_rm] [--json]
+      Borra esas conversaciones DEL SERVIDOR, con todas sus versiones; nunca las de
+      este equipo, que pasan a «Solo aquí» y se pueden volver a subir. Es irreversible.
+      ID vale entero, por su principio (8 letras o más) o como HERRAMIENTA:ID. Va en dos
+      pasos: --dry-run (o sin --accept, código 3) enseña lo que se borra, con la
+      referencia HERRAMIENTA:ID@VERSIÓN de cada una (preview.stored[].ref), y con esas
+      referencias y --accept server_chat_rm (peligro) se borra. Si en medio otro equipo
+      subió o borró alguna, no se borra nada (chat_changed); sin la versión, --accept no
+      vale. No borra una que tenga un traspaso ni, en un grupo, la que no subiste desde
+      este equipo. Quien ya la bajó la conserva.
   copysse server rm    NOMBRE [--purge] [-y] [--accept purge] [--json]
       Con el servidor de un grupo es salir del grupo en este equipo: se borran su
       registro y la llave del grupo (las conversaciones ya traídas se quedan) y tu
@@ -68,12 +87,14 @@ Uso:
       grupo: antes verás cada una con su primer mensaje y sus posibles secretos (el
       tipo, nunca el valor). Las que aún no están en el grupo y no nombras por su ID
       necesitan --accept team_new, también si su id ya lo usa otra persona del
-      grupo. Tus instrucciones del agente (CLAUDE.md, AGENTS.md), la memoria y los
-      datos de tu cuenta se tapan en los registros; solo van con --with-memory y
-      --accept team_memory.
-  copysse pull [ID...] [--list] [--from AUTOR] [--all] [--project DIR] [--cwd DIR]
+      grupo. copysse tapa en los registros lo que reconoce de tus instrucciones del
+      agente (CLAUDE.md, AGENTS.md), la memoria y los datos de tu cuenta; las dos
+      primeras solo van con --with-memory y --accept team_memory.
+  copysse pull [ID...] [--list [--remote | --local]] [--from AUTOR] [--all] [--project DIR] [--cwd DIR]
                [--team EQUIPO] [--server S] [-t H] [--account NOMBRE] [--dry-run] [-y]
                [--accept IDS] [--json]
+      --list no baja nada; con --remote enseña solo lo que está de verdad en el
+      servidor y con --local solo lo que falta subir.
       Una conversación que no subió este equipo se sigue como rama tuya: pull da
       la orden de rama de la herramienta, no la de reanudar. --from filtra por el
       autor declarado: no es una firma ni autentica a nadie.
@@ -96,8 +117,9 @@ confirmación (el JSON trae preview y confirm), 5 sin conexión, 6 entorno incom
 const teamHelp = `copysse team — grupos en tu servidor: pasarse conversaciones entre personas
 
 Cada grupo vive en su propio usuario del servidor (copysse-EQUIPO), que prepara el
-administrador con «copysse server setup ADMIN@HOST --team EQUIPO». Quien tiene la frase
-del grupo lee todo el grupo; el autor de cada subida es declarado, no una firma.
+administrador con «copysse server setup ADMIN@HOST --team EQUIPO»; los demás miembros lo
+registran con «copysse server add NOMBRE copysse-EQUIPO@HOST --team EQUIPO». Quien tiene
+la frase del grupo lee todo el grupo; el autor de cada subida es declarado, no una firma.
 
 Uso:
   copysse team init EQUIPO [--server S] [--name TU_NOMBRE] [--passphrase-stdin]

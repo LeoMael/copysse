@@ -96,6 +96,9 @@ var errorCodes = []struct {
 	{app.ErrConflicts, ExitConflicts, "conflicts"},
 	{app.ErrChatOpen, ExitError, "chat_open"},
 	{app.ErrNoSSHKey, ExitError, "no_ssh_key"},
+	{app.ErrChatChanged, ExitError, "chat_changed"},
+	{app.ErrChatHandedOff, ExitError, "chat_handed_off"},
+	{app.ErrNotMine, ExitError, "not_mine"},
 }
 
 // ExitCode es el código de salida de err.

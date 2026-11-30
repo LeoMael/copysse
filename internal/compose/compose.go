@@ -27,6 +27,7 @@ import (
 	"copysse/internal/infra/installer"
 	"copysse/internal/infra/launcher"
 	"copysse/internal/infra/secret"
+	"copysse/internal/infra/secretscan"
 	"copysse/internal/infra/secretwrite"
 	"copysse/internal/infra/setupmark"
 	"copysse/internal/infra/shell"
@@ -82,8 +83,10 @@ type Graph struct {
 	// Handoff pasa el trabajo al servidor; HandoffServer es su lado allí.
 	Handoff       *app.Handoff
 	HandoffServer *app.HandoffServer
-	Prompt        *secret.Prompt
-	Shell         domain.Shell
+	// Content enseña lo que hay en el servidor y borra de él conversaciones.
+	Content *app.ServerContent
+	Prompt  *secret.Prompt
+	Shell   domain.Shell
 
 	repo        *accountsrepo.Repo
 	authDeps    app.AuthDeps
@@ -213,7 +216,7 @@ func (g *Graph) wireAccounts(in *infra) (err error) {
 func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 	b := bundle.IO{Version: o.Version, TempDir: o.TempDir}
 	g.Sessions, err = app.NewSessions(app.SessionsDeps{Tools: in.reg, Accounts: g.Resolver, Bundles: b,
-		Output: b, Host: b, FS: in.fs})
+		Output: b, Host: b, FS: in.fs, Secrets: secretscan.Scanner{}})
 	if err != nil {
 		return err
 	}

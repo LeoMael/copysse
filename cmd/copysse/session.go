@@ -8,11 +8,15 @@ import (
 	"copysse/internal/app"
 	"copysse/internal/infra/sys"
 	"copysse/internal/present"
+	"copysse/internal/present/jsonv1"
 )
 
 func (c *cli) cmdSession(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("falta la acción: list, export o import")
+		return errors.New("falta la acción: list, export o import (mira «copysse session help»)")
+	}
+	if isHelp(args[0]) {
+		return c.showHelp(sessionUsage)
 	}
 	switch args[0] {
 	case "list":
@@ -22,7 +26,7 @@ func (c *cli) cmdSession(ctx context.Context, args []string) error {
 	case "import":
 		return c.cmdSessionImport(ctx, args[1:])
 	}
-	return fmt.Errorf("acción desconocida: session %s", args[0])
+	return fmt.Errorf("acción desconocida: session %s (mira «copysse session help»)", args[0])
 }
 
 func (c *cli) cmdSessionList(ctx context.Context, args []string) error {
@@ -58,36 +62,53 @@ func (c *cli) cmdSessionList(ctx context.Context, args []string) error {
 	return nil
 }
 
-func (c *cli) cmdSessionExport(ctx context.Context, args []string) error {
+// exportFlags son las opciones de session export.
+func (c *cli) exportFlags(args []string) (req app.ExportRequest, tg app.Target, hf *hubFlags, err error) {
 	fs := c.newFlags("session export")
-	req := app.ExportRequest{}
 	fs.StringVar(&req.ProjectCwd, "project", ".", "carpeta del proyecto")
 	fs.BoolVar(&req.Latest, "latest", false, "exportar la sesión más reciente del proyecto")
 	fs.StringVar(&req.Output, "o", "", "archivo de salida (por defecto conversaciones-<proyecto>-<fecha>.copysse)")
 	fs.BoolVar(&req.WithMemory, "with-memory", false, "incluir la memoria del proyecto")
 	fs.BoolVar(&req.WithCheckpoints, "with-checkpoints", false, "incluir los checkpoints de /rewind")
+	fs.BoolVar(&req.Share, "share", false, "el archivo es para otra persona: tapa lo que reconoce de tus instrucciones, la memoria y los "+
+		"datos de tu cuenta, y cuenta los posibles secretos; lo que escribas, pegues o salga de comandos viaja tal cual")
 	tf := addTarget(fs, accountHelp)
-	yes := addYes(fs)
-	ids, err := parse(fs, args)
+	hf = addConfirmJSON(fs)
+	if req.IDs, err = parse(fs, args); err == nil {
+		tg, err = tf.target()
+	}
+	return req, tg, hf, c.optionErr(exportCmd, args, err)
+}
+
+// exportCmd es el nombre de session export en --json.
+const exportCmd = "session export"
+
+func (c *cli) cmdSessionExport(ctx context.Context, args []string) error {
+	req, tg, hf, err := c.exportFlags(args)
 	if err != nil {
 		return err
 	}
-	req.IDs = ids
-	tg, err := tf.target()
+	e, err := c.wire(ctx, wireOpts{quiet: hf.json})
 	if err != nil {
-		return err
+		return c.hubFail(exportCmd, hf, err)
 	}
-	e, err := c.wire(ctx, wireOpts{})
-	if err != nil {
-		return err
+	conf := c.confirmer(hf.yes)
+	var ask app.Confirmer
+	if !hf.json {
+		ask = conf
 	}
-	conf := c.confirmer(*yes)
-	res, err := e.sessions.ExportSessions(ctx, tg, req, conf)
-	if err != nil {
-		return conf.canceled(err)
+	res, err := e.sessions.ExportSessions(ctx, tg, req, app.NewConfirmGate(hf.yes, hf.accepts(), ask))
+	switch {
+	case err == nil && hf.json:
+		data, warns := jsonv1.SessionExport(res)
+		return jsonv1.Encode(c.out, jsonv1.Envelope{OK: true, Cmd: exportCmd, Data: data, Warnings: warns})
+	case err == nil:
+		printLines(c.out, present.ExportResult(res))
+		return nil
+	case hf.json, errors.Is(err, app.ErrNeedsConfirmation):
+		return c.hubFail(exportCmd, hf, err)
 	}
-	printLines(c.out, present.ExportResult(res))
-	return nil
+	return conf.canceled(err)
 }
 
 // importFlags son las opciones de session import.

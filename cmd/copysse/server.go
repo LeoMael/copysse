@@ -19,6 +19,8 @@ var serverActions = map[string]func(*cli, context.Context, []string) error{
 	"rm":    (*cli).cmdServerRemove,
 	"check": (*cli).cmdServerCheck,
 	"key":   (*cli).cmdServerKey,
+	"show":  (*cli).cmdServerShow,
+	"chat":  (*cli).cmdServerChat,
 }
 
 func (c *cli) cmdServer(ctx context.Context, args []string) error {
@@ -28,7 +30,7 @@ func (c *cli) cmdServer(ctx context.Context, args []string) error {
 	}
 	act, ok := serverActions[args[0]]
 	if !ok {
-		return usageErr(fmt.Errorf("acción desconocida: server %s (mira «copysse server help»)", args[0]))
+		return c.optionErr("server", args, fmt.Errorf("acción desconocida: server %s (mira «copysse server help»)", args[0]))
 	}
 	return act(c, ctx, args[1:])
 }
@@ -44,10 +46,10 @@ func (c *cli) cmdServerAdd(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("server add", args, err)
 	}
 	if len(pos) != 2 {
-		return usageErr(errors.New("uso: copysse server add NOMBRE usuario@host"))
+		return c.optionErr("server add", args, errors.New("uso: copysse server add NOMBRE usuario@host"))
 	}
 	srv.Name, srv.Target = pos[0], pos[1]
 	return c.hubRun(ctx, "server add", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
@@ -78,10 +80,10 @@ func (c *cli) cmdServerSetup(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("server setup", args, err)
 	}
 	if req.Admin, err = onePositional(pos, "uso: copysse server setup ADMIN@HOST"); err != nil {
-		return usageErr(err)
+		return c.optionErr("server setup", args, err)
 	}
 	if *list {
 		return c.serverMembers(ctx, req, hf)
@@ -112,7 +114,7 @@ func (c *cli) cmdServerList(ctx context.Context, args []string) error {
 	accounts := fs.Bool("accounts", false, "registro de entregas de cuenta del espacio personal (se conecta)")
 	hf := addHubFlags(fs, true)
 	if _, err := parse(fs, args); err != nil {
-		return usageErr(err)
+		return c.optionErr("server ls", args, err)
 	}
 	return c.hubRun(ctx, "server ls", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
 		if *accounts {
@@ -137,11 +139,11 @@ func (c *cli) cmdServerRemove(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("server rm", args, err)
 	}
 	name, err := onePositional(pos, "uso: copysse server rm NOMBRE")
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("server rm", args, err)
 	}
 	return c.hubRun(ctx, "server rm", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.servers.Remove(ctx, name, *purge, g)
@@ -158,10 +160,10 @@ func (c *cli) cmdServerCheck(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("server check", args, err)
 	}
 	if len(pos) > 1 {
-		return usageErr(errors.New("uso: copysse server check [NOMBRE] [--install-copysse]"))
+		return c.optionErr("server check", args, errors.New("uso: copysse server check [NOMBRE] [--install-copysse]"))
 	}
 	name := ""
 	if len(pos) == 1 {
@@ -196,10 +198,10 @@ func (c *cli) cmdServerKey(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("server key", args, err)
 	}
 	if len(pos) != 0 {
-		return usageErr(errors.New("uso: copysse server key [--dedicated | --create | --key RUTA]"))
+		return c.optionErr("server key", args, errors.New("uso: copysse server key [--dedicated | --create | --key RUTA]"))
 	}
 	req.Create = req.Create || req.Dedicated
 	return c.hubRun(ctx, "server key", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {

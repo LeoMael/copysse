@@ -14,32 +14,41 @@ import (
 // el detector de secretos (no es un archivo del paquete).
 const manifestEntryName = "manifest.json"
 
-// shareFilters prepara el plan para un grupo (A1 de la fase 2): cada entrada
+// shareFilters prepara el plan para un grupo (A1 de la fase 2) o para otra
+// persona (ExportRequest.Share): cada entrada
 // lleva el filtro del adaptador y las sesiones van sin la cuenta. Si la
 // herramienta no sabe revisar sus registros, viajan tal cual y se dice.
-func shareFilters(tool Tool, plan *ExportPlan, withMemory bool) *ShareStats {
+// Los títulos y primeros mensajes van (también en el manifiesto y en los
+// registros de título) sin posibles secretos.
+func (s *Sessions) shareFilters(tool Tool, plan *ExportPlan, withMemory bool) *ShareStats {
 	st := &ShareStats{}
-	plan.Sessions = teamSessions(plan.Sessions)
+	rules := ShareRules{WithMemory: withMemory, Stats: st}
+	if s.d.Secrets != nil {
+		rules.Redact = s.d.Secrets.Redact
+	}
+	plan.Sessions = shareSessions(plan.Sessions, rules)
 	sc, ok := As[ShareScrubber](tool)
 	if !ok {
 		st.Unchecked = true
 		return st
 	}
 	for i := range plan.Entries {
-		plan.Entries[i].Filter = sc.ShareFilter(plan.Entries[i].Dst, withMemory, st)
+		plan.Entries[i].Filter = sc.ShareFilter(plan.Entries[i].Dst, rules)
 	}
 	return st
 }
 
-// teamSessions son las sesiones sin lo que identifica la cuenta que las
-// escribió (el manifiesto lo leen todas las personas del grupo).
-func teamSessions(ss []domain.Session) []domain.Session {
+// shareSessions son las sesiones sin lo que identifica la cuenta que las
+// escribió ni secretos en sus títulos (el manifiesto lo lee quien recibe el
+// paquete).
+func shareSessions(ss []domain.Session, r ShareRules) []domain.Session {
 	out := make([]domain.Session, len(ss))
 	for i, s := range ss {
 		if _, ok := s.Extra[domain.ExtraAccountUUID]; ok {
 			s.Extra = maps.Clone(s.Extra)
 			delete(s.Extra, domain.ExtraAccountUUID)
 		}
+		s.Title, s.FirstPrompt = r.Title(s.Title), r.Title(s.FirstPrompt)
 		out[i] = s
 	}
 	return out

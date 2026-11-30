@@ -20,6 +20,7 @@ export function HandoffAside({ s }: { s: HandoffState }) {
       { label: "Proyecto", value: s.project ? baseName(s.project) : null },
       { label: "Conversación", value: s.chat ? sessionTitle(s.chat.title) : null },
       { label: "Servidor", value: s.server || null },
+      ...(plan?.sharedUser ? [{ label: "El agente podrá leer", value: "Todo lo de ese usuario (llaves, otros proyectos)" }] : []),
       { label: "Tu código", value: s.project ? snapshotText(snap, plan?.snapshot === "git" ? plan.changes : undefined, snap === "git" && s.form.history) : null },
       { label: "Tu cuenta allí", value: authText(plan) },
       { label: "No se llevan", value: ignoredText(s.plan.data?.ignored.length) },

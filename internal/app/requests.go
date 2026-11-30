@@ -29,6 +29,11 @@ type ExportRequest struct {
 	// ForTeam: el paquete va a un grupo. Los registros pasan por el filtro
 	// del adaptador (ShareScrubber) y el manifiesto no lleva la cuenta.
 	ForTeam bool
+	// Share: el archivo es para otra persona (session export --share). Los
+	// registros pasan por los mismos filtros que hacia un grupo, la memoria y
+	// los checkpoints quedan fuera y la vista previa dice lo que se tapa y
+	// los posibles secretos.
+	Share bool
 }
 
 // ImportRequest pide importar un paquete.

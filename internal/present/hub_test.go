@@ -37,7 +37,7 @@ func TestHubLines(t *testing.T) {
 		}
 	}
 	fk := []app.ForkedChat{{ID: "0123456789", NewID: "n"}}
-	if s := hubText(PushResult(&app.PushResult{Pushed: []app.PushedChat{{ID: "abc", Rev: 2}}, Forked: fk})); !strings.Contains(s, "versión 2") || !strings.Contains(s, "sigue entero") {
+	if s := hubText(PushResult(&app.PushResult{Pushed: []app.PushedChat{{ID: "abc", Rev: 2}}, Forked: fk})); !strings.Contains(s, "✓ Subida abc") || strings.Contains(s, "versión 2") || !strings.Contains(s, "sigue entero") {
 		t.Fatal(s)
 	}
 	res := &app.PullResult{Installed: []app.PulledChat{{ID: "x", Resume: []app.ResumeHint{{Argv: []string{"claude", "--resume", "x"}}}}}}
@@ -62,7 +62,7 @@ func TestServerLines(t *testing.T) {
 	if s := hubText(ServerAddResult(&app.ServerAddResult{Server: srv, Created: true})); !strings.Contains(s, "no se guarda") {
 		t.Fatal(s)
 	}
-	if s := hubText(ServerList(nil)); !strings.Contains(s, "server setup") {
+	if s := hubText(ServerList(nil)); !strings.Contains(s, "server setup") || !strings.Contains(s, "server add") {
 		t.Fatal(s)
 	}
 	if s := hubText(ServerList([]app.ServerEntry{{Server: srv, Spaces: []string{"personal"}}})); !strings.Contains(s, "por defecto") {

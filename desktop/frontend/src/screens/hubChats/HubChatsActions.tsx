@@ -1,10 +1,12 @@
 import { ArrowDownToLine, ArrowUpFromLine } from "lucide-react";
 import { ActionBar } from "../../components/shell/ActionBar";
 import { Button } from "../../components/ui/button";
-import { conversationsText } from "../../lib/format";
+import { conversationsText, plural } from "../../lib/format";
+import type { Pending } from "../../lib/hubChats";
 
 interface Props {
-  pending: { push: number; pull: number };
+  /** localOnly: de las que hay para subir, las que solo están aquí. */
+  pending: Pending;
   /** Con quién: «vps» o «el grupo acme». */
   where: string;
   busy: boolean;
@@ -14,9 +16,15 @@ interface Props {
   onPullAll: () => void;
 }
 
-function hint({ push, pull }: Props["pending"], where: string): string {
+function pushText({ push, localOnly }: Pending): string {
+  if (localOnly === 0) return `${conversationsText(push)} para subir`;
+  return `${conversationsText(push)} para subir (${plural(localOnly, "1 solo está aquí", `${localOnly} solo están aquí`)})`;
+}
+
+function hint(pending: Pending, where: string): string {
+  const { push, pull } = pending;
   if (push === 0 && pull === 0) return `Todo al día con ${where}.`;
-  const parts = [push > 0 && `${conversationsText(push)} para subir`, pull > 0 && `${conversationsText(pull)} para traer`].filter(Boolean);
+  const parts = [push > 0 && pushText(pending), pull > 0 && `${conversationsText(pull)} para traer`].filter(Boolean);
   return `${parts.join(" · ")}. Antes de nada verás qué se hace.`;
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"flag"
+	"fmt"
 	"strings"
 	"time"
 
@@ -63,11 +64,11 @@ func (c *cli) cmdPush(ctx context.Context, args []string) error {
 	memory := fs.Bool("with-memory", false, "incluir la memoria del proyecto (a un grupo: --accept team_memory)")
 	ids, err := parse(fs, shareAccountArgs(args))
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("push", args, err)
 	}
 	tg, err := f.tg.target()
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("push", args, err)
 	}
 	if f.share {
 		return c.pushAccount(ctx, f, tg)
@@ -103,21 +104,27 @@ func (c *cli) pushAccount(ctx context.Context, f *chatFlags, tg app.Target) erro
 func (c *cli) cmdPull(ctx context.Context, args []string) error {
 	fs, f := c.chatFlags("pull", false)
 	list := fs.Bool("list", false, "solo listar (no baja nada)")
+	remote := fs.Bool("remote", false, "con --list: solo lo que está en el servidor")
+	local := fs.Bool("local", false, "con --list: solo lo que falta subir")
 	from := fs.String("from", "", "solo las de este autor (nombre o nombre@equipo)")
 	cwd := fs.String("cwd", "", "carpeta de destino en este equipo")
 	ids, err := parse(fs, shareAccountArgs(args))
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("pull", args, err)
 	}
 	tg, err := f.tg.target()
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("pull", args, err)
+	}
+	only, err := listOnly(*list, *remote, *local)
+	if err != nil {
+		return c.hubFail("pull", f.hub, err)
 	}
 	if f.share {
 		return c.pullAccount(ctx, f, tg)
 	}
 	req := app.PullRequest{Hub: app.HubTarget{Server: f.hub.server, Space: f.team}, Local: tg, IDs: ids, From: *from, All: f.all,
-		ProjectDir: f.project, Cwd: *cwd, DryRun: f.dryRun}
+		ProjectDir: f.project, Cwd: *cwd, DryRun: f.dryRun, Only: only}
 	return c.hubRun(ctx, "pull", f.hub, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		if *list {
 			res, err := e.hub.List(ctx, req)
@@ -133,6 +140,22 @@ func (c *cli) cmdPull(ctx context.Context, args []string) error {
 		data, ws := jsonv1.Pull(res)
 		return &hubOutput{data: data, warnings: ws, lines: present.PullResult(res, e.shell)}, nil
 	})
+}
+
+// listOnly es el filtro de `pull --list`: --remote y --local no van juntos
+// ni sin --list.
+func listOnly(list, remote, local bool) (app.ListOnly, error) {
+	switch {
+	case (remote || local) && !list:
+		return app.ListAll, fmt.Errorf("%w: --remote y --local solo van con --list", app.ErrUsage)
+	case remote && local:
+		return app.ListAll, fmt.Errorf("%w: --remote y --local no van juntos: sin ninguno se lista todo", app.ErrUsage)
+	case remote:
+		return app.ListRemote, nil
+	case local:
+		return app.ListLocal, nil
+	}
+	return app.ListAll, nil
 }
 
 func (c *cli) pullAccount(ctx context.Context, f *chatFlags, tg app.Target) error {

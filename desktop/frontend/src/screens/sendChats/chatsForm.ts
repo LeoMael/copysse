@@ -9,9 +9,11 @@ export interface ChatsForm {
   withCheckpoints: boolean;
   /** null = la ruta por defecto (DefaultExportPath). */
   out: string | null;
+  /** El archivo es para otra persona. */
+  share: boolean;
 }
 
-export const EMPTY_CHATS: ChatsForm = { project: "", query: "", withMemory: false, withCheckpoints: false, out: null };
+export const EMPTY_CHATS: ChatsForm = { project: "", query: "", withMemory: false, withCheckpoints: false, out: null, share: false };
 
 /** Los pasos del asistente, en orden. */
 export const CHATS_STEPS = ["Elige las conversaciones", "Qué incluir y dónde guardar"];

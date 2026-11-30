@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strings"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -41,28 +42,59 @@ func exportProject(ctx context.Context, launch string) (domain.Project, []domain
 	return p, nil
 }
 
+// sharedSidecar es lo de la carpeta hermana que va a otra persona o a un
+// grupo: es parte de la conversación y copysse sabe lo que es. Fuera queda,
+// p. ej., session-memory, la memoria que la herramienta saca del chat.
+var sharedSidecar = map[string]bool{"subagents": true, "tool-results": true}
+
+// sidecarRule dice qué entradas de la carpeta hermana van (nil = todas, la
+// carpeta entera).
+func sidecarRule(req app.ExportRequest) func(name string) bool {
+	share := (req.ForTeam || req.Share) && !req.WithMemory
+	if !share && !req.NoSubagents {
+		return nil
+	}
+	return func(name string) bool {
+		return (!share || sharedSidecar[name]) && (!req.NoSubagents || name != "subagents")
+	}
+}
+
+// sidecarLeft avisa de lo que se deja fuera al compartir.
+func sidecarLeft(s *session, left []string) []domain.Warning {
+	if len(left) == 0 {
+		return nil
+	}
+	return []domain.Warning{{Code: domain.WarnNotIncluded, Text: fmt.Sprintf(
+		"de la sesión %s no va lo que no es de la conversación: %s", short(s.ID), text.Sanitize(strings.Join(left, ", ")))}}
+}
+
 // sessionEntries son el .jsonl (sin una última línea a medias) y su carpeta
-// hermana. Con noSubagents, la hermana va sin subagents/ (si desapareció,
-// solo el .jsonl; si no se puede leer, es un error).
-func sessionEntries(s *session, noSubagents bool) ([]app.ExportEntry, error) {
-	out := []app.ExportEntry{{Src: s.Path, Dst: path.Join(bundleSessions, s.ID+".jsonl"), CutPartialLine: true}}
+// hermana: entera o, con rule, las entradas que elige (si desapareció, solo
+// el .jsonl; si no se puede leer, es un error). left son las demás, sin
+// contar subagents.
+func sessionEntries(s *session, rule func(name string) bool) (out []app.ExportEntry, left []string, err error) {
+	out = []app.ExportEntry{{Src: s.Path, Dst: path.Join(bundleSessions, s.ID+".jsonl"), CutPartialLine: true}}
 	if s.SidecarDir == "" {
-		return out, nil
+		return out, nil, nil
 	}
 	dst := path.Join(bundleSessions, s.ID)
-	if !noSubagents {
-		return append(out, app.ExportEntry{Src: s.SidecarDir, Dst: dst}), nil
+	if rule == nil {
+		return append(out, app.ExportEntry{Src: s.SidecarDir, Dst: dst}), nil, nil
 	}
 	entries, err := os.ReadDir(s.SidecarDir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, fmt.Errorf("leer la carpeta de la sesión %s: %w", short(s.ID), err)
+		return nil, nil, fmt.Errorf("leer la carpeta de la sesión %s: %w", short(s.ID), err)
 	}
 	for _, e := range entries {
-		if e.Name() != "subagents" && (e.IsDir() || e.Type().IsRegular()) {
+		switch {
+		case !e.IsDir() && !e.Type().IsRegular():
+		case rule(e.Name()):
 			out = append(out, app.ExportEntry{Src: filepath.Join(s.SidecarDir, e.Name()), Dst: path.Join(dst, e.Name())})
+		case e.Name() != "subagents":
+			left = append(left, e.Name())
 		}
 	}
-	return out, nil
+	return out, left, nil
 }
 
 // addCheckpoints añade file-history/<id> de cada sesión si se pidió.

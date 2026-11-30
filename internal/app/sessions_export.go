@@ -35,14 +35,17 @@ func (s *Sessions) ExportSessions(ctx context.Context, tg Target, req ExportRequ
 	if err := s.checkOutput(ctx, pv, c); err != nil {
 		return nil, err
 	}
-	ask := domain.Confirmation{ID: domain.ConfirmCreate, Text: fmt.Sprintf("¿Crear %s?", pv.Output)}
-	if err := reviewAndConfirm(ctx, c, pv, ask); err != nil {
+	if err := s.scanShare(ctx, pv); err != nil {
+		return nil, err
+	}
+	if err := gateAsk(ctx, c, pv, s.exportAsks(pv)...); err != nil {
 		return nil, err
 	}
 	info, err := s.d.Bundles.Write(ctx, pv.Output, s.manifest(pv), pv.Plan.Entries)
 	if err != nil {
 		return nil, fmt.Errorf("escribir el paquete %s: %w", pv.Output, err)
 	}
+	s.recheckShare(ctx, pv, info)
 	return &ExportResult{Preview: pv, Bundle: info}, nil
 }
 
@@ -50,7 +53,7 @@ func (s *Sessions) ExportSessions(ctx context.Context, tg Target, req ExportRequ
 // nada, y pasa a visit las entradas que llevaría el paquete, con sus filtros
 // y el texto del manifiesto (p. ej. para buscar secretos antes de subir a un
 // grupo). Devuelve lo que los filtros taparon al recorrerlas (nil sin
-// ForTeam). Cleanup se llama al terminar.
+// ForTeam ni Share). Cleanup se llama al terminar.
 func (s *Sessions) ScanExport(ctx context.Context, tg Target, req ExportRequest, visit func([]ExportEntry) error) (_ *ShareStats, err error) {
 	pv, err := s.planExport(ctx, tg, req)
 	if err != nil {
@@ -77,13 +80,18 @@ func (s *Sessions) checkOutput(ctx context.Context, pv *ExportPreview, c Confirm
 	if err := review(ctx, c, pv); err != nil {
 		return err
 	}
-	return fmt.Errorf("%s ya existe: no lo piso (elige otro nombre con -o)", pv.Output)
+	base := pv.Output + " ya existe: no lo piso"
+	return WithSteps(errors.New(base+" (elige otro nombre con -o)"), base)
 }
 
 // planExport pide el plan al adaptador y lo valida; si falla después de
 // obtenerlo, llama a su Cleanup.
 func (s *Sessions) planExport(ctx context.Context, tg Target, req ExportRequest) (_ *ExportPreview, err error) {
 	tool, exp, err := port[SessionExporter](s.d.Tools, tg.Tool, "exportar sesiones")
+	if err != nil {
+		return nil, err
+	}
+	leftOut, err := s.shareRequest(&req)
 	if err != nil {
 		return nil, err
 	}
@@ -106,15 +114,16 @@ func (s *Sessions) planExport(ctx context.Context, tg Target, req ExportRequest)
 	if err := checkEntries(plan.Entries); err != nil {
 		return nil, err
 	}
-	plan.Warnings = append(plan.Warnings, notIncluded(tg.Tool, req, plan)...)
+	plan.Warnings = append(append(plan.Warnings, leftOut...), notIncluded(tg.Tool, req, plan)...)
 	version, _ := tool.Detect(ctx)
 	out := req.Output
 	if out == "" {
 		out = DefaultBundleName(plan.Project.Cwd, s.now())
 	}
-	pv := &ExportPreview{Tool: tg.Tool, Account: acc, Plan: plan, Output: out, ToolVersion: version}
-	if req.ForTeam {
-		pv.Share = shareFilters(tool, plan, req.WithMemory)
+	pv := &ExportPreview{Tool: tg.Tool, Account: acc, Plan: plan, Output: out, ToolVersion: version,
+		ForOther: req.Share}
+	if req.ForTeam || req.Share {
+		pv.Share = s.shareFilters(tool, plan, req.WithMemory)
 	}
 	return pv, nil
 }
@@ -183,6 +192,7 @@ func (s *Sessions) manifest(pv *ExportPreview) Manifest {
 	}
 	return Manifest{
 		CreatedAt:       s.now().UTC().Truncate(time.Second),
+		Anonymous:       pv.Share != nil,
 		Tool:            pv.Tool,
 		ToolVersion:     pv.ToolVersion,
 		Project:         proj,

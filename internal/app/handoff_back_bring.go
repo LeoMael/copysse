@@ -115,7 +115,7 @@ func (h *Handoff) cleanRemote(ctx context.Context, req HandoffBackRequest, rec *
 	if req.KeepAuth {
 		_, pay, _, err := h.d.Hub.d.Auth.payload(ctx, Target{Tool: rec.Tool, Account: rec.Account}, domain.AuthToken)
 		if err != nil {
-			return nil, fmt.Errorf("la llave para --keep-auth: %w", err)
+			return nil, hintContext("la llave para --keep-auth", "la llave que se queda en el servidor", err)
 		}
 		tok = []byte(pay.Data)
 	}

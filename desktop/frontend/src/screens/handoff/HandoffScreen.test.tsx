@@ -126,4 +126,32 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     expect(onNavigate).toHaveBeenCalledWith({ screen: "server" });
     expect(passButton()).toBeDisabled();
   });
+
+  it.each(["shared", "unknown", "sudo"] as const)("con un usuario que no es dedicado (%s): avisa y lo pregunta como confirmación normal", async (serverUser) => {
+    const bridge = createMockBridge({ delayMs: 0, copysseReady: true, serverUser });
+    const { user } = renderWithBridge(<HandoffScreen onNavigate={() => {}} />, bridge);
+    await screen.findByText("Antes verás lo que se lleva y lo confirmarás.");
+    const server = section(/^Servidor/);
+    expect(server).toHaveTextContent("El agente podrá leer todo lo de este usuario (llaves, otros proyectos)");
+    expect(server).toHaveTextContent(/mael@vps\.example\.com no consta en el servidor como usuario dedicado/);
+    const danger = within(section(/^Comprobación/)).queryByText(/PELIGRO: el usuario mael puede hacerse root/);
+    if (serverUser === "sudo") expect(danger).toBeInTheDocument();
+    else expect(danger).toBeNull();
+    expect(document.body).not.toHaveTextContent(NO_CLI);
+    expect(passButton()).toBeEnabled();
+    await user.click(passButton());
+    const dialog = await screen.findByRole("dialog", { name: "Pasar el trabajo al servidor" });
+    expect(await within(dialog).findByText(/^! El agente podrá leer todo lo de este usuario/)).toBeInTheDocument();
+    await answer(user, dialog);
+    expect(await within(dialog).findByText(/con un usuario que no es dedicado, y podrá leer/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("checkbox", { name: "Entiendo el riesgo" })).toBeNull();
+    await answer(user, dialog);
+    expect(await screen.findByRole("heading", { name: "El trabajo sigue en vps" })).toBeInTheDocument();
+  });
+
+  it("con el usuario dedicado no hay aviso", async () => {
+    renderWithBridge(<HandoffScreen onNavigate={() => {}} />, createMockBridge({ delayMs: 0, copysseReady: true }));
+    await screen.findByText("Antes verás lo que se lleva y lo confirmarás.");
+    expect(document.body).not.toHaveTextContent(/podrá leer todo lo de/);
+  });
 });

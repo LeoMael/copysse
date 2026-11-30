@@ -116,3 +116,13 @@ func TestResultHintStyles(t *testing.T) {
 func manyResult(acc domain.Account) *app.AddManyResult {
 	return &app.AddManyResult{Items: []app.AddManyItem{{Result: &app.AddAccountResult{Preview: &app.AccountPreview{Account: acc}}}}}
 }
+
+// Los pasos de los errores de servidores y de elegir conversación.
+func TestDesktopServerSteps(t *testing.T) {
+	for st, want := range map[app.NextStep]string{app.StepServers: "Ve a Mi servidor.", app.StepTeams: "Ve a Grupo.",
+		app.StepPickChat: "Elige otra conversación."} {
+		if got := DesktopSteps([]app.NextStep{st}); got != want {
+			t.Errorf("%s: %q, se esperaba %q", st, got, want)
+		}
+	}
+}

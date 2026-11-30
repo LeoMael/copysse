@@ -12,6 +12,7 @@ import { ServerSetupAside } from "./ServerSetupAside";
 import { ServerSetupDone } from "./ServerSetupDone";
 import { SetupExplainer } from "./SetupExplainer";
 import { SetupFailHint } from "./SetupFailHint";
+import { SetupUserSection } from "./SetupUserSection";
 import { SetupWhereSection } from "./SetupWhereSection";
 import { useServerSetup, type ServerSetupState } from "./useServerSetup";
 
@@ -32,26 +33,26 @@ function hintOf(s: ServerSetupState): string {
   if (!s.targetOk) return "Escribe dónde está tu servidor.";
   const problem = passphraseProblem(s.phrase.pass, "frase de tu espacio");
   if (problem) return problem;
-  return s.form.existing ? "Se comprueba que el usuario entra y se crea o abre tu espacio." : "Antes de tocar nada verás la orden y la confirmarás.";
+  return s.form.existing ? "Se comprueba que tu usuario entra y se crea o abre tu espacio." : "Antes de tocar nada verás la orden y la confirmarás.";
 }
 
 /**
- * «Preparar mi servidor» en apartados numerados: dónde está, qué hará copysse (el usuario dedicado sin
- * contraseña ni sudo) y la frase del espacio dos veces. Un botón que dice lo que hace.
+ * «Preparar mi servidor» en apartados numerados: con qué usuario (uno que ya tienes o el dedicado de copysse), dónde
+ * está, qué hará copysse y la frase del espacio dos veces. Un botón que dice lo que hace.
  */
 export function ServerSetupForm({ onStart, onCancel, onDone, onNavigate }: Props) {
   const s = useServerSetup(onStart);
   const formId = useId();
   const { op, phrase, form } = s;
-  if (op.state.phase === "done") return <ServerSetupDone dedicated={s.dedicated} name={s.name} result={op.state.result} onDone={onDone} onNavigate={onNavigate} />;
-  const passN = form.existing ? 2 : 3;
+  if (op.state.phase === "done") return <ServerSetupDone login={s.login} existing={form.existing} name={s.name} result={op.state.result} onDone={onDone} onNavigate={onNavigate} />;
   const busy = op.state.phase === "starting" || op.state.phase === "running";
   return (
     <>
       <div className="flex flex-col gap-3">
-        <SetupWhereSection n={1} s={s} />
-        {!form.existing && <SetupExplainer n={2} dedicated={s.dedicated} />}
-        <FlowSection n={passN} title="Frase de tu espacio" status={passphraseOk(phrase.pass) ? "done" : "active"}
+        <SetupUserSection n={1} s={s} />
+        <SetupWhereSection n={2} s={s} />
+        <SetupExplainer n={3} login={s.login} existing={form.existing} />
+        <FlowSection n={4} title="Frase de tu espacio" status={passphraseOk(phrase.pass) ? "done" : "active"}
           description="Tu espacio es la parte del servidor que es solo tuya.">
           <form id={formId} aria-label="Preparar mi servidor" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); s.submit(); }}>
             <PassphrasePair first={phrase.p1} second={phrase.p2} onChange={phrase.onPassphrase} label="Frase de tu espacio" note={SPACE_NOTE} />

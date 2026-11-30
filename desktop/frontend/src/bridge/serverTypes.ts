@@ -5,7 +5,7 @@ import type { AuthExportMode } from "./types";
 /** Un servidor registrado en este equipo (Servers no se conecta). */
 export interface Server {
   name: string;
-  /** usuario@equipo con el que entra copysse (el usuario dedicado). */
+  /** usuario@equipo con el que entra copysse (el dedicado o uno que ya tenías). */
   target: string;
   hubDir: string;
   default: boolean;
@@ -15,8 +15,8 @@ export interface Server {
   team: string;
 }
 
-/** Estado de una conversación del servidor frente a este equipo. */
-export type SyncStatus = "up_to_date" | "local_only" | "server_only" | "local_newer" | "server_newer" | "diverged";
+/** Estado de una conversación del servidor frente a este equipo (unknown: no se pudo comparar, solo en lo guardado allí). */
+export type SyncStatus = "up_to_date" | "local_only" | "server_only" | "local_newer" | "server_newer" | "diverged" | "unknown";
 
 export interface HubChat {
   tool: string;
@@ -54,6 +54,15 @@ export interface Delivery {
   state: DeliveryState;
   /** Equipos que la instalaron, separados por comas. */
   usedBy: string;
+}
+
+/** «Usar un usuario que ya tengo» (server add): dedicado o no, sin administrador. */
+export interface ServerUseReq {
+  name: string;
+  /** usuario@equipo. */
+  target: string;
+  /** Ruta absoluta de la llave privada ssh de este equipo ("" = la que elija ssh). */
+  identity: string;
 }
 
 export interface ServerSetupReq {

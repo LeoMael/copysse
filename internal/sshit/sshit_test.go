@@ -27,21 +27,31 @@ func TestServer(t *testing.T) {
 	w.exec("printf '%s\\n' " + shq(strings.TrimSpace(string(pub))) + " >> /config/.ssh/authorized_keys")
 	b := w.newMachine("B", bKey)
 
-	t.Run("setup", func(t *testing.T) { testSetup(t, w, a, b) })
-	t.Run("setup_race", func(t *testing.T) { testSetupRace(t, w, a) })
-	t.Run("setup_limits", func(t *testing.T) { testSetupLimits(t, w) })
-	t.Run("setup_accounts", func(t *testing.T) { testSetupAccounts(t, w, a) })
-	t.Run("check", func(t *testing.T) { testCheck(t, w, a) })
-	t.Run("push_pull_resume", func(t *testing.T) { testPushPull(t, w, a, b) })
-	t.Run("opaque_and_perms", func(t *testing.T) { testOpaque(t, w) })
-	t.Run("concurrent_push_forks", func(t *testing.T) { testConcurrent(t, a, b) })
-	t.Run("kill_mid_commit", func(t *testing.T) { testKill(t, w, a, b) })
-	t.Run("older_head", func(t *testing.T) { testOlderHead(t, w, a) })
-	t.Run("lock_busy", func(t *testing.T) { testLocked(t, w, a) })
-	t.Run("accounts", func(t *testing.T) { testAccounts(t, w, a, b) })
-	t.Run("team", func(t *testing.T) { testTeam(t, w, a, b) })
-	t.Run("handoff", func(t *testing.T) { testHandoff(t, w, a) })
-	t.Run("server_rm", func(t *testing.T) { testRemove(t, a) })
+	// Los ayudantes (w.t) fallan en la subprueba que los llama: si una no
+	// acaba, las siguientes corren igual.
+	step := func(name string, fn func(*testing.T)) {
+		t.Run(name, func(sub *testing.T) {
+			w.t = sub
+			defer func() { w.t = t }()
+			fn(sub)
+		})
+	}
+	step("setup", func(t *testing.T) { testSetup(t, w, a, b) })
+	step("setup_race", func(t *testing.T) { testSetupRace(t, w, a) })
+	step("setup_limits", func(t *testing.T) { testSetupLimits(t, w) })
+	step("setup_accounts", func(t *testing.T) { testSetupAccounts(t, w, a) })
+	step("check", func(t *testing.T) { testCheck(t, w, a) })
+	step("push_pull_resume", func(t *testing.T) { testPushPull(t, w, a, b) })
+	step("opaque_and_perms", func(t *testing.T) { testOpaque(t, w) })
+	step("concurrent_push_forks", func(t *testing.T) { testConcurrent(t, a, b) })
+	step("kill_mid_commit", func(t *testing.T) { testKill(t, w, a, b) })
+	step("older_head", func(t *testing.T) { testOlderHead(t, w, a) })
+	step("lock_busy", func(t *testing.T) { testLocked(t, w, a) })
+	step("accounts", func(t *testing.T) { testAccounts(t, w, a, b) })
+	step("content", func(t *testing.T) { testContent(t, w, a, b) })
+	step("team", func(t *testing.T) { testTeam(t, w, a, b) })
+	step("handoff", func(t *testing.T) { testHandoff(t, w, a) })
+	step("server_rm", func(t *testing.T) { testRemove(t, a) })
 }
 
 func testSetup(t *testing.T, w *world, a, b *machine) {

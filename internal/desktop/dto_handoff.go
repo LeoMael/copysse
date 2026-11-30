@@ -45,18 +45,21 @@ type HandoffPlan struct {
 	// llevan si no se eligen en Files (rutas relativas al proyecto).
 	Ignored []string `json:"ignored"`
 	// Lo demás solo llega con Ready (con algún fallo no hay vista previa).
-	Project       string   `json:"project"`
-	Root          string   `json:"root"` // la raíz del proyecto en este equipo
-	Tool          string   `json:"tool"`
-	Chat          string   `json:"chat"`
-	Title         string   `json:"title"`
-	Snapshot      string   `json:"snapshot"` // git | rsync
-	History       bool     `json:"history"`  // la foto git lleva la historia de la rama
-	Changes       int      `json:"changes"`  // archivos sin commit que viajan (git)
-	Files         []string `json:"files"`    // los que se llevan también (rutas relativas)
-	Auth          string   `json:"auth"`     // none | token: lo que viajará
-	RemoteAccount string   `json:"remoteAccount"`
-	WorkDir       string   `json:"workDir"` // ~/copysse-work/<proyecto>-<h6>
+	Project  string   `json:"project"`
+	Root     string   `json:"root"` // la raíz del proyecto en este equipo
+	Tool     string   `json:"tool"`
+	Chat     string   `json:"chat"`
+	Title    string   `json:"title"`
+	Snapshot string   `json:"snapshot"` // git | rsync
+	History  bool     `json:"history"`  // la foto git lleva la historia de la rama
+	Changes  int      `json:"changes"`  // archivos sin commit que viajan (git)
+	Files    []string `json:"files"`    // los que se llevan también (rutas relativas)
+	Auth     string   `json:"auth"`     // none | token: lo que viajará
+	// SharedUser: el usuario del servidor no es dedicado o no se sabe: el
+	// agente podrá leer todo lo suyo (op:confirm handoff_shared_user, normal).
+	SharedUser    bool   `json:"sharedUser"`
+	RemoteAccount string `json:"remoteAccount"`
+	WorkDir       string `json:"workDir"` // ~/copysse-work/<proyecto>-<h6>
 	// Lines es la vista previa dibujada por present (sin pistas de la CLI);
 	// Warnings, sus avisos (p. ej. inicia sesión allí).
 	Lines    []Line `json:"lines"`

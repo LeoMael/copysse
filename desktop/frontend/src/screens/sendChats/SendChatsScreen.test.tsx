@@ -46,7 +46,7 @@ describe("Llevar conversaciones: asistente de dos pasos", () => {
     expect(within(aside).getByRole("region", { name: "En el otro equipo" })).toHaveTextContent("Abre copysse → Traer conversaciones.");
     await user.click(screen.getByRole("button", { name: "Crear archivo con 1 conversación" }));
     expect(exp).toHaveBeenCalledWith({ tool: "claude", account: "personal", ids: ["1a2b3c4d-0000-4000-8000-000000000002"], project: "",
-      withMemory: true, withCheckpoints: false, out: `/home/mael/copysse/${OUT_NAME}` });
+      withMemory: true, withCheckpoints: false, out: `/home/mael/copysse/${OUT_NAME}`, share: false });
     const dialog = await screen.findByRole("dialog", { name: "Llevar conversaciones" });
     expect(within(dialog).getByRole("region", { name: "Lo que va a pasar" })).toHaveTextContent("1 sesión");
     await user.click(await within(dialog).findByRole("button", { name: "Sí" }));
@@ -75,6 +75,45 @@ describe("Llevar conversaciones: asistente de dos pasos", () => {
     // «Cambiar» en el resumen también vuelve al paso 1.
     await user.click(within(screen.getByRole("region", { name: "Lo que vas a llevar" })).getByRole("button", { name: "Cambiar" }));
     expect(screen.getByRole("navigation", { name: "Pasos" })).toHaveTextContent("Paso 1 de 2");
+  });
+
+  it("«Es para otra persona»: sin memoria ni checkpoints, y la vista previa dice lo que se tapa", async () => {
+    const { user, bridge } = render();
+    const exp = vi.spyOn(bridge, "StartExport");
+    await mark(user, /Migrar el login/);
+    await user.click(next());
+    const memory = () => screen.getByRole("checkbox", { name: "Memoria del proyecto" });
+    await user.click(memory());
+    await user.click(screen.getByRole("checkbox", { name: "Es para otra persona" }));
+    expect(memory()).toBeDisabled();
+    expect(memory()).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Puntos de restauración (checkpoints)" })).toBeDisabled();
+    const who = screen.getByRole("region", { name: "Para quién es" });
+    expect(who).toHaveTextContent("Podrá leer las conversaciones completas");
+    expect(who).toHaveTextContent("copysse tapa lo que reconoce");
+    expect(who).toHaveTextContent("Lo que escribas o pegues y lo que salga de comandos viaja tal cual");
+    expect(await screen.findByText(OUT_NAME)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear archivo con 1 conversación" }));
+    expect(exp).toHaveBeenCalledWith(expect.objectContaining({ share: true, withMemory: false, withCheckpoints: false }));
+    const plan = within(await screen.findByRole("dialog", { name: "Llevar conversaciones" })).getByRole("region", { name: "Lo que va a pasar" });
+    expect(plan).toHaveTextContent("se taparon: 2 registros con tus instrucciones o la memoria, 1 dato de tu cuenta");
+    expect(plan).toHaveTextContent("posibles secretos: 1 llave de AWS");
+  });
+
+  it("sin marcar, la vista previa avisa de lo que lleva y quitar la marca devuelve lo elegido", async () => {
+    const { user } = render();
+    await mark(user, /Migrar el login/);
+    await user.click(next());
+    const share = screen.getByRole("checkbox", { name: "Es para otra persona" });
+    await user.click(screen.getByRole("checkbox", { name: "Memoria del proyecto" }));
+    await user.click(share);
+    await user.click(share);
+    expect(screen.getByRole("checkbox", { name: "Memoria del proyecto" })).toBeChecked();
+    expect(await screen.findByText(OUT_NAME)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear archivo con 1 conversación" }));
+    const plan = within(await screen.findByRole("dialog", { name: "Llevar conversaciones" })).getByRole("region", { name: "Lo que va a pasar" });
+    expect(plan).toHaveTextContent("marca «Es para otra persona»");
+    expect(plan).not.toHaveTextContent("--");
   });
 
   it("buscar filtra tras una pausa (sin perder lo marcado); el título se pinta como texto", async () => {

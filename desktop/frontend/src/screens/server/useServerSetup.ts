@@ -5,19 +5,23 @@ import { hostOf, PERSONAL_SETUP, SERVER_USER, suggestedName, validTarget } from 
 
 /** Lo elegido en «Preparar mi servidor». Sin secretos: la frase vive solo en los campos. */
 export interface SetupForm {
-  /** administrador@equipo o, con `existing`, el usuario de copysse ya creado. */
+  /** administrador@equipo o, con `existing`, tu usuario en el servidor. */
   target: string;
   /** "" = el que propone copysse (del nombre del equipo). */
   name: string;
-  /** El usuario de copysse ya existe: solo se registra (sin administrador). */
+  /** «Usar un usuario que ya tengo»: solo se registra (server add), sin administrador. */
   existing: boolean;
+  /** Con `existing`, la llave privada de este equipo ("" = la que elija ssh). */
+  identity: string;
 }
 
 export interface ServerSetupState {
   form: SetupForm;
   patch: (p: Partial<SetupForm>) => void;
-  /** Con qué usuario entrará copysse (copysse@equipo) y cómo se llamará aquí. */
-  dedicated: string;
+  /** Cambia entre tu usuario y el de copysse: el destino se escribe de nuevo (uno es un administrador y el otro no). */
+  setExisting: (existing: boolean) => void;
+  /** Con qué usuario@equipo entrará copysse y cómo se llamará aquí. */
+  login: string;
   name: string;
   /** El destino tiene forma de usuario@equipo. */
   targetOk: boolean;
@@ -33,9 +37,10 @@ export interface ServerSetupState {
  * `onStart` avisa de que empieza (la pantalla deja de depender de si ya hay servidores).
  */
 export function useServerSetup(onStart: () => void): ServerSetupState {
-  const [form, setForm] = useState<SetupForm>({ target: "", name: "", existing: false });
+  const [form, setForm] = useState<SetupForm>({ target: "", name: "", existing: false, identity: "" });
   const [tried, setTried] = useState(false);
   const patch = (p: Partial<SetupForm>) => setForm((f) => ({ ...f, ...p }));
+  const setExisting = (existing: boolean) => { patch({ existing, target: "" }); setTried(false); };
   const { take, ...phrase } = usePassphrasePair();
   const op = useOperation();
   const host = hostOf(form.target);
@@ -50,9 +55,9 @@ export function useServerSetup(onStart: () => void): ServerSetupState {
     onStart();
     const target = form.target.trim();
     void op.run((b) => (form.existing
-      ? b.StartServerAdd(name, target, secret)
+      ? b.StartServerUse({ name, target, identity: form.identity.trim() }, secret)
       : b.StartServerSetup({ ...PERSONAL_SETUP, admin: target, name: form.name.trim() }, secret)));
   };
-  return { form, patch, dedicated: host ? `${user}@${host}` : "", name: host ? name : "", targetOk,
+  return { form, patch, setExisting, login: host ? `${user}@${host}` : "", name: host ? name : "", targetOk,
     showTargetError: tried && !targetOk, phrase, op, submit };
 }

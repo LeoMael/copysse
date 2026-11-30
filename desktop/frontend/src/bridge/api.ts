@@ -15,8 +15,9 @@ import type {
   Tool,
 } from "./types";
 import type { SetupItem } from "./setupTypes";
-import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq } from "./serverTypes";
+import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq, ServerUseReq } from "./serverTypes";
 import type { PushPreview, SSHKeyInfo, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
+import type { ChatRemoveReq, ChatVersions, ServerContent, StoredChatRef } from "./contentTypes";
 import type { HandoffBackReq, HandoffEntry, HandoffPlan, HandoffReq } from "./handoffTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
@@ -77,8 +78,8 @@ export interface BridgeMethods {
   Deliveries(server: string): Promise<Delivery[]>;
   /** Usuario dedicado sin contraseña ni sudo (confirmación de peligro); la de sudo llega por op:input secreto. */
   StartServerSetup(req: ServerSetupReq, spacePassphrase: string): Promise<string>;
-  /** Registra un servidor ya preparado (usuario@equipo de copysse) y crea o abre su espacio. */
-  StartServerAdd(name: string, target: string, spacePassphrase: string): Promise<string>;
+  /** Registra un usuario que ya existe en el servidor (sin administrador) y crea o abre su espacio. */
+  StartServerUse(req: ServerUseReq, spacePassphrase: string): Promise<string>;
   /** Lo olvida en este equipo; con purge borra antes su almacén (confirmación de peligro). */
   StartServerRemove(name: string, purge: boolean): Promise<string>;
   /** Revisa y, si los permisos del almacén están abiertos, ofrece corregirlos. */
@@ -89,6 +90,14 @@ export interface BridgeMethods {
   /** Doble cifrado; la frase de entrega viaja una vez y no se guarda. Confirmaciones de peligro. */
   StartAccountPush(req: AccountPushReq, deliveryPassphrase: string): Promise<string>;
   StartAccountPull(req: AccountPullReq, deliveryPassphrase: string): Promise<string>;
+
+  // Lo que hay en tu servidor (DESKTOP_BRIDGE.md, «Ampliación: lo que hay en tu servidor»).
+  /** Los traspasos y lo guardado en cada espacio ("" = el servidor por defecto), sin cambiar nada; cada bloque con su error. */
+  ServerShow(server: string): Promise<ServerContent>;
+  /** Las versiones guardadas de una conversación, la última primero. */
+  ServerChatVersions(ref: StoredChatRef): Promise<ChatVersions>;
+  /** Borra del servidor esas conversaciones (nunca las de aquí): op:review y op:confirm de peligro server_chat_rm con `remove`. */
+  StartChatRemove(req: ChatRemoveReq): Promise<string>;
 
   // Grupos (DESKTOP_BRIDGE.md, «Ampliación: servidor propio, fase 2»).
   /** Los grupos de los servidores de grupo registrados aquí, con su consentimiento (una conexión por grupo). */

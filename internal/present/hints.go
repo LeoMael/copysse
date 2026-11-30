@@ -31,6 +31,8 @@ const (
 	uiLiveCheck   = "Mis cuentas → Comprobar de verdad"
 	uiReceive     = "Traer mi cuenta a este equipo"
 	uiHandoffs    = "Inicio → En el servidor"
+	uiServers     = "Mi servidor"
+	uiTeams       = "Grupo"
 	uiLoginThere  = "elige «Iniciaré sesión yo allí» en «Tu cuenta allí»"
 )
 
@@ -119,6 +121,12 @@ func stepPhrase(st app.NextStep) (string, bool) {
 		return uiHandoffs, true
 	case app.StepHandoffLogin:
 		return uiLoginThere, false
+	case app.StepServers:
+		return uiServers, true
+	case app.StepTeams:
+		return uiTeams, true
+	case app.StepPickChat:
+		return "elige otra conversación", false
 	}
 	return "", false
 }

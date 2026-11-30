@@ -19,7 +19,8 @@ interface Session { id: string; title: string; cwd: string; size: number; modTim
 interface SessionList { items: Session[]; warnings: Line[] }
 
 interface ExportReq { tool: string; account: string; ids: string[]; project: string;
-                      withMemory: boolean; withCheckpoints: boolean; out: string }
+                      withMemory: boolean; withCheckpoints: boolean; out: string;
+                      share: boolean /* «Es para otra persona»: session export --share (v0.3.0) */ }
 interface ImportReq { path: string; tool: string; account: string; destCwd: string;
                       withMemory: boolean; withCheckpoints: boolean; force: boolean; noRewrite: boolean; dryRun: boolean }
 interface AddAccountReq { tool: string; name: string; command: string; copy: string[] }
@@ -47,7 +48,7 @@ Cada una se arranca con `Start*` y devuelve un `opId: string`. El backend emite 
 | Evento | Payload |
 |---|---|
 | `op:review` | `{ opId, lines: Line[] }`: el plan completo (present.Preview), antes de la primera pregunta |
-| `op:confirm` | `{ opId, confirmId, kind, question: Line, danger: boolean, memory? }`: `kind` es el id de la confirmación del motor; `memory`, solo en la de la vuelta de un traspaso (fase 3) |
+| `op:confirm` | `{ opId, confirmId, kind, question: Line, danger: boolean, memory?, remove? }`: `kind` es el id de la confirmación del motor; `memory`, solo en la de la vuelta de un traspaso (fase 3); `remove`, solo en `server_chat_rm` (lo que hay en tu servidor) |
 | `op:done` | `{ opId, lines: Line[], resume: string[] }` |
 | `op:error` | `{ opId, lines: Line[] }`: también los fallos parciales, con la carpeta de respaldo |
 
@@ -55,7 +56,7 @@ El frontend responde con `Answer(opId, confirmId, yes: boolean)` y puede cancela
 
 | Arranque | Notas |
 |---|---|
-| `StartExport(req: ExportReq)` | |
+| `StartExport(req: ExportReq)` | Con `share`, tapa lo que reconoce y enseña los posibles secretos antes de crear el archivo (ampliación de la v0.3.0) |
 | `StartImport(req: ImportReq)` | Si el destino viene del paquete, `op:confirm` llega **antes** de `op:review` (danger) |
 | `StartAddAccount(req: AddAccountReq)` | |
 | `StartRemoveAccount(tool, name, logout: boolean)` | |
@@ -187,8 +188,8 @@ interface Account { /* … */ sessionClosed: boolean }
 ## Ampliación: servidor propio, fase 1 (2026-11-25, docs/SERVIDOR.md §8, §13–§15)
 
 ```ts
-interface Server   { name: string; target: string /* usuario@equipo con el que entra copysse */; hubDir: string; default: boolean; spaces: string[] }
-type SyncStatus    = "up_to_date" | "local_only" | "server_only" | "local_newer" | "server_newer" | "diverged";
+interface Server   { name: string; target: string /* usuario@equipo con el que entra copysse (el dedicado o uno que ya tenías) */; hubDir: string; default: boolean; spaces: string[] }
+type SyncStatus    = "up_to_date" | "local_only" | "server_only" | "local_newer" | "server_newer" | "diverged" | "unknown" /* no se pudo comparar: solo en lo guardado */;
 interface HubChat  { tool: string; id: string; title: string; project: string /* "" si solo está aquí */; status: SyncStatus;
                      statusLabel: string /* present.StatusLabel: «Más nueva en el servidor»… */; size: number; by: string /* nombre@equipo */ }
 interface HubList  { server: string; space: string; chats: HubChat[] }
@@ -208,7 +209,7 @@ interface AccountPullReq { server: string; delivery: string /* "" = la más reci
 | `HubList(req: PullReq)` | `HubList`: `pull --list`. Sin ids mira **todos los proyectos** (la app no tiene carpeta actual) y también lo que solo está aquí |
 | `Deliveries(server)` | `Delivery[]`: `server ls --accounts`. Nunca lleva el nombre del objeto ni el secreto |
 | `StartServerSetup(req, spacePassphrase)` | `server setup`: `op:review` con la orden como root, `op:confirm` normal `create_key` si no hay llave y `op:confirm` **de peligro** `server_setup`. La contraseña de sudo, solo si el servidor la pide, llega con `op:input` (`secret: true`) y la responde `Input` |
-| `StartServerAdd(name, target, spacePassphrase)` | `server add` de un servidor ya preparado: comprueba, crea o abre el espacio personal |
+| ~~`StartServerAdd(name, target, spacePassphrase)`~~ | Ya no existe: es `StartServerUse` (ampliación de la v0.3.0) |
 | `StartServerRemove(name, purge)` | `server rm`: `op:confirm` normal y, con `purge`, otro **de peligro** |
 | `StartServerCheck(name)` | `server check` con arreglo: `op:review` con la revisión y, si los permisos están abiertos, `op:confirm` `fix_perms`. "No" no es un fallo |
 | `StartPush(req)` | `push`: `op:review` y `op:confirm` `hub_push`. Lo que se separó se sube como copia aparte |
@@ -270,7 +271,8 @@ interface HandoffReq   { server: string; tool: string; account: string; project:
                          files: string[] /* --with-file */; replace: boolean }
 interface HandoffPlan  { ready: boolean; busy: boolean; needsCopysse: boolean; checks: Check[]; ignored: string[];
                          project: string; root: string; tool: string; chat: string; title: string; snapshot: "git" | "rsync"; history: boolean; changes: number;
-                         files: string[]; auth: "none" | "token"; remoteAccount: string; workDir: string; lines: Line[]; warnings: Line[] }
+                         files: string[]; auth: "none" | "token"; sharedUser: boolean /* el usuario no consta como dedicado */;
+                         remoteAccount: string; workDir: string; lines: Line[]; warnings: Line[] }
 interface HandoffEntry { id: string; server: string; project: string; root: string; tool: string; chat: string; title: string;
                          state: "running" | "stopped" | "missing"; stateLabel: string /* present.HandoffLiveText */; exitCode: number /* -1 */;
                          startedAt: string; lastActivity: string; changes: number; chatSize: number; auth: string; snapshot: string;
@@ -293,7 +295,7 @@ interface HandoffMemory  { dir: string; lines: number /* se cuentan, no se ense�
 | Método | Devuelve / Notas |
 |---|---|
 | `HandoffPreview(req)` | `HandoffPlan`: `handoff --dry-run`, sin pasar ni preguntar nada (su `Confirmer` respondería «no»). Dos conexiones (la sonda y `handoff inspect`). Una comprobación con fallo (`app.CheckFailed`, también `Busy`, el código 7) **no** rechaza la promesa: `ready: false` y solo las comprobaciones (y `ignored`). Sí la rechazan no poder conectar, la conversación abierta aquí (`ErrChatOpen`) y las peticiones imposibles |
-| `StartHandoff(req)` | `handoff`: `op:review` (present, sin pistas de la CLI) y `op:confirm` `handoff` (normal); `handoff_token` (va tu llave: lo que ejecute el agente allí puede leerla), `with_file` y `replace`, **de peligro**. `op:done.handoff` trae la orden para ver el agente (con el endurecimiento de ssh). Con un fallo de la comprobación, `op:error` con lo que pide algo |
+| `StartHandoff(req)` | `handoff`: `op:review` (present, sin pistas de la CLI) y `op:confirm` `handoff` (normal) y, con `sharedUser`, `handoff_shared_user` (también normal); `handoff_token` (va tu llave: lo que ejecute el agente allí puede leerla), `with_file` y `replace`, **de peligro**. `op:done.handoff` trae la orden para ver el agente (con el endurecimiento de ssh). Con un fallo de la comprobación, `op:error` con lo que pide algo |
 | `HandoffStatus()` | `HandoffEntry[]`: `handoff status --all`, una conexión por servidor (sin traspasos, ninguna). Si un servidor no responde, sus traspasos llegan igual con `error` |
 | `StartHandoffBack(req)` | `handoff back --id`: `op:review` y `op:confirm` `handoff_back` (normal); con `keepAuth`, `keep_auth` **de peligro**. Si la memoria del proyecto trae algo nuevo, otro `op:confirm` **de peligro** `memory` con `memory: {dir, lines, files}`; «No» no es un fallo: vuelve todo lo demás sin la memoria (`back.memory: "skipped"`). **Con conflictos** (`app.HandoffConflicts`, el código 4) termina en `op:done` con `back.conflicts`: lo del servidor ya está aquí. Si el trabajo volvió pero el servidor no quedó limpio (`app.HandoffNotCleaned`), `op:error` con la pista de la app («tráelo de vuelta otra vez») |
 | `StartInstallCopysse(server)` | `server check --install-copysse`: sube el copysse que va junto a la app (`Options.CLIBeside`) con la confirmación normal `install_copysse`; si ya está al día, no sube nada. Sin la CLI al lado, el error del motor lo dice |
@@ -302,7 +304,59 @@ Reglas:
 - **Pistas de la app.** Las comprobaciones del motor llevan la pista de la CLI aparte (`DoctorCheck.CLIHint`; la terminal enseña `Detail` + `CLIHint`, `TerminalDetail`), y el puente solo manda `Detail`. Si había pista, cambia la explicación por lo que hay que pulsar (`copysse`, `ignored`, `busy` y `account`, por su `Kind`) y quita de los títulos las notas « (--opción…)» (`present.WithoutCLIFlags`). Los errores del motor que nombran la CLI (`findRecord`, la llave sin guardar, la foto, los archivos extra, `--bin`) son `app.HintError`: la app enseña `Base` y sus pasos (`StepHandoffs` → «Inicio → En el servidor», `StepHandoffLogin` → «Iniciaré sesión yo allí»; `present.ErrorText`). La que falta copysse lleva `fixId: "install-copysse"` y `fixLabel: "Subir copysse"`. Los planes y el resultado usan `present.HandoffPreviewWith`, `HandoffBackPreviewWith` y `HandoffResultWith` con `NoCLIHints`. Los errores `busy` al pasar y «el agente sigue trabajando» al volver sin `stop` (`ErrHubLocked`) llegan con la pista de la app; el original sigue envuelto.
 - **`ignored`** es `HandoffPreview.Ignored` del motor (y, con un fallo, `CheckFailed.Ignored`): lo que no viaja, sin los `files`. El asistente dice cuántos y los lista plegados en «Archivos extra», y el resumen lateral, cuántos.
 - **`busy`** mira todos los fallos (`CheckFailed.Busy`). Si además falta algo en el servidor, el error dice las dos cosas (código 6 en la CLI).
-- **`op:confirm.kind`** es el id de la confirmación del motor, para que la pantalla explique las de peligro del traspaso (`handoff_token`, `keep_auth`, `memory`). El texto de todas las preguntas llega sin las notas « (--opción…)» ni « (copysse …)» (`present.WithoutCLIFlags`); `memory` sale de la vista previa de la vuelta, que el motor rellena justo antes de preguntar.
+- **`op:confirm.kind`** es el id de la confirmación del motor, para que la pantalla explique las de peligro del traspaso (`handoff_token`, `keep_auth`, `memory`) y la de borrar del servidor (`server_chat_rm`). El texto de todas las preguntas llega sin las notas « (--opción…)» ni « (copysse …)» (`present.WithoutCLIFlags`); `memory` sale de la vista previa de la vuelta, que el motor rellena justo antes de preguntar.
 - **Resultado de la vuelta** con `present.HandoffBackResultWith(…, NoCLIHints)`: con `keepAuth`, «quien entre en esa cuenta puede usarla hasta que la quites de ella en el servidor» (en la CLI, `copysse auth forget` allí); con `kept`, «sigue en Inicio → En el servidor».
 - **Sin frases de paso.** Un traspaso no toca el almacén cifrado: la foto, la conversación y la llave viajan en claro por la entrada de ssh y se borran del servidor al volver. La llave la lee el caso de uso; nunca cruza el puente.
 - **Sin carpeta actual.** `project` es obligatorio; la conversación la elige la pantalla (la abierta ahora no se ofrece).
+
+## Ampliación: un usuario que ya tienes y archivo para otra persona (2026-11-29, docs/SERVIDOR.md §14 y §18)
+
+```ts
+interface ServerUseReq { name: string; target: string /* usuario@equipo */; identity: string /* ruta absoluta de la llave PRIVADA de este equipo; "" = la que elija ssh */ }
+interface HandoffPlan  { /* … */ sharedUser: boolean }
+interface ExportReq    { /* … */ share: boolean }
+```
+
+| Método | Devuelve / Notas |
+|---|---|
+| `StartServerUse(req: ServerUseReq, spacePassphrase)` | `server add NOMBRE DESTINO --identity`: registra un usuario que ya existe (dedicado o no), sin administrador y sin cambiar nada allí más que la carpeta del almacén, y crea o abre su espacio. Rechaza la promesa, antes de lanzar nada, con una llave `.pub`, una ruta que no sea absoluta, un destino que no vale o una frase débil. **Sustituye a `StartServerAdd`**, que desaparece |
+| `HandoffPreview`, `StartHandoff` | `sharedUser: true` si el usuario del servidor no consta como dedicado. El aviso va en `warnings` (y en `op:review`) y se pregunta aparte con `op:confirm` `handoff_shared_user`, `danger: false`. Que pueda hacerse root sigue llegando como comprobación de peligro en `checks` |
+| `StartExport` con `share` | `session export --share`: `op:review` dice qué se tapa (lo que se reconoce), cuántas líneas ilegibles se quitan y cuántos posibles secretos hay (tipo y recuento). La memoria y los checkpoints no van aunque se pidan (el motor lo avisa; el frontend los manda en `false`). Si la herramienta no sabe taparlo, otro `op:confirm` **de peligro** `experimental`. Si al escribirlo hay más posibles secretos de algún tipo que en la vista previa, lo dice el resultado |
+
+**Un paquete de otra persona o de un grupo va sin el nombre del equipo:** `BundleSummary.sourceHost` llega vacío. Los textos del motor (el plan y la pregunta de la carpeta) y la ficha del archivo dicen «otro equipo».
+
+## Ampliación: lo que hay en tu servidor (2026-11-30, docs/SERVIDOR.md §18)
+
+Sobre `app.ServerContent` (`compose.Graph.Content`, `HubDeps.Content`). Todo tiene su orden en la CLI: `server show`, `server show --versions` y `server chat rm`.
+
+```ts
+interface ServerContent  { server: string /* "" = solo hay grupos */; target: string; working: ServerWork; spaces: StoredSpace[] }
+interface ServerWork     { handoffs: HandoffEntry[]; error: string /* "" = se pudo leer */ }
+interface StoredSpace    { server: string; team: string /* "" = tu espacio personal */; size: number /* todas las versiones, cifradas */;
+                           chats: StoredChat[]; error: string }
+interface StoredChat     { tool: string; id: string; title: string; project: string; author: string; by: string /* nombre@equipo, declarados */;
+                           parent: string /* de qué conversación es rama; "" = de ninguna */; rev: number /* identifica la última: no empieza en 1 */;
+                           versions: number /* cuántas se guardan: lo que se enseña */; size: number /* la última */;
+                           storedSize: number /* todas */; pushedAt: string; status: SyncStatus; statusLabel: string;
+                           note: string /* por qué no se puede traer; "" = se puede */; localAccount: string /* "" = no está aquí */ }
+interface ChatVersion    { n: number; pushedAt: string; by: string; size: number; toolVersion: string; withMemory: boolean }
+interface ChatVersions   { chat: StoredChat; versions: ChatVersion[] /* la última, primero */ }
+interface StoredChatRef  { server: string; team: string; tool: string; id: string }
+interface ChatRemoveReq  { server: string; team: string; ids: string[] /* «id» o «herramienta:id», sin versión */ }
+interface ChatRemoveInfo { titles: string[]; onlyCopy: string[] /* no están en este equipo */; newer: string[]; freed: number /* bytes */ }
+interface OpConfirmPayload { /* … */ remove?: ChatRemoveInfo }
+```
+
+| Método | Devuelve / Notas |
+|---|---|
+| `ServerShow(server)` | `ServerContent`: `server show` (`""` = el único o el de por defecto), con todos los grupos de este equipo. No cambia nada. Cada bloque lleva su `error` y los demás llegan igual; sin ningún servidor sí rechaza la promesa |
+| `ServerChatVersions(ref)` | `ChatVersions`: `server show --versions herramienta:id` en ese espacio. Solo se miran: no se puede bajar una versión antigua |
+| `StartChatRemove(req)` | `server chat rm`: `op:review` con lo que se borra y `op:confirm` **de peligro** con `kind: "server_chat_rm"` y `remove`. Nunca toca las de este equipo. Rechaza la promesa sin ids. `op:error` si tiene un traspaso, si en un grupo no es solo tuya o si otro equipo la cambió a la vez (no se borró nada). Si se perdió la respuesta, o si se cancela (`Cancel`) con el borrado a medias, el error dice que no se sabe si se borró y que hay que volver a mirar, con `canceled: false` (no es una cancelación limpia) |
+
+Reglas:
+- **`remove`** sale de la última vista previa enseñada. `onlyCopy` son los títulos de las que no están en este equipo; `newer`, los de las que tienen allí partes que aquí faltan. Las que no se pudieron comparar no van en ninguna: las cuenta el aviso `not_compared` de `op:review`.
+- **Sin `@rev`:** la vista previa y el borrado van en la misma operación, que ya ata lo enseñado. `ids` con versión vale, pero la app no lo usa.
+- **Límite:** el puente no dice qué conversaciones de un grupo son tuyas, así que el frontend ofrece borrar también las de otras personas, y el motor lo rechaza.
+- **Sin pistas de la CLI:** los errores de cada bloque pasan por `userMessage` y, en los grupos, por `teamHubError`. La nota de una que no se pudo comparar (`unknown`) no se manda: basta su estado.
+- **`localAccount`** es la cuenta a la que se trae (`StartPull`); si está vacía, la principal.
+- Los pasos nuevos de `HintError` (`StepServers`, `StepTeams` y `StepPickChat`) se enseñan como «Ve a Mi servidor», «Ve a Grupo» y «elige otra conversación». El error de una cuenta ajena propone otro usuario o «Usar un usuario que ya tengo», sin la orden de adoptarla. Los 14 errores que aún nombran la CLI están en SERVIDOR.md §18.6; los dos de `team.go` los reescribe el puente (`teamError`).

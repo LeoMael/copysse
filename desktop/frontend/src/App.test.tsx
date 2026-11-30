@@ -66,6 +66,22 @@ describe("Inicio y la barra superior", () => {
     expect(await screen.findByRole("heading", { name: "Conversaciones en tu servidor" })).toBeInTheDocument();
   });
 
+  it("«En tu servidor» se abre desde la barra lateral, Inicio y Mi servidor", async () => {
+    const { user } = renderWithBridge(<App />);
+    const opened = () => screen.findByRole("heading", { level: 1, name: "En tu servidor" });
+    await user.click(nav().getByRole("button", { name: "En tu servidor" }));
+    expect(await opened()).toBeInTheDocument();
+    expect(topBar().getByText("En tu servidor")).toBeInTheDocument();
+    for (const link of ["Ver todo lo que hay allí", "Ver lo que hay en tu servidor"]) {
+      await user.click(nav().getByRole("button", { name: "Inicio" }));
+      await user.click(await screen.findByRole("button", { name: link }));
+      expect(await opened()).toBeInTheDocument();
+    }
+    await user.click(nav().getByRole("button", { name: "Mi servidor" }));
+    await user.click(await screen.findByRole("button", { name: /^Lo que hay en tu servidor/ }));
+    expect(await opened()).toBeInTheDocument();
+  });
+
   it("Mis cuentas → «Llevar a otro equipo» abre «Llevar mi cuenta» con esa cuenta", async () => {
     const { user } = renderWithBridge(<App />);
     await user.click(nav().getByRole("button", { name: "Mis cuentas" }));

@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { ReceiveChatsScreen } from "./ReceiveChatsScreen";
 
@@ -34,6 +35,14 @@ describe("Traer conversaciones: el archivo → su contenido → dónde está el 
     await user.click(within(resume).getAllByRole("button", { name: "Copiar" })[0]!);
     expect(await navigator.clipboard.readText()).toMatch(/claude --resume /);
     expect(within(resume).getAllByRole("button", { name: /^Copia(r|do)$/ })[0]).toHaveTextContent("Copiado");
+  });
+
+  it("un paquete sin el nombre del equipo (para otra persona) viene de «otro equipo»", async () => {
+    const bridge = createMockBridge({ delayMs: 0 });
+    const { user } = renderWithBridge(<ReceiveChatsScreen tool="claude" onNavigate={() => {}} />,
+      { ...bridge, InspectBundle: async (p) => ({ ...(await bridge.InspectBundle(p)), sourceHost: "" }) });
+    await user.click(screen.getByRole("button", { name: "Elegir archivo…" }));
+    expect(await screen.findByRole("region", { name: "Contenido del archivo" })).toHaveTextContent(/Viene de\s*otro equipo \(Linux\)/);
   });
 
   it("«En otra carpeta»: hasta elegirla no deja traer y lo dice; después la manda", async () => {

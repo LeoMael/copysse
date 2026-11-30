@@ -10,6 +10,26 @@ const MB = 1_000_000;
 
 const info = (text: string): Line => ({ kind: "info", text });
 
+/** La herramienta sabe tapar lo tuyo en sus registros (ShareScrubber). */
+const canScrub = (tool: string) => tool === "claude" || tool === "codex";
+
+/** Lo que dice la vista previa según para quién sea el archivo. */
+function shareReview(req: ExportReq): Line[] {
+  if (!req.share) return [info("El archivo lleva tu email y tus instrucciones; si es para otra persona, marca «Es para otra persona»")];
+  if (!canScrub(req.tool)) return [info("Es para otra persona:"), { kind: "danger", text: "! copysse no sabe revisar esta conversación: viaja tal cual" }];
+  return [
+    info("Es para otra persona:"),
+    info("se taparon: 2 registros con tus instrucciones o la memoria, 1 dato de tu cuenta"),
+    { kind: "danger", text: "! posibles secretos: 1 llave de AWS (AKIA)" },
+  ];
+}
+
+function shareConfirm(req: ExportReq): Step[] {
+  if (!req.share || canScrub(req.tool)) return [];
+  return [{ kind: "confirm", id: "experimental", danger: true, question: { kind: "danger",
+    text: `copysse no sabe revisar las conversaciones de ${req.tool}: quien reciba el archivo las tendrá tal cual. ¿Crearlo?` } }];
+}
+
 export function exportSteps(st: MockState, req: ExportReq): Step[] {
   if (req.ids.length === 0) throw { message: "Elige al menos una sesión." };
   const all = st.listSessions(req.tool, req.account, req.project, req.project === "").items;
@@ -21,11 +41,13 @@ export function exportSteps(st: MockState, req: ExportReq): Step[] {
     info(`${countText(chosen.length, "sesión", "sesiones")}, ${(size / MB).toFixed(1)} MB → ${req.out}`),
     { kind: req.withMemory ? "ok" : "info", text: req.withMemory ? "Incluye la memoria del proyecto." : "Sin memoria del proyecto." },
     { kind: req.withCheckpoints ? "ok" : "info", text: req.withCheckpoints ? "Incluye los checkpoints de /rewind." : "Sin checkpoints." },
+    ...shareReview(req),
     ...chosen.filter((s) => s.running).map((s): Line => ({ kind: "warn", text: `«${s.title}» está abierta: se exporta su estado actual.` })),
   ];
   return [
     { kind: "review", lines: review },
     { kind: "confirm", question: info("¿Crear el paquete?"), danger: false },
+    ...shareConfirm(req),
     { kind: "done", lines: [{ kind: "ok", text: `Paquete creado: ${req.out}` }] },
   ];
 }

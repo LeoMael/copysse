@@ -282,7 +282,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
 <script id="spec" type="application/json">
 {
   "titulo": "Arquitectura de copysse",
-  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con el servidor propio de las fases 1, 2 y 3. Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, con todo cifrado antes de salir. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
+  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con el servidor propio de las fases 1, 2 y 3 y lo añadido en la v0.3.0. Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, y todo lo que guardas en él va cifrado antes de salir. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
   "enlaces": [
     {
       "texto": "Servidor propio (SERVIDOR.md)",
@@ -391,7 +391,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Nada"
       ],
-      "tech": "<p>Órdenes de <code>cmd/copysse/main.go</code>: <code>session</code>, <code>account</code>, <code>auth</code>, <code>ext</code>, <code>server</code> (setup, add, ls, rm, check, key), <code>push</code>, <code>pull</code>, <code>team</code> (init, join, ls, repair), <code>doctor</code>, <code>setup</code>, <code>shell-init</code> y <code>ui</code> (la TUI, Bubble Tea).</p><p>Reglas comunes: <code>--json</code> imprime un solo objeto y nunca pregunta; <code>-y</code> acepta lo normal; lo peligroso solo con <code>--accept ID</code>. Códigos de salida 0–8 y 130.</p><p>También es el lanzador de las cuentas extra: si se llama <code>claude2</code>, abre Claude con esa cuenta (multi-call).</p>"
+      "tech": "<p>Órdenes de <code>cmd/copysse/main.go</code>: <code>session</code>, <code>account</code>, <code>auth</code>, <code>ext</code>, <code>server</code> (setup, add, ls, show, chat rm, rm, check, key), <code>push</code>, <code>pull</code>, <code>team</code> (init, join, ls, repair), <code>handoff</code> (status, back), <code>doctor</code>, <code>setup</code>, <code>shell-init</code> y <code>ui</code> (la TUI, Bubble Tea).</p><p>Reglas comunes: <code>--json</code> imprime un solo objeto y nunca pregunta; <code>-y</code> acepta lo normal; lo peligroso solo con <code>--accept ID</code>. Códigos de salida 0–8 y 130.</p><p>También es el lanzador de las cuentas extra: si se llama <code>claude2</code>, abre Claude con esa cuenta (multi-call).</p>"
     },
     "sshorus": {
       "x": 635,
@@ -681,7 +681,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Su llave autorizada"
       ],
-      "tech": "<p>Cada orden es <code>sh -c '&lt;hub.sh&gt;' hub &lt;orden&gt; &lt;args&gt;</code>: el script va embebido en copysse, no se instala nada. Argumentos validados y citados; los datos solo por la entrada y la salida estándar; <code>umask 077</code>.</p><p>Escribir: subida a <code>tmp/</code>, candado <code>mkdir lock</code> (15 s, si no código 7), comprobar que HEAD sigue igual y <code>mv</code>. Un servidor caído o ruidoso no deja nada a medias.</p><p>Fase 3: el mismo usuario ejecuta las órdenes ocultas de su copysse (<code>handoff accept|inspect|state|quit|clean|pack|run --hub-dir H</code>), siempre con los datos por stdin y stdout, la marca <code>@@copysse-handoff-1@@</code> delante y la máscara 077.</p>"
+      "tech": "<p>Cada orden es <code>sh -c '&lt;hub.sh&gt;' hub &lt;orden&gt; &lt;args&gt;</code>: el script va embebido en copysse, no se instala nada. Argumentos validados y citados; los datos solo por la entrada y la salida estándar; <code>umask 077</code>.</p><p>Escribir: subida a <code>tmp/</code>, candado <code>mkdir lock</code> (15 s, si no código 7), comprobar que HEAD sigue igual y <code>mv</code>. Un servidor caído o ruidoso no deja nada a medias.</p><p>Fase 3: el mismo usuario ejecuta las órdenes ocultas de su copysse (<code>handoff accept|inspect|state|quit|clean|pack|run --hub-dir H</code>), siempre con los datos por stdin y stdout, la marca <code>@@copysse-handoff-1@@</code> delante y la máscara 077.</p><p>También vale un usuario normal que ya tienes (<code>server add</code>, sin administrador). La sonda solo dice <code>dedicated=1</code> si la cuenta lleva la marca de <code>server setup</code> en <code>/etc/passwd</code>; si no, pasar el trabajo avisa y pide <code>handoff_shared_user</code> (SERVIDOR.md §14).</p>"
     },
     "almacen": {
       "x": 1240,
@@ -696,7 +696,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
         "HEAD e índice firmado",
         "Objetos: un .copysse cifrado cada uno"
       ],
-      "tech": "<ul><li>Identidad age X25519 por espacio; <code>key.age</code> la envuelve con tu frase (scrypt 2^20).</li><li><code>index/&lt;rev&gt;.age</code>: índice cifrado con HMAC-SHA256 (HKDF de la identidad), con su <code>rev</code> y su espacio; un índice más antiguo es el código 8.</li><li><code>objects/&lt;sha256&gt;.age</code>: se comprueban tamaño y sha256 antes de abrirlos. 5 versiones por chat.</li></ul>"
+      "tech": "<ul><li>Identidad age X25519 por espacio; <code>key.age</code> la envuelve con tu frase (scrypt 2^20).</li><li><code>index/&lt;rev&gt;.age</code>: índice cifrado con HMAC-SHA256 (HKDF de la identidad), con su <code>rev</code> y su espacio; un índice más antiguo es el código 8.</li><li><code>objects/&lt;sha256&gt;.age</code>: se comprueban tamaño y sha256 antes de abrirlos. 5 versiones por chat.</li><li><code>server show</code> lo enseña y <code>server chat rm</code> borra un chat con todas sus versiones; la primera versión de un chat numera desde la <code>rev</code> del índice en la que entra, así que una línea nueva nunca repite un número (SERVIDOR.md §18.3).</li></ul>"
     },
     "entregas": {
       "x": 1240,
@@ -1601,14 +1601,15 @@ details.det[open] summary::before{transform:rotate(45deg)}
   "resumen": {
     "chip": "Arquitectura",
     "titulo": "Cómo está armado",
-    "simple": "copysse es un programa de tu PC. La terminal y la app usan el mismo núcleo, que pregunta a un adaptador por herramienta dónde guarda los chats y las cuentas, y escribe con un instalador que siempre deja copia. Si tienes un servidor, copysse solo habla con él por ssh, con usuarios propios y sin sudo, y cifra todo antes de que salga: el servidor nunca puede leer tus chats ni tus cuentas.",
+    "simple": "copysse es un programa de tu PC. La terminal y la app usan el mismo núcleo, que pregunta a un adaptador por herramienta dónde guarda los chats y las cuentas, y escribe con un instalador que siempre deja copia. Si tienes un servidor, copysse solo habla con él por ssh, con usuarios propios y sin sudo (o uno que ya tienes), y cifra lo que guardas antes de que salga: el servidor no puede leerlo. Solo mientras dura un trabajo pasado al servidor está en claro allí.",
     "tech": [
       "<b>Capas:</b> <code>cmd</code>/<code>desktop</code> → <code>app</code> → puertos ← <code>tools/*</code> → <code>infra</code>; <code>compose</code> es la única raíz de composición (ARQUITECTURA.md §1).",
       "<b>App ↔ núcleo:</b> Wails v2 en el mismo proceso; operaciones con <code>opId</code> y eventos <code>op:review</code>, <code>op:confirm</code>, <code>op:done</code>.",
       "<b>PC → servidor:</b> el <code>ssh</code> del sistema con opciones endurecidas y entorno por lista blanca; órdenes cortas de <code>hub.sh</code> embebido, sin demonio.",
       "<b>Cifrado:</b> age X25519 por espacio, llave envuelta con tu frase (scrypt 2^20) e índice con HMAC. Las cuentas, además, con una frase de entrega.",
       "<b>Servidor:</b> usuario <code>copysse</code> (tu espacio), <code>copysse-&lt;grupo&gt;</code> por grupo tras <code>gate.sh</code>, y el administrador solo al preparar.",
-      "<b>Pasar el trabajo:</b> <code>handoff</code>, <code>handoff status</code> y <code>handoff back</code>; la foto y la vuelta son <code>infra/gitsnap</code>, y en el servidor, <code>copysse handoff accept|run|pack|clean</code>, tmux en <code>-L copysse</code> y la carpeta <code>~/copysse-work</code> (SERVIDOR.md §5 y §17)."
+      "<b>Pasar el trabajo:</b> <code>handoff</code>, <code>handoff status</code> y <code>handoff back</code>; la foto y la vuelta son <code>infra/gitsnap</code>, y en el servidor, <code>copysse handoff accept|run|pack|clean</code>, tmux en <code>-L copysse</code> y la carpeta <code>~/copysse-work</code> (SERVIDOR.md §5 y §17).",
+      "<b>Ver y borrar:</b> <code>server show</code> (lo que trabaja allí y lo guardado en cada espacio) y <code>server chat rm</code>, que nunca toca lo de tus equipos (<code>app.ServerContent</code>; SERVIDOR.md §18)."
     ],
     "pista": "Pulsa una ficha para ver su detalle, o abre «Recorrido animado» para seguir un escenario paso a paso."
   },
@@ -2091,8 +2092,8 @@ details.det[open] summary::before{transform:rotate(45deg)}
           ],
           "w": "tapar",
           "t": "Tapa lo tuyo antes de compartir",
-          "s": "Claude Code tapa tus instrucciones, tu memoria y los avisos del sistema, y quita tu email y tus ids de cuenta. Cada cosa tapada queda como «[omitido al compartir con el grupo]».",
-          "d": "<code>ShareScrubber</code> con lista blanca de tipos de registro (<code>tools/claude/share.go</code>); la cadena <code>parentUuid</code> sigue intacta. La memoria solo viaja con <code>--with-memory</code> y <code>team_memory</code>. Nunca CLAUDE.md ni AGENTS.md de usuario.",
+          "s": "Tapa lo que reconoce: tus instrucciones, tu memoria, las lecturas y ediciones de CLAUDE.md, AGENTS.md y MEMORY.md, y tu email e ids de cuenta. Queda «[omitido al compartir]». Lo que escribiste y la salida de los comandos viajan tal cual.",
+          "d": "<code>ShareScrubber</code> con lista blanca de tipos de registro (<code>tools/claude/share*.go</code>); las líneas ilegibles se quitan y la cadena <code>parentUuid</code> sigue intacta. Las instrucciones y la memoria solo viajan con <code>--with-memory</code> y <code>team_memory</code>; los datos de la cuenta, nunca (SERVIDOR.md §18.4).",
           "ne": "core_claude"
         },
         {
@@ -2137,7 +2138,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "cifrar",
           "t": "Empaqueta y cifra con la llave del grupo",
           "s": "El paquete ya tapado se cifra con la llave del grupo.",
-          "d": "Mismo formato que el espacio personal; las credenciales del remoto git se quitan del manifiesto (<code>StripRemoteCredentials</code>)."
+          "d": "Mismo formato que el espacio personal; el manifiesto va sin las credenciales del remoto git, el nombre del equipo ni la carpeta personal."
         },
         {
           "path": [
@@ -2609,7 +2610,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "session export",
           "t": "Exportas un chat a un archivo",
           "s": "Escribes copysse session export (o, en la app, Llevar conversaciones).",
-          "d": "<code>session export [ID…] [--latest] [-o ARCHIVO] [--with-memory] [--with-checkpoints]</code>."
+          "d": "<code>session export [ID…] [--latest] [-o ARCHIVO] [--with-memory] [--with-checkpoints]</code> Para otra persona, <code>--share</code>: los mismos filtros que un grupo."
         },
         {
           "path": [
@@ -3290,6 +3291,189 @@ details.det[open] summary::before{transform:rotate(45deg)}
               "info"
             ]
           }
+        }
+      ]
+    },
+    {
+      "n": "Ver y borrar lo que hay en tu servidor",
+      "c": "ok",
+      "estado": {
+        "titulo": "La conversación",
+        "lista": [
+          [
+            "AL_DIA",
+            "Al día"
+          ],
+          [
+            "SOLO_AQUI",
+            "Solo aquí"
+          ]
+        ],
+        "inicial": "AL_DIA"
+      },
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "server show",
+          "t": "Pides ver lo que hay allí",
+          "s": "Escribes copysse server show. Solo mira: en el servidor no cambia nada.",
+          "d": "<code>server show [--server S] [--team EQUIPO] [--versions ID] [--json]</code> (<code>app.ServerContent.Show</code>). No depende del proyecto ni de la cuenta."
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "traspasos",
+          "t": "Mira qué dejaste trabajando",
+          "s": "Este equipo apunta cada trabajo que pasó al servidor. También los que trajiste y se quedaron allí.",
+          "d": "<code>handoffs/ID.json</code>, solo los de este equipo, también los <code>Kept</code>. Los que pasó otro PC no se ven aquí.",
+          "ne": "core_cfg"
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "handoffs"
+          ],
+          "w": "state",
+          "rt": "estado",
+          "t": "Pregunta cómo van",
+          "s": "Le pregunta al servidor si el agente sigue en marcha y cuántos archivos cambió: es el bloque «Trabajando allí».",
+          "d": "Lo mismo que <code>handoff status --all</code>. Sin traspasos no hay conexión por ellos. Si falla, el bloque lleva su error y lo demás se enseña igual.",
+          "ne": "cu_hand"
+        },
+        {
+          "usa": "leer_head"
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "gate",
+            "almacen_grupo"
+          ],
+          "w": "head",
+          "rt": "índice",
+          "t": "Y el de cada grupo",
+          "s": "Hace lo mismo con cada grupo de este equipo, por la puerta del grupo.",
+          "d": "Un bloque por espacio. Sin la llave, sin red o sin haberse unido, ese bloque lleva <code>error {code, text}</code> y el código de salida sigue siendo 0.",
+          "ne": "sshd_gate"
+        },
+        {
+          "path": [
+            "core",
+            "claude",
+            "cuentas"
+          ],
+          "w": "comparar",
+          "t": "Compara con lo de este equipo",
+          "s": "Busca cada conversación aquí para decir si está al día, si una es más nueva o si solo está en el servidor.",
+          "d": "En la cuenta principal y, si no está, en las demás (<code>local_account</code>). Si no se puede comparar, <code>unknown</code> y por qué (<code>hub_stored.go</code>).",
+          "ne": "claude_cuentas"
+        },
+        {
+          "path": [
+            "cli",
+            "present"
+          ],
+          "w": "dos bloques",
+          "t": "Lo enseña en dos bloques",
+          "s": "«Trabajando allí» y «Guardado allí», con la fecha, quién la subió, cuántas versiones hay, el tamaño y el estado. Solo lo que de verdad está en el servidor.",
+          "d": "<code>present.ServerShow</code>; con <code>--json</code>, <code>data.working</code> y <code>data.stored[]</code>. Para listas: <code>pull --list --remote</code> y <code>--local</code>.",
+          "obs": [
+            "lo que no se pudo leer sale como error, no desaparece"
+          ]
+        },
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "chat rm",
+          "t": "Pides borrar una del servidor",
+          "s": "Primero miras qué se borraría: copysse te da una referencia con la versión que has visto.",
+          "d": "<code>server chat rm ID… --dry-run</code>: <code>preview.stored[].ref</code> = <code>herramienta:id@rev</code>. El id, entero, por su principio (8 o más) o como <code>herramienta:id</code>. En la app: «En tu servidor» → «Borrar del servidor…».",
+          "obs": []
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "¿se puede?",
+          "t": "Comprueba que se puede",
+          "s": "No deja borrar una que tenga un trabajo en el servidor ni, en un grupo, una que no subiste tú desde este equipo.",
+          "d": "<code>chat_handed_off</code> y <code>not_mine</code>. En un grupo, lo declarado solo quita permiso: además la última versión la tuvo que subir este equipo según su estado (<code>SyncBase.Mine</code>).",
+          "ne": "core_cfg"
+        },
+        {
+          "path": [
+            "cli",
+            "tu"
+          ],
+          "w": "peligro",
+          "t": "Avisa y pide confirmarlo",
+          "s": "Enseña qué se borra, cuánto se libera y si puede ser la única copia. No se puede deshacer: hay que aceptarlo nombrando la versión que se vio.",
+          "d": "Avisos <code>only_copy</code>, <code>server_newer</code> y <code>not_compared</code>; confirmación de peligro <code>server_chat_rm</code>. <code>--accept server_chat_rm</code> exige <code>ID@REV</code> (si no, código 2); sin él, código 3, y <code>-y</code> no basta.",
+          "k": "warn",
+          "obs": [
+            "ahora aún no se ha borrado nada"
+          ]
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "almacen"
+          ],
+          "w": "commit",
+          "t": "Publica el índice sin ella",
+          "s": "Escribe la lista nueva sin esa conversación y después borra sus archivos cifrados. Si otro equipo la cambió a la vez, no borra nada.",
+          "d": "El mismo <code>commit</code> que <code>push</code> (candado y HEAD en la <code>rev</code> leída). Solo se borran los objetos que ningún otro chat nombra. Si cambió alguna de las elegidas, <code>chat_changed</code>; si solo cambió otra cosa, se relee y se reintenta. Si se pierde la respuesta, relee el índice y dice que se borró, que no o que no se sabe.",
+          "ne": "cu_alm",
+          "k": "ok",
+          "set": {
+            "almacen": [
+              "sin el chat",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "olvidar",
+          "t": "Aquí pasa a «Solo aquí»",
+          "s": "La conversación sigue entera en este equipo, y en los que ya la bajaron. Solo se olvida que estaba en el servidor.",
+          "d": "<code>forgetBases</code>. Otro equipo lo nota al leer el índice: ya no está o, si se volvió a subir, su versión es de otro objeto (<code>SyncBase.Object</code>). Lo distinto se separa en vez de pisarse (<code>dropStaleBases</code>). Los metadatos de lo borrado siguen, cifrados, en los 10 últimos índices.",
+          "ne": "core_cfg",
+          "k": "ok",
+          "st": "SOLO_AQUI"
+        },
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "push",
+          "t": "Cuidado con push sin ids",
+          "s": "Si sigue en este equipo, o en otro tuyo, un push sin decir cuál la vuelve a subir.",
+          "d": "Límite conocido (SERVIDOR.md §18.3): no hay lista de «no subir». En un grupo volvería a pedir <code>team_new</code>.",
+          "k": "warn",
+          "obs": [
+            "sube con ids, o bórrala también en tus equipos"
+          ]
         }
       ]
     },

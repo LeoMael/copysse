@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"copysse/internal/domain"
@@ -112,7 +113,10 @@ func (h *Hub) toolSessions(ctx context.Context, t Tool, acc domain.Account, sel 
 		return normalizeSessions(t.ID(), list), nil
 	}
 	var out []domain.Session
-	for _, id := range sel.ids {
+	for i, id := range sel.ids {
+		if slices.Contains(sel.ids[:i], id) {
+			continue // repetido: una sola versión en la subida
+		}
 		found, err := h.findLocal(ctx, t, acc, id)
 		if err != nil {
 			return nil, err

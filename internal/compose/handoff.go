@@ -43,6 +43,9 @@ func (g *Graph) wireHandoff(o Options) (err error) {
 	if err != nil {
 		return err
 	}
+	if g.Content, err = app.NewServerContent(app.ServerContentDeps{Hub: g.Hub, Handoff: g.Handoff}); err != nil {
+		return err
+	}
 	g.HandoffServer, err = app.NewHandoffServer(app.HandoffServerDeps{Space: handoff.Space{}, Wire: handoff.Wire{},
 		Snapshots: gitsnap.Snapshots{}, Tmux: handoff.Tmux{}, Exec: handoff.Exec{}, Runtimes: handoff.Runtimes{},
 		Sessions: g.Sessions, Auth: g.Auth, Tools: g.Tools, Accounts: g.Resolver, Logs: hubstate.Logs{}, Version: o.Version,

@@ -11,6 +11,11 @@ const (
 	ConfirmKeepAuth = "keep_auth"
 )
 
+// HandoffSharedUser: el usuario del servidor no es dedicado (o no se sabe),
+// así que el agente podrá leer todo lo suyo. Es la clave del aviso de la
+// vista previa y de su confirmación, normal (-y la acepta).
+const HandoffSharedUser = "handoff_shared_user"
+
 // WarnHandoffOthers: en la carpeta de trabajo del servidor había otras
 // conversaciones (p. ej. tras /clear) y se borraron con ella: no vuelven.
 const WarnHandoffOthers = "handoff_others"

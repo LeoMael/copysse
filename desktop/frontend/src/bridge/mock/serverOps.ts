@@ -1,7 +1,7 @@
 // Guiones simulados de Mi servidor. Pistas para probar a mano: un administrador con «sin-huella» falla como
 // un servidor cuya huella no está en known_hosts; uno que no es root@ pide la contraseña de sudo (op:input
 // secreto). La frase del espacio y la de sudo se comprueban y se descartan: nunca se guardan.
-import type { ServerSetupReq } from "../serverTypes";
+import type { ServerSetupReq, ServerUseReq } from "../serverTypes";
 import type { Check, Line } from "../types";
 import type { Step } from "./runner";
 import { initialServerChecks } from "./serverData";
@@ -66,13 +66,15 @@ export function serverSetupSteps(st: MockState, req: ServerSetupReq, passphrase:
   ];
 }
 
-export function serverAddSteps(st: MockState, name: string, target: string, passphrase: string): Step[] {
+export function serverUseSteps(st: MockState, req: ServerUseReq, passphrase: string): Step[] {
+  const { name, target } = req;
+  if (req.identity.endsWith(".pub")) throw { message: "elige la llave privada: el archivo sin «.pub»" };
   if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) throw { message: "el nombre del servidor solo puede llevar minúsculas, números y guiones" };
-  if (!TARGET_RE.test(target)) throw { message: "escribe el usuario de copysse en el servidor (usuario@equipo)" };
+  if (!TARGET_RE.test(target)) throw { message: "escribe tu usuario en el servidor (usuario@equipo)" };
   checkPhrase(passphrase);
   if (st.servers.some((s) => s.name === name)) throw { message: `ya hay un servidor ${name}` };
   return [
-    { kind: "effect", run: () => register(st, name, target) },
+    { kind: "effect", run: () => { register(st, name, target); st.serverUsers[name] = "shared"; } },
     { kind: "done", lines: [{ kind: "ok", text: `✓ Conectado a tu espacio en ${name} (${target}).` }] },
   ];
 }

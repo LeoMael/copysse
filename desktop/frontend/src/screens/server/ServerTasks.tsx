@@ -1,10 +1,12 @@
-import { ArrowDownToLine, KeyRound, MessageSquareShare, MonitorUp } from "lucide-react";
+import { ArrowDownToLine, CloudCog, KeyRound, MessageSquareShare, MonitorUp } from "lucide-react";
 import { TaskCard } from "../home/TaskCard";
 import type { Navigate } from "../types";
 
 /** Lo que se hace con el servidor, cada cosa en su pantalla (con el servidor ya elegido). */
 export function ServerTasks({ onNavigate }: { onNavigate: Navigate }) {
   const tasks = [
+    { key: "content", icon: CloudCog, title: "Lo que hay en tu servidor", desc: "El trabajo que sigue allí y las conversaciones guardadas",
+      go: () => onNavigate({ screen: "serverContent" }) },
     { key: "chats", icon: MessageSquareShare, title: "Conversaciones en tu servidor", desc: "Sube tus chats o tráelos para seguirlos aquí",
       go: () => onNavigate({ screen: "hubChats" }) },
     { key: "send", icon: KeyRound, title: "Compartir mi sesión por el servidor", desc: "Para usar tu cuenta en otro equipo sin archivo",

@@ -16,6 +16,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     css: false,
     restoreMocks: true,
+    testTimeout: 20_000, // los recorridos largos pasan de 5 s con el equipo cargado
     exclude: ["**/node_modules/**", "scripts/**"],
   },
 });

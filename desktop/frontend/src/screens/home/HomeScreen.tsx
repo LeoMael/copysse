@@ -4,6 +4,7 @@ import { StatusDot } from "../../components/ui/status-dot";
 import { Page } from "../../components/shell/Page";
 import { PageHeader } from "../../components/shell/PageHeader";
 import { useAllAccounts } from "../../hooks/queries";
+import { useServers } from "../../hooks/serverQueries";
 import { ImportAnyFile } from "../importFile/ImportAnyFile";
 import type { WizardProps } from "../types";
 import { DeviceStatus } from "./DeviceStatus";
@@ -37,6 +38,12 @@ function AccountsHeader({ onAll }: { onAll: () => void }) {
   );
 }
 
+/** Con algún servidor (tuyo o de un grupo), el acceso a todo lo que hay en él. */
+function ServerContentLink({ onGo }: { onGo: () => void }) {
+  if (!useServers().data?.length) return null;
+  return <Button size="sm" variant="link" onClick={onGo}>Ver lo que hay en tu servidor</Button>;
+}
+
 /**
  * Inicio: «¿Qué quieres hacer?». Arriba, si lo hay, el trabajo que sigue en tu servidor; después lo frecuente
  * (llevar y traer entre equipos) y soltar un archivo; debajo, tus cuentas y cómo está este equipo. No hay
@@ -55,7 +62,7 @@ export function HomeScreen({ onNavigate }: WizardProps) {
         <Section title="Tus cuentas" aside={<AccountsHeader onAll={() => onNavigate({ screen: "accounts" })} />}>
           <HomeAccounts onNavigate={onNavigate} />
         </Section>
-        <Section title="Este equipo">
+        <Section title="Este equipo" aside={<ServerContentLink onGo={() => onNavigate({ screen: "serverContent" })} />}>
           <DeviceStatus onNavigate={onNavigate} />
         </Section>
       </div>

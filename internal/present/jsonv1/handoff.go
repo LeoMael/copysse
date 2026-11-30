@@ -37,11 +37,14 @@ type HandoffPlan struct {
 	// Ignored: lo que no viaja (ignorado o sin seguimiento y con nombre de
 	// archivo con secretos, sin los --with-file); como files, solo si hay.
 	Ignored []string `json:"ignored,omitempty"`
-	Auth    string   `json:"auth"`
-	Account string   `json:"remote_account"`
-	WorkDir string   `json:"workdir"`
-	Tmux    string   `json:"tmux"`
-	Checks  []Check  `json:"checks"`
+	// SharedUser: el usuario del servidor no es dedicado o no se sabe (aviso
+	// y confirmación handoff_shared_user).
+	SharedUser bool    `json:"shared_user,omitempty"`
+	Auth       string  `json:"auth"`
+	Account    string  `json:"remote_account"`
+	WorkDir    string  `json:"workdir"`
+	Tmux       string  `json:"tmux"`
+	Checks     []Check `json:"checks"`
 	// Back: lo que trae `handoff back` (cambios en el servidor y si limpia).
 	ID      string `json:"id,omitempty"`
 	State   string `json:"state,omitempty"`
@@ -85,7 +88,7 @@ func handoffPreview(v *app.HandoffPreview) *Preview {
 	return &Preview{Kind: "handoff", Server: v.Server.Name, Target: v.Server.Target, Warnings: Warnings(v.Warnings),
 		Handoff: &HandoffPlan{Project: san(v.Project), Tool: string(v.Tool), Chat: v.Chat, Title: san(v.Title),
 			Snapshot: v.Snapshot, History: v.History, Changes: v.Changes, Files: sanAll(v.Files),
-			Ignored: sanAll(v.Ignored), Auth: v.Auth,
+			Ignored: sanAll(v.Ignored), SharedUser: v.SharedUser, Auth: v.Auth,
 			Account: v.Account, WorkDir: "~/" + domain.WorkDir(v.Work), Tmux: v.Tmux, Checks: checks}}
 }
 

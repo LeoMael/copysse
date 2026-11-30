@@ -1,0 +1,206 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"copysse/internal/domain"
+)
+
+// ServerContentDeps son las dependencias de ServerContent; todas
+// obligatorias.
+type ServerContentDeps struct {
+	Hub     *Hub
+	Handoff *Handoff // los traspasos de este equipo
+}
+
+// ServerContent enseña lo que hay en el servidor (los traspasos y lo
+// guardado en cada espacio) y borra de él conversaciones guardadas. Se
+// construye con NewServerContent.
+type ServerContent struct{ d ServerContentDeps }
+
+// NewServerContent valida las dependencias.
+func NewServerContent(d ServerContentDeps) (*ServerContent, error) {
+	if err := requireDeps("ServerContent", has("Hub", d.Hub != nil), has("Handoff", d.Handoff != nil)); err != nil {
+		return nil, err
+	}
+	return &ServerContent{d: d}, nil
+}
+
+// ServerShowRequest es `server show`.
+type ServerShowRequest struct {
+	Server string // "" = el único o el de por defecto; el de un grupo, solo ese grupo
+	Team   string // solo ese grupo
+}
+
+// ServerWork es «Trabajando allí»: los traspasos de este equipo con el
+// servidor, también los que se trajeron y se quedaron (Record.Kept). Con
+// Err, no se pudieron leer.
+type ServerWork struct {
+	Handoffs []HandoffLine
+	Err      error
+}
+
+// ServerShowResult es lo que hay en el servidor: los dos bloques.
+type ServerShowResult struct {
+	// Server es el servidor personal (cero si solo se miran grupos).
+	Server  domain.Server
+	Working ServerWork
+	// Spaces es «Guardado allí»: el espacio personal y cada grupo de los
+	// servidores de grupo de este equipo. El que no se pudo leer lleva Err.
+	Spaces []HubSpaceContent
+}
+
+// Show lee los dos bloques. Solo lee: en el servidor no cambia nada. Lo que
+// falla (sin red, sin la llave, sin unirse al grupo) sale en su bloque y lo
+// demás se enseña igual.
+func (c *ServerContent) Show(ctx context.Context, req ServerShowRequest) (*ServerShowResult, error) {
+	list, err := c.servers(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	out := &ServerShowResult{}
+	for _, srv := range list {
+		if srv.Team == "" {
+			out.Server = srv
+			out.Working = c.working(ctx, srv)
+		}
+		out.Spaces = append(out.Spaces, c.space(ctx, srv))
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *ServerContent) working(ctx context.Context, srv domain.Server) ServerWork {
+	ls, err := c.d.Handoff.Status(ctx, HandoffStatusRequest{Server: srv.Name, All: true})
+	return ServerWork{Handoffs: ls, Err: err}
+}
+
+func (c *ServerContent) space(ctx context.Context, srv domain.Server) HubSpaceContent {
+	res, err := c.d.Hub.Stored(ctx, spaceOf(srv))
+	if err != nil {
+		tg := spaceOf(srv)
+		return HubSpaceContent{Server: tg.Server, Space: tg.Space, Team: srv.Team != "", Err: notJoined(srv, err)}
+	}
+	return *res
+}
+
+// spaceOf es el espacio de un servidor: el personal o el de su grupo.
+func spaceOf(srv domain.Server) HubTarget {
+	if srv.Team != "" {
+		return HubTarget{Server: srv.Name, Space: srv.Team}
+	}
+	return HubTarget{Server: srv.Name, Space: domain.PersonalSpace}
+}
+
+// notJoined dice, sin nombrar la CLI en la app, que a este equipo le falta
+// la llave del espacio.
+func notJoined(srv domain.Server, err error) error {
+	if !errors.Is(err, ErrNotConnected) {
+		return err
+	}
+	base, cli, step := "este equipo no tiene la llave de tu espacio en "+srv.Name,
+		": quita el servidor y vuelve a añadirlo con «copysse server add»", StepServers
+	if srv.Team != "" {
+		base, cli, step = "este equipo no se ha unido al grupo "+srv.Team, ": únete con «copysse team join "+srv.Team+"»", StepTeams
+	}
+	return WithSteps(fmt.Errorf("%w: %s%s", ErrNotConnected, base, cli), base, step)
+}
+
+// servers son los servidores que se miran: con Team, el de ese grupo; si el
+// nombrado es el de un grupo, solo él; si no, el personal (el nombrado, el
+// único o el de por defecto) y los de todos los grupos de este equipo. Sin
+// ningún servidor personal, solo los grupos.
+func (c *ServerContent) servers(ctx context.Context, req ServerShowRequest) ([]domain.Server, error) {
+	repo := c.d.Hub.d.Servers
+	if req.Team != "" {
+		if err := domain.ValidTeamName(req.Team); err != nil {
+			return nil, usageError("%v", err)
+		}
+		srv, err := resolveFor(ctx, repo, req.Server, req.Team)
+		return []domain.Server{srv}, err
+	}
+	list, err := repo.ListServers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var teams []domain.Server
+	personal := false
+	for _, s := range list {
+		switch {
+		case s.Team == "":
+			personal = true
+		case s.Name == req.Server:
+			return []domain.Server{s}, nil
+		default:
+			teams = append(teams, s)
+		}
+	}
+	if !personal && req.Server == "" && len(teams) > 0 {
+		return teams, nil
+	}
+	srv, err := resolveFor(ctx, repo, req.Server, "")
+	if err != nil {
+		return nil, err
+	}
+	return append([]domain.Server{srv}, teams...), nil
+}
+
+// Versions son las versiones guardadas del chat ref (id, principio de su id
+// o «herramienta:id»), buscado en los mismos espacios que Show o, si se
+// nombra el servidor, solo en el suyo: así se elige cuál si está en varios.
+func (c *ServerContent) Versions(ctx context.Context, req ServerShowRequest, ref string) (*HubChatVersions, error) {
+	list, err := c.servers(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	if req.Server != "" {
+		list = list[:1] // el nombrado va primero
+	}
+	var found []*HubChatVersions
+	var places []string
+	var failed error
+	for _, srv := range list {
+		vs, err := c.spaceVersions(ctx, srv, ref)
+		switch {
+		case errors.Is(err, ErrUsage) || ctx.Err() != nil:
+			return nil, err
+		case err != nil && failed == nil:
+			failed = notJoined(srv, err)
+		case vs != nil:
+			found = append(found, vs)
+			places = append(places, storedPlace(&view{srv: srv, space: vs.Space, team: vs.Team}))
+		}
+	}
+	switch {
+	case len(found) == 1:
+		return found[0], nil
+	case len(found) > 1:
+		return nil, usageHint("esa conversación está guardada en varios sitios: "+strings.Join(places, ", "),
+			"; elige uno con --team o --server")
+	case failed != nil:
+		return nil, failed
+	}
+	return nil, noStored(ref, " en el servidor")
+}
+
+// spaceVersions busca ref en el espacio de srv (nil si no está).
+func (c *ServerContent) spaceVersions(ctx context.Context, srv domain.Server, ref string) (*HubChatVersions, error) {
+	h := c.d.Hub
+	v, err := h.open(ctx, spaceOf(srv))
+	if err != nil {
+		return nil, err
+	}
+	found := findStored(v.index, ref)
+	switch len(found) {
+	case 0:
+		return nil, h.saveState(ctx, v)
+	case 1:
+		return h.storedVersions(ctx, v, found[0]), h.saveState(ctx, v)
+	}
+	return nil, manyStored(ref, len(found))
+}

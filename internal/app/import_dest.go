@@ -5,10 +5,12 @@ package app
 // adaptador nunca examina (git) una carpeta que el usuario no confirmó.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 
@@ -57,7 +59,7 @@ func (s *Sessions) importDest(ctx context.Context, tool Tool, m Manifest, req Im
 func destQuestion(m Manifest, dest string) domain.Confirmation {
 	return domain.Confirmation{ID: domain.ConfirmDestCwd, Danger: true, Text: fmt.Sprintf(
 		"No indicaste --cwd: la carpeta de destino la decide el paquete (de %s, proyecto original %s). ¿Usar %s como carpeta del proyecto?",
-		m.Source.Hostname, m.Project.Cwd, dest)}
+		cmp.Or(m.Source.Hostname, "otro equipo"), m.Project.Cwd, dest)}
 }
 
 // manifestDest es la carpeta del paquete con la carpeta personal de origen
@@ -68,13 +70,26 @@ func manifestDest(m Manifest, host LocalHost) (string, error) {
 		return "", errCrossOSDest
 	}
 	home, err := host.HostHome()
-	if err != nil || home == "" || m.Source.Home == "" {
+	from := m.Source.Home
+	if from == "" { // un paquete de otra persona o de un grupo no lo lleva
+		from = usualHome(src)
+	}
+	if err != nil || home == "" || from == "" {
 		return src, nil
 	}
-	if rest, ok := homeRest(src, m.Source.Home); ok {
+	if rest, ok := homeRest(src, from); ok {
 		return filepath.Join(home, rest), nil
 	}
 	return src, nil
+}
+
+// usualHomes son las carpetas personales habituales al principio de una ruta.
+var usualHomes = regexp.MustCompile(`^(?:/(?:var/)?home/[^/]+|/Users/[^/]+|/root|[A-Za-z]:[/\\]Users[/\\][^/\\]+)(?:[/\\]|$)`)
+
+// usualHome es la carpeta personal en la que está cwd, por su forma ("" si
+// no es ninguna de las habituales).
+func usualHome(cwd string) string {
+	return strings.TrimRight(usualHomes.FindString(cwd), `/\`)
 }
 
 // homeRest devuelve lo que sigue a la carpeta personal home en cwd. Si el

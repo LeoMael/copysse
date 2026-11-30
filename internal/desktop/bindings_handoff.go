@@ -41,7 +41,8 @@ func (a *API) HandoffPreview(req HandoffReq) (HandoffPlan, error) {
 }
 
 // StartHandoff pasa el trabajo al servidor: revisa, enseña el plan
-// (op:review) y pregunta (handoff normal; handoff_token, with_file y
+// (op:review) y pregunta (handoff y, si el usuario del servidor no es
+// dedicado, handoff_shared_user, normales; handoff_token, with_file y
 // replace de peligro).
 // op:done.handoff trae la orden para ver el agente.
 func (a *API) StartHandoff(req HandoffReq) (string, error) {

@@ -128,7 +128,7 @@ func (h *Handoff) chat(ctx context.Context, req HandoffRequest, cwd string) (*lo
 		return nil, err
 	}
 	if len(chats) == 0 {
-		return nil, usageError("no hay ninguna conversación%s que pasar (elige una con su id)", inProject(req.ID))
+		return nil, usageHint("no hay ninguna conversación"+inProject(req.ID)+" que pasar", " (elige una con su id)", StepPickChat)
 	}
 	sort.Slice(chats, func(i, j int) bool { return chats[i].session.ModTime.After(chats[j].session.ModTime) })
 	lc := chats[0]

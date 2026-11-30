@@ -67,6 +67,7 @@ Etiquetas: **[DOC]** documentación o `--help` oficial; **[LOCAL]** observado aq
 ```
 
 - La clave es `<herramienta>:<id>`.
+- `n` identifica la versión, no las cuenta: crece de una en una, pero la primera de un chat toma la `rev` del índice en la que entra (§18.3). Lo mismo es `born`, opcional.
 - `log_size` y `log_sha` son el tamaño y el sha256 del **registro principal** de la conversación en esa versión: el `.jsonl` de Claude o el rollout de Codex. Los dos solo crecen.
 - `project.remote` va sin credenciales (`user:token@` se quita) y no hay rutas absolutas.
 - `author` es quien creó el chat; `by` es quien subió cada versión. Se guardan 5 versiones por chat y los objetos que ya no salen en los 10 últimos índices se borran al confirmar (§2.5).
@@ -155,11 +156,13 @@ Una rama solo se crea cuando dos líneas se separaron (§2.4). La primera subida
 - **Vista previa en cada subida al grupo** (`present.HubPushPreview`):
   - por chat: título, proyecto, tamaño, fecha y primer mensaje recortado;
   - **posibles secretos**: líneas que casan con los detectores de `infra/secretscan` (`sk-ant-`, `sk-`, `ghp_`, `AKIA`, `-----BEGIN`, `xox[bp]-`, asignaciones `*_TOKEN=`/`*_KEY=` y lecturas de `.env`), solo con el recuento y el tipo, nunca el valor;
-  - que el chat lleva rutas de este equipo y el `accountUuid` de la cuenta.
-- **Lo que no sale por defecto:**
-  - la memoria personal (`memory/` del proyecto en Claude), que va solo con `--with-memory` y otra confirmación;
-  - nunca `CLAUDE.md` ni `AGENTS.md` de usuario, credenciales o extensiones;
-  - el espacio personal sigue la misma regla que `session export`.
+  - que el chat lleva rutas de este equipo, con tu usuario;
+  - qué se tapa, por tipo y con su recuento (`team_scrub`).
+- **Lo que copysse tapa** en un grupo, y en un archivo con `session export --share`, es **lo que reconoce** (la lista completa, en §18.4): las instrucciones del agente, la memoria y los datos de la cuenta que la herramienta añade a los registros, y las lecturas y ediciones de CLAUDE.md, AGENTS.md y MEMORY.md. La carpeta `memory/` del proyecto no va. Con `--with-memory` y la confirmación de peligro `team_memory` viajan las instrucciones y la memoria; los datos de la cuenta se siguen tapando. Nunca van credenciales ni extensiones.
+- **Lo que viaja tal cual** (§18.4): lo que escribas o pegues, la salida de los comandos, lo que el agente cite y las rutas. Los posibles secretos se cuentan y se avisan, pero **no se tapan**, salvo en los títulos y los primeros mensajes.
+- **El manifiesto** va sin el nombre de este equipo, sin la carpeta personal y sin la cuenta. Sí lleva la carpeta del proyecto. Quién subió cada versión (`by`, nombre y equipo declarados) va en el índice del grupo.
+- El espacio personal sigue la misma regla que `session export` sin `--share`: va todo, cifrado para ti.
+- **Nota de seguridad (H3 de la revisión de la v0.3.0):** las compilaciones anteriores a la v0.3.0 tapaban menos de lo que prometían (§18.4). Lo que ya se compartió con un grupo sigue como se subió: quien lo bajó lo conserva, y en el servidor quedan sus versiones hasta que 5 nuevas las desplazan o se borra la conversación (`server chat rm`).
 
 ## 5. Pasar el trabajo (handoff)
 
@@ -234,6 +237,9 @@ Devuelve `[]app.DoctorCheck` (`CheckOK`, `CheckWarn`, `CheckFail`), el mismo tip
 | `ignored` | `.env*` u otros ignorados conocidos que no se envían | aviso |
 | `busy` | ya existe la sesión tmux o la carpeta de trabajo de ese proyecto | fallo, código 7 (salvo `--replace`) |
 | `perms` | `~/.copysse-hub` y la carpeta de trabajo con 0700 | aviso con arreglo (`chmod`) |
+| `sudo` | el usuario del servidor puede hacerse root (uid 0, sudo, doas o un grupo equivalente; §14) | aviso de **peligro** |
+
+Que el usuario no sea dedicado **no es una comprobación**: no bloquea ni sale en la lista. Sale en la vista previa del traspaso como el aviso `handoff_shared_user`, con su confirmación normal (§14, «Un usuario que ya existe»).
 
 ### 5.5 Arranque en tmux
 
@@ -382,8 +388,8 @@ Se construyen con `NewX(deps)`, que devuelve `ErrMisconfig` si falta algo, y rec
 ## 7. CLI primero
 
 **Reglas comunes:**
-- `--json` imprime **un solo objeto** en stdout y nunca pregunta. Implica `BatchMode=yes` y que no hay terminal.
-- `-y` acepta las confirmaciones normales. Las de peligro (`team_share`, `with_file`, `creds_shared`, `replace`) necesitan `--accept ID[,ID]` en cualquier modo, para que SSHorus las enseñe antes.
+- `--json` imprime **un solo objeto** en stdout y nunca pregunta. Implica `BatchMode=yes` y que no hay terminal. También si falla por una opción mala: el sobre de error (`code:"usage"`) y el código 2. Lo cumplen las órdenes del servidor, `account ls` y `session export`; en estas dos, antes era solo texto y código 1.
+- `-y` acepta las confirmaciones normales (`handoff`, `handoff_shared_user`, `handoff_back`, `install_copysse`, `fix_perms`, `create_key`…). Las de peligro (`team_share`, `with_file`, `creds_shared`, `replace`, `server_chat_rm`…) necesitan `--accept ID[,ID]` en cualquier modo, para que SSHorus las enseñe antes. `--accept` vale también para las normales, pero hay que nombrarlas **todas**: desde la v0.3.0, con un usuario que no es dedicado, `handoff --json --accept handoff` sin `-y` da el código 3 hasta que lleva también `handoff_shared_user`.
 - Cada elección tiene su opción; en `--json` sin ella se toma la recomendada y se informa en `chosen`.
 - La frase de paso se pide en la terminal o, con `--passphrase-stdin`, se lee de la entrada estándar.
 - El servidor es `--server NOMBRE`: si se omite, se usa el único configurado o el marcado por defecto.
@@ -414,6 +420,13 @@ Se construyen con `NewX(deps)`, que devuelve `ErrMisconfig` si falta algo, y rec
 ```json
 {"v":1,"ok":true,"cmd":"server ls","data":{"servers":[{"name":"vps","target":"leo@vps.example","default":true,"spaces":["personal","acme"]}]}}
 ```
+**`copysse server show [--server S] [--team EQUIPO] [--versions ID] [--json]`** y **`copysse server chat rm ID[@VERSIÓN]... [--server S] [--team EQUIPO] [--dry-run] [-y] [--accept server_chat_rm] [--json]`** (§18).
+```json
+{"v":1,"ok":true,"cmd":"server show","data":{"server":"vps","target":"ana@vps.example","working":{"handoffs":[]},"stored":[{"server":"vps","space":"personal","team":false,"rev":19,"size":812345,"chats":[{"tool":"claude","id":"7f3c…","title":"Arreglar el login","project":{…},"author":"ana@pc","by":"ana@pc","parent":null,"rev":14,"ref":"claude:7f3c…@14","versions":5,"size":812345,"stored_size":3456789,"pushed_at":"2026-11-29T18:02:11Z","status":"up_to_date","local_account":"default"}]}]}}
+{"v":1,"ok":true,"cmd":"server chat rm","data":{"server":"vps","space":"personal","team":false,"rev":20,"removed":[{…,"status":"local_only"}],"freed":3456789}}
+```
+**`copysse account ls [-t H] [--json]`** y **`copysse session export … [--share] [-y] [--accept IDS] [--json]`** (§18).
+
 **`copysse server rm NOMBRE [--purge] [-y] [--json]`.** Con `--purge` borra también `~/.copysse-hub` del servidor, con confirmación de peligro.
 ```json
 {"v":1,"ok":true,"cmd":"server rm","data":{"name":"vps","purged":false,"local_keys_removed":2}}
@@ -426,7 +439,7 @@ Se construyen con `NewX(deps)`, que devuelve `ErrMisconfig` si falta algo, y rec
 ```json
 {"v":1,"ok":true,"cmd":"push","data":{"server":"vps","space":"personal","rev":19,"pushed":[{"tool":"claude","id":"7f3c…","title":"Arreglar el login","rev":5,"size":812345}],"forked":[],"unchanged":3}}
 ```
-**`copysse pull [ID...] [--list] [--from AUTOR] [--team EQUIPO] [--project DIR] [--cwd DIR] [-t H] [--account C] [--dry-run] [-y] [--json]`.** Por defecto, los chats del proyecto actual. El proyecto se reconoce por el remoto git o, si no hay, por el nombre, y la carpeta es la raíz local más `subdir`. `--list` no descarga nada.
+**`copysse pull [ID...] [--list [--remote | --local]] [--from AUTOR] [--team EQUIPO] [--project DIR] [--cwd DIR] [-t H] [--account C] [--dry-run] [-y] [--json]`.** Por defecto, los chats del proyecto actual. El proyecto se reconoce por el remoto git o, si no hay, por el nombre, y la carpeta es la raíz local más `subdir`. `--list` no descarga nada; `--remote` y `--local` (§18) solo van con él, y no juntos.
 ```json
 {"v":1,"ok":true,"cmd":"pull","data":{"installed":[{"tool":"codex","id":"0193…","account":"default","by":"ana@ana-mbp","resume":["codex","fork","0193…"]}],"forked":[{"id":"7f3c…","new_id":"a1b2…","reason":"diverged"}]}}
 ```
@@ -480,7 +493,7 @@ Nuevo grupo en la barra lateral, **"Tu servidor"**, con las pantallas siguientes
 
 **Puente** (DESKTOP_BRIDGE.md):
 - `Servers()`, `HubList(server, space)`, `TeamList()` y `HandoffStatus()`;
-- `StartServerAdd`, `StartServerCheck`, `StartPush`, `StartPull`, `StartHandoff`, `StartHandoffBack`, `StartTeamInit` y `StartTeamJoin`, con la frase de paso en un campo de contraseña;
+- `StartServerUse` (antes `StartServerAdd`), `StartServerCheck`, `StartPush`, `StartPull`, `StartHandoff`, `StartHandoffBack`, `StartTeamInit` y `StartTeamJoin`, con la frase de paso en un campo de contraseña;
 - un evento nuevo, `op:progress {opId, step, total, text}`, para los pasos del traspaso.
 
 Los DTO salen de los mismos tipos que `jsonv1`.
@@ -513,6 +526,9 @@ Los DTO salen de los mismos tipos que `jsonv1`.
   - En el almacén van siempre cifradas.
   - En el grupo, con la vista previa de §4.3.
   - Durante un traspaso, el código, el chat y la cuenta están **en claro en el servidor**, porque el agente corre allí. El servidor tiene que ser de confianza: un usuario propio, el disco cifrado si se puede, y la limpieza por defecto al volver.
+  - **En un archivo:** `session export` para tus equipos lleva los registros tal cual. Con `--share` (§18.4) pasa por los mismos filtros que un grupo. Los dos tapan lo que reconocen, no todo.
+- **Usuario que no es dedicado (§14).** Como almacén, el riesgo es bajo: allí no se ejecuta nada y todo va cifrado. Al pasar el trabajo, el agente corre como ese usuario y **puede leer todo lo suyo** (llaves ssh, otros proyectos, archivos de la shell). Se avisa y se confirma aparte (`handoff_shared_user`, normal); que pueda hacerse root sigue siendo un aviso de peligro distinto.
+- **Borrar del servidor (§18.3)** es irreversible y lo ejecuta el servidor. El título, el proyecto, el autor y los tamaños de lo borrado siguen, cifrados, en los 10 últimos índices. Como con las entregas de cuenta (§13.3), uno comprometido puede quedarse con una copia de los objetos cifrados, que no puede abrir.
 - **`.env`:** nunca sale por defecto. Con `--with-file` se pide una confirmación de peligro, se escribe con 0600 y se borra al volver.
 - **La llave durante un traspaso (auditoría I1 de la fase 3).** Mientras dura, la llave está en el entorno del agente, y **todo lo que ejecute el agente allí puede leerla**: los tests, los `postinstall`, las dependencias del proyecto (`/proc/PID/environ` del agente y de sus hijos, que son el mismo usuario). No aparece en `ps`, en `tmux show-environment` ni para otros usuarios. Es inherente a usar la llave en el servidor; por eso mandarla es de peligro (`handoff_token`) y el aviso lo dice. Para acotarlo, `handoff run` borra su archivo al arrancar (§5.3): no queda en el disco.
 - **El copysse del servidor** (`--install-copysse`, auditoría B5) lee la llave: el script de instalación es fijo, comprueba que `$HOME`, `~/.local` y `~/.local/bin` son carpetas de verdad del usuario que nadie más puede escribir (si no, código 3: «arréglalo con chmod go-w allí») y que el **sha256** de lo que llegó es el del binario de aquí (si no, `integrity`), y solo entonces lo pone en su sitio con `mv`.
@@ -622,6 +638,8 @@ El usuario pide además **compartir la sesión (la cuenta) por el servidor**, no
 
 Requisito del usuario (2026-11-25): en el servidor, copysse trabaja con un **usuario Unix dedicado**, nunca con el usuario personal ni con el administrador.
 
+**Cambio del 2026-11-29:** un usuario normal **que ya existe** es una opción de primera clase, con el mismo nivel que el dedicado (abajo, «Un usuario que ya existe»). El dedicado sigue siendo lo recomendado para pasar el trabajo, y root y el administrador siguen sin ser buena idea.
+
 **`copysse server setup ADMIN@HOST [--user copysse] [--name NOMBRE] [--key RUTA] [--hub-dir RUTA] [--default] [--passphrase-stdin] [-y] [--accept IDS] [--json]`**
 
 1. **Llave local.** Usa `--key`, o `~/.ssh/copysse_ed25519`, o la primera de las de ssh por defecto (`id_ed25519`, `id_ecdsa`, `id_rsa`…). Si no hay ninguna, ofrece crear `~/.ssh/copysse_ed25519` (ed25519, `ssh-keygen`), con la confirmación normal `create_key`. El comentario de la llave pública se sustituye por `copysse`: viaja como argumento y no debe llevar nada del usuario.
@@ -641,7 +659,17 @@ Requisito del usuario (2026-11-25): en el servidor, copysse trabaja con un **usu
 6. **Registra el servidor** como `copysse@HOST` con esa llave (`Server.Identity`, que se pasa a ssh con `-i` e `IdentitiesOnly=yes`) mediante `server add`, que comprueba que la llave entra y crea o abre el espacio personal. Si ya estaba registrado con el mismo destino, no hace nada más.
 7. **Resumen** (también en `--json`): usuario creado o no, llave añadida, contraseña bloqueada, sudo, linger, carpeta y si se registró.
 
-A partir de ahí `push`, `pull`, las cuentas y, después, `handoff` usan `copysse@HOST`. `server add` sigue existiendo para servidores ya preparados.
+A partir de ahí `push`, `pull`, las cuentas y, después, `handoff` usan `copysse@HOST`. `server add` sigue existiendo para servidores ya preparados y para un usuario que ya existe.
+
+**Un usuario que ya existe (v0.3.0).** `copysse server add NOMBRE usuario@host [--identity LLAVE]` (en la app, «Usar un usuario que ya tengo», `StartServerUse`) entra con un usuario normal, sin administrador. En el servidor solo crea la carpeta del almacén; no cambia nada más.
+- **Como almacén** no hay avisos por no ser dedicado. `server check` sigue marcando como peligro que pueda hacerse root.
+- **Al pasar el trabajo** (`app/handoff_shared.go`), si no consta como dedicado, la vista previa lleva `SharedUser` (`preview.handoff.shared_user: true` en `--json`, que solo sale si es cierto) y el aviso `handoff_shared_user`, y se pide **aparte** la confirmación del mismo id. Es **normal** (`-y` o `--accept handoff_shared_user`), no de peligro: el usuario lo eligió, y el sudo ya se avisa como peligro.
+- **Cómo se sabe que es dedicado:** la sonda (`hub probe`) imprime `dedicated=1` solo si en `/etc/passwd` la cuenta con ese nombre **y** ese uid tiene el GECOS exacto `copysse`, la marca que pone root en `server setup` (al crearla o al adoptarla). Es `ServerFacts.Dedicated`. El nombre del usuario no cuenta.
+- **Si no se sabe, cuenta como no dedicado:** una cuenta de LDAP o de macOS, que no está en `/etc/passwd`, o una de la primera versión de la fase 1 sin adoptar.
+- **No es una garantía:** un usuario puede ponerse esa marca él mismo (`chfn`). Solo le quitaría el aviso a él; las comprobaciones de seguridad no la miran para dar permiso.
+- **`setup --user X` sobre una cuenta ajena** (código 29) ahora dice, además de cómo adoptarla, cómo usarla tal cual (`server add`).
+- **Sin `enable-linger`:** `server add` no toca la cuenta. Si el servidor cierra los procesos al desconectarse, tmux no sobrevive hasta que el administrador lo active.
+- Los grupos no cambian: un grupo siempre vive en `copysse-<grupo>`.
 
 **Cuentas que ya existen** (auditoría M1). `--user X` nunca «repara» una cuenta que no es de copysse:
 - **Nunca valen**, ni con `--adopt`:
@@ -651,7 +679,7 @@ A partir de ahí `push`, `pull`, las cuentas y, después, `handoff` usan `copyss
   - una cuenta que puede hacerse root por grupo, sudo o doas (31).
 - **La marca no exime de nada.** Un usuario puede ponerse el GECOS `copysse` él mismo con `chfn`, así que una cuenta marcada **con contraseña** también da 30. Una cuenta de copysse nunca la tiene.
 - **Cuenta ajena y limpia:** sin `--adopt`, solo se informa (29) y no se toca nada. Con `--adopt` (confirmación de peligro `adopt_user`, que solo vale con `--accept`), se marca con GECOS `copysse` **al final**, cuando todo lo demás ha salido bien (33 si falla). Si algo falla antes, la cuenta queda sin marcar.
-- **`--json`:** `foreign_user` y `unsafe_user` (también para el 34), los dos con salida 1, y el campo `user_adopted`. El mensaje dice cómo adoptarla desde la terminal, y la app de escritorio lo muestra tal cual.
+- **`--json`:** `foreign_user` y `unsafe_user` (también para el 34), los dos con salida 1, y el campo `user_adopted`. El mensaje dice cómo adoptarla desde la terminal y cómo usarla sin adoptarla; la app de escritorio enseña solo lo segundo («Usar un usuario que ya tengo»).
 - **Migración:** las cuentas que creó la primera versión de la fase 1 (`15c0bc4`) no llevan la marca, así que hay que adoptarlas una vez con `--adopt`.
 
 **`server check`** comprueba además que el usuario del servidor no pueda hacerse root: uid 0, los grupos de la lista anterior, `sudo -n -l` con privilegios o doas (`doas -n true`, `doas -C`). Si puede, sale un **aviso de peligro** (`"danger":true`), porque un agente que corra allí podría usarlo. Límite conocido: un sudo que pide contraseña no se distingue de «sin sudo» sin la contraseña; un usuario sin contraseña, como el dedicado, nunca podría usarlo.
@@ -790,7 +818,8 @@ Hecho en el motor y en la CLI (commit `a84cbc8`) y en la app (`863fbfd`). La aud
 - **Lo que se tapa al compartir con el grupo** (A1, el ALTO): el puerto `app.ShareScrubber` (`tools/claude/share.go`, `tools/codex/share.go`) usa una lista blanca de tipos de registro.
   - En Claude se tapan las instrucciones, la memoria y los system-reminder, y se quitan el email, `accountUuid` y `organizationUuid`.
   - En Codex se tapan el AGENTS.md y los mensajes `developer`, y se quitan `base_instructions` y `creator_*`.
-  - Lo que se tapa queda como «[omitido al compartir con el grupo]»; la línea no se borra y la cadena `parentUuid` sigue intacta.
+  - Desde la v0.3.0 se tapa más (§18.4), y las líneas ilegibles se quitan.
+  - Lo que se tapa queda como «[omitido al compartir]» (antes de la v0.3.0, «[omitido al compartir con el grupo]»; §18.4); la línea no se borra y la cadena `parentUuid` sigue intacta.
   - Con `--with-memory` y `team_memory` sí viaja.
   - La vista previa dice qué se tapó en cada chat (`team_scrub`) y quiénes lo leerán, también quien entre después.
   - **Pendiente (E7/E8 en el VPS):** comprobar que `claude --resume` abre un chat filtrado. El binario 2.1.332 trata un registro sin `accountUuid` como «sin dueño».
@@ -932,6 +961,144 @@ de la segunda ronda, en `gitsnap`, `TestTreeNextKeepsHeldBase`, `TestTreeDeleteI
 De la prueba real en el VPS: en `app`, `TestBackStopPreviewDoesNothing` (la vista previa de `--stop` no cierra el agente), `TestBackBusyText` y `TestHandoffAskEnumerates`; en `gitsnap`, `TestDirtyCountsWhatTravels`, `TestConflictLabels`, `TestMergeWithoutSecrets` y `TestRelabelMarkers`; en `infra/handoff`, `TestCleanLeavesNoEmptyDirs`, `TestRemoveStaleSocket`, `TestTmuxKillLastLeavesNoSocket` y, en `TestLink`, el texto de `busy`; en `present`, `TestHandoffBackStopPreview` y `TestHandoffBackStopJSON`.
 
 **Pendiente:**
-- E10 (`--stop` con Codex) y la prueba real en el VPS, que necesita tmux, claude y copysse allí (`server check --install-copysse`);
+- E10 (`--stop` con Codex) y la prueba real en el VPS **con llave** (sin llave, hecha el 2026-11-26: HOJA_DE_RUTA.md);
 - marcar la conversación como «en el servidor» en `session list`;
 - los submódulos solo se avisan, y los archivos de LFS van como puntero (allí no se baja su contenido).
+
+## 18. Estado de la v0.3.0 (2026-11-30)
+
+Hecho en el motor, la CLI y la app, después de la fase 3: ver y borrar lo que hay en el servidor, usar un usuario que ya existe (§14), un archivo para otra persona y `account ls --json`. Pasó dos revisiones independientes, corregidas ([AUDITORIA_v0.3.0.md](AUDITORIA_v0.3.0.md)). Para la app, [DESKTOP_BRIDGE.md](DESKTOP_BRIDGE.md) («Ampliación: un usuario que ya tienes…» y «Ampliación: lo que hay en tu servidor») y [UX_DESKTOP.md](UX_DESKTOP.md).
+
+### 18.1 `pull --list --remote` y `--local`
+
+- `--remote`: solo lo que está de verdad en el servidor. `--local`: solo lo que falta subir (lo que solo está aquí, lo más nuevo aquí y lo que se separó). Sin ninguno, las dos cosas mezcladas, como antes.
+- Van solo con `--list` y no juntos (código 2). Siguen limitados al proyecto actual, salvo con `--all` o con ids.
+- `--json`: `data.only` es `"remote"` o `"local"` (sin filtro, no sale). Cada conversación que está en el servidor lleva además `author`, `pushed_at`, `versions` y `stored_size`. El texto añade «subida el … por …».
+
+### 18.2 `server show`
+
+Solo lee: en el servidor no cambia nada (`app.ServerContent.Show`, `servers_show.go`). No depende del proyecto ni de la cuenta.
+- **«Trabajando allí»** (`data.working`): `handoff status --all` de ese servidor, con los traspasos **de este equipo**, también los `kept`.
+- **«Guardado allí»** (`data.stored[]`): un bloque por espacio, el personal y el de cada grupo registrado aquí, con las conversaciones (la subida más tarde, primero) y lo que ocupan todas sus versiones cifradas. Cada una lleva su estado respecto a este equipo, que se busca en la cuenta principal y, si no está ahí, en las demás (`local_account`). Si no se pudo comparar en todas, `status:"unknown"` y `note`.
+- **Versiones:** la interfaz dice «N versiones», las que se guardan (`versions`). `rev` identifica la última y `ref` es `herramienta:id@rev`; `rev` no empieza en 1 y no cuenta nada.
+- **Cada bloque falla por su cuenta:** sin red, sin la llave o sin haberse unido al grupo, lleva `error {code, text}` y los demás se enseñan igual, con código 0. Lo que no se pudo leer nunca desaparece.
+- **Qué servidores:** con `--team`, solo ese grupo; si `--server` es el de un grupo, solo él; si no, el personal (el nombrado, el único o el de por defecto) y todos los grupos. Sin servidor personal, solo los grupos (`server:""` y sin «Trabajando allí»).
+- **`--versions ID`:** las versiones guardadas, la última primero: `n`, `pushed_at`, `by`, `size`, `tool_version` y `with_memory`. El texto enseña `n` como «n.º». Si la conversación está en varios espacios, es un error de uso que pide `--team` o `--server`. Solo se ven: `pull` baja siempre la última.
+- **ID:** entero, por su principio (8 caracteres o más) o `herramienta:id`. Ambiguo o inexistente, código 2. En `server chat rm`, además con `@versión`.
+
+### 18.3 `server chat rm` y las versiones
+
+Borra del servidor conversaciones con **todas** sus versiones; nunca las de este equipo (`servers_chat_rm*.go`, `servers_chat_ref.go`).
+
+**Dos pasos, atados a lo que se vio (H5).** `--accept server_chat_rm` solo vale si **cada** id lleva su versión, `ID@REV`; si no, es un error de uso (código 2) que dice las referencias de ahora.
+```
+copysse server chat rm 7f3c0a12 --dry-run --json     # preview.stored[].ref = "claude:7f3c…@14"
+copysse server chat rm claude:7f3c…@14 --accept server_chat_rm --json
+```
+Sin `--accept`, código 3, con la vista previa y las referencias; `-y` no basta. Si la conversación ya no está en esa versión, o ya no está, `chat_changed` y no se borra nada. La app no usa `@rev`: enseña y pregunta en el mismo proceso, que ya ata el borrado a lo enseñado.
+
+1. **Se rechaza** si:
+   - tiene un traspaso **de este equipo**, en cualquier servidor, también si se trajo y se quedó (`chat_handed_off`, código 1);
+   - en un grupo, no es **solo** de este miembro (`not_mine`, código 1). Hace falta que el autor y todas las versiones digan ser suyas (lo declarado solo quita permiso, nunca lo da) **y** que la última la subiera este equipo según su propio estado (`SyncBase.Mine`).
+2. **Vista previa** (`preview.kind:"server_chat_rm"`, `stored[]` y `freed`) con sus avisos: `only_copy` (no está en este equipo; de peligro), `server_newer` (allí hay partes que aquí faltan) y `not_compared` (no se pudo comparar: no se sabe).
+3. **Confirmación de peligro `server_chat_rm`.**
+4. **Se confirma el índice sin ellas** con la misma comprobación que `push` (candado y `HEAD` en la `rev` leída). Los objetos se borran después de publicar el índice y solo los que ningún otro chat nombra. Si otro equipo escribió a la vez, se relee y se reintenta (3 veces como mucho). Si cambió **alguna de las elegidas**, no se borra nada (`chat_changed`, código 1).
+5. **Si se pierde la respuesta** (B4), se relee el índice: si ya no está ninguna, es un éxito; si no, «**no se sabe si se borró**», con el código del fallo (5 si fue la conexión, 130 si se canceló). Si al volver a mirar seguían todas, se dice, pero aún podría borrarse (lo que ya llegó puede estar esperando el candado): hay que volver a mirar en un momento (R1). Cancelar a medias dice lo mismo, también en la app (`ErrRemovalUnknown`, R2).
+6. **Aquí** se olvida lo último sincronizado: la que sigue en este equipo pasa a `local_only` («Solo aquí»), la que no está, a `not_anywhere`, y la que no se pudo comparar queda en `unknown`. Si no se pudo anotar en este equipo, se avisa con `state_not_saved`: se borró igual y se arregla solo al volver a mirar. En el espacio personal se recuerda de qué conversación era rama, para la próxima subida. En un grupo no: volver a compartirla se pregunta como la primera vez (`team_new`).
+
+Resultado: `{server, space, team, rev, removed[], freed, dry_run?, preview?}` y `warnings`.
+
+**Cómo se numeran las versiones (H1).**
+- Un chat que entra en el índice, también al volver a subirlo tras borrarlo, numera su primera versión desde `head.Rev + 1`; después, de una en una. Así una línea nueva **nunca repite** un número que otro equipo recuerde, aunque ese equipo lleve un copysse anterior.
+- La base local guarda además el **objeto** de la versión (`SyncBase.Object`). Si el índice tiene ese número con otro objeto, es otra línea y la base no vale. Las bases de un copysse anterior, sin objeto, lo reciben la primera vez que se comprueba que valen.
+- `born` es la `rev` en la que el chat entró. Solo decide cuando la versión de la base ya no se guarda o la base no tiene objeto (`HubChat.Continues`, `dropStaleBases`).
+- Sin base, lo distinto **se separa**: nunca se pisa nada.
+
+**Validaciones del índice** (`checkIndex`), además del MAC: los números de versión crecen y no pasan de la `rev` del índice más un margen (`MaxRevAhead`, 1024), los tamaños no son negativos, y un **`born` negativo o mayor que la `rev` del índice se ignora** (H2: si no, un miembro podía hacer que otro perdiera su base en cada lectura y creara ramas sin fin). Un id repetido en un mismo `push` sube una sola versión.
+
+**Dos equipos a la vez:**
+- A la borra y B la tenía: en B sigue entera y sale «Solo aquí»;
+- B la estaba **subiendo** (una versión nueva): su subida falla con `chat_changed` y no la resucita (`goneSince`);
+- B la estaba **bajando**: si falta un objeto, se relee el índice; si la conversación cambió o no está, `chat_changed`, y si no, es integridad (código 8).
+
+**Límites conocidos:**
+- **Un `push` sin ids la vuelve a subir**, desde este equipo o desde otro que la tenga. No hay lista de «no subir», ni se avisa de que se había borrado.
+- **Versiones antiguas de copysse:** la v0.2.0 publicada no tiene servidor, así que solo afecta a compilaciones intermedias de `master`. **Dos de ellas, entre sí, pueden pisarse** (numeran desde 1 y no miran el objeto). Con una nueva en medio, lo distinto se separa; un equipo sin cambios propios ve la línea nueva como «más nueva en el servidor» y `pull` la instala encima, con respaldo. Hay que actualizar todos los equipos, y los de todo el grupo.
+- **Los metadatos de lo borrado** (título, proyecto, autor y tamaños) siguen, cifrados, en los índices anteriores: hasta 10 revisiones (B5). Los lee quien tenga la frase y acceso al almacén.
+- **Los traspasos de otros equipos no se ven:** el rechazo mira solo los de este (`<config>/handoffs`). El traspaso no usa el almacén, así que borrarla no lo rompe.
+- **No borra lo que ya salió:** quien la bajó la conserva.
+- **Solo si el servidor es honesto:** uno comprometido puede guardar los objetos cifrados, o devolver un índice antiguo a un equipo nuevo (§2.5).
+- **En un grupo no es un control de acceso:** un miembro con otro programa y la llave del grupo puede reescribir el índice (§16). La comprobación evita borrar por error lo de otra persona.
+- **No hay papelera** ni borrado de una sola versión.
+
+### 18.4 Lo que se tapa al compartir: `session export --share` y los grupos
+
+`--share` crea un archivo **para otra persona** (`sessions_share_file.go`). Sin `--share`, el archivo es para tus equipos y lleva los registros tal cual, como siempre (el plan lo recuerda). Los filtros son los mismos que hacia un grupo (`ShareScrubber`; `tools/claude/share*.go`, `tools/codex/share*.go`) y tapan **lo que reconocen**; no prometen más.
+
+**Se tapa**, con «[omitido al compartir]» (`domain.ShareMarker`). El texto anterior, «[omitido al compartir con el grupo]», sigue en lo ya compartido; `domain.IsShareMarker` reconoce los dos y no los vuelve a tapar ni a contar:
+
+| Qué | Claude Code | Codex |
+|---|---|---|
+| Instrucciones y memoria que la herramienta añade | adjuntos `instructions`, `claude_md` y de memoria; recordatorios con «Contents of …md» o las habilidades abiertas | AGENTS.md, también en una compactación; `user_instructions` y `developer_instructions` en cualquier registro; los mensajes `developer` que no escribe Codex mismo, también en `replacement_history` |
+| Cuerpos de habilidades y órdenes | los que abre la herramienta `Skill`, los de `/orden` y los adjuntos de `.claude*/{skills,commands,agents,output-styles}/*.md` | mensajes `<skill>` |
+| Lecturas y ediciones de archivos de instrucciones o memoria (`domain.IsPersonalPath`: CLAUDE.md, CLAUDE.local.md, AGENTS*.md, MEMORY.md y las carpetas de memoria y reglas de las herramientas) | adjuntos, lo que el agente lee y edita con sus herramientas de archivos, y sus resultados. La ruta se queda | los parches (`apply_patch`), también al renombrar (`Move to`), hasta la siguiente cabecera al principio de una línea, y `changes` |
+| Datos de la cuenta, siempre, también con `--with-memory` | email, cuenta y organización, fuera del mensaje y de la salida de las herramientas; el apartado `userEmail` de los recordatorios (el resto de su línea y la siguiente que no esté en blanco) | `creator_*`, cuenta, organización y email de la cabecera y de cada turno; las credenciales del remoto git |
+| Contexto que no es de la conversación | adjuntos y tipos de registro que no están en la lista blanca | `base_instructions` y los tipos que no están en la lista blanca |
+
+- **Un recordatorio se tapa hasta su cierre** si detrás hay otro y cada uno tiene exactamente un cierre: lo que escribas entre los dos viaja. Ante la duda (uno sin cierre, uno citado dentro de otro), se tapa hasta el último cierre del texto o hasta el final, aunque quede dentro algo tuyo (R4).
+- **Las líneas ilegibles se quitan** (cortadas, o que no son un objeto JSON): la herramienta no las lee y no se puede saber qué llevan. Se cuentan en `hidden.invalid`. Ningún registro legible se quita: la cadena `parentUuid` sigue intacta.
+- **De la carpeta hermana de Claude** solo van `subagents/` y `tool-results/`; lo demás (`session-memory`…) se deja y se avisa (`not_included`).
+- **Los títulos y primeros mensajes van sin posibles secretos**, en el manifiesto, en los registros de título y en el índice de Codex; en un grupo, también en el índice del espacio (y al volver a subir se tapa el que dejó un copysse anterior).
+- **El manifiesto va sin el nombre de este equipo ni la carpeta personal**: al importar sale «otro equipo», y la carpeta personal se deduce por la forma de la ruta (`/home/…`, `/Users/…`, `C:\Users\…`). Un copysse anterior lo abre, pero no la deduce: hay que importarlo con `--cwd` (R6).
+- **Memoria y checkpoints:** con `--share` no van aunque se pidan (`not_included`). En un grupo, la memoria y las instrucciones van solo con `--with-memory` y `team_memory`.
+
+**Viaja tal cual:**
+- lo que escribas o pegues en el chat;
+- la salida de los comandos del agente (también `cat CLAUDE.md`) y de las búsquedas (Grep y Glob);
+- lo que el agente cite o resuma en sus respuestas, aunque salga de tus instrucciones;
+- las órdenes de los hooks que queden en los registros que viajan;
+- las rutas, con tu usuario y la carpeta del proyecto;
+- un `SKILL.md` que el agente lea con Read;
+- los demás archivos que leyó o editó.
+
+**Posibles secretos:** se cuentan por tipo, nunca el valor, y **no se tapan** en la conversación. Después de escribir el archivo se vuelve a contar **por tipo** (`SecretsGrew`): si hay más de alguno que en la vista previa, se avisa (el archivo ya está creado). Un `push` a un grupo en ese caso no sube nada.
+
+**Vista previa** de `--share`, antes de escribir: lo que se tapa, los posibles secretos y qué podrá leer quien lo reciba (avisos `share`, `share_scrub` y `secrets`). Si la herramienta no tiene filtro (`unchecked`), confirmación de peligro `experimental`.
+
+**`--json`:** `data` y `preview.export` (`preview.kind:"export"`) = `{path, size, tool, account, chats[], with_memory, with_checkpoints, share, hidden {memory, identity, other, invalid}, unchecked, secrets[]}`. Sin confirmar, código 3 con `create` (normal).
+
+**Nota de seguridad (H3).** Antes de la v0.3.0, los grupos tapaban menos de lo que decía la vista previa: pudieron viajar, entre otros, ediciones y lecturas de CLAUDE.md, AGENTS.md y MEMORY.md, cuerpos de habilidades, identificadores de organización y las instrucciones `developer` de los turnos de Codex. Solo afecta a lo compartido con compilaciones de `master`, porque la v0.2.0 publicada no tiene grupos. Lo ya compartido no cambia (§4.3).
+
+### 18.5 `account ls --json` y errores de opciones
+
+- `{accounts:[{tool, name, number?, main, active, email?, email_source?, mode?, state, method?, format_only?, home, command, sessions}]}`, con `state` = `logged_in`, `logged_out`, `session_closed`, `no_home`, `unknown` o `no_status`, y `sessions: -1` si no se pudieron contar. Nunca lleva un token ni una credencial. `ls` y `list` son lo mismo.
+- **Una opción mala** en `account ls` o `session export` da el código 2 (antes 1) y, con `--json`, el sobre de error (`code:"usage"`). Las órdenes del servidor (`server`, `push`, `pull`, `team` y `handoff`), igual: ya daban el código 2 y ahora dan también el sobre.
+- `copysse account help` y `copysse session help` existen, y `copysse help` nombra todas las acciones de `server` y de `team`.
+
+### 18.6 Pistas de la CLI
+
+Los errores que nombran órdenes u opciones son `HintError`: la terminal enseña la orden y la app, la pantalla (`StepServers` → «Mi servidor», `StepTeams` → «Grupo», `StepPickChat` → «elige otra conversación»). `TestNoBareCLIErrors` (`clihints_scan_test.go`) recorre `app`, `domain`, `infra/hub`, `infra/hubstate` e `infra/serverrepo` y falla si aparece uno nuevo sin pista. **Quedan 14** admitidos, en pantallas que no son del servidor o que el puente ya reescribe: `accounts_add.go` (4), `accounts_remove.go` (1), `auth_import.go` (3), `ext_transfer.go` (1), `handoff_auth.go` (1), `handoff_plan.go` (1), `import_dest.go` (1) y `team.go` (2). La lista solo puede bajar.
+
+Adoptar una cuenta ajena (§14) sigue siendo solo de la terminal, pero la app ya no enseña la orden: propone otro usuario o «Usar un usuario que ya tengo».
+
+### 18.7 Errores, avisos y confirmaciones nuevos
+
+| Id | Qué es |
+|---|---|
+| `chat_changed`, `chat_handed_off`, `not_mine` | errores (código 1) de §18.3 |
+| `server_chat_rm` | confirmación de **peligro** |
+| `handoff_shared_user` | aviso y confirmación **normal** (§14) |
+| `only_copy` (de peligro), `server_newer`, `not_compared`, `state_not_saved` | avisos de borrar |
+| `share`, `share_scrub` | avisos de `--share` |
+| `not_anywhere`, `unknown` | estados nuevos de una conversación; `not_anywhere`, solo al borrarla |
+
+### 18.8 Pruebas
+
+- **Ver y borrar:** en `app`, `TestServerShow`, `TestServerShowPartial`, `TestServerChatRemove` (y `…Rejects`, `…OtherDevice`, `…Unseen`, `…Races`, `…Team`, `…Pinned`, `…ConfirmBinds`, `…Lost`, `…Canceled`, `…Unknown` y `…StateNotSaved`), `TestWithoutChats`, `TestOneStored` y `TestMine`; en `present` y `jsonv1`, `TestServerShowLines`, `TestChatRemoveLines` y `TestServerShowJSON`; en `cmd`, `TestServerShowCommands`; en el puente, `TestServerShow`, `TestServerChatVersions`, `TestStartChatRemove`, `TestStartChatRemoveRefused` y `TestStartChatRemoveUnknown`.
+- **Versiones:** `TestMixedVersions`, `TestMixedRemoveWarns`, `TestLegacyState`, `TestHostileBorn`, `TestPushRepeatedID`, `TestDropStaleBases` y, en `domain`, `TestContinues`.
+- **Compartir:** en los adaptadores, `TestShareLeaks`, `TestShareKeepsConversation`, `TestShareTitles`, `TestShareSidecar`, `TestShareReminders` (Claude Code) y `TestSharePatches` (Codex); en `domain`, `TestIsPersonalPath` y `TestSecretsGrew`; en `app`, `TestExportShare` (y `…Unchecked` y `…Recheck`), `TestExportOwnUnchanged`, `TestTeamShareTexts` y `TestTeamTitleHealed`; `TestFilterRecords`, `TestFilterLinesDrops`, `TestExportPlanShare`, `TestSessionExport` y `TestSessionExportShare`; en el puente, `TestExportShareBridge`.
+- **Usuario que ya existe:** `TestHandoffSharedUser`, `TestServerCheckSharedUser`, `TestProbeDedicated` y `TestStartServerUse`.
+- **CLI:** `TestAccountList`, `TestAccountListJSON`, `TestHubBadOptionsJSON`, `TestHelpActions`, `TestHelpSubcommands`, `TestCLIHints`, `TestCLIHintErrors` y `TestNoBareCLIErrors`.
+- **Contenedor (`sshit`):** 16 de 16 subpruebas, con `content` (subir, `server show`, `--versions`, `rm` en dos pasos, el objeto desaparece, la local sigue y el otro equipo deja de verla).
+
+**Pendiente:** probar `server show`, `server chat rm` y un usuario que ya existe en un servidor real; un archivo `--share` abierto por otra persona (con E7).

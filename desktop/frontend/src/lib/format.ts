@@ -53,6 +53,14 @@ export function formatRelative(rfc3339: string, now = Date.now()): string {
   return "ahora mismo";
 }
 
+const DATE = new Intl.DateTimeFormat("es", { dateStyle: "medium", timeStyle: "short" });
+
+/** "26 nov 2026, 10:30" (la hora de este equipo). */
+export function formatDate(rfc3339: string): string {
+  const d = new Date(rfc3339);
+  return Number.isNaN(d.getTime()) ? rfc3339 : DATE.format(d);
+}
+
 /** Una enumeración en español: "A", "A o B", "A, B o C" (con `conj` = "y", "A, B y C"). */
 export function listText(items: string[], conj: "o" | "y" = "o"): string {
   if (items.length <= 1) return items[0] ?? "";

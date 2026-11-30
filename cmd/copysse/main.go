@@ -25,28 +25,14 @@ import (
 var Version = "0.1.0-dev"
 
 // usage es la ayuda general; usageText rellena {{TOOLS}} y {{ACCOUNTS}}
-// con el registro de herramientas y {{EXTSYNOPSIS}} con extSynopsis.
+// con el registro de herramientas y {{…SYNOPSIS}} con lo que enseña también
+// la ayuda de cada comando.
 const usage = `copysse — lleva sesiones, inicios de sesión y cuentas de agentes de programación de un equipo a otro
 
 Uso:
-  copysse session list   [--project DIR | --all] [--account NOMBRE] [-t HERRAMIENTA]
-  copysse session export [ID...] [--latest] [--project DIR] [-o ARCHIVO]
-                         [--with-memory] [--with-checkpoints] [--account NOMBRE]
-                         [-t HERRAMIENTA] [-y]
-  copysse session import ARCHIVO [--cwd DIR] [--account NOMBRE] [-t HERRAMIENTA]
-                         [--with-memory] [--with-checkpoints]
-                         [--no-rewrite] [--force] [--dry-run] [-y]
+{{SESSIONSYNOPSIS}}
 
-  copysse account add    [NOMBRE] [--command HERRAMIENTA-NOMBRE] [--from CUENTA] [-t HERRAMIENTA] [-y]
-                         [--copy ELEMENTO,...|none]   (mira copysse account add -h)
-                         sin NOMBRE: la siguiente numerada (cuenta 2 = HERRAMIENTA2, 3 = HERRAMIENTA3…)
-  copysse account add    --count N [-t HERRAMIENTA] [-y]   las N siguientes numeradas, con una sola confirmación
-  copysse account login  [NOMBRE] [-t HERRAMIENTA]  inicia sesión en la cuenta (abre el navegador; sin llave)
-  copysse account list   [-t HERRAMIENTA]           sin -t: las cuentas de todas las herramientas
-  copysse account remove NOMBRE [--logout] [-t HERRAMIENTA] [-y]
-  copysse account use    [NOMBRE] [-t HERRAMIENTA]  el comando de la herramienta a secas abre NOMBRE
-                                                    ("default" vuelve a la principal)
-  copysse account creds  list|switch|logout ...   credenciales nativas de la herramienta
+{{ACCOUNTSYNOPSIS}}
   copysse shell-init     [--install] [--rc ARCHIVO] [-y]
 
   copysse auth ...       inicio de sesión sin web (mira "copysse auth help")
@@ -54,9 +40,9 @@ Uso:
 {{EXTSYNOPSIS}}
                          (mira "copysse ext help")
 
-  copysse server ...     tu servidor SSH propio: setup, add, ls, rm, check (mira "copysse server help")
+  copysse server ...     tu servidor SSH propio: setup, add, ls, show, chat rm, check, key, rm (mira "copysse server help")
   copysse push / pull    sube y baja conversaciones cifradas (y, con --account, la sesión de una cuenta)
-  copysse team ...       grupos en tu servidor: init, join, ls (mira "copysse team help")
+  copysse team ...       grupos en tu servidor: init, join, ls, repair (mira "copysse team help")
   copysse handoff ...    pasar el trabajo al servidor y traerlo de vuelta (mira "copysse handoff help")
 
   copysse doctor         revisa herramientas, cuentas, permisos, tokens y el shell

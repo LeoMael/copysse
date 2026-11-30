@@ -3,8 +3,9 @@ package bundle
 import "bytes"
 
 // filterLines aplica f a cada línea de data (sin su salto, "\n" o "\r\n",
-// que se conserva igual que la presencia o ausencia del salto final). Es el
-// filtro de app.ExportEntry: el de un grupo (app.ShareScrubber).
+// que se conserva igual que la presencia o ausencia del salto final). Si f
+// devuelve nil, la línea se quita con su salto. Es el filtro de
+// app.ExportEntry: el de un grupo (app.ShareScrubber).
 func filterLines(data []byte, f func([]byte) []byte) []byte {
 	if f == nil {
 		return data
@@ -22,8 +23,9 @@ func filterLines(data []byte, f func([]byte) []byte) []byte {
 		if bytes.HasSuffix(line, []byte("\r")) && end != nil {
 			line, end = line[:len(line)-1], []byte("\r\n")
 		}
-		out = append(out, f(line)...)
-		out = append(out, end...)
+		if got := f(line); got != nil {
+			out = append(append(out, got...), end...)
+		}
 	}
 	return out
 }

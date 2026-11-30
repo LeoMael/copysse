@@ -61,7 +61,7 @@ func ImportPlanWith(pv *app.ImportPreview, o PlanOptions) Lines {
 func importHeader(pv *app.ImportPreview) Lines {
 	m := pv.Manifest
 	out := info(
-		fmt.Sprintf("Paquete de %s (%s), %s, creado %s", san(m.Source.Hostname), san(m.Source.OS),
+		fmt.Sprintf("Paquete de %s (%s), %s, creado %s", san(firstNonEmpty(m.Source.Hostname, "otro equipo")), san(m.Source.OS),
 			san(string(m.Tool)), m.CreatedAt.Local().Format("2006-01-02 15:04")),
 		"Proyecto original: "+san(firstNonEmpty(pv.Plan.Summary.Source.Cwd, m.Project.Cwd)),
 		"Proyecto aquí:     "+san(pv.Plan.Summary.DestCwd),

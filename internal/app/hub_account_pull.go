@@ -96,7 +96,9 @@ func pickDelivery(idx *domain.HubIndex, req AccountPullRequest, now time.Time) (
 	case pick != nil:
 		return pick, nil
 	case expired:
-		return nil, fmt.Errorf("%w: caducó (y el servidor ya la borró); sube otra con «copysse push --account»", ErrDeliveryGone)
+		base := fmt.Sprintf("%v: caducó (y el servidor ya la borró); sube otra", ErrDeliveryGone)
+		return nil, WithSteps(fmt.Errorf("%w: caducó (y el servidor ya la borró); sube otra con «copysse push --account»",
+			ErrDeliveryGone), base)
 	}
 	return nil, fmt.Errorf("%w: no hay entregas de cuenta pendientes en el servidor", ErrDeliveryGone)
 }

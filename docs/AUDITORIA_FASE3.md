@@ -2,7 +2,7 @@
 
 ## Estado de la corrección (2026-11-26)
 
-Todo corregido, con pruebas de regresión (las PoC de abajo, invertidas), sin commit todavía. Los detalles están en `SERVIDOR.md` §5.2, §5.3, §5.7, §10 y §17.
+Todo corregido, con pruebas de regresión (las PoC de abajo, invertidas), en el commit `f4a5eff`. Los detalles están en `SERVIDOR.md` §5.2, §5.3, §5.7, §10 y §17.
 
 | Id | Cómo quedó |
 |---|---|

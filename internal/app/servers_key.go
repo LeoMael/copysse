@@ -59,7 +59,8 @@ func (s *Servers) Key(ctx context.Context, req ServerKeyRequest, c Confirmer) (*
 		return nil, fmt.Errorf("%w: a Servers le falta SSHKeys", ErrMisconfig)
 	}
 	if (req.Create || req.Dedicated) && req.KeyPath != "" {
-		return nil, usageError("--create y --dedicated usan la llave dedicada ~/.ssh/copysse_ed25519: no van con --key")
+		return nil, flagsError("--create y --dedicated usan la llave dedicada ~/.ssh/copysse_ed25519: no van con --key",
+			"la llave dedicada es ~/.ssh/copysse_ed25519: no se puede elegir otra a la vez")
 	}
 	key, err := s.findKey(ctx, req)
 	if err != nil {
@@ -69,7 +70,7 @@ func (s *Servers) Key(ctx context.Context, req ServerKeyRequest, c Confirmer) (*
 		return keyResult(*key, false), nil
 	}
 	if !req.Create {
-		return nil, fmt.Errorf("%w: créala con «copysse server key --dedicated»", ErrNoSSHKey)
+		return nil, WithSteps(fmt.Errorf("%w: créala con «copysse server key --dedicated»", ErrNoSSHKey), ErrNoSSHKey.Error())
 	}
 	if c == nil {
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)

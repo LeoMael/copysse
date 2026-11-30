@@ -2,12 +2,23 @@ package app
 
 import "context"
 
+// ListOnly limita lo que enseña List.
+type ListOnly string
+
+// Filtros de `pull --list`.
+const (
+	ListAll    ListOnly = ""       // lo del servidor y lo que solo está aquí
+	ListRemote ListOnly = "remote" // solo lo que está de verdad en el servidor
+	ListLocal  ListOnly = "local"  // solo lo que falta subir
+)
+
 // HubListResult es `pull --list`: cada chat del servidor y de este equipo
 // con su estado, sin bajar nada.
 type HubListResult struct {
 	Server string
 	Space  string
 	Rev    int
+	Only   ListOnly
 	Chats  []HubChatLine
 }
 
@@ -22,15 +33,26 @@ func (h *Hub) List(ctx context.Context, req PullRequest) (*HubListResult, error)
 	if err != nil {
 		return nil, err
 	}
-	res := &HubListResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev}
+	res := &HubListResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, Only: req.Only}
 	for _, it := range items {
-		res.Chats = append(res.Chats, chatLine(it.chat, it.status))
+		if req.Only != ListLocal || uploads(it.status) {
+			res.Chats = append(res.Chats, chatLine(it.chat, it.status))
+		}
 	}
-	defer func() { h.redactLines(v, res.Chats) }()
-	if len(req.IDs) > 0 {
-		return res, h.saveState(ctx, v)
+	if req.Only == ListLocal || (req.Only == ListAll && len(req.IDs) == 0) {
+		local, err := h.localOnly(ctx, v, req)
+		if err != nil {
+			return nil, err
+		}
+		res.Chats = append(res.Chats, local...)
 	}
-	sel, err := h.selection(ctx, req.Local, nil, req.All, req.ProjectDir)
+	h.redactLines(v, res.Chats)
+	return res, h.saveState(ctx, v)
+}
+
+// localOnly son los chats de la selección que no están en el servidor.
+func (h *Hub) localOnly(ctx context.Context, v *view, req PullRequest) ([]HubChatLine, error) {
+	sel, err := h.selection(ctx, req.Local, req.IDs, req.All, req.ProjectDir)
 	if err != nil {
 		return nil, err
 	}
@@ -38,6 +60,7 @@ func (h *Hub) List(ctx context.Context, req PullRequest) (*HubListResult, error)
 	if err != nil {
 		return nil, err
 	}
+	var out []HubChatLine
 	for _, lc := range chats {
 		if v.index.Chats[lc.key()] != nil {
 			continue
@@ -46,7 +69,7 @@ func (h *Hub) List(ctx context.Context, req PullRequest) (*HubListResult, error)
 		if err != nil {
 			return nil, err
 		}
-		res.Chats = append(res.Chats, localLine(pushItem{lc: lc, stat: st, status: SyncLocalOnly}))
+		out = append(out, localLine(pushItem{lc: lc, stat: st, status: SyncLocalOnly}))
 	}
-	return res, h.saveState(ctx, v)
+	return out, nil
 }

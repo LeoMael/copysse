@@ -96,6 +96,8 @@ type ExportReq struct {
 	WithMemory      bool     `json:"withMemory"`
 	WithCheckpoints bool     `json:"withCheckpoints"`
 	Out             string   `json:"out"`
+	// Share: «Es para otra persona» (app.ExportRequest.Share).
+	Share bool `json:"share"`
 }
 
 // ImportReq es la petición de StartImport.
@@ -189,6 +191,8 @@ type ConfirmEvent struct {
 	// Memory (solo con kind memory, al traer de vuelta un trabajo): lo que
 	// la memoria del proyecto añadiría aquí.
 	Memory *HandoffMemory `json:"memory,omitempty"`
+	// Remove (solo con kind server_chat_rm): lo que se borra del servidor.
+	Remove *ChatRemoveInfo `json:"remove,omitempty"`
 }
 
 // DoneEvent es el final con éxito.

@@ -1,6 +1,6 @@
 # UX de la app de escritorio
 
-Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-11-26.
+Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-11-30.
 
 Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta de Claude Code a otro equipo, "Sesiones" se entendía como inicio de sesión (eran chats) y la pantalla de Estado era ruidosa. Después la vio "poco profesional, con demasiados pasos y lenta". De ahí salen los principios.
 
@@ -31,7 +31,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
   - arriba: Inicio e Importar archivo;
   - "Entre equipos": Llevar mi cuenta, Traer mi cuenta, Llevar conversaciones y Traer conversaciones;
   - "Este equipo": Mis cuentas, Diagnóstico y Preparar este equipo;
-  - "Tu servidor": Mi servidor, Conversaciones en tu servidor, Grupo y Pasar el trabajo (docs/SERVIDOR.md §8).
+  - "Tu servidor": Mi servidor, En tu servidor, Conversaciones en tu servidor, Grupo y Pasar el trabajo (docs/SERVIDOR.md §8).
 - **Barra superior:** dónde estás (icono y nombre de la pantalla) y, a la derecha, el botón de Diagnóstico con su estado ("Todo bien" / "3 avisos"), que lleva a Diagnóstico. **No hay selector global de herramienta.**
 - **La herramienta sale de la cuenta.** Cada pantalla que necesita una cuenta tiene un `AccountPicker`:
   - un desplegable con las cuentas de todas las herramientas detectadas que pueden hacer esa tarea, agrupadas por herramienta (cabecera con su icono y nombre);
@@ -65,7 +65,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta d
 
 ## Inicio: "¿Qué quieres hacer?"
 
-Arriba de todo, solo si hay trabajo en tu servidor, **"En el servidor"** (`HandoffStatus`, una conexión por servidor y ninguna sin traspasos): una tarjeta por trabajo con el proyecto, "en vps", el título de la conversación, el estado con su punto ("En marcha", "Terminó", "Sin sesión", "Sin conexión"), la línea de `present` ("en marcha desde hace 2 h · 5 archivos cambiados") con la última actividad, **"Traer de vuelta"** (abre Pasar el trabajo en modo vuelta) y "Copiar comando para verlo". Si no se pudo mirar, una línea lo dice.
+Arriba de todo, solo si hay trabajo en tu servidor, **"En el servidor"** (`HandoffStatus`, una conexión por servidor y ninguna sin traspasos): una tarjeta por trabajo con el proyecto, "en vps", el título de la conversación, el estado con su punto ("En marcha", "Terminó", "Sin sesión", "Sin conexión"), la línea de `present` ("en marcha desde hace 2 h · 5 archivos cambiados") con la última actividad, **"Traer de vuelta"** (abre Pasar el trabajo en modo vuelta) y "Copiar comando para verlo". En la cabecera, "Ver todo lo que hay allí" lleva a En tu servidor. Si no se pudo mirar, una línea lo dice.
 
 1. **Entre equipos:** cuatro tareas en dos columnas, cada una con icono, título y una línea. Si ninguna herramienta detectada lo permite, la tarea sale desactivada y lo dice.
 
@@ -84,7 +84,7 @@ Arriba de todo, solo si hay trabajo en tu servidor, **"En el servidor"** (`Hando
    - En la cabecera de la sección, cuántas piden algo ("2 cuentas sin sesión") y "Ver todas (N)".
    - Pulsar una cuenta (o "y N más") abre Mis cuentas filtrada por su herramienta.
    - Sin herramientas con cuentas lo dice; sin cuentas, ofrece ir a Mis cuentas.
-4. **Este equipo:** Diagnóstico, Preparar este equipo y Mi servidor, cada uno con su resumen y su estado a la derecha ("3 avisos", "Falta 1 paso", "Listo"). Mi servidor dice "Sin preparar", "Sin conexión" o lo que diga su revisión ("2 avisos", "Todo bien"), que se guarda unos minutos. Van en tres columnas si hay sitio.
+4. **Este equipo:** Diagnóstico, Preparar este equipo y Mi servidor, cada uno con su resumen y su estado a la derecha ("3 avisos", "Falta 1 paso", "Listo"). Con algún servidor, la cabecera tiene "Ver lo que hay en tu servidor". Mi servidor dice "Sin preparar", "Sin conexión" o lo que diga su revisión ("2 avisos", "Todo bien"), que se guarda unos minutos. Van en tres columnas si hay sitio.
 
 ## Apartados numerados (`FlowSection`)
 
@@ -186,7 +186,8 @@ Es la única tarea con **asistente de dos pasos**, porque elegir de una lista la
    - esqueleto mientras carga, y un vacío con explicación y "Ver todas" si la búsqueda no encuentra nada.
 2. **Qué incluir y dónde guardar:**
    - "Lo que vas a llevar": cuántas, cuánto ocupan, de qué cuenta y los primeros títulos, con "Cambiar";
-   - "Qué más incluir": memoria del proyecto y checkpoints, cada uno explicado en una línea;
+   - "Para quién es": la casilla **"Es para otra persona"** (sin marcar). Al marcarla se tapa lo que copysse reconoce de tus instrucciones, la memoria y los datos de tu cuenta; un aviso dice que podrá leer las conversaciones completas y que antes de crear el archivo verás lo que se tapa y los posibles secretos;
+   - "Qué más incluir": memoria del proyecto y checkpoints, cada uno explicado en una línea. Con "Es para otra persona" salen desactivados ("No va en un archivo para otra persona."), sin perder lo marcado;
    - "Dónde se guarda" (`PathField`).
 
 La barra de acciones dice "N conversaciones marcadas · 3.3 MB" y el botón "Crear archivo con N conversaciones". Panel lateral: cuenta, conversaciones y tamaño, archivo y "En el otro equipo".
@@ -195,24 +196,42 @@ La barra de acciones dice "N conversaciones marcadas · 3.3 MB" y el botón "Cre
 
 Sin servidor, **"Preparar mi servidor"**, en apartados numerados (`FlowSection`) y con panel lateral:
 
-1. **"Dónde está tu servidor":** el administrador (`usuario@equipo` o un nombre de `~/.ssh/config`), "un usuario con sudo, o root; copysse lo usa una sola vez". En "Opciones avanzadas", el nombre en copysse (por defecto, el del equipo) y "Ya creé el usuario de copysse en el servidor" (entonces se escribe ese usuario, no hay paso 2 y el botón es "Conectar mi servidor").
-2. **"Qué hará copysse":** crea el usuario `copysse` sin contraseña ni sudo (solo entra con la llave de este equipo, y un agente que trabaje allí no puede hacerse administrador); el administrador se usa una vez y, si sudo pide contraseña, se pide en un campo de contraseña que no se guarda; desde entonces copysse entra como `copysse@equipo`; la huella del servidor se acepta antes en una terminal, porque copysse nunca la acepta por ti.
-3. **"Frase de tu espacio"** dos veces: cifra lo que guardas en el servidor; si ya lo preparaste desde otro equipo, la misma.
+1. **"Con qué usuario entrará copysse":** dos opciones **al mismo nivel**, "Usar un usuario que ya tengo" (sin administrador ni cambios en el servidor; si pasas el trabajo, el agente podrá leer todo lo de ese usuario) y "Crear el usuario de copysse (necesita administrador)" (elegida al abrir; dedicado, sin contraseña ni sudo; lo recomendado para pasar el trabajo). Para guardar conversaciones valen las dos. Cambiar de opción vacía el destino: uno es tu usuario y el otro, un administrador.
+2. **"Dónde está tu servidor":** tu usuario o el administrador (`usuario@equipo` o un nombre de `~/.ssh/config`); del administrador, "un usuario con sudo, o root; copysse lo usa una sola vez". En "Opciones avanzadas", el nombre en copysse (por defecto, el del equipo) y, con tu usuario, "Tu llave ssh (opcional)", la privada, con "Elegir…".
+3. **"Qué hará copysse"**, según la opción.
+   - **Con tu usuario:** entra con tu llave, sin administrador, y solo crea la carpeta del almacén; guardar conversaciones es de bajo riesgo; pasar el trabajo es distinto y se avisará antes; si ese usuario puede hacerse administrador, se marcará como peligro.
+   - **Con el de copysse:** crea el usuario `copysse` sin contraseña ni sudo (solo entra con la llave de este equipo, y un agente que trabaje allí no puede hacerse administrador); el administrador se usa una vez y, si sudo pide contraseña, se pide en un campo de contraseña que no se guarda; desde entonces copysse entra como `copysse@equipo`; la huella del servidor se acepta antes en una terminal, porque copysse nunca la acepta por ti.
+4. **"Frase de tu espacio"** dos veces: cifra lo que guardas en el servidor; si ya lo preparaste desde otro equipo, la misma.
 
-Botón: "Preparar mi servidor". El diálogo enseña la orden como root y la confirmación de peligro; la contraseña de sudo llega como dato pedido secreto. Éxito: "Tu servidor está listo", con qué usuario entra y lo siguiente (subir conversaciones, prepararlo en tu otro equipo con la misma frase, llevar la cuenta por el servidor).
+Botón: "Preparar mi servidor" o, con tu usuario, "Conectar mi servidor" (`StartServerUse`). Con el de copysse, el diálogo enseña la orden como root y la confirmación de peligro; la contraseña de sudo llega como dato pedido secreto. Con el tuyo no hay nada que confirmar. Éxito: "Tu servidor está listo", con qué usuario entra y lo siguiente (subir conversaciones, prepararlo en tu otro equipo con la misma frase, llevar la cuenta por el servidor).
 
 Con servidor:
 - Solo tus servidores personales: los de un grupo (el usuario `copysse-<grupo>`) van en **Grupo**, nunca aquí ni en Inicio, Llevar mi cuenta o Traer mi cuenta.
 - Cabecera con "Preparar otro servidor" y "Volver a comprobar"; con varios, un conmutador para elegir cuál ver.
 - La tarjeta del servidor: nombre, "Por defecto", con qué usuario entra copysse, "Quitar de este equipo…" y, plegado en "Detalles", el almacén y los espacios. Quitar abre un diálogo con "Borrar también todo lo que hay en el servidor"; después, las confirmaciones del backend (de peligro si se borra). Si era el último, vuelve "Preparar mi servidor" y un aviso dice que se quitó.
-- **"Qué puedes hacer":** Conversaciones en tu servidor, "Compartir mi sesión por el servidor" (Llevar mi cuenta → Por mi servidor), "Traer mi cuenta desde el servidor" (Traer mi cuenta → Desde mi servidor) y "Pasar el trabajo al servidor", en dos columnas.
+- **"Qué puedes hacer":** "Lo que hay en tu servidor" (En tu servidor), Conversaciones en tu servidor, "Compartir mi sesión por el servidor" (Llevar mi cuenta → Por mi servidor), "Traer mi cuenta desde el servidor" (Traer mi cuenta → Desde mi servidor) y "Pasar el trabajo al servidor", en dos columnas.
 - **"Estado":** `server check` como Diagnóstico, con los mismos componentes: el resumen ("2 avisos que revisar." o "copysse funciona bien en tu servidor"), "Requiere atención" (el aviso de peligro del sudo, en rojo) con "Corregir permisos", que vuelve a revisar y lo confirma, y lo correcto plegado. Sin conexión, el error con "Qué hacer".
+
+## En tu servidor
+
+Todo lo tuyo que hay allí, en un solo sitio (`ServerShow`; docs/SERVIDOR.md §18). Está en la barra lateral, en Inicio y en Mi servidor. Con varios servidores tuyos, un conmutador; sin servidor ni grupo, lo mismo que en Conversaciones en tu servidor. "Volver a mirar" en la cabecera.
+
+- **"Trabajando allí":** los trabajos que pasaste desde este equipo, con las mismas tarjetas que Inicio (también los que trajiste y se quedaron). Sin ninguno, "Pasar el trabajo al servidor". Con solo grupos, este bloque no sale.
+- **"Guardado allí":** solo lo que de verdad está en el servidor, por espacio ("Tu espacio personal", "Grupo acme"), con cuántas conversaciones y cuánto ocupan. Dice dónde está lo que falta por subir. Vacío, "Subir conversaciones".
+- **Cada conversación:** título, herramienta, proyecto, "3 versiones" (las que se guardan), tamaño, cuándo se subió y por quién ("ana desde portatil"), quién la creó si fue otra persona, si es una rama, y su estado con las palabras de `present`. Acciones:
+  - **"Traer"**, si toca, a la cuenta de aquí donde ya está o a la principal. El éxito es el de Traer conversaciones;
+  - **"Versiones":** un diálogo con las guardadas ("La última" y "Anterior", con fecha, quién y tamaño; sin números). Solo se miran;
+  - **"Borrar del servidor…":** el plan y una confirmación **de peligro** ("Entiendo el riesgo"). En rojo, "Puede ser la única copia" si no está en este equipo; en amarillo, si el servidor tiene partes que aquí faltan; en el plan, las que no se pudieron comparar; y siempre, que la copia de este equipo no se toca y cuánto se libera. Si falla: "Lo de este equipo no se tocó. Pulsa «Volver a mirar» para ver lo que sigue en el servidor."
+- **Límites conocidos:** "Borrar del servidor…" sale también en las conversaciones de otras personas de un grupo (al pulsarlo, se rechaza con su motivo) y cancelar a medias solo dice "Cancelado."
+- **Lo que no se pudo leer** (un espacio, un grupo o los trabajos) lo dice en su sitio y lo demás se ve igual.
 
 ## Conversaciones en tu servidor
 
 - **"Dónde: Mi espacio · Grupo acme"** (conmutador), solo si hay dónde elegir: tu espacio personal y los grupos a los que ya te uniste en este equipo. Por omisión, tu espacio, o el grupo con el que se llegó (Grupo → "Ver conversaciones"). Sin servidor personal pero con grupos, el grupo es el destino sin conmutador. Los grupos se suman cuando llegan (miran su servidor): no retrasan tu espacio.
 - La cuenta de este equipo (`AccountPicker`) y la lista de lo que hay en el destino y aquí, de todos los proyectos, primero lo que pide algo: título, herramienta, proyecto, tamaño, desde qué equipo se subió (en un grupo, quién: `nombre@equipo`) y el estado con las palabras de `present` ("Solo aquí", "Solo en el servidor", "Más nueva aquí", "Más nueva en el servidor", "Al día", "Se separaron: se guardará como copia aparte"). Nunca "fork" ni "rev".
-- Cada fila, "Subir" o "Traer" si toca (las dos si se separaron), con el título en su nombre accesible. La barra de acciones: "3 conversaciones para subir · 2 para traer", "Subir 3" y "Traer 2".
+- **Dos pestañas**, "Guardadas allí" (por omisión: lo que está de verdad en el servidor) y "Solo aquí" (no se subió, o se borró del servidor), cada una con su recuento. Vacía, dice cuántas hay en la otra y lleva a ella.
+- Cada fila, "Subir" o "Traer" si toca (las dos si se separaron), con el título en su nombre accesible. La barra de acciones cuenta las dos pestañas: "3 conversaciones para subir (2 solo están aquí) · 2 para traer", "Subir 3" y "Traer 2".
+- **Una subida o bajada que falló** se queda a la vista en la pantalla al cerrar su diálogo, hasta que se vuelve a intentar.
 - Subir a tu espacio: el plan y una confirmación en el diálogo.
 - **Subir a un grupo:** antes, el diálogo "Compartir con el grupo acme" con **lo que verá el grupo**: cada conversación con su proyecto, tamaño, cuándo cambió, cómo empieza («Empieza: …») y, si los hay, sus **posibles secretos** (insignia roja "3 posibles secretos" y el tipo de cada uno, "2 asignación *_TOKEN= o *_KEY=, 1 lectura de un .env": nunca el valor); los avisos del backend (rutas de este equipo y la cuenta, en rojo); la casilla **"Subir también la memoria de cada proyecto"** (sin marcar; al marcarla la vista previa se vuelve a pedir y avisa en rojo) y que nunca van las instrucciones globales, credenciales ni extensiones. El botón es "Compartir N conversaciones"; después llegan las confirmaciones del backend: la normal y, de peligro, las que van por primera vez al grupo sin elegirlas una a una (`team_new`) y la memoria (`team_memory`).
 - **Sin tu consentimiento en ese grupo**, un aviso lo dice con "Ir a Grupo", y "Subir" sale desactivado; traer sí se puede.
@@ -245,7 +264,7 @@ El agente sigue una conversación en tu servidor, en tmux, mientras este equipo 
 
 1. **"Proyecto":** la cuenta de este equipo y las carpetas recientes de sus conversaciones (la más reciente marcada), con cuántas tiene cada una, y "Elegir otra carpeta…". Cambiar de cuenta vuelve a empezar por aquí.
 2. **"Conversación":** las del proyecto (también de sus subcarpetas), la más reciente marcada. La que está **abierta ahora** sale desactivada con "Abierta ahora" y "Ciérrala cuando termine su respuesta y vuelve aquí".
-3. **"Servidor":** el tuyo (con varios, un desplegable). Sin servidor, un aviso con "Preparar mi servidor".
+3. **"Servidor":** el tuyo (con varios, un desplegable). Sin servidor, un aviso con "Preparar mi servidor". Si el usuario no consta como dedicado (`sharedUser`), un aviso ("El agente podrá leer todo lo de este usuario (llaves, otros proyectos)") con cómo crear uno dedicado; el resumen lateral lo repite y antes de pasar se pregunta como confirmación **normal**. Que pueda hacerse root sale aparte, en rojo, en "Comprobación".
 4. **"Qué se lleva de tu código":** "Tu código con git" (recomendado; con cuántos cambios sin guardar, sin tocar tu rama ni tu índice) o "El árbol entero" (para carpetas sin git; si no hay git, es la única).
 5. **"Tu cuenta allí":** "Automático" (recomendado; dice lo que decidió: nada si allí hay sesión o tu llave), "Llevar mi llave de acceso" (desactivada si no hay llave guardada, con dónde crearla) e "Iniciaré sesión yo allí". En "Opciones avanzadas", la cuenta del servidor. "Copiar mi sesión" no se ofrece: dejaría la sesión entera en el servidor.
 6. **"Archivos extra":** "No se llevan: .env, .env.local", cada uno con su botón para añadirlo, y "Elegir otro archivo…" (dentro del proyecto). Los añadidos salen en rojo con "Quitar": se confirman aparte, como peligro.

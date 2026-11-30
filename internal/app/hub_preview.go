@@ -17,6 +17,13 @@ type HubChatLine struct {
 	Size    int64
 	By      string // quién subió la última versión ("" si solo está aquí)
 	Rev     int    // última versión en el servidor (0 si no está)
+	// De la última versión del servidor (vacíos si solo está aquí): quién
+	// creó el chat, cuándo se subió, cuántas versiones se guardan y lo que
+	// ocupan todas, cifradas (Size es la última).
+	Author     string
+	PushedAt   time.Time
+	Versions   int
+	StoredSize int64
 	// Solo en la vista previa de una subida a un grupo (§4.3): la fecha, el
 	// primer mensaje recortado y los posibles secretos (tipo y recuento,
 	// nunca el valor) de lo que va a salir.
@@ -134,5 +141,6 @@ func pullPreview(v *view, items []pullItem, req PullRequest) *HubPullPreview {
 func chatLine(ch *domain.HubChat, st SyncStatus) HubChatLine {
 	head := ch.Head()
 	return HubChatLine{Tool: ch.Tool, ID: ch.ID, Title: ch.Title, Project: ch.Project, Status: st,
-		Size: head.Size, By: head.By.Label(), Rev: head.N}
+		Size: head.Size, By: head.By.Label(), Rev: head.N, Author: ch.Author.Label(), PushedAt: head.PushedAt,
+		Versions: len(ch.Revs), StoredSize: ch.StoredSize()}
 }

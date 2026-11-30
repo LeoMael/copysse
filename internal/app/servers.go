@@ -78,7 +78,7 @@ func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResu
 	}
 	for _, o := range list {
 		if o.Name == srv.Name {
-			return nil, usageError("ya hay un servidor %s; quítalo antes con «copysse server rm %s»", srv.Name, srv.Name)
+			return nil, usageHint("ya hay un servidor "+srv.Name, "; quítalo antes con «copysse server rm "+srv.Name+"»", StepServers)
 		}
 	}
 	if err := checkTeamTarget(srv); err != nil {
@@ -110,9 +110,9 @@ func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResu
 // Tiene que entrar por la puerta de un grupo (la sonda dice gate=1: I2).
 func (s *Servers) addTeam(ctx context.Context, srv domain.Server, f *ServerFacts) (*ServerAddResult, error) {
 	if !f.Gate {
-		return nil, &CheckFailed{Checks: serverChecks(f, srv), First: fmt.Sprintf("%s no entra por la puerta de un "+
-			"grupo: no es el usuario de un grupo preparado con «copysse server setup ADMIN@HOST --team %s»",
-			srv.Target, srv.Team)}
+		base := srv.Target + " no entra por la puerta de un grupo: no es el usuario de un grupo preparado"
+		return nil, WithSteps(&CheckFailed{Checks: serverChecks(f, srv), First: fmt.Sprintf("%s con «copysse server setup "+
+			"ADMIN@HOST --team %s»", base, srv.Team)}, fmt.Sprintf("%v: %s", ErrEnvIncomplete, base), StepTeams)
 	}
 	srv.Default = false
 	if err := s.d.Repo.SaveServer(ctx, srv); err != nil {
@@ -139,8 +139,9 @@ func (s *Servers) requireBasics(ctx context.Context, srv domain.Server) (*Server
 
 // errTeamDefault: el servidor de un grupo nunca es el de por defecto (ese
 // es el de tu espacio personal): se elige con --team.
-var errTeamDefault = usageError("--default no va con --team: el servidor de un grupo se elige siempre con " +
-	"--team EQUIPO, y el de por defecto es el de tu espacio personal")
+var errTeamDefault = flagsError("--default no va con --team: el servidor de un grupo se elige siempre con "+
+	"--team EQUIPO, y el de por defecto es el de tu espacio personal",
+	"el servidor de un grupo no puede ser el de por defecto, que es el de tu espacio personal")
 
 // checkTeamTarget exige que el servidor de un grupo sea su usuario,
 // copysse-<grupo>@… (I2): registrar otro usuario como grupo no debe depender

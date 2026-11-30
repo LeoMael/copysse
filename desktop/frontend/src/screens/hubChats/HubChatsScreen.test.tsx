@@ -3,13 +3,13 @@ import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { HubChatsScreen } from "./HubChatsScreen";
 
-const list = () => screen.findByRole("list", { name: "Conversaciones" });
+const list = () => screen.findByRole("list", { name: "Guardadas allí" });
 
 describe("Conversaciones en tu servidor: estado en palabras del usuario, Subir y Traer", () => {
   it("cada conversación con su estado; primero lo que pide algo; la barra cuenta lo pendiente", async () => {
     renderWithBridge(<HubChatsScreen tool="claude" onNavigate={() => {}} />);
     const rows = within(await list()).getAllByRole("listitem");
-    expect(rows).toHaveLength(5);
+    expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent(/Revisar el despliegue en producción.*proyecto api.*subida desde mael@macbook.*Solo en el servidor/);
     expect(within(rows[0]!).queryByRole("button", { name: /^Subir/ })).toBeNull();
     const diverged = rows.find((r) => r.textContent?.includes("Refactor del router"))!;
@@ -21,7 +21,7 @@ describe("Conversaciones en tu servidor: estado en palabras del usuario, Subir y
     expect(within(upToDate).queryByRole("button")).toBeNull();
     expect(screen.queryByText(/fork|rev\b/i)).toBeNull();
     const bar = screen.getByRole("group", { name: "Acciones" });
-    expect(bar).toHaveTextContent("3 conversaciones para subir · 2 conversaciones para traer");
+    expect(bar).toHaveTextContent("3 conversaciones para subir (1 solo está aquí) · 2 conversaciones para traer");
     expect(within(bar).getByRole("button", { name: "Subir 3" })).toBeInTheDocument();
     expect(within(bar).getByRole("button", { name: "Traer 2" })).toBeInTheDocument();
   });
@@ -59,6 +59,54 @@ describe("Conversaciones en tu servidor: estado en palabras del usuario, Subir y
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     expect(await screen.findByText("1 conversación para traer. Antes de nada verás qué se hace.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Subir \d/ })).toBeNull();
+  });
+
+  it("lo subido y lo que solo está aquí no se mezclan: «Guardadas allí» por omisión y «Solo aquí», con cuántas hay", async () => {
+    const { user } = renderWithBridge(<HubChatsScreen tool="claude" onNavigate={() => {}} />);
+    expect(await list()).not.toHaveTextContent("Modo oscuro");
+    const tabs = screen.getByRole("group", { name: "Qué conversaciones" });
+    expect(within(tabs).getByRole("button", { name: "Guardadas allí (4)" })).toHaveAttribute("aria-pressed", "true");
+    await user.click(within(tabs).getByRole("button", { name: "Solo aquí (1)" }));
+    const local = within(screen.getByRole("list", { name: "Solo aquí" })).getAllByRole("listitem");
+    expect(local).toHaveLength(1);
+    expect(local[0]).toHaveTextContent(/Modo oscuro y variables CSS.*Solo aquí/);
+    expect(screen.queryByRole("list", { name: "Guardadas allí" })).toBeNull();
+  });
+
+  it("sin nada guardado allí lo dice y lleva a lo que solo está aquí; con todo subido, al revés", async () => {
+    const bridge = createMockBridge({ delayMs: 0 });
+    const all = (await bridge.HubList({ server: "vps", tool: "claude", account: "personal", ids: [], cwd: "", team: "" }));
+    const only = all.chats.filter((c) => c.status === "local_only");
+    const { user, unmount } = renderWithBridge(<HubChatsScreen tool="claude" onNavigate={() => {}} />, { ...bridge, HubList: async () => ({ ...all, chats: only }) });
+    expect(await screen.findByText("Aún no hay nada guardado allí.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ver las que solo están aquí" }));
+    expect(screen.getByRole("list", { name: "Solo aquí" })).toHaveTextContent("Modo oscuro");
+    unmount();
+    const other = renderWithBridge(<HubChatsScreen tool="claude" onNavigate={() => {}} />, { ...bridge, HubList: async () => ({ ...all, chats: all.chats.filter((c) => c.status !== "local_only") }) });
+    await list();
+    await other.user.click(screen.getByRole("button", { name: "Solo aquí (0)" }));
+    await other.user.click(screen.getByRole("button", { name: "Ver lo guardado allí" }));
+    expect(await list()).toBeInTheDocument();
+  });
+
+  it("una subida que falla se ve, también al cerrar su diálogo, hasta que se vuelve a intentar; cancelar no es un fallo", async () => {
+    const bridge = createMockBridge({ delayMs: 0 });
+    const push = vi.fn().mockRejectedValueOnce({ message: "no queda sitio en el disco del servidor" });
+    const { user } = renderWithBridge(<HubChatsScreen tool="claude" onNavigate={() => {}} />, { ...bridge, StartPush: (req) => push(req) ?? bridge.StartPush(req) });
+    await list();
+    await user.click(screen.getByRole("button", { name: "Subir 3" }));
+    const dialog = await screen.findByRole("dialog", { name: "Subir a vps" });
+    expect(await within(dialog).findByText("no queda sitio en el disco del servidor")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
+    const note = screen.getByRole("alert");
+    expect(note).toHaveTextContent("La última subida falló");
+    expect(note).toHaveTextContent("lo que no se subió sigue en este equipo."); // R3: no todas salen en «Solo aquí»
+    expect(note).toHaveTextContent("no queda sitio en el disco del servidor");
+    await user.click(screen.getByRole("button", { name: "Subir 3" }));
+    const again = await screen.findByRole("dialog", { name: "Subir a vps" });
+    await user.click(await within(again).findByRole("button", { name: "No" }));
+    await user.click(await within(again).findByRole("button", { name: "Cerrar" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("Antigravity ya puede llevar conversaciones al servidor, marcado como experimental (y traerlas es de peligro)", async () => {

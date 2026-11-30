@@ -104,3 +104,20 @@ func (f *fakeHandoff) Status(_ context.Context, r app.HandoffStatusRequest) ([]a
 func (f *fakeHandoff) Back(ctx context.Context, r app.HandoffBackRequest, c app.Confirmer) (*app.HandoffBackResult, error) {
 	return f.back(ctx, r, c)
 }
+
+// fakeContent delega en funciones de cada prueba.
+type fakeContent struct {
+	show     func(app.ServerShowRequest) (*app.ServerShowResult, error)
+	versions func(app.ServerShowRequest, string) (*app.HubChatVersions, error)
+	remove   func(context.Context, app.ChatRemoveRequest, app.Confirmer) (*app.ChatRemoveResult, error)
+}
+
+func (f *fakeContent) Show(_ context.Context, r app.ServerShowRequest) (*app.ServerShowResult, error) {
+	return f.show(r)
+}
+func (f *fakeContent) Versions(_ context.Context, r app.ServerShowRequest, ref string) (*app.HubChatVersions, error) {
+	return f.versions(r, ref)
+}
+func (f *fakeContent) RemoveChats(ctx context.Context, r app.ChatRemoveRequest, c app.Confirmer) (*app.ChatRemoveResult, error) {
+	return f.remove(ctx, r, c)
+}

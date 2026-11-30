@@ -98,12 +98,14 @@ func TestServerStartValidation(t *testing.T) {
 	h := newHarness(t)
 	long := "una frase bien larga"
 	cases := map[string]func() (string, error){
-		"sin administrador":        func() (string, error) { return h.api.StartServerSetup(ServerSetupReq{}, long) },
-		"frase corta":              func() (string, error) { return h.api.StartServerSetup(ServerSetupReq{Admin: "root@vps"}, "corta") },
-		"frase con salto de línea": func() (string, error) { return h.api.StartServerAdd("vps", "copysse@vps", long+"\nx") },
-		"destino no válido":        func() (string, error) { return h.api.StartServerAdd("vps", "a b", long) },
-		"quitar sin nombre":        func() (string, error) { return h.api.StartServerRemove("", false) },
-		"modo de entrega":          func() (string, error) { return h.api.StartAccountPush(AccountPushReq{Mode: "x"}, long) },
+		"sin administrador": func() (string, error) { return h.api.StartServerSetup(ServerSetupReq{}, long) },
+		"frase corta":       func() (string, error) { return h.api.StartServerSetup(ServerSetupReq{Admin: "root@vps"}, "corta") },
+		"frase con salto de línea": func() (string, error) {
+			return h.api.StartServerUse(ServerUseReq{Name: "vps", Target: "copysse@vps"}, long+"\nx")
+		},
+		"destino no válido": func() (string, error) { return h.api.StartServerUse(ServerUseReq{Name: "vps", Target: "a b"}, long) },
+		"quitar sin nombre": func() (string, error) { return h.api.StartServerRemove("", false) },
+		"modo de entrega":   func() (string, error) { return h.api.StartAccountPush(AccountPushReq{Mode: "x"}, long) },
 		"caducidad": func() (string, error) {
 			return h.api.StartAccountPush(AccountPushReq{Mode: "token", TTLHours: 200}, long)
 		},

@@ -152,7 +152,8 @@ type ExportEntry struct {
 	CutPartialLine bool
 	// Filter, si no es nil, transforma cada línea (sin el salto) del
 	// archivo, o de cada *.jsonl si la entrada es una carpeta, antes de
-	// empaquetarla. Lo aplican igual el escritor del paquete y el detector de
+	// empaquetarla. Si devuelve nil, la línea se quita. Lo aplican igual el
+	// escritor del paquete y el detector de
 	// secretos, para que lo que se mira sea lo que se sube (ShareScrubber).
 	Filter func(line []byte) []byte
 }
@@ -250,9 +251,12 @@ type Manifest struct {
 	Format int
 	// Kind dice qué lleva el paquete: BundleKindConversations (o "", los
 	// paquetes anteriores a este campo) o BundleKindExtensions.
-	Kind            string
-	CopysseVersion  string
-	CreatedAt       time.Time
+	Kind           string
+	CopysseVersion string
+	CreatedAt      time.Time
+	// Anonymous pide a BundleIO.Write un Source sin el nombre del equipo ni
+	// la carpeta personal (para otra persona o un grupo). No se guarda.
+	Anonymous       bool
 	Source          SourceHost
 	Tool            domain.ToolID
 	ToolVersion     string

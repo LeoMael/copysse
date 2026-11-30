@@ -115,7 +115,9 @@ func (s Store) LoadKey(ctx context.Context, server, space string) (string, error
 	}
 	data, err := os.ReadFile(p)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w (%s en %s): conéctalo con «copysse server add»", app.ErrNotConnected, space, server)
+		base := fmt.Sprintf("%v (%s en %s)", app.ErrNotConnected, space, server)
+		return "", app.WithSteps(fmt.Errorf("%w (%s en %s): conéctalo con «copysse server add»", app.ErrNotConnected, space, server),
+			base, app.StepServers)
 	}
 	if err != nil {
 		return "", err

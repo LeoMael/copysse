@@ -24,8 +24,8 @@ func requireConsent(v *view) error {
 	if !v.team || (v.state.Team != nil && !v.state.Team.ConsentAt.IsZero()) {
 		return nil
 	}
-	return fmt.Errorf("%w %s: únete con «copysse team join %s --accept %s» (o créalo con team init)",
-		ErrNoConsent, v.space, v.space, domain.ConfirmTeamShare)
+	return WithSteps(fmt.Errorf("%w %s: únete con «copysse team join %s --accept %s» (o créalo con team init)",
+		ErrNoConsent, v.space, v.space, domain.ConfirmTeamShare), fmt.Sprintf("%v %s", ErrNoConsent, v.space), StepTeams)
 }
 
 // pushAsks son las confirmaciones de push: subir; en un grupo, la de

@@ -10,7 +10,8 @@ import (
 )
 
 // SessionsDeps son las dependencias de Sessions. Todas son obligatorias
-// salvo Clock (nil = la hora del sistema).
+// salvo Clock (nil = la hora del sistema) y Secrets (nil = no se puede
+// exportar para otra persona).
 type SessionsDeps struct {
 	Tools    ToolSource
 	Accounts AccountLookup
@@ -18,6 +19,7 @@ type SessionsDeps struct {
 	Output   OutputChecker // ¿ya existe la salida? (antes de confirmar)
 	Host     LocalHost     // este equipo, para el destino de un ProjectImporter
 	FS       Installer
+	Secrets  SecretScanner // posibles secretos de lo que es para otra persona
 	Clock    func() time.Time
 }
 

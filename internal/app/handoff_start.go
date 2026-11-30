@@ -25,13 +25,16 @@ type HandoffPreview struct {
 	// Ignored es lo que no viaja: los ignorados y los sin seguimiento que
 	// suelen llevar secretos (.env, llaves…), salvo los --with-file; rutas
 	// relativas, como mucho 20 (nunca nil).
-	Ignored  []string
-	Auth     string // none | token
-	Account  string // cuenta del servidor
-	Work     string
-	Tmux     string
-	Checks   []DoctorCheck
-	Warnings []domain.Warning
+	Ignored []string
+	// SharedUser: el usuario del servidor no es dedicado o no se sabe (aviso
+	// y confirmación handoff_shared_user).
+	SharedUser bool
+	Auth       string // none | token
+	Account    string // cuenta del servidor
+	Work       string
+	Tmux       string
+	Checks     []DoctorCheck
+	Warnings   []domain.Warning
 }
 
 func (*HandoffPreview) isPreview() {}
@@ -107,14 +110,16 @@ func (h *Handoff) preview(ctx context.Context, req HandoffRequest, pl *handoffPl
 	}
 	pv := &HandoffPreview{Server: pl.srv, Project: pl.project, Root: pl.root, Tool: pl.lc.tool.ID(), Chat: pl.lc.session.ID,
 		Title: pl.lc.session.Label(), Snapshot: pl.kind, Changes: pl.facts.Dirty, History: pl.history, Auth: auth,
-		Ignored: pl.ignored(), Account: pl.account, Work: pl.work, Tmux: pl.tmux, Checks: env.checks, Warnings: ws}
+		Ignored: pl.ignored(), Account: pl.account, Work: pl.work, Tmux: pl.tmux, Checks: env.checks,
+		SharedUser: !env.facts.Dedicated, Warnings: append(ws, sharedWarning(env.facts)...)}
 	for _, f := range pl.files {
 		pv.Files = append(pv.Files, f.rel)
 	}
 	return pv, nil
 }
 
-// startAsks: pasar el trabajo (normal); mandar la llave de acceso, los
+// startAsks: pasar el trabajo y, si el usuario del servidor no es dedicado,
+// que el agente podrá leer lo suyo (normales); mandar la llave de acceso, los
 // --with-file y reemplazar un traspaso que ya está allí son de peligro (-y
 // no los acepta: hace falta --accept).
 func startAsks(pv *HandoffPreview, files, replace bool) []domain.Confirmation {
@@ -127,6 +132,9 @@ func startAsks(pv *HandoffPreview, files, replace bool) []domain.Confirmation {
 	}
 	asks := []domain.Confirmation{{ID: domain.ConfirmHandoff, Text: fmt.Sprintf("¿Pasar el trabajo a %s? Mientras dure, "+
 		"%s estarán en claro en el servidor; al traerlo de vuelta se borran de allí.", pv.Server.Name, enumerate(what))}}
+	if pv.SharedUser {
+		asks = append(asks, sharedAsk(pv))
+	}
 	if pv.Auth == domain.HandoffAuthToken {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmHandoffToken, Danger: true, Text: fmt.Sprintf("Va tu "+
 			"llave de acceso, que dura un año, para que el agente siga con tu cuenta en %s. Mientras dure, cualquier "+

@@ -1,0 +1,103 @@
+// Tipos de «En tu servidor» (DESKTOP_BRIDGE.md, «Ampliación: lo que hay en tu servidor»). Mismo nombre en Go y en TS.
+import type { HandoffEntry } from "./handoffTypes";
+import type { SyncStatus } from "./serverTypes";
+
+/** «Trabajando allí»: los traspasos de este equipo con el servidor. Con error, no se pudieron leer. */
+export interface ServerWork {
+  handoffs: HandoffEntry[];
+  /** "" = se pudo leer. */
+  error: string;
+}
+
+/** Una conversación guardada en el servidor, con su estado respecto a este equipo. */
+export interface StoredChat {
+  tool: string;
+  id: string;
+  title: string;
+  project: string;
+  /** nombre@equipo que la creó (declarado). */
+  author: string;
+  /** nombre@equipo que subió la última versión (declarado). */
+  by: string;
+  /** De qué conversación es rama ("" = de ninguna). */
+  parent: string;
+  /** La última versión. */
+  rev: number;
+  /** Cuántas versiones se guardan. */
+  versions: number;
+  /** Lo que ocupa la última, cifrada. */
+  size: number;
+  /** Lo que ocupan todas, cifradas. */
+  storedSize: number;
+  pushedAt: string;
+  status: SyncStatus;
+  statusLabel: string;
+  /** Por qué no se puede traer ("" = se puede). */
+  note: string;
+  /** La cuenta de este equipo donde está ("" = no está aquí). */
+  localAccount: string;
+}
+
+/** Lo guardado en tu espacio personal o en un grupo. Con error, no se pudo leer. */
+export interface StoredSpace {
+  server: string;
+  /** "" = tu espacio personal. */
+  team: string;
+  /** Lo que ocupan todas las versiones, cifradas. */
+  size: number;
+  chats: StoredChat[];
+  /** "" = se pudo leer. */
+  error: string;
+}
+
+/** Lo que hay en el servidor (server show), con el error de cada bloque en su sitio. */
+export interface ServerContent {
+  /** El servidor personal ("" si solo hay grupos). */
+  server: string;
+  target: string;
+  working: ServerWork;
+  spaces: StoredSpace[];
+}
+
+export interface ChatVersion {
+  n: number;
+  pushedAt: string;
+  by: string;
+  size: number;
+  toolVersion: string;
+  withMemory: boolean;
+}
+
+/** Las versiones guardadas de una conversación, la última primero. */
+export interface ChatVersions {
+  chat: StoredChat;
+  versions: ChatVersion[];
+}
+
+/** Una conversación guardada en un espacio. */
+export interface StoredChatRef {
+  server: string;
+  /** "" = tu espacio personal. */
+  team: string;
+  tool: string;
+  id: string;
+}
+
+export interface ChatRemoveReq {
+  server: string;
+  /** "" = tu espacio personal. */
+  team: string;
+  /** Cada una, «id» o «herramienta:id». */
+  ids: string[];
+}
+
+/** Lo que acompaña a la confirmación de peligro server_chat_rm. */
+export interface ChatRemoveInfo {
+  titles: string[];
+  /** Las que no están en este equipo: la del servidor puede ser la única copia (las que no se pudieron comparar, en la vista previa). */
+  onlyCopy: string[];
+  /** Las que tienen allí partes que aquí no están. */
+  newer: string[];
+  /** Bytes que se liberan en el servidor. */
+  freed: number;
+}

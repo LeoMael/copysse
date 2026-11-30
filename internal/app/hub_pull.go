@@ -18,6 +18,7 @@ type PullRequest struct {
 	ProjectDir string
 	Cwd        string // carpeta de destino explícita
 	DryRun     bool
+	Only       ListOnly // solo para List
 }
 
 // PulledChat es un chat instalado aquí.

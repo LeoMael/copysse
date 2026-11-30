@@ -21,9 +21,13 @@ type ExportPreview struct {
 	// OutputExists: ya hay algo en Output; ExportSessions no lo pisa y
 	// termina con error tras mostrar el plan, sin preguntar.
 	OutputExists bool
-	// Share es lo que el filtro de un grupo tapó (solo con ForTeam; se
-	// llena al escribir o al recorrer las entradas).
+	// Share es lo que tapó el filtro de compartir (con ForTeam se llena al
+	// escribir o al recorrer las entradas; con ForOther, antes de preguntar).
 	Share *ShareStats
+	// ForOther: el archivo es para otra persona (ExportRequest.Share).
+	ForOther bool
+	// Secrets son los posibles secretos del archivo (solo con ForOther).
+	Secrets []domain.SecretCount
 }
 
 // ImportPreview es lo que se va a instalar.

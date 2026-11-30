@@ -6,7 +6,7 @@ import { renderWithBridge } from "../../test/render";
 import { expectNowhere } from "../../test/secrets";
 import { OpDialog } from "./OpDialog";
 
-const req: ExportReq = { tool: "claude", account: "", ids: ["a"], project: "", withMemory: false, withCheckpoints: false, out: "/tmp/x.copysse" };
+const req: ExportReq = { tool: "claude", account: "", ids: ["a"], project: "", withMemory: false, withCheckpoints: false, out: "/tmp/x.copysse", share: false };
 
 function Harness() {
   const op = useOperation();

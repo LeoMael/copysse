@@ -18,6 +18,8 @@ var statusLabels = map[app.SyncStatus]string{
 	app.SyncLocalNewer:  "Más nueva aquí",
 	app.SyncServerNewer: "Más nueva en el servidor",
 	app.SyncDiverged:    "Se separaron: se guardará como copia aparte",
+	app.SyncNone:        "Ya no está",
+	app.SyncUnknown:     "No se pudo comparar con este equipo",
 }
 
 // StatusLabel es el estado de un chat en palabras del usuario.
@@ -33,6 +35,9 @@ func chatLines(ls []app.HubChatLine) Lines {
 		line := fmt.Sprintf("  %-7s %s  «%s»  %s · %s", l.Tool, shortID(l.ID), title, StatusLabel(l.Status), text.HumanSize(l.Size))
 		if l.Project.Name != "" {
 			line += " · " + san(l.Project.Name)
+		}
+		if !l.PushedAt.IsZero() {
+			line += " · subida el " + when(l.PushedAt) + " por " + san(l.By)
 		}
 		out = append(out, Line{Kind: KindInfo, Text: line})
 	}
@@ -114,16 +119,16 @@ func spaceLabel(space string, team bool) string {
 }
 
 // memoryLine dice si las instrucciones del agente y la memoria del proyecto
-// van al grupo. Sin --with-memory se tapan en los registros (A1): cada
+// van al grupo. Sin --with-memory se tapa lo que se reconoce en los registros (A1): cada
 // conversación dice cuántos.
 func memoryLine(with bool, o PlanOptions) Line {
 	if with {
 		return Line{Kind: KindDanger, Text: "! Van también tus instrucciones del agente y la memoria de cada proyecto" +
 			cliHint(o, " (--with-memory)", "") + ": el grupo podrá leerlas."}
 	}
-	return Line{Kind: KindInfo, Text: "  Tus instrucciones del agente (CLAUDE.md, AGENTS.md), la memoria del proyecto y los " +
-		"datos de tu cuenta se tapan en los registros (en cada conversación, cuántos), y la carpeta de memoria no se " +
-		"sube" + cliHint(o, " (súbelas con --with-memory)", "") + ". Tampoco van credenciales ni extensiones."}
+	return Line{Kind: KindInfo, Text: "  En los registros se tapan tus instrucciones del agente (CLAUDE.md, AGENTS.md), la " +
+		"memoria del proyecto y los datos de tu cuenta que se reconocen (en cada conversación, cuántos), y la carpeta de " +
+		"memoria no se sube" + cliHint(o, " (súbelas con --with-memory)", "") + ". Tampoco van credenciales ni extensiones."}
 }
 
 // TeamPushNotes son las notas de una subida a un grupo: quiénes la leerán y
@@ -158,7 +163,7 @@ func PushResult(r *app.PushResult) Lines {
 	}
 	var out Lines
 	for _, p := range r.Pushed {
-		out = out.add(KindOK, fmt.Sprintf("✓ Subida %s «%s» (versión %d, %s)", shortID(p.ID), text.Trunc(san(p.Title), 60), p.Rev, text.HumanSize(p.Size)))
+		out = out.add(KindOK, fmt.Sprintf("✓ Subida %s «%s» (%s)", shortID(p.ID), text.Trunc(san(p.Title), 60), text.HumanSize(p.Size)))
 	}
 	out = append(out, forkLines(r.Forked)...)
 	if len(r.Pushed) == 0 && len(r.Forked) == 0 {
@@ -201,11 +206,18 @@ func forkLines(fs []app.ForkedChat) Lines {
 
 // HubList dibuja `pull --list`.
 func HubList(r *app.HubListResult) Lines {
-	out := info(fmt.Sprintf("Conversaciones en %s (espacio %s, índice %d):", san(r.Server), r.Space, r.Rev))
+	out := info(fmt.Sprintf("%s %s (espacio %s, índice %d):", listTitles[r.Only], san(r.Server), r.Space, r.Rev))
 	if len(r.Chats) == 0 {
 		return out.add(KindInfo, "  (ninguna)")
 	}
 	return append(out, chatLines(r.Chats)...)
+}
+
+// listTitles es el título de `pull --list` según su filtro.
+var listTitles = map[app.ListOnly]string{
+	app.ListAll:    "Conversaciones en",
+	app.ListRemote: "Guardadas en",
+	app.ListLocal:  "Falta subir a",
 }
 
 // NeedsConfirmation explica qué falta aceptar (código 3).
@@ -221,7 +233,11 @@ func NeedsConfirmation(nc *app.NeedsConfirmation) Lines {
 		}
 	}
 	if len(danger) > 0 {
-		out = out.add(KindDanger, "Para seguir, repite la orden con --accept "+strings.Join(danger, ","))
+		again := "Para seguir, repite la orden con --accept " + strings.Join(danger, ",")
+		if pv, ok := nc.Preview.(*app.ChatRemovePreview); ok {
+			again += " y estas referencias: " + san(strings.Join(pv.Refs(), " "))
+		}
+		out = out.add(KindDanger, again)
 	}
 	if len(normal) > 0 {
 		out = out.add(KindInfo, "Las confirmaciones normales ("+strings.Join(normal, ", ")+") se aceptan con -y.")

@@ -13,13 +13,13 @@ async function typeSpace(user: User, a: string, b = a) {
   await user.type(screen.getByLabelText("Repite la frase de tu espacio"), b);
 }
 
-describe("Mi servidor: preparar el usuario dedicado y ver su estado", () => {
+describe("Mi servidor: conectar un usuario o preparar el dedicado, y ver su estado", () => {
   it("sin servidor: el asistente explica el usuario dedicado y lo que falta, sin pedir nada todavía", async () => {
     const bridge = createMockBridge({ delayMs: 0, noServer: true });
     const { user } = renderWithBridge(<ServerScreen onNavigate={() => {}} />, bridge);
     const setup = vi.spyOn(bridge, "StartServerSetup");
     expect(await screen.findByRole("heading", { level: 1, name: "Preparar mi servidor" })).toBeInTheDocument();
-    const what = screen.getByRole("region", { name: "Qué hará copysse, paso 2, hecho" });
+    const what = screen.getByRole("region", { name: "Qué hará copysse, paso 3, hecho" });
     expect(what).toHaveTextContent(/sin contraseña y sin sudo/);
     expect(what).toHaveTextContent(/Tu usuario administrador se usa una sola vez/);
     expect(what).toHaveTextContent(/nunca la acepta por ti/);
@@ -64,18 +64,42 @@ describe("Mi servidor: preparar el usuario dedicado y ver su estado", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Mi servidor" })).toBeInTheDocument();
   });
 
-  it("un servidor ya preparado: «Ya creé el usuario de copysse» lo conecta sin administrador", async () => {
+  it("ofrece las dos opciones al mismo nivel, sin marcar ninguna como la buena para guardar", async () => {
+    renderWithBridge(<ServerScreen onNavigate={() => {}} />, createMockBridge({ delayMs: 0, noServer: true }));
+    const group = await screen.findByRole("radiogroup", { name: "Con qué usuario entrará copysse" });
+    const [use, create] = within(group).getAllByRole("radio");
+    expect(use).toHaveAccessibleName(/^Usar un usuario que ya tengo.*Sin administrador.*el agente podrá leer todo lo de ese usuario/);
+    expect(create).toHaveAccessibleName(/^Crear el usuario de copysse \(necesita administrador\).*Es lo recomendado si vas a pasar el trabajo/);
+    expect(screen.queryByText(/Ya creé el usuario/)).toBeNull();
+  });
+
+  it("«Usar un usuario que ya tengo» lo conecta con su llave, sin administrador, y dice el riesgo de cada cosa", async () => {
     const bridge = createMockBridge({ delayMs: 0, noServer: true });
     const { user } = renderWithBridge(<ServerScreen onNavigate={() => {}} />, bridge);
-    const add = vi.spyOn(bridge, "StartServerAdd");
-    await user.click(await screen.findByRole("button", { name: "Opciones avanzadas" }));
-    await user.click(screen.getByRole("checkbox", { name: "Ya creé el usuario de copysse en el servidor" }));
-    expect(screen.queryByRole("region", { name: /Qué hará copysse/ })).toBeNull();
-    await user.type(screen.getByLabelText("Usuario de copysse en el servidor (usuario@equipo)"), "copysse@casa.lan");
+    const use = vi.spyOn(bridge, "StartServerUse");
+    const setup = vi.spyOn(bridge, "StartServerSetup");
+    await user.type(await screen.findByLabelText("Administrador del servidor (usuario@equipo)"), "root@casa.lan");
+    await user.click(screen.getByRole("radio", { name: /^Usar un usuario que ya tengo/ }));
+    const target = screen.getByLabelText("Tu usuario en el servidor (usuario@equipo)");
+    expect(target).toHaveValue("");
+    await user.type(target, "mael@casa.lan");
+    const what = screen.getByRole("region", { name: /^Qué hará copysse/ });
+    expect(what).toHaveTextContent(/Entra como mael@casa\.lan con tu llave ssh, sin administrador/);
+    expect(what).toHaveTextContent(/bajo riesgo: van cifradas .* no se ejecuta nada/);
+    expect(what).toHaveTextContent(/podría leer todo lo suyo \(llaves, otros proyectos\).*se recomienda el usuario dedicado/);
+    expect(what).toHaveTextContent(/lo marcará como peligro/);
+    await user.click(screen.getByRole("button", { name: "Opciones avanzadas" }));
+    await user.click(screen.getByRole("button", { name: "Elegir…" }));
+    expect(await screen.findByDisplayValue("/home/mael/.ssh/vps_ed25519")).toBe(screen.getByLabelText("Tu llave ssh (opcional)"));
     await typeSpace(user, SPACE);
     await user.click(screen.getByRole("button", { name: "Conectar mi servidor" }));
-    expect(add).toHaveBeenCalledWith("casa", "copysse@casa.lan", SPACE);
+    expect(use).toHaveBeenCalledWith({ name: "casa", target: "mael@casa.lan", identity: "/home/mael/.ssh/vps_ed25519" }, SPACE);
+    expect(setup).not.toHaveBeenCalled();
     expect(await screen.findByRole("heading", { name: "Tu servidor está listo" })).toBeInTheDocument();
+    const done = screen.getByRole("region", { name: "Terminado" });
+    expect(done).toHaveTextContent(/si pasas el trabajo, el agente podrá leer todo lo de ese usuario/);
+    expect(done).not.toHaveTextContent(/sin contraseña ni sudo/);
+    expectNowhere(SPACE);
   });
 
   it("con servidor: su estado como Diagnóstico, el arreglo de permisos con su confirmación y lo que se puede hacer", async () => {

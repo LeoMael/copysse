@@ -38,7 +38,8 @@ func ServerAddResult(r *app.ServerAddResult) Lines {
 // ServerList dibuja `server ls`.
 func ServerList(list []app.ServerEntry) Lines {
 	if len(list) == 0 {
-		return info("No hay servidores. Conecta uno con «copysse server setup ADMIN@HOST».")
+		return info("No hay servidores. Conecta uno con «copysse server add NOMBRE usuario@host» (un usuario que " +
+			"ya tienes) o con «copysse server setup ADMIN@HOST» (crea uno dedicado; pide administrador).")
 	}
 	var out Lines
 	for _, e := range list {

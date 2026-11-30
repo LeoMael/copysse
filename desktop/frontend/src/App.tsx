@@ -12,6 +12,7 @@ import { SendAccountScreen } from "./screens/sendAccount/SendAccountScreen";
 import { SendChatsScreen } from "./screens/sendChats/SendChatsScreen";
 import { SetupScreen } from "./screens/setup/SetupScreen";
 import { HubChatsScreen } from "./screens/hubChats/HubChatsScreen";
+import { ServerContentScreen } from "./screens/serverContent/ServerContentScreen";
 import { ServerScreen } from "./screens/server/ServerScreen";
 import { TeamScreen } from "./screens/team/TeamScreen";
 import { HandoffScreen } from "./screens/handoff/HandoffScreen";
@@ -29,6 +30,7 @@ function Screen({ nav, props }: { nav: NavTarget; props: WizardProps }) {
     case "doctor": return <DoctorScreen {...props} />;
     case "setup": return <SetupScreen {...props} />;
     case "server": return <ServerScreen {...props} />;
+    case "serverContent": return <ServerContentScreen {...props} />;
     case "hubChats": return <HubChatsScreen {...props} />;
     case "team": return <TeamScreen {...props} />;
     case "handoff": return <HandoffScreen {...props} />;

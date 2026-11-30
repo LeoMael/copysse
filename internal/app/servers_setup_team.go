@@ -66,7 +66,7 @@ func teamProvision(req ServerSetupRequest, srv domain.Server, member string) (Pr
 	if req.MaxStore != "" {
 		n, err := domain.ParseStoreSize(req.MaxStore)
 		if err != nil {
-			return preq, usageError("--max-store: %v", err)
+			return preq, flagsError("--max-store: "+err.Error(), "el tope del almacén: "+err.Error())
 		}
 		preq.MaxStore, preq.MaxStoreSet = n, true
 	}
@@ -85,6 +85,8 @@ func (s *Servers) adminSudo(ctx context.Context, admin domain.Server) (string, e
 	return sudo, nil
 }
 
+const ownTeamUser = "la cuenta de un grupo la crea siempre copysse, y una que ya existía solo vale si es suya"
+
 // teamTargets valida el grupo y deriva el administrador y el servidor del
 // grupo (copysse-<grupo>@host, con el nombre --name o <equipo>-<grupo>).
 func teamTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) {
@@ -93,17 +95,18 @@ func teamTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) {
 	}
 	user := domain.TeamUser(req.Team)
 	if req.User != "" && req.User != DefaultServerUser && req.User != user {
-		return domain.Server{}, domain.Server{}, usageError("con --team el usuario es siempre %s", user)
+		return domain.Server{}, domain.Server{}, flagsError("con --team el usuario es siempre "+user,
+			"el usuario de un grupo es siempre "+user)
 	}
 	if req.MemberKey != "" && req.RemoveMember != "" {
-		return domain.Server{}, domain.Server{}, usageError("--member-key añade un miembro y --remove-member lo quita: elige uno")
+		return domain.Server{}, domain.Server{}, flagsError("--member-key añade un miembro y --remove-member lo quita: elige uno",
+			"no se puede añadir y quitar a un miembro a la vez")
 	}
 	if req.Default {
 		return domain.Server{}, domain.Server{}, errTeamDefault
 	}
 	if req.Adopt {
-		return domain.Server{}, domain.Server{}, usageError("--adopt no va con --team: la cuenta de un grupo la crea " +
-			"siempre copysse, y una que ya existía solo vale si es suya")
+		return domain.Server{}, domain.Server{}, flagsError("--adopt no va con --team: "+ownTeamUser, ownTeamUser)
 	}
 	r := req
 	r.User = user

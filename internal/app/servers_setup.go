@@ -118,7 +118,8 @@ func (s *Servers) Setup(ctx context.Context, req ServerSetupRequest, c Confirmer
 // setupPersonal prepara el usuario dedicado personal (copysse).
 func (s *Servers) setupPersonal(ctx context.Context, req ServerSetupRequest, c Confirmer) (*ServerSetupResult, error) {
 	if req.Member != "" || req.MemberKey != "" || req.RemoveMember != "" {
-		return nil, usageError("--member, --member-key y --remove-member son de un grupo: van con --team")
+		return nil, flagsError("--member, --member-key y --remove-member son de un grupo: van con --team",
+			"añadir o quitar a alguien es de un grupo")
 	}
 	admin, srv, err := setupTargets(req)
 	if err != nil {
@@ -168,12 +169,17 @@ func setupConfirmations(pv *ServerSetupPreview, adopt bool) []domain.Confirmatio
 func userAccountError(err error, admin, user string) error {
 	switch {
 	case errors.Is(err, ErrStillRoot):
-		return fmt.Errorf("la cuenta %s %w. Quítale ese permiso en el servidor y repite «copysse server setup %s»: "+
-			"el servidor no se ha registrado", user, err, admin)
+		const then = "el servidor no se ha registrado"
+		base := fmt.Sprintf("la cuenta %s %v. Quítale ese permiso en el servidor y repite", user, err)
+		return WithSteps(fmt.Errorf("la cuenta %s %w. Quítale ese permiso en el servidor y repite «copysse server setup %s»: "+
+			then, user, err, admin), base+": "+then)
 	case errors.Is(err, ErrForeignUser):
-		return fmt.Errorf("la cuenta %s %w: no la toco. Elige otro usuario o, si es una cuenta que preparaste solo para "+
-			"copysse, adóptala desde la terminal con «copysse server setup %s --user %s --adopt --accept %s,%s»",
-			user, err, admin, user, ConfirmServerSetup, ConfirmAdoptUser)
+		base := fmt.Sprintf("la cuenta %s %v: no la toco. Elige otro usuario o, para usarla tal como está, sin administrador, "+
+			"«Usar un usuario que ya tengo»", user, err)
+		return WithSteps(fmt.Errorf("la cuenta %s %w: no la toco. Elige otro usuario o, si es una cuenta que preparaste solo para "+
+			"copysse, adóptala desde la terminal con «copysse server setup %s --user %s --adopt --accept %s,%s». Para usarla "+
+			"tal como está, sin administrador: «copysse server add NOMBRE %s@EQUIPO» (en la app, «Usar un usuario que ya tengo»)",
+			user, err, admin, user, ConfirmServerSetup, ConfirmAdoptUser, user), base)
 	case errors.Is(err, ErrUnsafeUser):
 		return fmt.Errorf("la cuenta %s %w. Elige otro usuario: por defecto copysse crea uno propio, «%s»", user, err, DefaultServerUser)
 	}
@@ -239,7 +245,7 @@ func (s *Servers) register(ctx context.Context, srv domain.Server, res *ServerSe
 			continue
 		}
 		if o.Target != srv.Target {
-			return usageError("ya hay un servidor %s con otro destino (%s); elige otro nombre con --name", o.Name, o.Target)
+			return usageHint(fmt.Sprintf("ya hay un servidor %s con otro destino (%s); elige otro nombre", o.Name, o.Target), " con --name")
 		}
 		res.Existing = true
 		if o.Identity != srv.Identity {
@@ -273,7 +279,7 @@ func setupTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) 
 	}
 	srv := domain.Server{Name: name, Target: user + "@" + host, HubDir: req.HubDir, Default: req.Default}
 	if err := srv.Validate(); err != nil {
-		return domain.Server{}, domain.Server{}, usageError("%v (elige otro nombre con --name)", err)
+		return domain.Server{}, domain.Server{}, usageHint(err.Error(), " (elige otro nombre con --name)")
 	}
 	if strings.HasPrefix(srv.Hub(), "/") {
 		return domain.Server{}, domain.Server{}, usageError("con server setup el almacén va dentro de la carpeta del usuario (~/…)")

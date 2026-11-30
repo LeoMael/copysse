@@ -22,7 +22,7 @@ func TestTeamPushPreview(t *testing.T) {
 		Warnings: []domain.Warning{{Code: domain.WarnTeamShare, Text: domain.TeamShareText}}}
 	got := hubText(Preview(pv))
 	for _, want := range []string{"grupo acme", "Se subirán al grupo", "empieza: «mira [posible secreto]»",
-		"posibles secretos: 2 llave de AWS (AKIA), 1 lectura de un .env", "se tapan en los registros", "--with-memory",
+		"posibles secretos: 2 llave de AWS (AKIA), 1 lectura de un .env", "se tapan tus instrucciones", "que se reconocen", "--with-memory",
 		"se taparon: 3 registros con tus instrucciones o la memoria, 1 dato de tu cuenta", "Lo leerán: mael, ana",
 		"podrán leer"} {
 		if !strings.Contains(got, want) {

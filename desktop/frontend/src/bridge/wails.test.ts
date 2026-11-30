@@ -81,10 +81,23 @@ describe("puente Wails", () => {
     expect(api.Input).toHaveBeenCalledWith("op-7", "in1", "codigo");
   });
 
+  it("expone lo que hay en el servidor, sus versiones y borrarlo de allí", async () => {
+    const api = { ServerShow: vi.fn(async () => ({ server: "vps" })), ServerChatVersions: vi.fn(async () => ({ versions: [] })), StartChatRemove: vi.fn(async () => "op-1") };
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge();
+    const ref = { server: "vps", team: "", tool: "claude", id: "a" };
+    await b.ServerShow("vps");
+    await b.ServerChatVersions(ref);
+    await expect(b.StartChatRemove({ server: "vps", team: "", ids: ["claude:a"] })).resolves.toBe("op-1");
+    expect(api.ServerShow).toHaveBeenCalledWith("vps");
+    expect(api.ServerChatVersions).toHaveBeenCalledWith(ref);
+    expect(api.StartChatRemove).toHaveBeenCalledWith({ server: "vps", team: "", ids: ["claude:a"] });
+  });
+
   it("expone el servidor propio con los mismos nombres y argumentos (las frases, sueltas)", async () => {
     const api = {
       Servers: vi.fn(async () => []), ServerChecks: vi.fn(async () => []), HubList: vi.fn(async () => ({ server: "vps", space: "personal", chats: [] })),
-      Deliveries: vi.fn(async () => []), StartServerSetup: vi.fn(async () => "op-1"), StartServerAdd: vi.fn(async () => "op-2"),
+      Deliveries: vi.fn(async () => []), StartServerSetup: vi.fn(async () => "op-1"), StartServerUse: vi.fn(async () => "op-2"),
       StartServerRemove: vi.fn(async () => "op-3"), StartServerCheck: vi.fn(async () => "op-4"), StartPush: vi.fn(async () => "op-5"),
       StartPull: vi.fn(async () => "op-6"), StartAccountPush: vi.fn(async () => "op-7"), StartAccountPull: vi.fn(async () => "op-8"),
       TeamList: vi.fn(async () => []), HubPushPreview: vi.fn(async () => ({ server: "vps-acme", team: "acme", chats: [], behind: 0, unchanged: 0,
@@ -101,7 +114,7 @@ describe("puente Wails", () => {
     await b.HubList(pull);
     await b.Deliveries("vps");
     await b.StartServerSetup(setup, "frase del espacio");
-    await b.StartServerAdd("vps", "copysse@vps", "frase del espacio");
+    await b.StartServerUse({ name: "vps", target: "mael@vps", identity: "" }, "frase del espacio");
     await b.StartServerRemove("vps", true);
     await b.StartServerCheck("vps");
     await b.StartPush({ server: "vps", tool: "claude", account: "", ids: ["a"], withMemory: false, team: "" });
@@ -109,6 +122,7 @@ describe("puente Wails", () => {
     await b.StartAccountPush(push, "frase de entrega");
     await b.StartAccountPull({ server: "vps", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
     expect(api.StartServerSetup).toHaveBeenCalledWith(setup, "frase del espacio");
+    expect(api.StartServerUse).toHaveBeenCalledWith({ name: "vps", target: "mael@vps", identity: "" }, "frase del espacio");
     expect(api.StartServerRemove).toHaveBeenCalledWith("vps", true);
     expect(api.HubList).toHaveBeenCalledWith(pull);
     expect(api.StartAccountPush).toHaveBeenCalledWith(push, "frase de entrega");

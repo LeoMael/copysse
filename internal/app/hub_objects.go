@@ -69,7 +69,7 @@ func (h *Hub) exportChat(ctx context.Context, v *view, sp exportSpec, dir string
 		return nil, fmt.Errorf("cifrar %s: %w", lc.session.ID, err)
 	}
 	return &preparedRev{lc: lc, stat: *st, object: sha, size: size, path: filepath.Join(dir, sha+".age"),
-		project: hubProject(res.Preview.Plan.Project), title: lc.session.Label(),
+		project: hubProject(res.Preview.Plan.Project), title: h.shown(v, lc.session.Label()),
 		toolVersion: res.Preview.ToolVersion, withMemory: res.Bundle.Manifest.WithMemory}, nil
 }
 
@@ -85,15 +85,9 @@ func (h *Hub) checkSecrets(ctx context.Context, bundle, id string, expect []doma
 	if err != nil {
 		return fmt.Errorf("buscar posibles secretos en %s: %w", id, err)
 	}
-	want := map[string]int{}
-	for _, c := range expect {
-		want[c.Kind] = c.Count
-	}
-	for _, c := range found {
-		if c.Count > want[c.Kind] {
-			return fmt.Errorf("la conversación %s cambió después de la vista previa y ahora tiene más posibles "+
-				"secretos (%s): no se subió; revísala y vuelve a subirla", id, c.Kind)
-		}
+	if more := domain.SecretsGrew(expect, found); len(more) > 0 {
+		return fmt.Errorf("la conversación %s cambió después de la vista previa y ahora tiene más posibles "+
+			"secretos (%s): no se subió; revísala y vuelve a subirla", id, strings.Join(more, ", "))
 	}
 	return nil
 }
@@ -181,7 +175,8 @@ func projectDest(root string, chat domain.HubProject) (string, error) {
 }
 
 func badSubdir(sub string) error {
-	return integrityError("la conversación trae una subcarpeta que no es válida (%q): elige la carpeta con --cwd", sub)
+	base := fmt.Sprintf("la conversación trae una subcarpeta que no es válida (%q): elige la carpeta", sub)
+	return WithSteps(integrityError("%s con --cwd", base), fmt.Sprintf("%v: %s", ErrIntegrity, base))
 }
 
 // validSubdir: una ruta relativa con «/» y sin «\», «:», NUL ni «..» (ni

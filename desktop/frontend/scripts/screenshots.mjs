@@ -85,6 +85,10 @@ const SHOTS = [
   ["32-accounts-cards", [nav("Mis cuentas"), wait(300), click("button", "Tarjetas"), wait(300)]],
   // Un asistente con su panel lateral «Resumen» (se ve con --size 1440x920 o más ancho).
   ["33-send-chats-aside", [nav("Llevar conversaciones"), wait(400), click("checkbox", /Migrar el login/), click("checkbox", /Arreglar tests/)]],
+  // En tu servidor: los dos bloques y la confirmación de borrar lo que podría ser la única copia; Conversaciones, «Solo aquí».
+  ["34-server-content", [nav("En tu servidor"), wait(600)], { full: true }],
+  ["35-server-content-remove", [nav("En tu servidor"), wait(600), click("button", "Borrar del servidor «Revisar el despliegue en producción»"), wait(1200)]],
+  ["36-hub-chats-local", [nav("Conversaciones en tu servidor"), wait(600), click("button", /^Solo aquí/)]],
 ];
 
 async function shoot(browser, url, scheme) {

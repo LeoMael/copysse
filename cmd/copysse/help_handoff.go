@@ -26,6 +26,12 @@ Uso:
       leerla. «Copiar mi sesión» no viaja nunca en un traspaso. Mientras dure, el
       código, la conversación y la llave están en claro en el servidor: tiene que
       ser de confianza.
+      El agente corre como el usuario con el que entras y puede leer todo lo suyo. Si
+      ese usuario no es uno dedicado («copysse server setup»; lo dice una marca en el
+      servidor, no su nombre, y si no se sabe cuenta como no dedicado), la vista previa
+      avisa (preview.handoff.shared_user y el aviso handoff_shared_user) y se confirma
+      aparte, de forma normal (-y o --accept handoff_shared_user). Que pueda hacerse
+      root sigue siendo un aviso de peligro.
       --replace reemplaza un traspaso del mismo proyecto que siga allí (peligro:
       --accept replace). --install-copysse sube este copysse a ~/.local/bin si el
       servidor no lo tiene y es del mismo sistema y arquitectura.

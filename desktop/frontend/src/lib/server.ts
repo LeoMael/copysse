@@ -25,7 +25,7 @@ export function suggestedName(host: string): string {
   return name || "servidor";
 }
 
-/** El usuario dedicado que crea «Preparar mi servidor». */
+/** El usuario dedicado que crea «Crear el usuario de copysse» (Preparar mi servidor). */
 export const SERVER_USER = "copysse";
 
 /** Preparar el usuario personal: sin nada de grupos (los campos de un grupo van vacíos). */

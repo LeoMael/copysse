@@ -12,6 +12,7 @@ const STATUS_LABEL: Record<SyncStatus, string> = {
   local_newer: "Más nueva aquí",
   server_newer: "Más nueva en el servidor",
   diverged: "Se separaron: se guardará como copia aparte",
+  unknown: "No se pudo comparar con este equipo",
 };
 
 /** Como present.StatusLabel: el estado en palabras del usuario. */
@@ -60,7 +61,7 @@ export function initialServerChecks(target = MOCK_SERVER.target): Check[] {
     check("srv-os-1", "ok", "sistema Linux x86_64"),
     check("srv-tools-2", "ok", "órdenes básicas del almacén disponibles"),
     check("srv-space-3", "ok", "18240 MiB libres en el servidor"),
-    check("srv-sudo-4", "ok", "el usuario copysse no tiene sudo"),
+    check("srv-sudo-4", "ok", `el usuario ${target.slice(0, target.lastIndexOf("@"))} no tiene sudo`),
     check("srv-perms-5", "warn", "~/.copysse-hub tiene permisos abiertos (drwxr-x---; 3 archivos)", "chmod -R go-rwx ~/.copysse-hub", "fix-perms"),
     check("srv-tmux-6", "ok", "tmux 3.4"),
     check("srv-git-7", "ok", "git version 2.43.0"),

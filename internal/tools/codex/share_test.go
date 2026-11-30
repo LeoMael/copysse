@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"copysse/internal/app"
+	"copysse/internal/domain"
 )
 
 // A1 e I1: el filtro de un grupo tapa el AGENTS.md y las instrucciones de la
@@ -13,11 +14,8 @@ import (
 // credenciales del remoto, y deja la conversación igual.
 func TestShareFilter(t *testing.T) {
 	tool := &Tool{}
-	if tool.ShareFilter(bundleIndex, false, &app.ShareStats{}) != nil {
-		t.Fatal("el índice de sesiones no se filtra")
-	}
 	st := &app.ShareStats{}
-	f := tool.ShareFilter(bundleSessions+"2026/11/26/rollout-x.jsonl", false, st)
+	f := tool.ShareFilter(bundleSessions+"2026/11/26/rollout-x.jsonl", app.ShareRules{Stats: st})
 	msg := `{"type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"arregla <b>"}]}}`
 	if got := string(f([]byte(msg))); got != msg {
 		t.Fatalf("la conversación cambió: %s", got)
@@ -38,6 +36,18 @@ func TestShareFilter(t *testing.T) {
 			t.Errorf("%s\n→ %s", c.in, got)
 		}
 	}
+	for _, marker := range []string{domain.ShareMarker, "[omitido al compartir con el grupo]"} {
+		again := &app.ShareStats{}
+		g := tool.ShareFilter(bundleSessions+"x.jsonl", app.ShareRules{Stats: again})
+		for _, line := range []string{
+			`{"type":"response_item","payload":{"type":"message","role":"developer","content":[{"type":"input_text","text":"` + marker + `"}]}}`,
+			`{"type":"world_state","payload":{"state":"` + marker + `"}}`,
+		} {
+			if got := string(g([]byte(line))); got != line || again.Memory != 0 || len(again.Other) != 0 {
+				t.Errorf("lo ya tapado con %q se volvió a tapar: %s %+v", marker, got, again)
+			}
+		}
+	}
 	meta := string(f([]byte(cases[0].in)))
 	for _, gone := range []string{"U-1", "A-1", "VIEJAS", "ghp_X"} {
 		if strings.Contains(meta, gone) {
@@ -48,7 +58,7 @@ func TestShareFilter(t *testing.T) {
 		t.Errorf("el remoto sin credenciales sí viaja: %s", meta)
 	}
 	kept := &app.ShareStats{}
-	g := tool.ShareFilter(bundleSessions+"x.jsonl", true, kept)
+	g := tool.ShareFilter(bundleSessions+"x.jsonl", app.ShareRules{WithMemory: true, Stats: kept})
 	if got := string(g([]byte(cases[1].in))); !strings.Contains(got, "MI-AGENTS") || kept.KeptMemory != 1 {
 		t.Fatalf("con --with-memory: %s", got)
 	}

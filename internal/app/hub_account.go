@@ -128,7 +128,7 @@ func (h *Hub) checkDeliveryPass(ctx context.Context, v *view, pass string) error
 
 func checkAccountRequest(team, space string, ttl time.Duration) (time.Duration, error) {
 	if team != "" {
-		return 0, usageError("las cuentas nunca van a un grupo: --account no se puede usar con --team")
+		return 0, usageHint("las cuentas nunca van a un grupo", ": --account no se puede usar con --team")
 	}
 	if space != "" && space != domain.PersonalSpace {
 		return 0, usageError("las cuentas solo van al espacio personal")
@@ -137,7 +137,7 @@ func checkAccountRequest(team, space string, ttl time.Duration) (time.Duration, 
 		ttl = domain.DefaultDeliveryTTL
 	}
 	if err := domain.ValidDeliveryTTL(ttl); err != nil {
-		return 0, fmt.Errorf("%w: %v", ErrUsage, err)
+		return 0, flagsError("--ttl debe estar entre 1h y 168h (7 días)", err.Error())
 	}
 	return ttl, nil
 }

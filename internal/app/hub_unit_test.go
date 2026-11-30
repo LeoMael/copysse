@@ -25,14 +25,18 @@ func TestClassifyTable(t *testing.T) {
 		head  *domain.HubChatRev
 		want  SyncStatus
 	}{
-		{nil, nil, nil, syncNone},
+		{nil, nil, nil, SyncNone},
 		{nil, base, same, SyncServerOnly},
 		{l, nil, nil, SyncLocalOnly},
 		{l, nil, same, SyncUpToDate},
 		{grown, nil, same, SyncDiverged},
 		{l, base, same, SyncUpToDate},
 		{grown, base, same, SyncLocalNewer},
-		{l, base, behind, SyncLocalNewer},
+		// Otra línea: se borró del servidor y se volvió a subir (numera desde 1).
+		{l, base, behind, SyncDiverged},
+		{l, base, &domain.HubChatRev{N: 1, LogSize: 10, LogSHA: "a"}, SyncUpToDate},
+		{l, &domain.SyncBase{Parent: &domain.ChatParent{ID: "x"}}, same, SyncUpToDate},
+		{grown, &domain.SyncBase{}, same, SyncDiverged},
 		{l, base, ahead, SyncServerNewer},
 		{grown, base, ahead, SyncDiverged},
 	}

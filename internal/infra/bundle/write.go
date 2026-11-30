@@ -19,7 +19,10 @@ import (
 func (b IO) Write(ctx context.Context, dst string, m app.Manifest, entries []app.ExportEntry) (*app.BundleInfo, error) {
 	m.Format = FormatVersion
 	m.CopysseVersion = b.Version
-	m.Source = app.SourceHost{OS: runtime.GOOS, Hostname: b.hostname(), Home: b.manifestHome()}
+	m.Source = app.SourceHost{OS: runtime.GOOS}
+	if !m.Anonymous {
+		m.Source.Hostname, m.Source.Home = b.hostname(), b.manifestHome()
+	}
 	if m.CreatedAt.IsZero() {
 		m.CreatedAt = time.Now().UTC()
 	}

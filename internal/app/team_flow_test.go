@@ -153,8 +153,9 @@ func testSharePreview(t *testing.T, a *flowMachine) {
 	for _, s := range pv.Chats[0].Secrets {
 		kinds[s.Kind] = s.Count
 	}
-	// La línea del registro y la del manifiesto (el primer mensaje), que también viaja.
-	if kinds[domain.SecretAnthropic] != 2 || kinds[domain.SecretAssignment] != 2 {
+	// La llave, solo en el registro: el primer mensaje del manifiesto, que también
+	// viaja, va tapado (aunque se sigue viendo que asigna algo).
+	if kinds[domain.SecretAnthropic] != 1 || kinds[domain.SecretAssignment] != 2 {
 		t.Fatalf("posibles secretos: %+v", pv.Chats[0].Secrets)
 	}
 	var out bytes.Buffer

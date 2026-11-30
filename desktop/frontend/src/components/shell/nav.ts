@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, FileInput, House, KeyRound, MessageSquareShare, MessagesSquare, MonitorUp, Server, Stethoscope, Users,
+import { ArrowDownToLine, ArrowUpFromLine, CloudCog, FileInput, House, KeyRound, MessageSquareShare, MessagesSquare, MonitorUp, Server, Stethoscope, Users,
   UsersRound, Wrench, type LucideIcon } from "lucide-react";
 import type { ScreenId } from "../../screens/types";
 
@@ -26,6 +26,7 @@ export const NAV_GROUPS: { label: string | null; items: NavItem[] }[] = [
   ] },
   { label: "Tu servidor", items: [
     { id: "server", label: "Mi servidor", icon: Server },
+    { id: "serverContent", label: "En tu servidor", icon: CloudCog },
     { id: "hubChats", label: "Conversaciones en tu servidor", icon: MessageSquareShare },
     { id: "team", label: "Grupo", icon: UsersRound },
     { id: "handoff", label: "Pasar el trabajo", icon: MonitorUp },

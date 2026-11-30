@@ -115,7 +115,11 @@ func (h *Hub) pushLoop(ctx context.Context, v *view, req PushRequest, chats []lo
 		if try == maxCommitTries {
 			return fmt.Errorf("%w: el servidor cambió %d veces mientras subías", ErrHubLocked, try)
 		}
+		before := v.index
 		if err := h.reload(ctx, v); err != nil {
+			return err
+		}
+		if err := goneSince(before, v.index, chats); err != nil {
 			return err
 		}
 	}
@@ -184,7 +188,7 @@ func (h *Hub) commitPush(ctx context.Context, v *view, req PushRequest, ups []pu
 	res.Rev = rev
 	for _, p := range preps {
 		n := next.Chats[p.lc.key()].Head().N
-		v.state.Chats[p.lc.key()] = &domain.SyncBase{Rev: n, LogSize: p.stat.Size, LogSHA: p.stat.SHA, Mine: true}
+		v.state.Chats[p.lc.key()] = &domain.SyncBase{Rev: n, Object: p.object, LogSize: p.stat.Size, LogSHA: p.stat.SHA, Mine: true}
 		res.Pushed = append(res.Pushed, PushedChat{Tool: p.lc.tool.ID(), ID: p.lc.session.ID, Title: h.shown(v, p.title), Rev: n,
 			Size: p.size})
 	}

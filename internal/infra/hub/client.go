@@ -148,6 +148,9 @@ func (c Client) lockWait() string {
 	return strconv.Itoa(int(w.Round(time.Second) / time.Second))
 }
 
+const fullMsg = "el almacén del grupo llegó a su tope de tamaño: no se cambió nada. Quien administra el servidor " +
+	"puede subir el tope"
+
 // exitErrors son los códigos del script con un error fijo.
 var exitErrors = map[int]error{
 	exitMissing: fmt.Errorf("%w (el almacén o el espacio)", app.ErrHubMissing),
@@ -159,9 +162,9 @@ var exitErrors = map[int]error{
 	exitBadHead: fmt.Errorf("%w: HEAD del servidor está dañado", app.ErrIntegrity),
 	exitNoRoom: errors.New("no queda sitio en el disco del servidor: cada subida tiene que dejar al menos 1 GiB libre, " +
 		"contando las demás subidas en curso. No se cambió nada; libera espacio en el servidor o inténtalo más tarde"),
-	exitFull: errors.New("el almacén del grupo llegó a su tope de tamaño: no se cambió nada. Quien administra el " +
-		"servidor puede subir el tope (server setup --team … --max-store)"),
-	exitNoTool: fmt.Errorf("%w: falta una orden básica en el servidor (mira copysse server check)", app.ErrEnvIncomplete),
+	exitFull: app.WithSteps(errors.New(fullMsg+" (server setup --team … --max-store)"), fullMsg),
+	exitNoTool: app.WithSteps(fmt.Errorf("%w: falta una orden básica en el servidor (mira copysse server check)",
+		app.ErrEnvIncomplete), "falta una orden básica en el servidor", app.StepServers),
 }
 
 // exitError traduce el código del script.
@@ -174,7 +177,7 @@ func exitError(op string, code int) error {
 		if op == "take" || op == "untake" {
 			return app.ErrDeliveryGone
 		}
-		return fmt.Errorf("%w: falta un objeto en el servidor", app.ErrIntegrity)
+		return app.ErrObjectGone
 	case exitUsage:
 		return fmt.Errorf("%w: el servidor rechazó la orden %s", app.ErrMisconfig, op)
 	}

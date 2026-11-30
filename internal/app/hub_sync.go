@@ -14,7 +14,11 @@ const (
 	SyncLocalNewer  SyncStatus = "local_newer"  // "Más nueva aquí"
 	SyncServerNewer SyncStatus = "server_newer" // "Más nueva en el servidor"
 	SyncDiverged    SyncStatus = "diverged"     // "Se separaron: se guardará como copia aparte"
-	syncNone        SyncStatus = "not_anywhere" // ni aquí ni allí (no se muestra)
+	// SyncNone: ni aquí ni allí (solo al borrarlo del servidor).
+	SyncNone SyncStatus = "not_anywhere"
+	// SyncUnknown: no se pudo comparar con este equipo (solo en lo guardado
+	// en el servidor: Hub.Stored).
+	SyncUnknown SyncStatus = "unknown"
 )
 
 // classify aplica la tabla de §2.4. local es el registro de aquí (nil si
@@ -27,14 +31,15 @@ const (
 func classify(local *LogStat, base *domain.SyncBase, head *domain.HubChatRev) SyncStatus {
 	switch {
 	case local == nil && head == nil:
-		return syncNone
+		return SyncNone
 	case local == nil:
 		return SyncServerOnly
 	case head == nil:
 		return SyncLocalOnly
-	case base == nil:
-		// Nunca se sincronizó aquí: igual que el servidor si los bytes son
-		// los mismos que subió (mismo equipo); si no, se separaron.
+	case base == nil || base.Rev == 0 || base.Rev > head.N:
+		// Nunca se sincronizó aquí (o con otra línea: dropStaleBases): igual
+		// que el servidor si los bytes son los mismos que subió (mismo
+		// equipo); si no, se separaron.
 		if local.SHA == head.LogSHA && local.Size == head.LogSize {
 			return SyncUpToDate
 		}
@@ -49,7 +54,7 @@ func classifyBase(local *LogStat, base *domain.SyncBase, head *domain.HubChatRev
 	switch {
 	case head.N == base.Rev && same:
 		return SyncUpToDate
-	case head.N <= base.Rev:
+	case head.N == base.Rev:
 		return SyncLocalNewer // extiende la base o se reescribió aquí
 	case same:
 		return SyncServerNewer

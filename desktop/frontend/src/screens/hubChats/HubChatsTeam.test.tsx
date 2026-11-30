@@ -3,7 +3,7 @@ import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { HubChatsScreen } from "./HubChatsScreen";
 
-const list = () => screen.findByRole("list", { name: "Conversaciones" });
+const list = () => screen.findByRole("list", { name: "Guardadas allí" });
 const OAUTH = "7f3c2a10-1b2c-4d5e-8f90-a1b2c3d4e5f6";
 
 async function inGroup(user: ReturnType<typeof renderWithBridge>["user"]) {
@@ -19,7 +19,7 @@ describe("Conversaciones en tu servidor: en un grupo", () => {
     const { user } = renderWithBridge(<HubChatsScreen tool="claude" onNavigate={() => {}} />);
     const rows = within(await inGroup(user)).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent(/Diseñar la API de pagos.*subida desde ana@portatil.*Solo en el servidor/);
-    expect(screen.getByRole("group", { name: "Acciones" })).toHaveTextContent("2 conversaciones para subir · 1 conversación para traer");
+    expect(screen.getByRole("group", { name: "Acciones" })).toHaveTextContent("2 conversaciones para subir (1 solo está aquí) · 1 conversación para traer");
     expect(screen.getByRole("heading", { level: 1 }).parentElement).toHaveTextContent(/Comparte conversaciones con el grupo acme/);
   });
 

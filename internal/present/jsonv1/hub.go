@@ -24,6 +24,13 @@ type ChatLine struct {
 	Size    int64   `json:"size"`
 	By      string  `json:"by,omitempty"`
 	Rev     int     `json:"rev"`
+	// De lo que está en el servidor: quién la creó, cuándo se subió la última
+	// versión, cuántas se guardan y lo que ocupan todas, cifradas (size es
+	// la última).
+	Author     string `json:"author,omitempty"`
+	PushedAt   string `json:"pushed_at,omitempty"`
+	Versions   int    `json:"versions,omitempty"`
+	StoredSize int64  `json:"stored_size,omitempty"`
 	// Solo en la vista previa de una subida a un grupo (§4.3).
 	Modified     string   `json:"modified,omitempty"`
 	FirstMessage string   `json:"first_message,omitempty"`
@@ -162,15 +169,17 @@ func skipWarnings(ss []app.HubSkippedChat) []Warning {
 
 // ListData es `pull --list`.
 type ListData struct {
-	Server string     `json:"server"`
-	Space  string     `json:"space"`
-	Rev    int        `json:"rev"`
-	Chats  []ChatLine `json:"chats"`
+	Server string `json:"server"`
+	Space  string `json:"space"`
+	Rev    int    `json:"rev"`
+	// Only es el filtro: "remote" (--remote) o "local" (--local).
+	Only  string     `json:"only,omitempty"`
+	Chats []ChatLine `json:"chats"`
 }
 
 // List traduce Hub.List.
 func List(r *app.HubListResult) ListData {
-	return ListData{Server: r.Server, Space: r.Space, Rev: r.Rev, Chats: lines(r.Chats)}
+	return ListData{Server: r.Server, Space: r.Space, Rev: r.Rev, Only: string(r.Only), Chats: lines(r.Chats)}
 }
 
 func lines(ls []app.HubChatLine) []ChatLine {
@@ -178,7 +187,8 @@ func lines(ls []app.HubChatLine) []ChatLine {
 	for _, l := range ls {
 		out = append(out, ChatLine{Tool: string(l.Tool), ID: l.ID, Title: san(l.Title), Project: project(l.Project),
 			Status: string(l.Status), Size: l.Size, By: san(l.By), Rev: l.Rev, Modified: stamp(l.Modified),
-			FirstMessage: san(l.FirstPrompt), Secrets: secrets(l.Secrets)})
+			FirstMessage: san(l.FirstPrompt), Secrets: secrets(l.Secrets), Author: san(l.Author), PushedAt: stamp(l.PushedAt),
+			Versions: l.Versions, StoredSize: l.StoredSize})
 	}
 	return out
 }

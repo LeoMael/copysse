@@ -2,9 +2,11 @@
 
 Estado del proyecto y decisiones ya tomadas para lo que viene. Si se pierde el contexto de una sesión, se retoma desde aquí.
 
-Fecha: 2026-11-24.
+Fecha: 2026-11-30.
 
-## 1. Estado actual (v0.2.0)
+## 1. Estado actual (camino de la v0.3.0)
+
+La v0.2.0 es la última etiqueta. Lo hecho desde entonces (el servidor propio, fases 1 a 3, y lo de la v0.3.0) está en [NOTAS_v0.3.0.md](NOTAS_v0.3.0.md). Para usarlo, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
 
 - **Herramientas:** Claude Code (completo), Codex, Antigravity CLI y OpenCode. Para cada una: cuentas múltiples, inicio de sesión, conversaciones y extensiones, según lo que permita.
 - **App de escritorio:** rediseñada. No hay selector global de herramienta: hay un selector de cuenta agrupado por herramienta. Inicio muestra las cuentas, Mis cuentas tiene vista de lista o de tarjetas, los asistentes van por secciones numeradas y tienen un panel lateral de resumen. Ver [UX_DESKTOP.md](UX_DESKTOP.md).
@@ -14,10 +16,23 @@ Fecha: 2026-11-24.
 
 ### Pendiente inmediato
 
-- [ ] Crear y empujar la etiqueta `v0.2.0` (`git tag -a v0.2.0 -m "copysse 0.2.0" && git push origin v0.2.0`). CI compila los tres sistemas y deja el release en **borrador**, que hay que revisar y publicar a mano.
-- [ ] Probar en un Windows y un macOS reales. No están firmados: Windows mostrará «editor desconocido» y macOS pedirá abrir con clic derecho → Abrir.
+- [x] Etiqueta `v0.2.0`, creada y empujada. Su release **sigue en borrador**: hay que revisarlo y publicarlo a mano, o saltar a la v0.3.0.
+- [ ] v0.3.0: la app está terminada, con «En tu servidor», y las dos revisiones de seguridad, corregidas ([AUDITORIA_v0.3.0.md](AUDITORIA_v0.3.0.md)); `desktop/wails.json` y el frontend ya dicen 0.3.0. Falta commit, etiqueta y revisar el borrador que deje CI.
+- [ ] Probar en un Windows y un macOS **reales**. No están firmados: Windows mostrará «editor desconocido» y macOS pedirá abrir con clic derecho → Abrir.
 
-### Servidor propio: estado a 2026-11-25
+### Pendiente (resumen, 2026-11-30)
+
+| Qué | De quién depende |
+|---|---|
+| Prueba de la **fase 3 con llave** en el VPS: el agente trabajando de verdad con la llave de acceso | el usuario crea la llave (`copysse auth token setup --account 2`) |
+| **E7** con la cuenta de otra persona y un chat con razonamiento | otra persona |
+| **E8** (Codex con `encrypted_content`), **E9** (`--fork-session` con `--session-id`) y **E10** (`--stop` con Codex) | pruebas reales |
+| `server show`, `server chat rm` y un usuario que ya existe, en el VPS real | prueba real |
+| Windows y macOS reales | equipos |
+| **Fase 4**, SSHorus ([SERVIDOR.md](SERVIDOR.md) §11), con «Abrir en SSHorus» | — |
+| **Gestión de conversaciones** y **skills favoritas** (abajo) | — |
+
+### Servidor propio: estado
 
 - [x] Fase 1, en el motor y en la CLI (commit `15c0bc4`) y en la app (commit `063efad`).
 - [x] **Corregir la auditoría de seguridad** ([AUDITORIA_FASE1.md](AUDITORIA_FASE1.md)): A1, M1, M2 y B1-B8 corregidos el 2026-11-26, con una revisión independiente.
@@ -56,7 +71,7 @@ Fecha: 2026-11-24.
 - [x] Auditoría independiente de la fase 2 ([AUDITORIA_FASE2.md](AUDITORIA_FASE2.md)): sin críticos. Hay 1 ALTO: la memoria, el CLAUDE.md, el AGENTS.md y el email viajan al grupo dentro del registro del chat. Hay 3 MEDIOS: un token en el remoto git, saltarse `team_new` y llenar el disco.
 - [x] Auditoría de la fase 2 corregida (2026-11-26).
 - [x] Fase 2 en la app (`863fbfd`), con Ver llaves, Mostrar mi llave pública y Salir del grupo.
-- [ ] Revisar si `session export` a un archivo, que viene de antes de la fase de servidor, debe tapar también lo que va dentro del registro (CLAUDE.md, memoria, email) cuando el archivo se da a otra persona.
+- [x] `session export` a un archivo para otra persona: `--share` (en la app, «Es para otra persona») tapa lo mismo que hacia un grupo, deja fuera la memoria y los checkpoints y cuenta los posibles secretos. Sin `--share` el archivo no cambia ([SERVIDOR.md](SERVIDOR.md) §18.4).
 - [x] Fase 3, pasar el trabajo, en el motor y la CLI (2026-11-26): `handoff`, `handoff status`, `handoff back`, `server check --install-copysse` y las órdenes del servidor. Ver [SERVIDOR.md](SERVIDOR.md) §17.
 - [x] Fase 3 en la app (commit `ab0d471`): el asistente «Pasar el trabajo», la sección «En el servidor» de Inicio y «Traer de vuelta» con la pantalla de conflictos.
 - [x] Fallos del motor que encontró la app, corregidos el 2026-11-26:
@@ -64,55 +79,22 @@ Fecha: 2026-11-24.
   - las pistas con órdenes de la CLI van aparte (`CLIHint`/`HintError`), y la app nunca las ve;
   - `Ignored` sale en la vista previa y en `--json`.
 
-  Quedan órdenes de la CLI en algunos errores poco frecuentes: `servers_resolve.go` (servidor que no existe), `chat()` («elige una con su id») y los errores de `--keep-auth`.
+  - [x] También los poco frecuentes que quedaban (`servers_resolve.go`, `chat()` y `--keep-auth`): ya son `HintError` (`TestCLIHints`). También los de `servers.go`, `servers_setup.go` y `hub_account_pull.go`. `TestNoBareCLIErrors` impide que vuelvan.
+  - [ ] Quedan 14, en la lista de `clihints_scan_test.go`: `accounts_add` (4), `accounts_remove`, `auth_import` (3), `ext_transfer`, `handoff_auth`, `handoff_plan`, `import_dest` y `team` (2).
 - [ ] Pendiente de la fase 3: «Abrir en SSHorus», E10 (`--stop` con Codex) y repetir la prueba real **con llave**. Antes, el usuario tiene que guardar la llave de la cuenta 2.
-- [x] **Corregir la auditoría de la fase 3** ([AUDITORIA_FASE3.md](AUDITORIA_FASE3.md)) antes de subir `7a6048d`. Tiene 3 ALTOS: la llave de Claude se queda en el servidor si falla la limpieza; la vuelta en modo tar escribe fuera del proyecto; git-crypt y transcrypt suben sus secretos en claro. Hay además 5 MEDIOS y 6 BAJOS. La corrección se lanzó el 2026-11-26 y se detuvo a petición del usuario, sin cambios.
-  - **Terminada el 2026-11-26.** Tuvo tres rondas: la corrección, la revisión independiente con N-1…B-7 y la segunda revisión con R2-1…R2-7. Después vinieron la prueba real en el VPS y sus 5 fallos, ya corregidos. `make test-full` pasa y está en un commit.
-  - **Relanzada el 2026-11-26 con dos agentes en paralelo, sin commit.** Si se corta (por ejemplo, porque se acaban los tokens), los cambios quedan a medias en el árbol de trabajo: hay que mirar `git status` y `git diff` y relanzar solo lo que falte, con los mismos repartos.
-    - **Agente 1, la foto y la vuelta:** A2, A3, M2, M5, B3, B6, I4 e I5. Toca `internal/infra/gitsnap/**`, `internal/infra/sys/gitrun.go`, `domain.ValidRelPath` y las líneas ~31, ~33 y ~119 de `present/handoff.go`.
-    - **Agente 2, el ciclo del traspaso:** A1, M1, M3, M4, B1, B2, B4, B5, I2 e I3. Toca `internal/app/handoff*.go`, `internal/infra/handoff/**`, `internal/tools/{claude,codex}/handoff.go`, el endurecimiento de `infra/remote`, `cmd/copysse/handoff*.go` y las líneas ~111 y ~136 de `present/handoff.go`.
-    - **Cada agente** escribe de nuevo como pruebas de regresión las PoC de la auditoría que le tocan.
-    - **Estado:** los dos agentes terminaron. Todos los hallazgos están corregidos y con pruebas de regresión. Está en marcha un tercer encargo de integración: `--history`, `WithFiles` y `Held` en la CLI y en `--json`, sshit, el puente y la app de escritorio, y `SERVIDOR.md` y `AUDITORIA_FASE3.md`.
-    - **Integración hecha y `make test-full` en verde.** La revisión independiente dejó 4 parciales y 13 hallazgos nuevos (N-1…N-6 y B-1…B-7), que están al final de `AUDITORIA_FASE3.md`. Está en marcha una segunda ronda con dos agentes:
-      - **gitsnap:** N-1, N-2, N-3, N-4, N-5, N-6, B-1, B-2 e I3;
-      - **servidor:** B-3, B-4, B-5, B-6, B-7, B4 y la nota de M3.
-
-      Después hacen falta otra revisión corta y `make test-full`.
-    - **Después:**
-      1. cablear en `app`, `cmd` y `--json` lo que deje pendiente el agente 1 (por ejemplo, `--history`);
-      2. adaptar la app de escritorio a los campos y confirmaciones nuevos;
-      3. hacer una revisión independiente;
-      4. ejecutar `make test-full` una vez;
-      5. hacer el commit.
+- [x] **Auditoría de la fase 3 corregida** ([AUDITORIA_FASE3.md](AUDITORIA_FASE3.md)): tenía 3 ALTOS (la llave de Claude se quedaba en el servidor si fallaba la limpieza; la vuelta en modo tar escribía fuera del proyecto; git-crypt y transcrypt subían sus secretos en claro), 5 MEDIOS y 6 BAJOS. Tres rondas: la corrección, la revisión independiente (N-1…B-7) y la segunda revisión (R2-1…R2-7). Después, la prueba real en el VPS y sus 5 fallos. Está en el commit `f4a5eff`, con `make test-full` en verde.
 - [ ] Fase 4, SSHorus ([SERVIDOR.md](SERVIDOR.md) §11).
-- [ ] **Prueba real de la fase 3 en el VPS.**
-  - Ya hay tmux 3.3a, instalado **sin root** en `~copysse/.local/bin` con `dnf download` y `rpm2cpio`.
-  - Claude Code 2.1.332 ya está en `~copysse/.local/bin`; lo instaló el usuario.
-  - **2026-11-26:** las tres rondas de la corrección de la auditoría están hechas (rondas 2 y 3 en `AUDITORIA_FASE3.md`) y `make test-full` pasa. Siguen sin commit, con 77 archivos. La prueba real se lanzó con un binario compilado en el scratchpad, proyectos de prueba y la cuenta 2.
-  - **Resultado de la prueba real (2026-11-26):**
-    - **Bien:**
-      - `--install-copysse`;
-      - el traspaso con git y con rsync, tmux y el agente arrancado;
-      - la vuelta con `--keep-remote`, luego una normal con conflicto y Held;
-      - `sensibles/ID` fuera de la rama;
-      - `--history` y el `.env` que no viaja;
-      - la limpieza (un grep de los ids no encuentra nada).
-    - **Sin probar:** la llave y el agente trabajando de verdad, porque la cuenta 2 no tiene llave guardada. Hace falta `copysse auth token setup --account 2`, que tiene que ejecutar el usuario.
-    - **Fallos, ya corregidos:**
-      1. `back --stop` cierra el agente antes de confirmar;
-      2. el texto de `busy` sale duplicado;
-      3. falta la «y» en la confirmación de ida;
-      4. la limpieza deja carpetas vacías y el socket de tmux;
-      5. `changes` cuenta el `.env`, las marcas de conflicto llevan hashes y del commit con sensibles, y hay que decidir entre `held:[]` y omitempty.
-  - Después: `server check --install-copysse` y el ciclo completo (git y rsync, status, attach, back y limpieza).
+- [ ] **Prueba real de la fase 3 en el VPS.** Hecha sin llave el 2026-11-26; **falta con llave**.
+  - En el VPS hay tmux 3.3a, instalado **sin root** en `~copysse/.local/bin` con `dnf download` y `rpm2cpio`, y Claude Code 2.1.332, que instaló el usuario.
+  - **Bien:** `--install-copysse`; el traspaso con git y con rsync, tmux y el agente arrancado; la vuelta con `--keep-remote` y luego una normal con conflicto y Held; `sensibles/ID` fuera de la rama; `--history` y el `.env` que no viaja; la limpieza (un grep de los ids no encuentra nada).
+  - **Sin probar:** la llave y el agente trabajando de verdad, porque la cuenta 2 no tiene llave guardada. Hace falta `copysse auth token setup --account 2`, que tiene que ejecutar el usuario.
+  - **Fallos, corregidos en `f4a5eff`:** `back --stop` cerraba el agente antes de confirmar; el texto de `busy` salía duplicado; faltaba la «y» en la confirmación de ida; la limpieza dejaba carpetas vacías y el socket de tmux; `changes` contaba el `.env` y las marcas de conflicto llevaban hashes.
   - Idea para más adelante: `server check --install-tmux` sin root, en servidores con dnf o apt.
-- [ ] **Guía de uso** (pedida el 2026-11-26), después de la prueba real: un `README.md` corto, `docs/GUIA_SERVIDOR.md` (chats, grupo y pasar el trabajo, con lo que necesita el servidor) y un escenario de la fase 3 en el diagrama.
+- [x] **Guía de uso** (2026-11-30): `README.md`, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md) y los escenarios del diagrama.
 - [x] **Instalado en el PC del usuario** (2026-11-27): la versión portable `v0.2.0-23-gf4a5eff` en `~/.local/opt/copysse`, con la CLI enlazada en `~/.local/bin/copysse` y el acceso en el menú (`install-menu.sh`). La CLI antigua se guardó como `~/.local/bin/copysse.old-20261114`. El rpm está en `dist/desktop/` por si prefiere el del sistema.
-- [ ] `copysse account ls` no admite `--json` (incumple «CLI primero»).
-- [x] Diagrama de arquitectura (2026-11-27): «Pasar el trabajo» ya está hecho, con 12 pasos reales; hay escenarios nuevos para «Traer el trabajo de vuelta» y «Un servidor hostil intenta colar archivos», y fichas para gitsnap, tmux y Traspasos.
+- [x] `copysse account ls --json` ([SERVIDOR.md](SERVIDOR.md) §18.5).
+- [x] Diagrama de arquitectura: «Pasar el trabajo» (12 pasos reales), «Traer el trabajo de vuelta», «Un servidor hostil intenta colar archivos» y las fichas de gitsnap, tmux y Traspasos (2026-11-27); «Ver y borrar lo que hay en tu servidor» (2026-11-30).
 - [x] Logo en el menú de Linux (2026-11-27): `install-menu.sh` instala todos los tamaños con `Icon=` absoluto y actualiza las cachés, hay un `uninstall-menu.sh` nuevo y `ProgramName` se fija antes de GTK para que coincida con `StartupWMClass`.
-  - Hoy solo hay `~/.local/bin/copysse`, del 14-nov y anterior a la v0.2.0, y no hay app de escritorio.
-  - Pasos: `make package-linux`, cambiar la CLI y la app con el rpm (el usuario ejecuta el `sudo dnf install`) o con el AppImage (sin root), y comprobar las cuentas y el servidor `vps`.
 
 ### Pruebas rápidas (pedido del usuario, 2026-11-25)
 
@@ -124,7 +106,7 @@ Fecha: 2026-11-24.
 
 - [ ] Marcar skills (y otras extensiones) como **favoritas** en la CLI y en la app, sobre lo que ya hace `copysse ext`.
 - [ ] Guardarlas **cifradas en el espacio personal del servidor** y reinstalarlas en cualquier PC o cuenta con una orden (`ext push` / `ext pull`, o `push --skills`). Mismo almacén, mismo cifrado y misma lista blanca de lo que puede viajar. Nunca secretos sin `--with-secrets`.
-- [ ] Después de la fase 3. Primero la CLI con `--json`; después la app.
+- [ ] Pendiente. Primero la CLI con `--json`; después la app.
 
 ### Idea del usuario: gestionar las conversaciones (2026-11-27). Solo documentado; no hay que programarlo todavía
 
@@ -166,40 +148,36 @@ En Codex, borrar quita también su línea de `session_index.jsonl`, igual que la
 - el total de espacio que ocupan;
 - un aviso cuando la conversación está abierta.
 
-### Idea del usuario: ver todo lo que hay en el VPS (2026-11-27). Solo documentado
+### Ver todo lo que hay en el VPS (pedido el 2026-11-27)
 
-El usuario quiere ver, en un mismo sitio, **todo lo suyo que hay en el servidor**:
-1. **Lo que está funcionando:** los traspasos vivos (el agente trabajando, parado, o que se quedó con `Kept`). Hoy solo lo enseña la tarjeta «En el servidor» de Inicio.
-2. **Lo que subió:** las conversaciones guardadas en su espacio (y en sus grupos), con su título, herramienta, proyecto, autor y equipo de origen (`by`), revisión, tamaño y **fecha de subida**. Hoy está en «Conversaciones en tu servidor» y en `copysse pull --list`.
+El usuario subió una conversación y no la encontró: `pull --list` mezclaba 9 filas y solo 1 estaba de verdad en el servidor. Pidió ver en un mismo sitio lo que trabaja allí y lo guardado.
 
-**Problema que vio:** subió una conversación y no la encontró.
-- **Lo comprobado el 2026-11-27:** en el espacio `personal` del VPS solo hay **una** conversación subida: `fbad7203…`, «hola», de CLAUDE_COPY, con `status: up_to_date`, rev 1 y `by mael@fedora` (la de la prueba de la fase 1).
-- **Cómo lo enseña hoy `pull --list`:** mezcla las conversaciones subidas con las locales que **no** están en el servidor (`status: local_only`, rev 0). Con 9 filas en las que solo 1 está de verdad allí, es fácil no encontrarla o creer que algo se subió cuando no.
-- **Falta averiguar** qué conversación subió el usuario y cómo (app o CLI, a su espacio o a un grupo).
+- [x] **En el motor y la CLI** ([SERVIDOR.md](SERVIDOR.md) §18.1 a §18.3):
+  - `server show`: «Trabajando allí» (traspasos) y «Guardado allí» (por espacio: fecha, autor, equipo, versión, tamaño cifrado, proyecto y estado). Lo que no se puede leer sale como error en su bloque;
+  - `server show --versions ID`;
+  - `server chat rm ID…`, con la confirmación de peligro `server_chat_rm`;
+  - `pull --list --remote` y `--local`, con la fecha de subida.
+- [x] **En la app:** la pantalla «En tu servidor» (puente `ServerShow`, `ServerChatVersions` y `StartChatRemove`) y, en «Conversaciones en tu servidor», las pestañas «Guardadas allí» y «Solo aquí».
+- [x] **Borrar en dos pasos** (`ID@REV`), versiones que no se repiten y lo que se tapa al compartir, tras la revisión ([SERVIDOR.md](SERVIDOR.md) §18.3 y §18.4).
+- [ ] Sin hacer:
+  - averiguar qué conversación subió el usuario y cómo (app o CLI, a su espacio o a un grupo): el 2026-11-27 en el espacio `personal` solo estaba la de la prueba de la fase 1;
+  - que lo que **no se pudo subir** (error a medias o espacio lleno) quede a la vista: en la app, ya se queda en la pantalla hasta que se vuelve a intentar; no se guarda entre sesiones ni lo enseña `server show`;
+  - en la app, no ofrecer «Borrar del servidor…» en lo de otras personas de un grupo;
+  - si se pierde la respuesta de un `push` que llegó a hacerse, la conversación sale como separada y la siguiente subida crea una rama de más (ya pasaba antes; visto en la segunda revisión): dar por hecha la que coincida con la última del servidor;
+  - avisar de que un `push` sin ids vuelve a subir lo que se borró del servidor y sigue en local;
+  - unirlo con la gestión de conversaciones (apartado anterior): la misma tabla, con la columna «dónde está».
 
-**Qué debería haber:**
-- **Una vista «En tu servidor»** (en la app y en la CLI, p. ej. `copysse server show [--json]`) con dos bloques separados:
-  - **Trabajando allí:** los traspasos, con su estado, proyecto, desde cuándo y las acciones engancharse, traer de vuelta o cerrar;
-  - **Guardado allí:** solo lo que de verdad está en el servidor, agrupado por espacio (personal y cada grupo).
-- **Para cada conversación guardada:**
-  - la fecha de subida y la última actualización, quién la subió y desde qué equipo, la revisión, el tamaño cifrado y el proyecto;
-  - acciones: traer, ver las versiones y **borrar del servidor**, que hoy no existe como orden propia.
-- **`pull --list`:** filtros `--remote` (solo lo que está en el servidor) y `--local` (lo que falta subir), y que la app use el primero por defecto en «Guardado allí».
-- **Lo que no se pudo subir** (error a medias o espacio lleno) tiene que verse como error, no desaparecer.
-- **Relación con la gestión de conversaciones** (apartado anterior): es la misma tabla con una columna «dónde está» (aquí, en el servidor, en los dos, traspasada).
+### Usar en el servidor un usuario normal que ya existe (pedido el 2026-11-27)
 
-### Decisión pendiente: usar en el servidor un usuario normal que ya existe (2026-11-27)
+- [x] **Hecho** (2026-11-29; [SERVIDOR.md](SERVIDOR.md) §14, «Un usuario que ya existe»):
+  - en la app, «Usar un usuario que ya tengo», al mismo nivel que «Crear el usuario de copysse (necesita administrador)»; en la CLI, `server add`, como antes;
+  - al pasar el trabajo con un usuario que no consta como dedicado, un aviso («el agente podrá leer todo lo de este usuario») y la confirmación normal `handoff_shared_user`. Lo decide la marca de la cuenta en el servidor, no su nombre;
+  - que el usuario pueda hacerse root sigue siendo un aviso de peligro.
+- [ ] Probarlo en el VPS real.
 
-El usuario prefiere conectar copysse a un usuario normal que ya tiene en el servidor, sin administrador.
-- **Lo que ya funciona hoy:** la CLI lo hace con `server add NOMBRE usuario@host --identity LLAVE`. La app lo hace con «Ya creé el usuario de copysse», pero los textos dan a entender que tiene que ser un usuario dedicado.
-- **Por qué se recomendó uno dedicado** (§14 de SERVIDOR.md, un requisito del 2026-11-25): en «pasar el trabajo», el agente corre como ese usuario y puede leer todo lo suyo (llaves ssh, otros proyectos, `.bashrc`). Si tiene sudo, puede hacerse root.
-  - Para usarlo solo como almacén, el riesgo es bajo: allí no se ejecuta nada y todo va cifrado.
-  - `server check` ya avisa como peligro si el usuario puede hacerse root.
-- **Propuesta:** en la app, «Usar un usuario que ya tengo» como opción de primera clase, al lado de «Crear el usuario de copysse (necesita administrador)», con los textos cambiados. Al pasar el trabajo con un usuario que no es dedicado, mostrar un aviso claro («el agente podrá leer todo lo de este usuario»). Falta que el usuario lo confirme.
+## 2. Servidor propio, opcional: decisiones
 
-## 2. Próxima fase: servidor propio, opcional
-
-Decisiones acordadas con el usuario. Antes de programar se escribe el diseño detallado en `docs/SERVIDOR.md` y el usuario lo revisa.
+Decisiones acordadas con el usuario antes de programar. El diseño y el estado real están en [SERVIDOR.md](SERVIDOR.md); las fases 1 a 3 están hechas y queda la 4.
 
 ### Principios
 
@@ -217,6 +195,8 @@ Decisiones acordadas con el usuario. Antes de programar se escribe el diseño de
 | **Modo equipo** | Varias personas se pasan solo chats, cada una con su cuenta. Cada paquete lleva autor y equipo de origen. Si dos personas continúan el mismo chat, el segundo trabaja en una rama (fork) en vez de pisar al primero. Hay que confirmar la privacidad antes de compartir, y la memoria personal no se comparte por defecto. |
 
 ### Borrador de comandos
+
+El de 2026-11-24. Lo que hay de verdad sale con `copysse server help`, `team help` y `handoff help`.
 
 ```
 copysse server add <nombre> usuario@host

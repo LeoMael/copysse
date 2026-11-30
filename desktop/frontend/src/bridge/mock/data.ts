@@ -84,6 +84,8 @@ export const PICKS = {
   authFile: "/home/mael/Descargas/claude-personal-token-2026-11-12.copysse-auth",
   /** La llave pública ssh de otro miembro (Grupo → Añadir miembro). */
   pubKey: "/home/mael/Descargas/ana_ed25519.pub",
+  /** La llave ssh privada de este equipo (Mi servidor → Usar un usuario que ya tengo). */
+  sshKey: "/home/mael/.ssh/vps_ed25519",
   dir: "/home/mael/proyectos/api",
   saveDir: "/home/mael/Descargas",
 };

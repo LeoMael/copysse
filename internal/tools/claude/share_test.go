@@ -14,11 +14,11 @@ import (
 // la cuenta y conserva cada línea como JSON válido con su uuid y parentUuid.
 func TestShareFilter(t *testing.T) {
 	tool := &Tool{}
-	if tool.ShareFilter("claude/memory", false, &app.ShareStats{}) != nil {
+	if tool.ShareFilter("claude/memory", app.ShareRules{Stats: &app.ShareStats{}}) != nil {
 		t.Fatal("la memoria (ya confirmada con --with-memory) no se filtra")
 	}
 	st := &app.ShareStats{}
-	f := tool.ShareFilter("claude/session/x.jsonl", false, st)
+	f := tool.ShareFilter("claude/session/x.jsonl", app.ShareRules{Stats: st})
 	user := `{"type":"user","uuid":"a","parentUuid":null,"message":{"role":"user","content":"hola <b>"}}`
 	if got := string(f([]byte(user))); got != user {
 		t.Fatalf("la conversación cambió: %s", got)
@@ -44,15 +44,19 @@ func TestShareFilter(t *testing.T) {
 	if st.Memory != 2 || st.Identity != 3 || st.Other["api-request-blob"] != 1 || st.Other["attachment:skill_listing"] != 1 {
 		t.Fatalf("recuento: %+v", st)
 	}
+	for _, marker := range []string{domain.ShareMarker, "[omitido al compartir con el grupo]"} {
+		line := `{"type":"attachment","uuid":"f","attachment":{"type":"instructions","content":"` + marker + `"}}`
+		again := &app.ShareStats{}
+		if got := string(tool.ShareFilter(bundleSessions+"/x.jsonl", app.ShareRules{Stats: again})([]byte(line))); got != line || again.Memory != 0 {
+			t.Errorf("lo ya tapado con %q se volvió a tapar: %s %+v", marker, got, again)
+		}
+	}
 	kept := &app.ShareStats{}
-	g := tool.ShareFilter("claude/session/x/subagents/y.jsonl", true, kept)
+	g := tool.ShareFilter("claude/session/x/subagents/y.jsonl", app.ShareRules{WithMemory: true, Stats: kept})
 	if got := string(g([]byte(cases[0].in))); !strings.Contains(got, "SECRETO-MD") || kept.KeptMemory != 1 {
 		t.Fatalf("con --with-memory: %s %+v", got, kept)
 	}
 	if got := string(g([]byte(cases[2].in))); strings.Contains(got, "CUENTA-1") {
 		t.Fatalf("la cuenta nunca viaja: %s", got)
-	}
-	if got := string(f([]byte("no es json"))); got != "no es json" || !strings.Contains(domain.ShareMarker, "omitido") {
-		t.Fatal("una línea que no es JSON se deja igual")
 	}
 }

@@ -20,8 +20,12 @@ var desktopOpts = present.PlanOptions{NoCLIHints: true, Hints: present.HintDeskt
 var errNoProject = errors.New("elige la carpeta del proyecto o marca «todas»")
 
 // canceled dice si err es una cancelación (un "No", Cancel o el cierre de
-// la ventana) y no un fallo.
+// la ventana) y no un fallo. Cancelar un borrado a medias
+// (app.ErrRemovalUnknown) sí lo es: no se sabe si se borró, y hay que decirlo.
 func canceled(err error) bool {
+	if errors.Is(err, app.ErrRemovalUnknown) {
+		return false
+	}
 	return errors.Is(err, app.ErrCanceled) || errors.Is(err, context.Canceled) ||
 		errors.Is(err, secret.ErrInterrupted)
 }
@@ -37,7 +41,7 @@ func userMessage(err error) string {
 		return ""
 	case canceled(err):
 		return "Cancelado."
-	case errors.Is(err, context.DeadlineExceeded):
+	case errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, app.ErrRemovalUnknown):
 		return "Se agotó el tiempo de espera."
 	}
 	msg := present.ErrorText(err, present.HintDesktop)

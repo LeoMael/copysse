@@ -200,7 +200,7 @@ No se ejecutaron `make test-full` ni `-race`. Las tres primeras sirven de prueba
 
 ## Correcciones (2026-11-26)
 
-Todo sin commit. `make test-full` (con `-race` y `test-ssh`), `make lint-strict` (0 violaciones) y, en `desktop/frontend`, `npm test`, `typecheck` y `lint`, en verde. Las pruebas de concepto de la auditoría están en el repo, invertidas: pasan porque el ataque falla.
+Todo en el commit `73af337`. `make test-full` (con `-race` y `test-ssh`), `make lint-strict` (0 violaciones) y, en `desktop/frontend`, `npm test`, `typecheck` y `lint`, en verde. Las pruebas de concepto de la auditoría están en el repo, invertidas: pasan porque el ataque falla.
 
 | Hallazgo | Estado | Corrección | Prueba |
 |---|---|---|---|

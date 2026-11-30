@@ -6,7 +6,11 @@ import (
 )
 
 // ExportPlan dibuja lo que se va a empaquetar.
-func ExportPlan(pv *app.ExportPreview) Lines {
+func ExportPlan(pv *app.ExportPreview) Lines { return ExportPlanWith(pv, PlanOptions{}) }
+
+// ExportPlanWith es ExportPlan con opciones (NoCLIHints: sin nombrar
+// opciones de la CLI).
+func ExportPlanWith(pv *app.ExportPreview, o PlanOptions) Lines {
 	if pv == nil || pv.Plan == nil {
 		return nil
 	}
@@ -26,12 +30,33 @@ func ExportPlan(pv *app.ExportPreview) Lines {
 	}
 	out = out.add(KindInfo, "Total: "+text.HumanSize(p.TotalSize())+" → "+san(pv.Output))
 	if pv.OutputExists {
-		out = out.add(KindError, san(pv.Output)+" ya existe: no lo piso (elige otro nombre con -o)")
+		out = out.add(KindError, san(pv.Output)+" ya existe: no lo piso"+
+			cliHint(o, " (elige otro nombre con -o)", ": elige otro nombre"))
 	}
+	out = append(out, forOtherLines(pv, o)...)
 	out = append(out, Warnings(p.Warnings)...)
 	return out.add(KindInfo, "").add(KindDanger,
 		"Ojo: las sesiones pueden contener datos sensibles (código, rutas, claves pegadas).",
 		"No las subas a git ni las compartas por chat; borra la copia del USB al terminar.")
+}
+
+// forOtherLines dicen, de un archivo para otra persona, lo que se tapa y los
+// posibles secretos; de uno para los propios equipos, que lleva lo suyo.
+func forOtherLines(pv *app.ExportPreview, o PlanOptions) Lines {
+	if !pv.ForOther {
+		return info("El archivo lleva tu email y tus instrucciones; si es para otra persona, " +
+			cliHint(o, "usa --share", "marca «Es para otra persona»"))
+	}
+	out := info("Es para otra persona:")
+	hidden := scrubLines(pv.Share)
+	if len(hidden) == 0 {
+		hidden = info("      no había nada tuyo que tapar")
+	}
+	out = append(out, hidden...)
+	if len(pv.Secrets) > 0 {
+		out = out.add(KindDanger, "      ! posibles secretos: "+SecretCounts(pv.Secrets))
+	}
+	return out
 }
 
 // ExportResult dibuja el paquete recién creado y cómo usarlo en el otro equipo.

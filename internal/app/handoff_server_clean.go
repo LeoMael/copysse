@@ -58,7 +58,8 @@ func readAuth(r io.Reader) ([]byte, error) {
 	}
 	if len(data) > maxTokenPart || len(bytes.TrimSpace(data)) == 0 {
 		clear(data)
-		return nil, usageError("con --keep-auth la llave llega por la entrada estándar, y no llegó bien")
+		return nil, WithSteps(usageError("con --keep-auth la llave llega por la entrada estándar, y no llegó bien"),
+			"la llave de acceso no llegó bien al servidor")
 	}
 	return bytes.TrimSpace(data), nil
 }

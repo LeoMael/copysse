@@ -43,6 +43,6 @@ export function useSendChats(choice: AccountChoice): SendChatsState {
   const out = form.out ?? defOut.data ?? "";
   const op = useOperation();
   const start = () => void op.run((b) => b.StartExport({ tool: toolId, account, ids: selection.ids, project: form.project,
-    withMemory: form.withMemory, withCheckpoints: form.withCheckpoints, out }));
+    withMemory: form.withMemory && !form.share, withCheckpoints: form.withCheckpoints && !form.share, out, share: form.share }));
   return { form, patch, step, setStep, list, visible, chosen, selection, out, op, start };
 }

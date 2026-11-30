@@ -1,5 +1,5 @@
 export type ScreenId = "home" | "importFile" | "sendAccount" | "receiveAccount" | "sendChats" | "receiveChats" | "accounts" | "doctor" | "setup"
-  | "server" | "hubChats" | "team" | "handoff";
+  | "server" | "serverContent" | "hubChats" | "team" | "handoff";
 
 /** A dónde ir, con lo que ya se sabe (p. ej., la cuenta elegida en Mis cuentas). */
 export interface NavTarget {

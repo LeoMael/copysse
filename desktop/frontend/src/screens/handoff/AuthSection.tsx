@@ -30,7 +30,7 @@ export function AuthSection({ n, s, tool, account }: Props) {
   const hasToken = token.data?.hasToken ?? true;
   return (
     <FlowSection n={n} title="Tu cuenta allí" status={s.project ? "done" : "pending"}
-      description="El agente usa una cuenta del usuario de copysse en el servidor. Si no tiene sesión, puede llevar tu llave de acceso.">
+      description="El agente usa una cuenta del usuario con el que entra copysse en el servidor. Si no tiene sesión, puede llevar tu llave de acceso.">
       <RadioGroup aria-label="Tu cuenta allí" value={s.form.auth} onValueChange={(auth) => s.patch({ auth: auth as HandoffAuth })}>
         <RadioCard value="auto" title="Automático" recommended>{autoText(s)}</RadioCard>
         <RadioCard value="token" title="Llevar mi llave de acceso" disabled={!hasToken}>

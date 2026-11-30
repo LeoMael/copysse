@@ -263,3 +263,29 @@ func countCode(ws []domain.Warning, code string) int {
 	}
 	return n
 }
+
+// Un paquete sin el $HOME de origen (de otra persona o de un grupo) se
+// traduce igual si su carpeta está en una carpeta personal habitual.
+func TestImportDestWithoutSourceHome(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("rutas Unix")
+	}
+	for cwd, want := range map[string]string{"/home/origen/repo": "/home/yo/repo", "/var/home/origen/a/b": "/home/yo/a/b",
+		"/Users/o/r": "/home/yo/r", "/root/r": "/home/yo/r", "/srv/repo": "/srv/repo", "/home": "/home"} {
+		e, _ := projectEnv()
+		e.bundles.view.m.Project = domain.Project{Cwd: cwd, Root: cwd}
+		e.bundles.view.m.Source = SourceHost{OS: runtime.GOOS}
+		if _, err := e.svc.ImportSessions(context.Background(), "x", Target{}, ImportRequest{}, e.cf); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.tool.gotImport.DestCwd; got != want {
+			t.Errorf("%s: %s, quiero %s", cwd, got, want)
+		}
+		if q := e.conf.Asked[0]; !strings.Contains(q.Text, "otro equipo") {
+			t.Errorf("pregunta: %s", q.Text)
+		}
+	}
+	if got := usualHome(`C:\Users\o\repo`); got != `C:\Users\o` {
+		t.Error(got)
+	}
+}

@@ -1,5 +1,11 @@
 package app
 
+import (
+	"errors"
+	"fmt"
+	"strings"
+)
+
 // Siguientes pasos como datos (ARQUITECTURA.md §6.9). Un error que propone
 // qué hacer después lleva, además del texto para la terminal (con sus
 // comandos), lo que pasó sin la pista (Base) y los pasos (Steps). present
@@ -28,6 +34,12 @@ const (
 	// StepHandoffLogin: no llevar la llave e iniciar sesión en el servidor
 	// (handoff --auth none).
 	StepHandoffLogin NextStep = "handoff-login"
+	// StepServers: mirar los servidores de este equipo (server ls).
+	StepServers NextStep = "servers"
+	// StepTeams: mirar los grupos y su servidor (team ls).
+	StepTeams NextStep = "teams"
+	// StepPickChat: elegir la conversación (por su id en la terminal).
+	StepPickChat NextStep = "pick-chat"
 )
 
 // HintError es un error con siguientes pasos. Error() es el texto para la
@@ -52,4 +64,15 @@ func WithSteps(err error, base string, steps ...NextStep) error {
 // escritorio, solo base y los pasos, si los hay.
 func usageHint(base, cli string, steps ...NextStep) error {
 	return WithSteps(usageError("%s%s", base, cli), base, steps...)
+}
+
+// hintContext añade contexto a err: cli (que puede nombrar la CLI) en la
+// terminal y base en la app, sin perder los pasos que err ya llevara.
+func hintContext(cli, base string, err error) error {
+	inner, steps := err.Error(), []NextStep(nil)
+	var he *HintError
+	if errors.As(err, &he) {
+		inner, steps = strings.Replace(inner, he.Error(), he.Base, 1), he.Steps
+	}
+	return WithSteps(fmt.Errorf("%s: %w", cli, err), base+": "+inner, steps...)
 }

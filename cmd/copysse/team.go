@@ -24,7 +24,7 @@ func (c *cli) cmdTeam(ctx context.Context, args []string) error {
 	}
 	act, ok := teamActions[args[0]]
 	if !ok {
-		return usageErr(fmt.Errorf("acción desconocida: team %s (mira «copysse team help»)", args[0]))
+		return c.optionErr("team", args, fmt.Errorf("acción desconocida: team %s (mira «copysse team help»)", args[0]))
 	}
 	return act(c, ctx, args[1:])
 }
@@ -46,10 +46,10 @@ func (c *cli) teamConnect(ctx context.Context, name string, args []string,
 	hf := addHubFlags(fs, true)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr(name, args, err)
 	}
 	if req.Team, err = onePositional(pos, "uso: copysse "+name+" EQUIPO"); err != nil {
-		return usageErr(err)
+		return c.optionErr(name, args, err)
 	}
 	req.Server = hf.server
 	return c.hubRun(ctx, name, hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
@@ -65,7 +65,7 @@ func (c *cli) cmdTeamList(ctx context.Context, args []string) error {
 	fs := c.newFlags("team ls")
 	hf := addHubFlags(fs, true)
 	if _, err := parse(fs, args); err != nil {
-		return usageErr(err)
+		return c.optionErr("team ls", args, err)
 	}
 	return c.hubRun(ctx, "team ls", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
 		list, err := e.team.List(ctx, hf.server)
@@ -83,11 +83,11 @@ func (c *cli) cmdTeamRepair(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, true)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("team repair", args, err)
 	}
 	req := app.TeamRequest{Server: hf.server}
 	if req.Team, err = onePositional(pos, "uso: copysse team repair EQUIPO --accept team_repair"); err != nil {
-		return usageErr(err)
+		return c.optionErr("team repair", args, err)
 	}
 	return c.hubRun(ctx, "team repair", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.team.Repair(ctx, req, g)

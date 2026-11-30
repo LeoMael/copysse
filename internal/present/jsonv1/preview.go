@@ -27,28 +27,23 @@ type Preview struct {
 	WithMemory bool   `json:"with_memory,omitempty"`
 	Member     string `json:"member,omitempty"`
 	Remove     bool   `json:"remove_member,omitempty"`
+	// Export es el archivo de `session export`.
+	Export *Export `json:"export,omitempty"`
+	// Stored y Freed: lo que borra del servidor `server chat rm` y los bytes
+	// que libera.
+	Stored []StoredChat `json:"stored,omitempty"`
+	Freed  int64        `json:"freed,omitempty"`
 	// Handoff es el detalle de `handoff` y `handoff back`.
 	Handoff *HandoffPlan `json:"handoff,omitempty"`
 }
 
-// PreviewOf traduce las vistas previas del servidor (nil si no es una).
+// PreviewOf traduce las vistas previas del servidor y la de exportar (nil si
+// no es una de ellas).
 func PreviewOf(p app.Preview) *Preview {
 	switch v := p.(type) {
-	case *app.HubPushPreview:
-		out := &Preview{Kind: "push", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.Behind),
-			WithMemory: v.WithMemory, Warnings: Warnings(v.Warnings)}
-		if v.Team {
-			out.Team = v.Space
-		}
-		return out
-	case *app.HubPullPreview:
-		return &Preview{Kind: "pull", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.LocalNewer),
-			Warnings: append(Warnings(v.Warnings), skipWarnings(v.Skipped)...)}
 	case *app.TeamPreview:
 		return &Preview{Kind: v.Action, Server: v.Server.Name, Target: v.Server.Target, Space: v.Team, Team: v.Team,
 			Member: san(v.Member.Label())}
-	case *app.HubAccountPreview:
-		return accountPreview(v)
 	case *app.ServerPreview:
 		return &Preview{Kind: "server_rm", Server: v.Server.Name, Target: v.Server.Target, Purge: v.Purge, Team: v.Server.Team}
 	case *app.ServerKeyPreview:
@@ -64,6 +59,29 @@ func PreviewOf(p app.Preview) *Preview {
 			out.Key = v.Key.Path
 		}
 		return out
+	}
+	return chatsPreviewOf(p)
+}
+
+// chatsPreviewOf traduce las de conversaciones y entregas de cuenta.
+func chatsPreviewOf(p app.Preview) *Preview {
+	switch v := p.(type) {
+	case *app.HubPushPreview:
+		out := &Preview{Kind: "push", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.Behind),
+			WithMemory: v.WithMemory, Warnings: Warnings(v.Warnings)}
+		if v.Team {
+			out.Team = v.Space
+		}
+		return out
+	case *app.HubPullPreview:
+		return &Preview{Kind: "pull", Server: v.Server.Name, Space: v.Space, Chats: lines(v.Chats), Other: lines(v.LocalNewer),
+			Warnings: append(Warnings(v.Warnings), skipWarnings(v.Skipped)...)}
+	case *app.ExportPreview:
+		return exportPreview(v)
+	case *app.ChatRemovePreview:
+		return chatRemovePreview(v)
+	case *app.HubAccountPreview:
+		return accountPreview(v)
 	}
 	return nil
 }

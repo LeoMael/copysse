@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"copysse/internal/domain"
 	"copysse/internal/ids"
@@ -87,8 +88,13 @@ func checkIndex(idx *domain.HubIndex) error {
 		idx.Chats = map[string]*domain.HubChat{}
 	}
 	for key, ch := range idx.Chats {
-		if err := checkChat(key, ch); err != nil {
+		if err := checkChat(key, ch, idx.Rev); err != nil {
 			return err
+		}
+		if ch.Born < 0 || ch.Born > idx.Rev {
+			// Ningún chat entra después del índice que lo trae: sin hacerle
+			// caso, o este equipo perdería su base en cada lectura.
+			ch.Born = 0
 		}
 	}
 	for _, d := range idx.Accounts {
@@ -99,14 +105,19 @@ func checkIndex(idx *domain.HubIndex) error {
 	return nil
 }
 
-func checkChat(key string, ch *domain.HubChat) error {
+func checkChat(key string, ch *domain.HubChat, indexRev int) error {
 	if ch == nil || !ch.Tool.Valid() || !ids.ValidUUID(ch.ID) || key != domain.ChatKey(ch.Tool, ch.ID) {
 		return integrityError("el índice tiene un chat no válido")
 	}
+	prev := 0
 	for _, r := range ch.Revs {
 		if !domain.ValidObject(r.Object) {
 			return integrityError("el índice nombra un objeto no válido")
 		}
+		if r.N <= prev || r.N > indexRev+domain.MaxRevAhead || r.Size < 0 || r.LogSize < 0 {
+			return integrityError("el índice tiene una versión no válida")
+		}
+		prev = r.N
 	}
 	return nil
 }
@@ -125,6 +136,11 @@ func cloneIndex(idx *domain.HubIndex) (*domain.HubIndex, error) {
 		out.Chats = map[string]*domain.HubChat{}
 	}
 	return out, nil
+}
+
+// objectOf es el objeto de un «objects/<sha>.age».
+func objectOf(name string) string {
+	return strings.TrimSuffix(strings.TrimPrefix(name, "objects/"), ".age")
 }
 
 // unreferenced son los objetos de before que after ya no nombra.

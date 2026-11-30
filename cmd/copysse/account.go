@@ -9,11 +9,15 @@ import (
 	"copysse/internal/app"
 	"copysse/internal/domain"
 	"copysse/internal/present"
+	"copysse/internal/present/jsonv1"
 )
 
 func (c *cli) cmdAccount(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("falta la acción: add, login, list, remove, use o creds")
+		return errors.New("falta la acción: add, login, list, remove, use o creds (mira «copysse account help»)")
+	}
+	if isHelp(args[0]) {
+		return c.showHelp(accountUsage)
 	}
 	switch args[0] {
 	case "add":
@@ -29,7 +33,7 @@ func (c *cli) cmdAccount(ctx context.Context, args []string) error {
 	case "creds":
 		return c.cmdAccountCreds(ctx, args[1:])
 	}
-	return fmt.Errorf("acción desconocida: account %s", args[0])
+	return fmt.Errorf("acción desconocida: account %s (mira «copysse account help»)", args[0])
 }
 
 // parseCopy interpreta --copy: "" = lo que la herramienta copia por
@@ -105,26 +109,27 @@ func (c *cli) cmdAccountAdd(ctx context.Context, args []string) error {
 	return nil
 }
 
+// accountListCmd es el nombre de account list en --json.
+const accountListCmd = "account ls"
+
 func (c *cli) cmdAccountList(ctx context.Context, args []string) error {
 	fs := c.newFlags("account list")
 	tf := addTargetOptional(fs, "")
+	hf := addJSON(fs)
 	if _, err := parse(fs, args); err != nil {
-		return err
+		return c.optionErr(accountListCmd, args, err)
 	}
 	tg, err := tf.target()
 	if err != nil {
-		return err
+		return c.optionErr(accountListCmd, args, err)
 	}
-	e, err := c.wire(ctx, wireOpts{})
-	if err != nil {
-		return err
-	}
-	rows, err := e.overview.Overview(ctx, tg.Tool)
-	if err != nil {
-		return err
-	}
-	printLines(c.out, present.AccountsOverview(rows))
-	return nil
+	return c.hubRun(ctx, accountListCmd, hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
+		rows, err := e.overview.Overview(ctx, tg.Tool)
+		if err != nil {
+			return nil, err
+		}
+		return &hubOutput{data: jsonv1.AccountList(rows), lines: present.AccountsOverview(rows)}, nil
+	})
 }
 
 func (c *cli) cmdAccountRemove(ctx context.Context, args []string) error {

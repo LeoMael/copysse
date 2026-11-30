@@ -49,6 +49,11 @@ export interface HandoffPlan {
   snapshot: "git" | "rsync" | "";
   /** La foto git lleva la historia de la rama. */
   history: boolean;
+  /**
+   * El usuario del servidor no es dedicado o no se sabe: el agente podrá leer todo lo suyo (aviso en warnings y
+   * confirmación normal handoff_shared_user).
+   */
+  sharedUser: boolean;
   changes: number;
   files: string[];
   /** Lo que viajará: "token" (tu llave de acceso) o "none". */

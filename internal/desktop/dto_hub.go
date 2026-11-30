@@ -66,6 +66,16 @@ type ServerSetupReq struct {
 	RemoveMember string `json:"removeMember"`
 }
 
+// ServerUseReq es la petición de StartServerUse (server add): entrar con un
+// usuario que ya existe en el servidor, dedicado o no.
+type ServerUseReq struct {
+	Name   string `json:"name"`
+	Target string `json:"target"` // usuario@equipo
+	// Identity es la ruta absoluta de la llave privada ssh de este equipo
+	// ("" = la que elija ssh).
+	Identity string `json:"identity"`
+}
+
 // PushReq es la petición de StartPush.
 type PushReq struct {
 	Server     string   `json:"server"` // "" = el único o el de por defecto

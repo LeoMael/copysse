@@ -74,10 +74,11 @@ func (s *Servers) ListTeamMembers(ctx context.Context, req ServerSetupRequest) (
 // listMembersCheck: --list-members va con --team y sin nada que cambie.
 func listMembersCheck(req ServerSetupRequest) error {
 	if req.Team == "" {
-		return usageError("--list-members va con --team")
+		return flagsError("--list-members va con --team", "las llaves que se listan son las de un grupo")
 	}
 	if req.Member != "" || req.MemberKey != "" || req.RemoveMember != "" || req.MaxStore != "" {
-		return usageError("--list-members solo lista: no va con --member, --member-key, --remove-member ni --max-store")
+		return flagsError("--list-members solo lista: no va con --member, --member-key, --remove-member ni --max-store",
+			"listar las llaves de un grupo no cambia nada: hazlo aparte")
 	}
 	return nil
 }

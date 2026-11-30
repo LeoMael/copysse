@@ -123,7 +123,9 @@ func (h *Hub) reload(ctx context.Context, v *view) error {
 	if head.Rev > 0 {
 		if idx, err = decodeIndex(h.d.Cipher, v.identity, enc); err != nil {
 			if v.team {
-				return fmt.Errorf("%w; si lo rompió otro miembro del grupo, se repara con «copysse team repair %s»", err, v.space)
+				base := fmt.Sprintf("%v; pudo romperlo otro miembro del grupo", err)
+				return WithSteps(fmt.Errorf("%w; si lo rompió otro miembro del grupo, se repara con «copysse team repair %s»",
+					err, v.space), base, StepTeams)
 			}
 			return err
 		}
@@ -133,6 +135,7 @@ func (h *Hub) reload(ctx context.Context, v *view) error {
 		}
 	}
 	v.head, v.index = head, idx
+	dropStaleBases(v)
 	return nil
 }
 

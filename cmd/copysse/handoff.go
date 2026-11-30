@@ -61,17 +61,17 @@ func (c *cli) cmdHandoffStart(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {
-		return usageErr(err)
+		return c.optionErr("handoff", args, err)
 	}
 	if len(pos) < 1 || len(pos) > 2 {
-		return usageErr(errors.New("uso: copysse handoff SERVIDOR [ID] [opciones] (mira «copysse handoff help»)"))
+		return c.optionErr("handoff", args, errors.New("uso: copysse handoff SERVIDOR [ID] [opciones] (mira «copysse handoff help»)"))
 	}
 	req.Server, req.Files = pos[0], files
 	if len(pos) == 2 {
 		req.ID = pos[1]
 	}
 	if req.Local, err = tg.target(); err != nil {
-		return usageErr(err)
+		return c.optionErr("handoff", args, err)
 	}
 	return c.hubRun(ctx, "handoff", hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.handoff.Start(ctx, req, g)
@@ -91,7 +91,7 @@ func (c *cli) cmdHandoffStatus(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) > 1 {
-		return usageErr(errors.Join(err, errIf(len(pos) > 1, "uso: copysse handoff status [SERVIDOR] [--project DIR | --all]")))
+		return c.optionErr("handoff status", args, errors.Join(err, errIf(len(pos) > 1, "uso: copysse handoff status [SERVIDOR] [--project DIR | --all]")))
 	}
 	if len(pos) == 1 {
 		req.Server = pos[0]
@@ -118,7 +118,7 @@ func (c *cli) cmdHandoffBack(ctx context.Context, args []string) error {
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil || len(pos) > 1 {
-		return usageErr(errors.Join(err, errIf(len(pos) > 1, "uso: copysse handoff back [SERVIDOR] [--id ID]")))
+		return c.optionErr("handoff back", args, errors.Join(err, errIf(len(pos) > 1, "uso: copysse handoff back [SERVIDOR] [--id ID]")))
 	}
 	if len(pos) == 1 {
 		req.Server = pos[0]

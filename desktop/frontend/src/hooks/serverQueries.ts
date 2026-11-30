@@ -1,6 +1,7 @@
 // Lecturas del servidor propio. Las claves empiezan por su grupo de MUTABLE_QUERIES: cualquier operación
 // (subir, traer, preparar, quitar…) las invalida.
 import { useBridge } from "../bridge/context";
+import type { ChatVersions, ServerContent, StoredChatRef } from "../bridge/contentTypes";
 import type { Delivery, HubList, PushReq, Server } from "../bridge/serverTypes";
 import type { PushPreview, SSHKeyInfo, TeamEntry } from "../bridge/teamTypes";
 import type { Check } from "../bridge/types";
@@ -61,4 +62,16 @@ export function useDeliveries(server: string | undefined): Query<Delivery[]> {
 export function useSSHKey(enabled: boolean): Query<SSHKeyInfo> {
   const bridge = useBridge();
   return useQuery(enabled ? "sshKey" : null, () => bridge.SSHKey(), 5 * MINUTE);
+}
+
+/** Lo que hay en el servidor `name` y en los grupos (server show: una conexión por espacio). null = no se pide. */
+export function useServerContent(name: string | null): Query<ServerContent> {
+  const bridge = useBridge();
+  return useQuery(name === null ? null : `serverContent:${name}`, () => bridge.ServerShow(name!), MINUTE);
+}
+
+/** Las versiones guardadas de una conversación. */
+export function useChatVersions(ref: StoredChatRef): Query<ChatVersions> {
+  const bridge = useBridge();
+  return useQuery(`chatVersions:${ref.server}:${ref.team}:${ref.tool}:${ref.id}`, () => bridge.ServerChatVersions(ref), MINUTE);
 }

@@ -234,9 +234,9 @@ const (
 )
 
 // ErrDeliveryTTL: la caducidad pedida está fuera de 1 h–7 d.
-var ErrDeliveryTTL = errors.New("--ttl debe estar entre 1h y 168h (7 días)")
+var ErrDeliveryTTL = errors.New("la caducidad debe estar entre 1 hora y 7 días")
 
-// ValidDeliveryTTL comprueba los límites de --ttl.
+// ValidDeliveryTTL comprueba los límites de la caducidad.
 func ValidDeliveryTTL(d time.Duration) error {
 	if d < MinDeliveryTTL || d > MaxDeliveryTTL {
 		return ErrDeliveryTTL
@@ -257,6 +257,8 @@ const (
 	ConfirmCredsShared = "creds_shared"
 	// ConfirmPurge: borrar el almacén entero del servidor (peligro).
 	ConfirmPurge = "purge"
+	// ConfirmServerChatRm: borrar conversaciones del servidor (peligro).
+	ConfirmServerChatRm = "server_chat_rm"
 	// ConfirmFixPerms: corregir los permisos del almacén en el servidor.
 	ConfirmFixPerms = "fix_perms"
 )
@@ -267,3 +269,15 @@ const WarnForked = "forked"
 // WarnChatSkipped: pull se saltó un chat que no podía instalar (su
 // subcarpeta no vale) y siguió con los demás (código 0).
 const WarnChatSkipped = "chat_skipped"
+
+// Avisos al borrar conversaciones del servidor.
+const (
+	// WarnOnlyCopy: no está en este equipo; si ningún otro la bajó, se pierde.
+	WarnOnlyCopy = "only_copy"
+	// WarnServerNewer: lo del servidor tiene partes que aquí no están.
+	WarnServerNewer = "server_newer"
+	// WarnStateNotSaved: se borró, pero este equipo no pudo anotarlo.
+	WarnStateNotSaved = "state_not_saved"
+	// WarnNotCompared: no se pudo comparar con este equipo.
+	WarnNotCompared = "not_compared"
+)

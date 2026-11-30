@@ -4,7 +4,10 @@ import { Button } from "../../components/ui/button";
 import type { Navigate } from "../types";
 
 interface Props {
-  dedicated: string;
+  /** usuario@equipo con el que entra copysse. */
+  login: string;
+  /** Es un usuario que ya tenías, no el que crea copysse. */
+  existing: boolean;
   name: string;
   result: Line[];
   onDone: () => void;
@@ -12,13 +15,15 @@ interface Props {
 }
 
 /** Terminado: con qué usuario entra copysse y qué hacer ahora (aquí y en tus otros equipos). */
-export function ServerSetupDone({ dedicated, name, result, onDone, onNavigate }: Props) {
+export function ServerSetupDone({ login, existing, name, result, onDone, onNavigate }: Props) {
   return (
     <SuccessPanel title="Tu servidor está listo" details={result}
-      description={`copysse entra en ${name} como ${dedicated}, sin contraseña ni sudo; tu administrador ya no se usa.`}
+      description={existing
+        ? `copysse entra en ${name} como ${login}, con tu llave. Lo que guardes va cifrado; si pasas el trabajo, el agente podrá leer todo lo de ese usuario.`
+        : `copysse entra en ${name} como ${login}, sin contraseña ni sudo; tu administrador ya no se usa.`}
       next={[
         <>Sube tus conversaciones: <strong>Conversaciones en tu servidor</strong> → <strong>Subir</strong>.</>,
-        <>En tu otro equipo: abre copysse → <strong>Mi servidor</strong> → <strong>Preparar mi servidor</strong>, con el mismo servidor y la
+        <>En tu otro equipo: abre copysse → <strong>Mi servidor</strong> → <strong>Preparar mi servidor</strong>, con {existing ? "el mismo usuario" : "el mismo servidor"} y la
           misma frase de tu espacio.</>,
         <>Para llevar tu cuenta sin archivo: <strong>Llevar mi cuenta</strong> → <strong>Por mi servidor</strong>.</>,
       ]}

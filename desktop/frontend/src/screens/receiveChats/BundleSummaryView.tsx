@@ -30,7 +30,7 @@ export function BundleSummaryView({ summary: s }: { summary: BundleSummary }) {
   return (
     <section className="flex flex-col gap-4" aria-label="Contenido del archivo">
       <dl className="flex flex-col divide-y divide-border">
-        <Fact term="Viene de"><strong className="font-medium">{s.sourceHost}</strong> ({osName(s.sourceOS)}) · creado {formatRelative(s.createdAt)}</Fact>
+        <Fact term="Viene de"><strong className="font-medium">{s.sourceHost || "otro equipo"}</strong> ({osName(s.sourceOS)}) · creado {formatRelative(s.createdAt)}</Fact>
         <Fact term="Trae"><BundleContents summary={s} /></Fact>
         <Fact term="Además">{extras.length ? `Incluye ${extras.join(" y ")}.` : "Solo las conversaciones."}</Fact>
         <Fact term="Comprobación">

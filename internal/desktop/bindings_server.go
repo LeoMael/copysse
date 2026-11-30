@@ -93,10 +93,15 @@ func setupRequest(req ServerSetupReq) (app.ServerSetupRequest, error) {
 	return r, nil
 }
 
-// StartServerAdd registra un servidor ya preparado (target = usuario@equipo
-// con el que entra copysse) y crea o abre su espacio personal.
-func (a *API) StartServerAdd(name, target, spacePassphrase string) (string, error) {
-	srv := domain.Server{Name: strings.TrimSpace(name), Target: strings.TrimSpace(target)}
+// StartServerUse registra un usuario que ya existe en el servidor (dedicado
+// o uno normal) y crea o abre su espacio personal, como `server add`: sin
+// administrador y sin tocar nada allí más que la carpeta del almacén.
+func (a *API) StartServerUse(req ServerUseReq, spacePassphrase string) (string, error) {
+	srv := domain.Server{Name: strings.TrimSpace(req.Name), Target: strings.TrimSpace(req.Target),
+		Identity: strings.TrimSpace(req.Identity)}
+	if strings.HasSuffix(srv.Identity, ".pub") {
+		return "", errors.New("elige la llave privada: el archivo sin «.pub»")
+	}
 	if err := srv.Validate(); err != nil {
 		return "", userError(err)
 	}

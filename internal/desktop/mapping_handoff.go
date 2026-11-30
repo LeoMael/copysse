@@ -75,7 +75,7 @@ func planOf(pv *app.HandoffPreview) HandoffPlan {
 	return HandoffPlan{Ready: true, Busy: busyCheck(pv.Checks), Checks: handoffChecks(pv.Checks), Ignored: sanList(pv.Ignored),
 		Project: san(pv.Project), Root: san(pv.Root),
 		Tool: string(pv.Tool), Chat: san(pv.Chat), Title: san(pv.Title), Snapshot: pv.Snapshot, History: pv.History, Changes: pv.Changes,
-		Files: sanList(pv.Files), Auth: pv.Auth, RemoteAccount: san(pv.Account), WorkDir: "~/" + san(domain.WorkDir(pv.Work)),
+		Files: sanList(pv.Files), SharedUser: pv.SharedUser, Auth: pv.Auth, RemoteAccount: san(pv.Account), WorkDir: "~/" + san(domain.WorkDir(pv.Work)),
 		Lines: lines(present.HandoffPreviewWith(pv, desktopOpts)), Warnings: lines(present.HubWarnings(pv.Warnings))}
 }
 
@@ -122,18 +122,6 @@ func sanList(in []string) []string {
 		out = append(out, san(v))
 	}
 	return out
-}
-
-// confirmDetails añade a la pregunta lo que la pantalla necesita para
-// explicarla: con memory, lo que traería la memoria del proyecto (está en
-// la vista previa de la vuelta, que se rellena justo antes de preguntar).
-func confirmDetails(ev *ConfirmEvent, q domain.Confirmation, reviewed app.Preview) {
-	pv, ok := reviewed.(*app.HandoffBackPreview)
-	if q.ID != domain.ConfirmMemory || !ok || pv.Memory == nil {
-		return
-	}
-	m := pv.Memory
-	ev.Memory = &HandoffMemory{Dir: san(m.Dir), Lines: m.Lines, Files: sanList(m.Files)}
 }
 
 // handoffFailure son las líneas que acompañan a un fallo al pasar el

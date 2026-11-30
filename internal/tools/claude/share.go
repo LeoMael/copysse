@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"regexp"
 	"strings"
 
 	"copysse/internal/app"
@@ -13,8 +12,8 @@ import (
 // dentro del propio registro el texto de CLAUDE.md y de la memoria del
 // proyecto (adjuntos «instructions» y de memoria), el email de la cuenta
 // (session_context), la cuenta y la organización (session-owner,
-// credential_org) y, en algunas versiones, el prompt de sistema y las
-// peticiones al modelo. El filtro es una lista blanca de tipos de registro y
+// credential_org), el cuerpo de las habilidades y, en algunas versiones, el
+// prompt de sistema y las peticiones al modelo. El filtro es una lista blanca de tipos de registro y
 // de adjunto: el contenido de los demás se cambia por domain.ShareMarker sin
 // quitar la línea, para no romper la cadena uuid/parentUuid.
 
@@ -41,10 +40,6 @@ var shareAttachments = map[string]bool{
 	"total_tokens_reminder": true, "silent_turn_reminder": true, "model": true,
 }
 
-// identityKeys nunca viajan, en ningún registro (fuera del mensaje).
-var identityKeys = map[string]bool{"accountUuid": true, "organizationUuid": true, "userEmail": true,
-	"emailAddress": true, "oauthAccount": true}
-
 // structuralKeys se conservan en un registro desconocido: la cadena de la
 // conversación y lo que la ordena.
 var structuralKeys = map[string]bool{"type": true, "subtype": true, "uuid": true, "parentUuid": true,
@@ -52,115 +47,169 @@ var structuralKeys = map[string]bool{"type": true, "subtype": true, "uuid": true
 	"timestamp": true, "isSidechain": true, "userType": true, "version": true, "cwd": true, "gitBranch": true,
 	"role": true}
 
-// oldMemory reconoce el texto de CLAUDE.md o de MEMORY.md que las versiones
-// antiguas metían en un <system-reminder> del mensaje del usuario.
-var oldMemory = regexp.MustCompile(`Contents of [^\n]*(?:CLAUDE(?:\.local)?\.md|MEMORY\.md)`)
+// titleKeys son los registros con un título: viaja sin posibles secretos.
+var titleKeys = map[string]string{"ai-title": "aiTitle", "custom-title": "customTitle", "summary": "summary",
+	"agent-name": "agentName"}
 
 // ShareFilter (app.ShareScrubber) filtra el .jsonl de cada sesión y los de su
 // carpeta hermana (subagentes); la memoria y los checkpoints solo van con
 // --with-memory y --with-checkpoints, que ya se confirmaron.
-func (t *Tool) ShareFilter(dst string, withMemory bool, st *app.ShareStats) func([]byte) []byte {
+func (t *Tool) ShareFilter(dst string, r app.ShareRules) func([]byte) []byte {
 	if !strings.HasPrefix(dst, bundleSessions+"/") {
 		return nil
 	}
-	sh := sharer{withMemory: withMemory, st: st}
-	return func(line []byte) []byte { return pathmap.EditRecord(line, sh.record) }
+	sh := &sharer{ShareRules: r, files: map[string]bool{}, skills: map[string]bool{}}
+	return pathmap.FilterRecords(sh.record, func() { r.Stats.Invalid++ })
 }
 
+// sharer filtra los registros de una entrada, en orden.
 type sharer struct {
-	withMemory bool
-	st         *app.ShareStats
+	app.ShareRules
+	// files son los usos de herramienta sobre archivos de instrucciones o
+	// memoria y skills los que abren una habilidad (por id): su resultado
+	// llega en otro registro.
+	files, skills map[string]bool
+	// command es el uuid del último mensaje con una orden del usuario
+	// (/algo): el cuerpo de la orden es su hijo.
+	command string
 }
 
 // record filtra un registro; true si cambió.
-func (s sharer) record(rec map[string]any) bool {
+func (s *sharer) record(rec map[string]any) bool {
 	typ, _ := rec["type"].(string)
 	changed := s.identity(rec)
 	switch {
-	case typ == "attachment":
-		return s.attachment(rec) || changed
-	case typ == "user":
-		return s.oldReminders(rec) || changed
+	case isEntry(rec):
+		return s.entry(rec) || changed
+	case titleKeys[typ] != "":
+		return s.title(rec, titleKeys[typ]) || changed
+	case typ == "content-replacement":
+		return s.replacements(rec) || changed
 	case shareTypes[typ]:
-		return changed
+		return s.nested(rec) || changed
 	}
 	if blankExcept(rec, structuralKeys) > 0 {
-		s.st.AddOther(typeLabel(typ))
+		s.Stats.AddOther(typeLabel(typ))
 		return true
 	}
 	return changed
 }
 
-// identity quita del registro, fuera del mensaje y de la salida de las
-// herramientas, el email y los identificadores de la cuenta.
-func (s sharer) identity(rec map[string]any) bool {
-	n := 0
-	for k, v := range rec {
-		switch {
-		case identityKeys[k]:
-			delete(rec, k)
-			n++
-		case k != "message" && k != "toolUseResult":
-			n += pathmap.DeleteKeys(v, identityKeys)
-		}
+// isEntry dice si rec es un registro de la conversación o un adjunto, en el
+// primer nivel o dentro de otro (los de progreso de un subagente).
+func isEntry(rec map[string]any) bool {
+	switch rec["type"] {
+	case "attachment":
+		return true
+	case "user", "assistant":
+		_, ok := rec["message"].(map[string]any)
+		return ok
 	}
-	s.st.Identity += n
-	return n > 0
+	return false
 }
 
-// attachment deja los adjuntos de la conversación; tapa los de
-// instrucciones y memoria (salvo --with-memory) y los demás, que son
-// contexto que la herramienta añade sola.
-func (s sharer) attachment(rec map[string]any) bool {
-	att, _ := rec["attachment"].(map[string]any)
-	kind, _ := att["type"].(string)
-	switch {
-	case shareAttachments[kind]:
+func (s *sharer) entry(rec map[string]any) bool {
+	switch rec["type"] {
+	case "attachment":
+		return s.attachment(rec)
+	case "assistant":
+		return s.assistant(rec)
+	}
+	return s.user(rec)
+}
+
+// nested filtra los registros que rec lleva dentro.
+func (s *sharer) nested(rec map[string]any) bool {
+	changed := false
+	for k, v := range rec {
+		if k == "message" || k == "toolUseResult" || k == "snapshot" {
+			continue
+		}
+		pathmap.WalkObjects(v, func(obj map[string]any) bool {
+			if !isEntry(obj) {
+				return true
+			}
+			changed = s.entry(obj) || changed
+			return false
+		})
+	}
+	return changed
+}
+
+// title quita los posibles secretos de un título.
+func (s *sharer) title(rec map[string]any, key string) bool {
+	old, _ := rec[key].(string)
+	if s.Title(old) == old {
 		return false
-	case memoryAttachment(kind) && s.withMemory:
-		s.st.KeptMemory++
-		return false
 	}
-	n := 0
-	if att != nil {
-		_, n = pathmap.BlankStrings(att, domain.ShareMarker, isType)
-	}
-	if r, ok := rec["rendered"]; ok {
-		var m int
-		rec["rendered"], m = pathmap.BlankStrings(r, domain.ShareMarker, isType)
-		n += m
-	}
-	if n == 0 {
-		return false
-	}
-	if memoryAttachment(kind) {
-		s.st.Memory++
-	} else {
-		s.st.AddOther("attachment:" + typeLabel(kind))
-	}
+	rec[key] = s.Title(old)
 	return true
 }
 
-// oldReminders tapa el texto de CLAUDE.md o MEMORY.md que algunas versiones
-// guardaban dentro del mensaje del usuario (salvo --with-memory).
-func (s sharer) oldReminders(rec map[string]any) bool {
-	msg, ok := rec["message"].(map[string]any)
-	if !ok {
+// attachment deja los adjuntos de la conversación, salvo los de un archivo
+// de instrucciones o memoria; tapa los de instrucciones y memoria (salvo
+// --with-memory) y los demás, que son contexto que la herramienta añade sola.
+func (s *sharer) attachment(rec map[string]any) bool {
+	att, _ := rec["attachment"].(map[string]any)
+	kind, _ := att["type"].(string)
+	personal := memoryAttachment(kind)
+	keep := isType
+	if shareAttachments[kind] {
+		if personal = personalAttachment(att); !personal {
+			return s.reminders(rec)
+		}
+		keep = isTypeOrPath
+	}
+	if personal {
+		return s.blankMemory(rec, keep, "attachment", "rendered")
+	}
+	n := blankFields(rec, keep, "attachment", "rendered")
+	if n > 0 {
+		s.Stats.AddOther("attachment:" + typeLabel(kind))
+	}
+	return n > 0
+}
+
+// reminders tapa los recordatorios de un adjunto que viaja.
+func (s *sharer) reminders(rec map[string]any) bool {
+	changed := false
+	for _, k := range []string{"attachment", "rendered"} {
+		v, ok := rec[k]
+		if !ok {
+			continue
+		}
+		var n int
+		rec[k], n = pathmap.MapStrings(v, func(t string) (string, bool) { return s.reminder(t, false) })
+		changed = changed || n > 0
+	}
+	return changed
+}
+
+// blankMemory tapa los textos de las claves names de obj, que son de
+// instrucciones o memoria (salvo --with-memory, que los deja).
+func (s *sharer) blankMemory(obj map[string]any, keep func(string) bool, names ...string) bool {
+	if s.WithMemory {
+		s.Stats.KeptMemory++
 		return false
 	}
-	var n int
-	msg["content"], n = pathmap.MapStrings(msg["content"], func(v string) (string, bool) {
-		if !strings.Contains(v, "<system-reminder>") || !oldMemory.MatchString(v) {
-			return v, false
+	if blankFields(obj, keep, names...) == 0 {
+		return false
+	}
+	s.Stats.Memory++
+	return true
+}
+
+// blankFields tapa los textos de las claves names de obj y devuelve cuántos.
+func blankFields(obj map[string]any, keep func(string) bool, names ...string) int {
+	n := 0
+	for _, k := range names {
+		if v, ok := obj[k]; ok {
+			var c int
+			obj[k], c = pathmap.BlankStrings(v, shareBlanks(keep))
+			n += c
 		}
-		if s.withMemory {
-			s.st.KeptMemory++
-			return v, false
-		}
-		s.st.Memory++
-		return domain.ShareMarker, true
-	})
-	return n > 0
+	}
+	return n
 }
 
 // memoryAttachment: adjuntos con el texto de CLAUDE.md o de la memoria.
@@ -177,10 +226,15 @@ func blankExcept(rec map[string]any, keep map[string]bool) int {
 			continue
 		}
 		var c int
-		rec[k], c = pathmap.BlankStrings(v, domain.ShareMarker, isType)
+		rec[k], c = pathmap.BlankStrings(v, shareBlanks(isType))
 		n += c
 	}
 	return n
+}
+
+// shareBlanks tapa los textos, salvo los de las claves que keep elige.
+func shareBlanks(keep func(string) bool) pathmap.Blanks {
+	return pathmap.Blanks{Marker: domain.ShareMarker, Done: domain.IsShareMarker, Keep: keep}
 }
 
 func isType(k string) bool { return k == "type" }

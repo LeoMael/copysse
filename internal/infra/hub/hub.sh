@@ -159,6 +159,7 @@ op_probe() {
 	# el grupo, y un miembro no tiene por qué dejar «NOT in sudoers» en el
 	# registro de root cada vez que quiera.
 	[ -z "$gate" ] && canroot && printf 'sudo=1\n'
+	[ -z "$gate" ] && dedicated && printf 'dedicated=1\n'
 	if [ -d "$dir" ]; then
 		printf 'hub=1\nmode=%s\n' "$(ls -ld "$dir")"
 		printf 'open=%s\n' "$(find "$dir" ! -type l \( -perm -0004 -o -perm -0040 -o -perm -0002 -o -perm -0020 -o -perm -0001 -o -perm -0010 \) 2>/dev/null | wc -l)"
@@ -185,6 +186,19 @@ canroot() {
 	command -v doas >/dev/null 2>&1 || return 1
 	doas -n true </dev/null >/dev/null 2>&1 && return 0
 	doas -C /etc/doas.conf true 2>/dev/null | grep -q '^permit'
+}
+
+# dedicated: la cuenta lleva la marca que le pone root al crearla o adoptarla
+# (GECOS «copysse» en /etc/passwd, setup.sh); su nombre no cuenta. Una cuenta
+# que no está ahí (LDAP, macOS…) no se sabe: se trata como no dedicada.
+dedicated() {
+	who="$(id -un):$(id -u)"
+	while IFS=: read -r n _ i _ g _; do
+		[ "$n:$i" = "$who" ] || continue
+		[ "$g" = copysse ]
+		return
+	done 2>/dev/null </etc/passwd
+	return 1
 }
 
 op_spaces() {

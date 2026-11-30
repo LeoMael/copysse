@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"copysse/internal/domain"
@@ -49,7 +50,7 @@ func (h *Hub) installChat(ctx context.Context, v *view, s installSpec, dir strin
 		return res, err
 	}
 	key := domain.ChatKey(s.chat.Tool, s.chat.ID)
-	v.state.Chats[key] = &domain.SyncBase{Rev: head.N, LogSize: st.Size, LogSHA: st.SHA}
+	v.state.Chats[key] = &domain.SyncBase{Rev: head.N, Object: head.Object, LogSize: st.Size, LogSHA: st.SHA}
 	return res, nil
 }
 
@@ -100,5 +101,9 @@ func (h *Hub) fetchHeads(ctx context.Context, v *view, chats []*domain.HubChat, 
 			objs = append(objs, HubObject{Name: r.Object, Size: r.Size})
 		}
 	}
-	return h.d.Reader.FetchObjects(ctx, v.srv, v.space, objs, dir)
+	err := h.d.Reader.FetchObjects(ctx, v.srv, v.space, objs, dir)
+	if errors.Is(err, ErrObjectGone) {
+		return h.goneObjects(ctx, v, chats, err)
+	}
+	return err
 }

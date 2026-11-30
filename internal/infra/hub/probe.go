@@ -37,17 +37,18 @@ func parseProbe(out string) *app.ServerFacts {
 
 // probeSetters guardan cada clave de `probe` en ServerFacts.
 var probeSetters = map[string]func(*app.ServerFacts, string){
-	"os":     func(f *app.ServerFacts, v string) { f.OS = v },
-	"arch":   func(f *app.ServerFacts, v string) { f.Arch = v },
-	"df":     func(f *app.ServerFacts, v string) { f.FreeKB = dfAvail(v) },
-	"hub":    func(f *app.ServerFacts, v string) { f.HubExists = v == "1" },
-	"mode":   func(f *app.ServerFacts, v string) { f.HubMode = lsMode(v) },
-	"user":   func(f *app.ServerFacts, v string) { f.User = v },
-	"uid":    func(f *app.ServerFacts, v string) { f.UID = v },
-	"groups": func(f *app.ServerFacts, v string) { f.Groups = strings.Fields(v) },
-	"sudo":   func(f *app.ServerFacts, v string) { f.Sudo = v == "1" },
-	"gate":   func(f *app.ServerFacts, v string) { f.Gate = v == "1" },
-	"open":   func(f *app.ServerFacts, v string) { f.OpenPerms, _ = strconv.Atoi(strings.TrimSpace(v)) },
+	"os":        func(f *app.ServerFacts, v string) { f.OS = v },
+	"arch":      func(f *app.ServerFacts, v string) { f.Arch = v },
+	"df":        func(f *app.ServerFacts, v string) { f.FreeKB = dfAvail(v) },
+	"hub":       func(f *app.ServerFacts, v string) { f.HubExists = v == "1" },
+	"mode":      func(f *app.ServerFacts, v string) { f.HubMode = lsMode(v) },
+	"user":      func(f *app.ServerFacts, v string) { f.User = v },
+	"uid":       func(f *app.ServerFacts, v string) { f.UID = v },
+	"groups":    func(f *app.ServerFacts, v string) { f.Groups = strings.Fields(v) },
+	"sudo":      func(f *app.ServerFacts, v string) { f.Sudo = v == "1" },
+	"dedicated": func(f *app.ServerFacts, v string) { f.Dedicated = v == "1" },
+	"gate":      func(f *app.ServerFacts, v string) { f.Gate = v == "1" },
+	"open":      func(f *app.ServerFacts, v string) { f.OpenPerms, _ = strconv.Atoi(strings.TrimSpace(v)) },
 	"path.copysse": func(f *app.ServerFacts, v string) {
 		if binPathRe.MatchString(v) {
 			f.CopyssePath = v

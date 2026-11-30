@@ -9,7 +9,7 @@ import { MOCK_SSH_KEY } from "./memberOps";
 import { initialDeliveries, initialHubChats, initialServerChecks, MOCK_SERVER } from "./serverData";
 import { initialTeamChats, initialTeams, MOCK_TEAM_SERVERS } from "./teamData";
 import type { HandoffEntry } from "../handoffTypes";
-import { initialHandoffs, type CopysseState } from "./handoffData";
+import { initialHandoffs, type CopysseState, type ServerUser } from "./handoffData";
 
 export class MockState {
   tools: Tool[] = initialTools();
@@ -34,6 +34,8 @@ export class MockState {
   /** Pasar el trabajo: los traspasos en marcha y si el copysse del servidor está al día. */
   handoffs: HandoffEntry[] = initialHandoffs();
   copysse: CopysseState = "old";
+  /** Con qué clase de usuario se entra en cada servidor (sin él, el dedicado). */
+  serverUsers: Record<string, ServerUser> = {};
 
   /** El servidor nombrado o, con "", el personal de por defecto (o el único personal). */
   server(name: string): Server {

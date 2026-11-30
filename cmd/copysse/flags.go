@@ -1,9 +1,12 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -77,6 +80,36 @@ func (t *targetFlags) target() (app.Target, error) {
 // addYes declara -y.
 func addYes(fs *flag.FlagSet) *bool {
 	return fs.Bool("y", false, "no preguntar")
+}
+
+// addJSON declara --json en una orden que no pide confirmaciones.
+func addJSON(fs *flag.FlagSet) *hubFlags {
+	h := &hubFlags{}
+	fs.BoolVar(&h.json, "json", false, "un solo objeto JSON en stdout; nunca pregunta")
+	return h
+}
+
+// addConfirmJSON declara -y, --accept y --json en una orden que pide
+// confirmaciones.
+func addConfirmJSON(fs *flag.FlagSet) *hubFlags {
+	h := addJSON(fs)
+	fs.BoolVar(&h.yes, "y", false, "no preguntar")
+	fs.StringVar(&h.accept, "accept", "", "aceptar confirmaciones por id (las de peligro solo así): id[,id]")
+	return h
+}
+
+// optionErr es un error de opciones de la orden name (código 2); con --json
+// en args, aunque la opción mala no dejara leerlo, como un sobre de error.
+func (c *cli) optionErr(name string, args []string, err error) error {
+	if err == nil || errors.Is(err, flag.ErrHelp) {
+		return err
+	}
+	if slices.ContainsFunc(args, func(a string) bool {
+		return strings.TrimSuffix(strings.TrimLeft(a, "-"), "=true") == "json" && strings.HasPrefix(a, "-")
+	}) {
+		return c.hubFail(name, &hubFlags{json: true}, fmt.Errorf("%w: %w", app.ErrUsage, err))
+	}
+	return usageErr(err)
 }
 
 // onePositional exige exactamente un argumento suelto.

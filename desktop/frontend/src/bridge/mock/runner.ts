@@ -1,10 +1,11 @@
 // Ejecuta un guion de pasos como si fuera una operación larga del backend.
+import type { ChatRemoveInfo } from "../contentTypes";
 import type { HandoffMemory, HandoffReturn, HandoffStarted } from "../handoffTypes";
 import type { ChoiceOption, Line } from "../types";
 import type { OpEmitter } from "./emitter";
 
-/** Lo que acompaña a una pregunta: el id del motor (op:confirm.kind) y, con «memory», lo que traería la memoria. */
-interface QuestionInfo { id?: string; memory?: HandoffMemory }
+/** Lo que acompaña a una pregunta: el id del motor (op:confirm.kind) y sus detalles (la memoria que vuelve, lo que se borra). */
+interface QuestionInfo { id?: string; memory?: HandoffMemory; remove?: ChatRemoveInfo }
 
 export type Step =
   | { kind: "review"; lines: Line[] }
@@ -136,7 +137,8 @@ export class OpRunner {
     const { confirmId, question, danger, info } = q;
     const yes = await new Promise<boolean>((resolve) => {
       run.pending = { confirmId, resolve };
-      this.emitter.emit({ type: "op:confirm", payload: { opId, confirmId, kind: info.id ?? "", question, danger, ...(info.memory ? { memory: info.memory } : {}) } });
+      this.emitter.emit({ type: "op:confirm", payload: { opId, confirmId, kind: info.id ?? "", question, danger, ...(info.memory ? { memory: info.memory } : {}),
+        ...(info.remove ? { remove: info.remove } : {}) } });
     });
     run.pending = undefined;
     return yes;

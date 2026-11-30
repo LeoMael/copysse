@@ -21,11 +21,10 @@ func (h *Hub) shareWarnings(v *view, pv *HubPushPreview, items []pushItem) []dom
 			break
 		}
 	}
-	private := "tus instrucciones del agente, la memoria del proyecto y los datos de tu cuenta (email e identificadores) " +
-		"se tapan en los registros"
+	private := shareScope
 	if pv.WithMemory {
-		private = "van también tus instrucciones del agente y la memoria del proyecto; los datos de tu cuenta (email e " +
-			"identificadores) se tapan"
+		private = "van también tus instrucciones del agente y la memoria del proyecto; copysse tapa los datos de tu cuenta " +
+			"(email e identificadores) que reconoce"
 	}
 	out := []domain.Warning{{Code: domain.WarnTeamShare, Text: fmt.Sprintf("%s. Las conversaciones llevan rutas de "+
 		"este equipo%s; %s. El grupo %s las verá.", domain.TeamShareText, where, private, v.space)}}
@@ -51,9 +50,10 @@ func secretsWarning(pv *HubPushPreview) []domain.Warning {
 }
 
 // scrubWarnings dicen qué registros que no son de la conversación se taparon
-// (por tipo) y qué conversaciones viajan sin revisar.
+// (por tipo), cuántas líneas ilegibles se quitaron y qué
+// conversaciones viajan sin revisar.
 func scrubWarnings(pv *HubPushPreview) []domain.Warning {
-	other := map[string]int{}
+	other, invalid := map[string]int{}, 0
 	var unchecked []string
 	for _, l := range pv.Chats {
 		if l.Share == nil {
@@ -62,6 +62,7 @@ func scrubWarnings(pv *HubPushPreview) []domain.Warning {
 		for k, n := range l.Share.Other {
 			other[k] += n
 		}
+		invalid += l.Share.Invalid
 		if l.Share.Unchecked {
 			unchecked = append(unchecked, shortID(l.ID))
 		}
@@ -77,6 +78,10 @@ func scrubWarnings(pv *HubPushPreview) []domain.Warning {
 			"conversación (contexto que el agente añade solo o tipos que copysse no conoce: %s): quien la siga no "+
 			"tendrá ese contexto", text.Plural(total, "tapa", "tapan"), text.Pluralf(total, "%d registro", "%d registros"),
 			strings.Join(kinds, ", "))})
+	}
+	if invalid > 0 {
+		out = append(out, domain.Warning{Code: domain.WarnTeamScrub, Text: text.Pluralf(invalid, "Se quita %d línea ilegible",
+			"Se quitan %d líneas ilegibles") + " (la herramienta no las lee y copysse no puede saber qué llevan)"})
 	}
 	if len(unchecked) > 0 {
 		out = append(out, domain.Warning{Code: domain.WarnTeamScrub, Text: "copysse no sabe revisar " +

@@ -32,10 +32,11 @@ func (t *Tool) PlanExport(ctx context.Context, acc domain.Account, req app.Expor
 	plan := &app.ExportPlan{}
 	plan.Project, plan.Warnings = exportProject(ctx, launch)
 	for _, s := range sessions {
-		entries, err := sessionEntries(s, req.NoSubagents)
+		entries, left, err := sessionEntries(s, sidecarRule(req))
 		if err != nil {
 			return nil, err
 		}
+		plan.Warnings = append(plan.Warnings, sidecarLeft(s, left)...)
 		plan.Sessions = append(plan.Sessions, toDomain(s))
 		plan.Entries = append(plan.Entries, entries...)
 	}

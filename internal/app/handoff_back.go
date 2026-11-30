@@ -144,7 +144,8 @@ func (h *Handoff) backGate(ctx context.Context, req HandoffBackRequest, rec *dom
 
 func checkKeepAuth(req HandoffBackRequest) error {
 	if req.KeepAuth && req.KeepRemote {
-		return usageError("--keep-auth no vale con --keep-remote: con --keep-remote el servidor se queda como está")
+		return WithSteps(usageError("--keep-auth no vale con --keep-remote: con --keep-remote el servidor se queda como está"),
+			"la llave no se puede dejar allí si el servidor se queda como está")
 	}
 	return nil
 }
@@ -155,7 +156,8 @@ func checkKeepAuth(req HandoffBackRequest) error {
 // dice, aunque no lleve --keep-auth.
 func keepAuth(req HandoffBackRequest, rec *domain.HandoffRecord) (bool, error) {
 	if req.KeepAuth && rec.Auth != domain.HandoffAuthToken {
-		return false, usageError("--keep-auth: a este traspaso no viajó ninguna llave de acceso")
+		return false, WithSteps(usageError("--keep-auth: a este traspaso no viajó ninguna llave de acceso"),
+			"a este traspaso no viajó ninguna llave de acceso")
 	}
 	return req.KeepAuth || rec.KeepAuth && !req.KeepRemote, nil
 }

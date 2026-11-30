@@ -104,6 +104,9 @@ type ServerFacts struct {
 	UID       string
 	Groups    []string
 	Sudo      bool // `sudo -n -l` lista privilegios sin pedir contraseña
+	// Dedicated: la cuenta lleva en el servidor la marca de copysse (la pone
+	// root en `server setup`); false también si no se puede saber.
+	Dedicated bool
 	// Gate: la orden llegó por la puerta de un grupo (hub.sh con
 	// COPYSSE_GATE): el usuario de un grupo solo se registra así (I2).
 	Gate bool

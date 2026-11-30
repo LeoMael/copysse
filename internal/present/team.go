@@ -2,6 +2,7 @@ package present
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"copysse/internal/app"
@@ -95,6 +96,9 @@ func ShareSummary(st *app.ShareStats) string {
 	if n := otherTotal(st); n > 0 {
 		hidden = append(hidden, text.Pluralf(n, "%d registro de contexto del agente", "%d registros de contexto del agente"))
 	}
+	if st.Invalid > 0 {
+		hidden = append(hidden, text.Pluralf(st.Invalid, "%d línea ilegible (se quita)", "%d líneas ilegibles (se quitan)"))
+	}
 	return strings.Join(hidden, ", ")
 }
 
@@ -106,14 +110,17 @@ func otherTotal(st *app.ShareStats) int {
 	return n
 }
 
-// HubWarnings dibuja los avisos de una vista previa del servidor: lo que
-// verá un grupo y los posibles secretos, de peligro; lo demás, avisos. Lo
-// usa también la vista previa estructurada de la app de escritorio.
+// dangerWarnings son los avisos de peligro: lo que verá un grupo, los
+// posibles secretos y borrar lo que podría ser la única copia.
+var dangerWarnings = []string{domain.WarnTeamShare, domain.WarnSecrets, domain.WarnOnlyCopy}
+
+// HubWarnings dibuja los avisos de una vista previa del servidor: los de
+// dangerWarnings, de peligro; lo demás, avisos. Lo usa también la vista previa estructurada de la app de escritorio.
 func HubWarnings(ws []domain.Warning) Lines {
 	var out Lines
 	for _, w := range ws {
 		k := KindWarn
-		if w.Code == domain.WarnTeamShare || w.Code == domain.WarnSecrets {
+		if slices.Contains(dangerWarnings, w.Code) {
 			k = KindDanger
 		}
 		out = out.add(k, "! "+san(w.Text))
@@ -169,7 +176,8 @@ func TeamRepairResult(r *app.TeamRepairResult) Lines {
 // TeamList dibuja `team ls`.
 func TeamList(list []app.TeamEntry) Lines {
 	if len(list) == 0 {
-		return info("No hay grupos. Prepara uno con «copysse server setup ADMIN@HOST --team NOMBRE».")
+		return info("No hay grupos. Prepara uno con «copysse server setup ADMIN@HOST --team NOMBRE» o, si ya existe, " +
+			"regístralo con «copysse server add SERVIDOR copysse-NOMBRE@HOST --team NOMBRE».")
 	}
 	var out Lines
 	for _, e := range list {
