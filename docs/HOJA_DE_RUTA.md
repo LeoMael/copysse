@@ -14,10 +14,35 @@ La v0.3.1 es la última versión publicada. Lo hecho desde la v0.2.0 (el servido
 - **Licencia:** MIT.
 - **Instalables:** `make package` genera, para Linux, tar.gz, AppImage, deb y rpm, y para Windows, zip e instalador NSIS. macOS solo se compila en CI (`.github/workflows/release.yml`). La prueba manual del workflow (`workflow_dispatch`) pasó en los tres sistemas. Ver [EMPAQUETADO.md](EMPAQUETADO.md).
 
+### v0.4.0: en curso (2026-11-30). Retomar desde aquí
+
+Diseño aprobado: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](diseno-v0.4.0.html). **Pausa pedida por el usuario:** esperar a que terminen los agentes en marcha y continuar después; no lanzar más bloques hasta que lo diga. El código está **sin commit** en el árbol de trabajo (`git status`, `git diff`); no hacer stash, reset ni checkout.
+
+| Bloque | Qué | Estado al escribir esto |
+|---|---|---|
+| A | Motor y CLI: `session list/info/show/rm/prune/trash`, procesos abiertos, papelera de 30 días | En marcha. Conocido: falla `TestNoBareCLIErrors` (`chats_find.go:33`) y archcheck da 3 avisos en `contracttest/chats.go` |
+| B | Motor y CLI: skills (`ext show/rm/trash/fav/push/pull/remote`, `--json`) | Hecho según su informe; sin revisar. En marcha el añadido: `ext remote show` y unificar el aviso de «ejecuta código» en copy e import |
+| C | Motor y CLI: `server check` con versiones, `server sessions/session`, `server account ls/rm`, frase de entrega opcional (encendida por defecto), nombre de equipo fijo | En marcha |
+| D | App: menú Inicio · Gestión · Llevar · Traer · Servidor · Este equipo, sin pantallas repetidas | Sin empezar; depende de A, B y C |
+| E | Revisión de seguridad independiente, correcciones, docs, `make test-full`, CI a mano en los tres sistemas, etiqueta, release e instalación | Sin empezar |
+
+**Falta encargar o comprobar:**
+- [ ] «Ver» una conversación del servidor sin bajarla (`server chat show`): lo pide el diseño §5 y no está en el encargo de A ni de C.
+- [ ] El contrato entre A y C: `session list --all --all-accounts --open --json` por ssh.
+- [ ] La API para la app de cada bloque está en el informe de su agente; si se pierde, leer `internal/compose` (`Graph.Skills`, `Graph.Extensions`, y los de A y C).
+
+**Decisión del bloque B:** las skills van en un espacio aparte del servidor (`personal-copysse-extensions`), porque un copysse v0.3.1 borraría los objetos que su índice no nombra. Regresión: `TestExtOldClientSafe`.
+
+**Avisos:**
+- El copysse del VPS es `0.1.0-dev`: no pasar trabajo a ese servidor hasta actualizarlo. Actualizarlo toca el VPS: avisar antes al usuario.
+- Hay una sesión de Claude subida sin usar (`d-cd022c8b`, del 27-nov); el usuario no ha dicho si quitarla. Caduca el 4-dic a las 10:42.
+- `Presentación de marca Copysse IA.png` sigue fuera de git: el usuario no ha dicho si subirlo.
+- La prueba de la fase 3 con llave sigue esperando `copysse auth token setup --account 2`, que ejecuta el usuario.
+
 ### Pendiente inmediato
 
-- [x] Etiqueta `v0.2.0`, creada y empujada. Su release **sigue en borrador**: ya lo sustituye la v0.3.1.
-- [x] v0.3.1, publicada el 2026-11-30 (CI en verde en Linux, Windows y macOS; instalada en el PC del usuario) (la etiqueta `v0.3.0`, del 2026-11-30, existe sin release: CI falló en Windows y macOS por `HandoffForm.tsx` y `handoffForm.ts`, iguales sin mayúsculas; lo vigila ahora la regla `case-clash`): la app está terminada, con «En tu servidor», y las dos revisiones de seguridad, corregidas ([AUDITORIA_v0.3.0.md](AUDITORIA_v0.3.0.md)).
+- [x] Etiqueta `v0.2.0`, creada y empujada. Su release en borrador se borró el 2026-11-30 con permiso del usuario; lo sustituye la v0.3.1.
+- [x] v0.3.1, publicada el 2026-11-30 (CI en verde en Linux, Windows y macOS; instalada en el PC del usuario) (la etiqueta `v0.3.0`, del 2026-11-30, se borró sin llegar a tener release: CI falló en Windows y macOS por `HandoffForm.tsx` y `handoffForm.ts`, iguales sin mayúsculas; lo vigila ahora la regla `case-clash`): la app está terminada, con «En tu servidor», y las dos revisiones de seguridad, corregidas ([AUDITORIA_v0.3.0.md](AUDITORIA_v0.3.0.md)).
 - [ ] Probar en un Windows y un macOS **reales**. No están firmados: Windows mostrará «editor desconocido» y macOS pedirá abrir con clic derecho → Abrir.
 
 ### Pendiente (resumen, 2026-11-30)
@@ -108,7 +133,7 @@ La v0.3.1 es la última versión publicada. Lo hecho desde la v0.2.0 (el servido
 - [ ] Guardarlas **cifradas en el espacio personal del servidor** y reinstalarlas en cualquier PC o cuenta con una orden (`ext push` / `ext pull`, o `push --skills`). Mismo almacén, mismo cifrado y misma lista blanca de lo que puede viajar. Nunca secretos sin `--with-secrets`.
 - [ ] Pendiente. Primero la CLI con `--json`; después la app.
 
-### Idea del usuario: gestionar las conversaciones (2026-11-27). Solo documentado; no hay que programarlo todavía
+### Idea del usuario: gestionar las conversaciones (2026-11-27). Entra en la v0.4.0
 
 Una sección para ver y limpiar las conversaciones de todas las herramientas y cuentas, y borrar las que ya no se usan. Hoy solo existen `session list`, `export` e `import`, y no hay forma de borrar.
 
