@@ -1,8 +1,9 @@
 // Command archcheck comprueba las reglas medibles de docs/ARQUITECTURA.md §4:
 // longitud de funciones y archivos, complejidad ciclomática, imports
 // prohibidos (tabla en checkImports, imports.go), E/S directa en cmd/copysse,
-// ganchos de las pruebas (…ForTests) fuera de los _test.go y duplicación
-// entre paquetes.
+// ganchos de las pruebas (…ForTests) fuera de los _test.go, duplicación entre
+// paquetes y rutas de todo el módulo que chocan en sistemas que no distinguen
+// mayúsculas.
 //
 //	go run ./internal/devtools/archcheck [-strict] [-json] [-allow archivo] [rutas]
 //
@@ -83,15 +84,22 @@ func analyze(opt options) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
-	kept, allowed := applyAllow(runChecks(p), entries)
+	found, err := runChecks(p)
+	if err != nil {
+		return nil, err
+	}
+	kept, allowed := applyAllow(found, entries)
 	return newResult(kept, len(p.files), allowed, unusedAllow(entries)), nil
 }
 
-func runChecks(p *project) []Violation {
+func runChecks(p *project) ([]Violation, error) {
 	checks := []func(*project) []Violation{checkMetrics, checkImports, checkCmdCalls, checkTestHooks, checkDuplication}
-	var out []Violation
+	out, err := checkCaseClash(p)
+	if err != nil {
+		return nil, err
+	}
 	for _, check := range checks {
 		out = append(out, check(p)...)
 	}
-	return out
+	return out, nil
 }

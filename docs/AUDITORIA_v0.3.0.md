@@ -45,7 +45,7 @@ Fecha: 2026-11-30. Sobre lo corregido en la primera, todavía sin commit.
 | R3 · baja | Al fallar una subida, decía que lo demás seguía en «Solo aquí»; parte sale en «Guardadas allí» | **Corregido.** «sigue en este equipo» (`HubChatsScreen.test.tsx`) |
 | R4 · baja | Un mensaje del usuario entre dos recordatorios se tapaba entero | **Corregido** cuando cada recordatorio tiene exactamente un cierre. Ante la duda se sigue tapando de más: falla hacia lo privado. `TestShareReminders` |
 | R5 · baja | No se tapaba el email tras una línea en blanco o en la misma línea, ni los parches de Codex con comillas en la ruta, con `Move to` o con un «*** End Patch» dentro del contenido | **Corregido**, también con los saltos escapados dos veces. `TestShareReminders`, `TestSharePatches` |
-| R6 · baja | Un copysse antiguo importa los paquetes de `--share` y de un grupo, pero sin `--cwd` no traduce la carpeta personal | **Documentado** en [NOTAS_v0.3.0.md](NOTAS_v0.3.0.md): quien los reciba, con `--cwd` |
+| R6 · baja | Un copysse antiguo importa los paquetes de `--share` y de un grupo, pero sin `--cwd` no traduce la carpeta personal | **Documentado** en [NOTAS_v0.3.1.md](NOTAS_v0.3.1.md): quien los reciba, con `--cwd` |
 
 De paso, la app y la ayuda corta de la CLI ya no dicen que `--share` tapa «lo tuyo», sino lo que copysse reconoce, y la ficha de un paquete sin nombre de equipo dice «otro equipo».
 

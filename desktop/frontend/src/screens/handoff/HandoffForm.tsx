@@ -10,7 +10,7 @@ import { ChecksSection } from "./ChecksSection";
 import { FilesSection } from "./FilesSection";
 import { HandoffAside } from "./HandoffAside";
 import { HandoffDone } from "./HandoffDone";
-import { hintOf } from "./handoffForm";
+import { hintOf } from "./handoffFields";
 import { ProjectSection } from "./ProjectSection";
 import { ServerSection } from "./ServerSection";
 import { SnapshotSection } from "./SnapshotSection";

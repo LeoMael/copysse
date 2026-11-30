@@ -1,4 +1,4 @@
-# copysse 0.3.0
+# copysse 0.3.1
 
 copysse puede usar ahora **tu propio servidor SSH**, si quieres: guardar conversaciones cifradas, compartirlas con un grupo y dejar que el agente siga trabajando allí. Cómo se usa: `docs/GUIA_SERVIDOR.md`. Detalle técnico: `docs/SERVIDOR.md`. Revisión de seguridad: `docs/AUDITORIA_v0.3.0.md`.
 
@@ -33,7 +33,7 @@ En un grupo y con `--share` se tapa **lo que copysse reconoce**: las instruccion
 
 > **Nota de seguridad.** Si usaste grupos con una compilación de desarrollo anterior, lo compartido pudo llevar más de lo prometido: ediciones y lecturas de CLAUDE.md, AGENTS.md y MEMORY.md, habilidades, identificadores de organización o instrucciones de Codex. Lo ya compartido no cambia. La 0.2.0 no tenía grupos.
 
-> **Para quien reciba el archivo.** Los paquetes de `--share` y los de un grupo van sin el nombre del equipo ni la carpeta personal. Un copysse antiguo los importa, pero dice «Paquete de  (linux)» y no traduce la carpeta personal: hay que darle la del proyecto con `copysse session import ARCHIVO --cwd CARPETA`. Con la 0.3.0 no hace falta.
+> **Para quien reciba el archivo.** Los paquetes de `--share` y los de un grupo van sin el nombre del equipo ni la carpeta personal. Un copysse antiguo los importa, pero dice «Paquete de  (linux)» y no traduce la carpeta personal: hay que darle la del proyecto con `copysse session import ARCHIVO --cwd CARPETA`. Con esta versión no hace falta.
 
 ## Cambios que afectan a scripts
 

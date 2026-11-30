@@ -1,6 +1,6 @@
 import type { HandoffPlan } from "../../bridge/handoffTypes";
 import type { Session } from "../../bridge/types";
-import { chatsIn, EMPTY_HANDOFF, hintOf, ignoredText, inside, pickChat, recentProjects, relativeTo, requestOf, snapshotText } from "./handoffForm";
+import { chatsIn, EMPTY_HANDOFF, hintOf, ignoredText, inside, pickChat, recentProjects, relativeTo, requestOf, snapshotText } from "./handoffFields";
 
 const s = (id: string, cwd: string, modTime: string, running = false): Session => ({ id, title: id, cwd, size: 1, modTime, running });
 const SESSIONS = [

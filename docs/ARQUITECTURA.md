@@ -134,6 +134,7 @@ El flujo de importación es siempre el mismo y vive en `app.ImportSessions`:
 | Errores | se envuelven con contexto (`fmt.Errorf("…: %w", err)`); los mensajes al usuario van en español y saneados |
 | Tests | cada adaptador pasa `contracttest`; la cobertura de `app` e `infra` es ≥ 80 % |
 | Ganchos de prueba (`test-hook`, severidad alta) | una función `…ForTests` solo se usa desde un `_test.go` (`archcheck/testhooks.go`) |
+| Choques de mayúsculas (`case-clash`, severidad alta) | en todo el repositorio (no solo Go): ni dos rutas iguales sin distinguir mayúsculas, ni dos archivos de TS/JS cuyo import sin extensión se confunda (`foo.ts` y `Foo.tsx`), que no compilan en Windows ni macOS (`archcheck/caseclash.go`) |
 
 **Pruebas rápidas y completas** (pedido del usuario, 2026-11-25):
 - `make test` es para iterar: sin `-race`, con `-p 3`, unos 10 s y menos de 250 MB por binario de prueba.

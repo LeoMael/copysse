@@ -5,7 +5,7 @@ import { FlowSection } from "../../components/flow/FlowSection";
 import { useToasts } from "../../components/toasts/ToastProvider";
 import { Button } from "../../components/ui/button";
 import { Disclosure } from "../../components/ui/collapsible";
-import { ignoredText, inside, relativeTo } from "./handoffForm";
+import { ignoredText, inside, relativeTo } from "./handoffFields";
 import type { HandoffState } from "./useHandoffForm";
 
 /**

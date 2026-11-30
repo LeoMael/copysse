@@ -9,7 +9,7 @@ import type { AccountChoice } from "../../hooks/useAccountChoice";
 import { useDebounced } from "../../hooks/useDebounced";
 import { useOperation, type Operation } from "../../hooks/useOperation";
 import type { Query } from "../../hooks/useQuery";
-import { chatsIn, EMPTY_HANDOFF, pickChat, recentProjects, requestOf, type HandoffForm, type RecentProject } from "./handoffForm";
+import { chatsIn, EMPTY_HANDOFF, pickChat, recentProjects, requestOf, type HandoffForm, type RecentProject } from "./handoffFields";
 
 export interface HandoffState {
   form: HandoffForm;

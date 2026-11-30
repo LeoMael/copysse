@@ -4,9 +4,9 @@ Estado del proyecto y decisiones ya tomadas para lo que viene. Si se pierde el c
 
 Fecha: 2026-11-30.
 
-## 1. Estado actual (camino de la v0.3.0)
+## 1. Estado actual (v0.3.1)
 
-La v0.2.0 es la última etiqueta. Lo hecho desde entonces (el servidor propio, fases 1 a 3, y lo de la v0.3.0) está en [NOTAS_v0.3.0.md](NOTAS_v0.3.0.md). Para usarlo, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
+La v0.2.0 es la última etiqueta. Lo hecho desde entonces (el servidor propio, fases 1 a 3, y lo de la v0.3.0) está en [NOTAS_v0.3.1.md](NOTAS_v0.3.1.md). Para usarlo, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
 
 - **Herramientas:** Claude Code (completo), Codex, Antigravity CLI y OpenCode. Para cada una: cuentas múltiples, inicio de sesión, conversaciones y extensiones, según lo que permita.
 - **App de escritorio:** rediseñada. No hay selector global de herramienta: hay un selector de cuenta agrupado por herramienta. Inicio muestra las cuentas, Mis cuentas tiene vista de lista o de tarjetas, los asistentes van por secciones numeradas y tienen un panel lateral de resumen. Ver [UX_DESKTOP.md](UX_DESKTOP.md).
@@ -17,7 +17,7 @@ La v0.2.0 es la última etiqueta. Lo hecho desde entonces (el servidor propio, f
 ### Pendiente inmediato
 
 - [x] Etiqueta `v0.2.0`, creada y empujada. Su release **sigue en borrador**: hay que revisarlo y publicarlo a mano, o saltar a la v0.3.0.
-- [ ] v0.3.0: la app está terminada, con «En tu servidor», y las dos revisiones de seguridad, corregidas ([AUDITORIA_v0.3.0.md](AUDITORIA_v0.3.0.md)); `desktop/wails.json` y el frontend ya dicen 0.3.0. Falta commit, etiqueta y revisar el borrador que deje CI.
+- [ ] v0.3.1 (la etiqueta `v0.3.0`, del 2026-11-30, existe sin release: CI falló en Windows y macOS por `HandoffForm.tsx` y `handoffForm.ts`, iguales sin mayúsculas; lo vigila ahora la regla `case-clash`): la app está terminada, con «En tu servidor», y las dos revisiones de seguridad, corregidas ([AUDITORIA_v0.3.0.md](AUDITORIA_v0.3.0.md)); `desktop/wails.json` y el frontend ya dicen 0.3.0. Falta commit, etiqueta y revisar el borrador que deje CI.
 - [ ] Probar en un Windows y un macOS **reales**. No están firmados: Windows mostrará «editor desconocido» y macOS pedirá abrir con clic derecho → Abrir.
 
 ### Pendiente (resumen, 2026-11-30)

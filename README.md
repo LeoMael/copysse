@@ -74,7 +74,7 @@ Todo está en la [guía del servidor](docs/GUIA_SERVIDOR.md). La ayuda completa 
 | Documento | Para qué |
 |---|---|
 | [GUIA_SERVIDOR.md](docs/GUIA_SERVIDOR.md) | Usar tu servidor: chats, grupos y pasar el trabajo |
-| [NOTAS_v0.3.0.md](docs/NOTAS_v0.3.0.md) | Qué cambia en la 0.3.0 |
+| [NOTAS_v0.3.1.md](docs/NOTAS_v0.3.1.md) | Qué cambia en la 0.3.1 |
 | [diagrama-arquitectura.html](docs/diagrama-arquitectura.html) | Diagrama interactivo (ábrelo en el navegador) |
 | [EXTENSIONES.md](docs/EXTENSIONES.md) | Pasar skills, commands, agents y reglas |
 | [ARQUITECTURA.md](docs/ARQUITECTURA.md), [SERVIDOR.md](docs/SERVIDOR.md), [UX_DESKTOP.md](docs/UX_DESKTOP.md), [DESKTOP_BRIDGE.md](docs/DESKTOP_BRIDGE.md) | Diseño (normativos) |

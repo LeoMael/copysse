@@ -1,6 +1,6 @@
 import { WizardAside } from "../../components/flow/WizardAside";
 import { baseName, sessionTitle } from "../../lib/format";
-import { authText, ignoredText, snapshotText } from "./handoffForm";
+import { authText, ignoredText, snapshotText } from "./handoffFields";
 import type { HandoffState } from "./useHandoffForm";
 
 /** Lo que pasará al pulsar el botón: los mismos pasos que dirá la pantalla de éxito. */

@@ -2,7 +2,7 @@ import { FlowSection } from "../../components/flow/FlowSection";
 import { Badge } from "../../components/ui/badge";
 import { RadioCard, RadioGroup } from "../../components/ui/radio-group";
 import { formatRelative, formatSize, sessionTitle } from "../../lib/format";
-import { relativeTo } from "./handoffForm";
+import { relativeTo } from "./handoffFields";
 import type { HandoffState } from "./useHandoffForm";
 
 /**
