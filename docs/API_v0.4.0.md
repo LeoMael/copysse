@@ -1,6 +1,6 @@
 # API y JSON de la v0.4.0 (para la app y para retomar)
 
-Sale de los informes de los agentes A y B (2026-11-30). **Sin revisión independiente.** Ante la duda manda el código. Común: sobre `v:1`; opción mala = `usage`, código 2; falta confirmar = código 3 con `preview`/`confirm`; lo de peligro solo con `--accept`.
+Sale de los informes de los agentes A, B y C (2026-11-30). **Sin revisión independiente.** Ante la duda manda el código. Común: sobre `v:1`; opción mala = `usage`, código 2; falta confirmar = código 3 con `preview`/`confirm`; lo de peligro solo con `--accept`.
 
 ## A. Conversaciones: `compose.Graph.Chats` (`*app.Chats`, siempre con `ctx` antes)
 
@@ -19,3 +19,15 @@ Sale de los informes de los agentes A y B (2026-11-30). **Sin revisión independ
 - **Servidor:** espacio aparte `personal-copysse-extensions`, con la llave del personal. Motivo: v0.3.1 descarta del índice lo que no conoce y borra sus objetos (`TestExtOldClientSafe`).
 - `RemoteShow` y `pull` descifran en una carpeta temporal 0700 (`copysse-hub-*`) que se borra siempre; tras un SIGKILL la limpia el siguiente arranque. (El diseño decía «sin escribir en disco».)
 - **Límites:** MCP y plugins no van al servidor. `pull` solo instala la última versión. El buscador de secretos no es garantía.
+
+## C. Servidor, cuentas y equipo
+
+`Graph.ServerSessions`: `List(ServerSessionsRequest{Server,All})`, `Attach(server,id)`, `Stop(ServerStopRequest, c)`, `Remove(ServerSessionRmRequest, c)` · `Hub.RemoveDelivery(AccountRemoveRequest{Server,ID,DryRun}, c)`, `Hub.Deliveries`, `AccountPushRequest.NoPassphrase`, `HubDelivery.NoPassphrase()` · `Servers.Check` → `.Status *ServerStatus` (también en `CheckFailed.Status`) · `ServerShowResult.Accounts` y `.Skills` · `Graph.Devices.Show/Rename`. `present.ServerSessions(r, PlanOptions)`.
+
+- `server check`: `copysse{installed,path,version,here,outdated,state(missing|current|newer|outdated|unknown)}, user{name,dedicated,can_root}, agents{}, tmux, git, free`. Un copysse antiguo es aviso (`copysse_outdated`): **la app debe mirar `Status.Copysse.State`**, porque hoy «Subir copysse» solo sale con la comprobación en fallo.
+- `server sessions [--all]` → `{server,target,copysse,missing?,handoffs[],sessions[],processes[],truncated?,handoffs_error?,sessions_error?}`. `server session attach [--print] | stop | rm`; `server account ls | rm`; `device`, `device rename`; `push --account --no-delivery-passphrase`.
+- Confirmaciones normales: `handoff_stop, server_session_rm, server_account_rm`. De peligro: `server_stop` (referencia `tool:pid@inicio`), `no_delivery_passphrase, keep_no_passphrase`. Error: `process_changed`. Copysse antiguo en el servidor: código 6.
+- **Pasar el trabajo exige copysse v0.3.1 o posterior en el servidor**, comprobado por `features` de `handoff inspect` o por comportamiento, no solo por la versión declarada.
+- **Entrega sin frase:** id `dn-…`, HMAC dentro y sello; una v0.3.1 falla sin consumirla (comprobado con su binario).
+- **Límites:** un nombre antiguo del equipo que no conste en el estado local (el de tipo MAC) no se deduce: `device rename VIEJO` y volver a renombrar. `stop` de Codex no cierra solo (E10). Volver el servidor a v0.3.1 con traspasos nuevos en marcha da su estado por dañado. Windows y macOS solo compilan.
+- **Docs por actualizar:** SERVIDOR.md §7, §13 (decisión 2), §14, §17, §18, EXTENSIONES.md, DESKTOP_BRIDGE.md, UX_DESKTOP.md, GUIA_SERVIDOR.md y `DISENO_v0.4.0.md` §5 (ver una skill pasa por una carpeta temporal).

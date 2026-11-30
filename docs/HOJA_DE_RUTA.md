@@ -20,11 +20,13 @@ Diseño aprobado: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.
 
 | Bloque | Qué | Estado al escribir esto |
 |---|---|---|
-| A | Motor y CLI: `session list/info/show/rm/prune/trash`, procesos abiertos, papelera de 30 días | En marcha. Conocido: falla `TestNoBareCLIErrors` (`chats_find.go:33`) y archcheck da 3 avisos en `contracttest/chats.go` |
-| B | Motor y CLI: skills (`ext show/rm/trash/fav/push/pull/remote`, `--json`) | Hecho según su informe; sin revisar. En marcha el añadido: `ext remote show` y unificar el aviso de «ejecuta código» en copy e import |
-| C | Motor y CLI: `server check` con versiones, `server sessions/session`, `server account ls/rm`, frase de entrega opcional (encendida por defecto), nombre de equipo fijo | En marcha |
+| A | Motor y CLI: `session list/info/show/rm/prune/trash`, procesos abiertos, papelera de 30 días | Hecho según su informe; sin revisar |
+| B | Motor y CLI: skills (`ext show/rm/trash/fav/push/pull/remote`, `--json`) | Hecho según su informe, con `ext remote show` y el aviso de código unificado; sin revisar |
+| C | Motor y CLI: `server check` con versiones, `server sessions/session`, `server account ls/rm`, frase de entrega opcional (encendida por defecto), nombre de equipo fijo | Hecho según su informe (sshit 19/19); sin revisar |
 | D | App: menú Inicio · Gestión · Llevar · Traer · Servidor · Este equipo, sin pantallas repetidas | Sin empezar; depende de A, B y C |
 | E | Revisión de seguridad independiente, correcciones, docs, `make test-full`, CI a mano en los tres sistemas, etiqueta, release e instalación | Sin empezar |
+
+**Los tres agentes terminaron el 2026-11-30. En pausa hasta que el usuario diga de continuar; lo siguiente es el bloque D.** API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Falta `make test-full` (con `-race`): nadie lo ha pasado sobre el árbol conjunto.
 
 **Falta encargar o comprobar:**
 - [ ] «Ver» una conversación del servidor sin bajarla (`server chat show`): lo pide el diseño §5 y no está en el encargo de A ni de C.
