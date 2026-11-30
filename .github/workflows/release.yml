@@ -118,11 +118,25 @@ jobs:
           cache-dependency-path: desktop/frontend/package-lock.json
       - name: make y NSIS
         run: |
-          command -v make >/dev/null || choco install make -y --no-progress
+          # community.chocolatey.org da errores 5xx pasajeros: 5 intentos.
+          choco_install() {
+            local wait
+            for wait in 15 30 60 120; do
+              if choco install "$1" -y --no-progress; then return 0; fi
+              echo "::warning::choco install $1 falló; nuevo intento en $wait s"
+              sleep "$wait"
+            done
+            choco install "$1" -y --no-progress
+          }
+          command -v make >/dev/null || choco_install make
+          nsis="/c/Program Files (x86)/NSIS"
           if ! command -v makensis >/dev/null; then
-            nsis="/c/Program Files (x86)/NSIS"
-            [ -x "$nsis/makensis.exe" ] || choco install nsis -y --no-progress
+            [ -x "$nsis/makensis.exe" ] || choco_install nsis
             echo "C:\\Program Files (x86)\\NSIS" >> "$GITHUB_PATH"
+          fi
+          if ! command -v makensis >/dev/null && [ ! -x "$nsis/makensis.exe" ]; then
+            echo "::error::NSIS no está instalado: no hay makensis.exe en $nsis ni en el PATH"
+            exit 1
           fi
       - name: Wails y dependencias del frontend
         run: |
