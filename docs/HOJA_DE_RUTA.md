@@ -16,7 +16,7 @@ La v0.3.1 es la última versión publicada. Lo hecho desde la v0.2.0 (el servido
 
 ### v0.4.0: en curso (2026-11-30). Retomar desde aquí
 
-Diseño aprobado: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](diseno-v0.4.0.html). **Pausa pedida por el usuario:** esperar a que terminen los agentes en marcha y continuar después; no lanzar más bloques hasta que lo diga. El código está **sin commit** en el árbol de trabajo (`git status`, `git diff`); no hacer stash, reset ni checkout.
+Diseño aprobado: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](diseno-v0.4.0.html). **Pausa pedida por el usuario:** A, B y C han terminado y no hay agentes en marcha; no lanzar más bloques hasta que diga «continúa con la v0.4.0». El código está **sin commit** en el árbol de trabajo (`git status`, `git diff`); no hacer stash, reset ni checkout.
 
 | Bloque | Qué | Estado al escribir esto |
 |---|---|---|
@@ -26,12 +26,22 @@ Diseño aprobado: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.
 | D | App: menú Inicio · Gestión · Llevar · Traer · Servidor · Este equipo, sin pantallas repetidas | Sin empezar; depende de A, B y C |
 | E | Revisión de seguridad independiente, correcciones, docs, `make test-full`, CI a mano en los tres sistemas, etiqueta, release e instalación | Sin empezar |
 
-**Los tres agentes terminaron el 2026-11-30. En pausa hasta que el usuario diga de continuar; lo siguiente es el bloque D.** API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Falta `make test-full` (con `-race`): nadie lo ha pasado sobre el árbol conjunto.
+API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Comprobado el 2026-11-30 sobre el árbol conjunto: `make fmt-check vet lint-strict` y `make test` (45 paquetes) en verde. Falta `make test-full` (con `-race`) y la revisión de seguridad.
+
+**Pasos para retomar, por orden:**
+1. `git status` (unos 200 archivos sin commit) y `make lint-strict test`, para confirmar que sigue en verde. Go está en `~/.local/go/bin`.
+2. Encargo corto de motor: `server chat show` (los pendientes de abajo).
+3. **Bloque D**, la app. Primero un agente hace el puente (`internal/desktop`: conversaciones, skills, sesiones del servidor, cuentas subidas, equipo, estado) con sus mocks y tipos; después, en paralelo y por carpetas, (a) menú, Inicio y Este equipo, (b) Gestión con el visor del chat, (c) Llevar y Traer unificados, (d) Servidor con sus pestañas. Al final se borran las pantallas que sobran y una prueba comprueba que cada acción de hoy sigue accesible. La casilla de la frase de la cuenta, **encendida por defecto**. El texto del chat, saneado y nunca como HTML. «Actualizar copysse» mira `Status.Copysse.State`.
+4. **Bloque E:** revisión de seguridad independiente en `docs/AUDITORIA_v0.4.0.md` (borrados y papelera, skills que ejecutan código, parar procesos, entrega sin frase, alias de equipo, clientes v0.3.1 mezclados), correcciones, segunda revisión corta y documentación (la lista está al final de API_v0.4.0.md, más `NOTAS_v0.4.0.md` y el diagrama).
+5. `make test-full` una vez, versión 0.4.0 en `desktop/wails.json` y el frontend, commit, push, **CI a mano (`gh workflow run release.yml --ref master`) hasta que pasen los tres sistemas**, etiqueta `v0.4.0`, comprobar el borrador, publicar e instalar en el PC.
+6. Prueba real en el VPS, **avisando antes**: actualizar allí copysse, `server sessions`, skills y cuenta sin frase; y la fase 3 con llave si el usuario ya la creó.
 
 **Falta encargar o comprobar:**
 - [ ] «Ver» una conversación del servidor sin bajarla (`server chat show`): lo pide el diseño §5 y no está en el encargo de A ni de C.
-- [ ] El contrato entre A y C: `session list --all --all-accounts --open --json` por ssh.
-- [ ] La API para la app de cada bloque está en el informe de su agente; si se pierde, leer `internal/compose` (`Graph.Skills`, `Graph.Extensions`, y los de A y C).
+- [ ] El contrato entre A y C (`session list --all --all-accounts --open --json` por ssh): C lo usa y `sshit` pasa, según su informe; comprobarlo en la revisión.
+- [ ] Quitar la ambigüedad del diseño con «Ver» del servidor: `ext remote show` pasa un momento por una carpeta temporal 0700.
+- [ ] Nombre de equipo viejo del PC del usuario (`DA-B6-C7-8E-B2-08`): apuntarlo como alias con `device rename` de ida y vuelta, tras instalar la v0.4.0.
+- [ ] Fallos menores de la v0.3.1: 14 errores que nombran órdenes de la CLI (`clihints_scan_test.go`), una rama de más si se pierde la respuesta de un `push`, y «Borrar del servidor…» en conversaciones de otras personas de un grupo.
 
 **Decisión del bloque B:** las skills van en un espacio aparte del servidor (`personal-copysse-extensions`), porque un copysse v0.3.1 borraría los objetos que su índice no nombra. Regresión: `TestExtOldClientSafe`.
 

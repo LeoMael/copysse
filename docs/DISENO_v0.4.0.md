@@ -59,7 +59,7 @@ copysse ext push [REF...|--fav] · copysse ext pull [REF...|--fav] [--to HERR[:C
 
 ## 5. Servidor
 
-- **Conversaciones, Skills, Cuentas:** lo subido, con las acciones de Gestión: Ver (se baja y se descifra en memoria, no se escribe en disco), Bajar aquí, Borrar y «Usar en el servidor» (§8).
+- **Conversaciones, Skills, Cuentas:** lo subido, con las acciones de Gestión: Ver (se baja y se descifra; una skill pasa un momento por una carpeta temporal 0700 que se borra siempre), Bajar aquí, Borrar y «Usar en el servidor» (§8).
 - **Sesiones:** lo que trabaja allí. Se pregunta al copysse del servidor (`session list --open --json` por ssh). Los traspasos, desde cualquier PC; y los `claude`/`codex` abiertos sin copysse por **ese mismo usuario**. Entrar, parar (los que no son de copysse, con confirmación de peligro), traer y borrar.
 - **Estado:** usuario (dedicado, sudo), copysse (versión de allí frente a la de aquí, Instalar / Actualizar), claude, codex, tmux, git y espacio. Hoy `server check` da por bueno un copysse antiguo: pasará a avisar.
 - **Grupos:** los de hoy.
