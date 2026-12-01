@@ -34,7 +34,7 @@ export function ProjectSection({ n, choice, s }: Props) {
       description="El proyecto en el que trabajas: el agente seguirá allí con tu código y la conversación.">
       <AccountPicker groups={choice.groups} value={choice.value} label="Cuenta de este equipo"
         onChange={(ref) => { choice.set(ref); s.patch({ project: "", chat: "" }); }} />
-      <ErrorNote message={s.sessions.error} todo="vuelve a abrir esta pantalla; si sigue, revisa el Diagnóstico." />
+      <ErrorNote message={s.sessions.error} todo="vuelve a abrir esta pantalla; si sigue, mira el diagnóstico en Este equipo." />
       {s.sessions.loading && <div role="status" aria-label="Buscando tus proyectos…"><Skeleton className="h-16" /></div>}
       {shown.length > 0 && (
         <RadioGroup aria-label="Proyecto" value={s.project} onValueChange={(project) => s.patch({ project, chat: "" })}>

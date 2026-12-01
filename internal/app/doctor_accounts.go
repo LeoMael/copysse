@@ -62,9 +62,9 @@ func (c *doctorRun) checkAccount(t Tool, a domain.Account) {
 const KindSessionClosed = "account.session"
 
 // SessionClosedHint dice, con los nombres de la app, cómo volver a copiar
-// una sesión que se cerró en este equipo (Mis cuentas y Diagnóstico).
-const SessionClosedHint = "vuelve a copiar tu sesión: en el otro equipo, Llevar mi cuenta → Copiar mi sesión; " +
-	"aquí, Traer mi cuenta"
+// una sesión que se cerró en este equipo (Gestión → Cuentas y Diagnóstico).
+const SessionClosedHint = "vuelve a copiar tu sesión: en el otro equipo, Llevar → Cuenta → Copiar mi sesión; " +
+	"aquí, Traer → De un archivo"
 
 // checkSessionClosed avisa si la cuenta usa una sesión copiada (modo creds)
 // y la herramienta dice que ya no hay sesión (domain.SessionClosed): el
@@ -85,7 +85,7 @@ func (c *doctorRun) checkSessionClosed(t Tool, l string, a domain.Account) {
 	}
 	ch := c.r.add(CheckWarn, "%s: la sesión se cerró en este equipo; %s", l, SessionClosedHint).
 		on(KindSessionClosed, a.Tool, a.Name)
-	ch.Detail = "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y " +
+	ch.Detail = "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Gestión → Cuentas y " +
 		"la vuelves a copiar."
 }
 

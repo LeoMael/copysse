@@ -22,7 +22,7 @@ interface Props {
 
 /**
  * En qué cuenta se instala: por omisión «Según el archivo» (el backend elige y pregunta si hace falta),
- * plegado con su resumen; o una cuenta elegida aquí. Desde Mis cuentas llega abierto con esa cuenta.
+ * plegado con su resumen; o una cuenta elegida aquí. Desde Gestión → Cuentas llega abierto con esa cuenta.
  */
 export function TargetSection({ n, target, onTarget, choice, source = "file" }: Props) {
   const [open, setOpen] = useState(target === "pick");

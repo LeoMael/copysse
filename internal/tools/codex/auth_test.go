@@ -189,7 +189,7 @@ func TestGuides(t *testing.T) {
 	if l := LogoutHint("codex-x", ""); l != "codex-x logout" {
 		t.Errorf("LogoutHint = %q", l)
 	}
-	if !strings.Contains(SharedWarning, "comparten la sesión") || !strings.Contains(SharedWarning, "Mis cuentas") {
+	if !strings.Contains(SharedWarning, "comparten la sesión") || !strings.Contains(SharedWarning, "Gestión → Cuentas") {
 		t.Error("SharedWarning debe decir que la sesión se comparte y dónde se ve si se cierra")
 	}
 }

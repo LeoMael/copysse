@@ -31,6 +31,7 @@ type HubService interface {
 	Pull(ctx context.Context, req app.PullRequest, c app.Confirmer) (*app.PullResult, error)
 	PushAccount(ctx context.Context, req app.AccountPushRequest, c app.Confirmer) (*app.AccountPushResult, error)
 	PullAccount(ctx context.Context, req app.AccountPullRequest, c app.Confirmer) (*app.AccountPullResult, error)
+	RemoveDelivery(ctx context.Context, req app.AccountRemoveRequest, c app.Confirmer) (*app.AccountRemoveResult, error)
 }
 
 // TeamService es app.Team (grupos, fase 2).
@@ -40,11 +41,12 @@ type TeamService interface {
 	List(ctx context.Context, server string) ([]app.TeamEntry, error)
 }
 
-// ContentService es app.ServerContent: lo que hay en el servidor y borrar
-// de él conversaciones guardadas.
+// ContentService es app.ServerContent: lo que hay en el servidor, leer una
+// conversación guardada y borrarlas de él.
 type ContentService interface {
 	Show(ctx context.Context, req app.ServerShowRequest) (*app.ServerShowResult, error)
 	Versions(ctx context.Context, req app.ServerShowRequest, ref string) (*app.HubChatVersions, error)
+	ShowChat(ctx context.Context, req app.ServerChatShowRequest) (*app.ServerChatTranscript, error)
 	RemoveChats(ctx context.Context, req app.ChatRemoveRequest, c app.Confirmer) (*app.ChatRemoveResult, error)
 }
 

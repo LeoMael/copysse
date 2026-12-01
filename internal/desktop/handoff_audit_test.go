@@ -111,7 +111,7 @@ func TestHandoffKeptAndNotCleaned(t *testing.T) {
 		}
 		js := jsonOf(t, h.ev.next(t, EventError).payload)
 		if strings.Contains(js, "copysse handoff") || !strings.Contains(js, "El trabajo ya está aquí") ||
-			!strings.Contains(js, "En el servidor") || strings.Contains(js, "Cerrar el agente") {
+			!strings.Contains(js, "Servidor → Sesiones") || strings.Contains(js, "Cerrar el agente") {
 			t.Errorf("sin limpiar (busy %v): %s", busy, js)
 		}
 	}

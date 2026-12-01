@@ -1,7 +1,8 @@
-// Guiones simulados de Conversaciones en tu servidor (push/pull, en tu espacio o en un grupo) y de las entregas
+// Guiones simulados de Servidor → Conversaciones (push/pull, en tu espacio o en un grupo) y de las entregas
 // de cuenta. Pista: la frase de entrega «frase incorrecta» falla como en el backend (no revela nada y la entrega
 // vuelve a su sitio). Al bajar de un grupo una conversación de otra persona, el comando es el de rama.
 import type { AccountPullReq, AccountPushReq, HubChat, PullReq, PushReq } from "../serverTypes";
+import type { DeliveryInfo } from "../sessionTypes";
 import type { Step } from "./runner";
 import { chatLine, count, info, pick, PROJECTS, PULLABLE, PUSHABLE, settle, spaceHead } from "./hubShared";
 import type { MockState } from "./state";
@@ -66,25 +67,39 @@ export function pullSteps(st: MockState, req: PullReq): Step[] {
   ];
 }
 
-const SHARE_ASK: Step = { kind: "confirm", danger: true, question: { kind: "danger",
-  text: "Quien tenga el servidor y las dos frases (la del espacio y la de entrega) puede usar tu cuenta. ¿Seguir?" } };
+const shareAsk = (noPassphrase = false): Step => ({ kind: "confirm", danger: true, question: { kind: "danger", text: noPassphrase
+  ? "Va sin frase de entrega: quien tenga la llave de tu espacio (o su frase) y entre en el servidor puede usar tu cuenta. ¿Seguir?"
+  : "Quien tenga el servidor y las dos frases (la del espacio y la de entrega) puede usar tu cuenta. ¿Seguir?" } });
 const CREDS_ASK: Step = { kind: "confirm", danger: true, question: { kind: "danger",
   text: "Es «Copiar mi sesión»: cuando uno de los dos equipos renueve la sesión, el otro se quedará fuera. La llave de acceso (claude setup-token) no tiene ese problema. ¿Seguir?" } };
 
+/** Sin frase de entrega: lo que se pierde (y, para varios equipos, otra vez). */
+function noPassphraseAsks(req: AccountPushReq, delivery: DeliveryInfo): Step[] {
+  if (!req.noPassphrase) return [];
+  const ask = (id: string, text: string): Step => ({ kind: "confirm", id, danger: true, delivery, question: { kind: "danger", text } });
+  return [
+    ask("no_delivery_passphrase", "Sin la frase de entrega se pierde la segunda cerradura: quien entre en cualquiera de tus equipos conectados, o robe la llave de tu espacio, podrá abrir esta cuenta mientras no caduque ni se use. ¿Subirla sin frase?"),
+    ...(req.keep ? [ask("keep_no_passphrase", "Sin frase y para varios equipos: hasta que caduque, cada equipo que tenga la llave de tu espacio puede instalar esta cuenta las veces que quiera. ¿Dejarla así?")] : []),
+  ];
+}
+
 export function accountPushSteps(st: MockState, req: AccountPushReq, passphrase: string): Step[] {
   const srv = st.server(req.server);
-  if (passphrase.length < 12) throw { message: "la frase de paso debe tener al menos 12 caracteres" };
+  if (!req.noPassphrase && passphrase.length < 12) throw { message: "la frase de paso debe tener al menos 12 caracteres" };
   const hours = req.ttlHours || 24;
   if (hours < 1 || hours > 168) throw { message: "la caducidad debe estar entre 1 hora y 7 días" };
-  const id = `d-${Math.random().toString(16).slice(2, 10)}`;
+  const id = `${req.noPassphrase ? "dn" : "d"}-${Math.random().toString(16).slice(2, 10)}`;
   const now = Date.now();
+  const expiresAt = new Date(now + hours * 3_600_000).toISOString();
   const add = () => st.deliveries.unshift({ id, tool: req.tool, account: req.account || "default", mode: req.mode, from: "mael@fedora-pc",
-    createdAt: new Date(now).toISOString(), expiresAt: new Date(now + hours * 3_600_000).toISOString(), keep: req.keep, state: "pending", usedBy: "" });
+    createdAt: new Date(now).toISOString(), expiresAt, keep: req.keep, state: "pending", usedBy: "", noPassphrase: req.noPassphrase === true });
   return [
     { kind: "review", lines: [info(`Dejar la sesión de ${req.tool} (cuenta ${req.account || "default"}) en ${srv.name}.`),
-      info("  Va cifrada dos veces: con la llave del espacio y con una frase de entrega que no se guarda."),
+      info(req.noPassphrase ? "  Va cifrada solo con la llave de tu espacio, sin frase de entrega."
+        : "  Va cifrada dos veces: con la llave del espacio y con una frase de entrega que no se guarda."),
       info(`  Caduca en ${hours} h; se borra del servidor en cuanto se instale en otro equipo.`)] },
-    SHARE_ASK,
+    shareAsk(req.noPassphrase),
+    ...noPassphraseAsks(req, { server: srv.name, tool: req.tool, account: req.account || "default", mode: req.mode, expiresAt, keep: req.keep }),
     ...(req.mode === "creds" ? [CREDS_ASK] : []),
     { kind: "effect", run: add },
     { kind: "done", lines: [{ kind: "ok", text: `✓ Sesión de ${req.tool} guardada en ${srv.name} (entrega ${id}, caduca en ${hours}h0m0s).` }] },
@@ -92,14 +107,14 @@ export function accountPushSteps(st: MockState, req: AccountPushReq, passphrase:
 }
 
 export function accountPullSteps(st: MockState, req: AccountPullReq, passphrase: string): Step[] {
-  if (!passphrase) throw { message: "escribe la frase de entrega" };
+  if (!passphrase && !req.noPassphrase) throw { message: "escribe la frase de entrega" };
   const d = st.deliveries.find((x) => x.state === "pending" && (!req.delivery || x.id === req.delivery));
   if (!d) return [{ kind: "error", lines: [{ kind: "error", text: "la entrega ya no está: no hay entregas de cuenta pendientes en el servidor" }] }];
   const wrong: Step = { kind: "error", lines: [{ kind: "error", text: "la frase de entrega no es correcta: la entrega vuelve a su sitio en el servidor" }] };
   const account = req.account || st.resolveAccount(d.tool, "");
   return [
     { kind: "review", lines: [info(`Instalar la sesión de ${d.tool} que dejó ${d.from} (cuenta ${d.account}, ${d.mode === "token" ? "llave de acceso" : "tu sesión (Copiar mi sesión)"}).`)] },
-    SHARE_ASK,
+    shareAsk(d.noPassphrase),
     ...(d.mode === "creds" ? [CREDS_ASK] : []),
     ...(passphrase === "frase incorrecta" ? [wrong] : [
       { kind: "install" } as Step,

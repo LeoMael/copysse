@@ -31,7 +31,7 @@ export default defineConfig(
     },
   },
   {
-    // Única excepción: preferencias de la interfaz (p. ej., la vista de Mis cuentas), con valores de una
+    // Única excepción: preferencias de la interfaz (p. ej., la vista de Gestión → Cuentas), con valores de una
     // lista cerrada. Nunca secretos ni datos de cuentas.
     files: ["src/hooks/useStoredChoice.ts"],
     rules: { "no-restricted-globals": ["error", { name: "sessionStorage", message: "Nada se guarda en sessionStorage." }] },

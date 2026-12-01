@@ -15,7 +15,7 @@ func userEnvLines(r *app.AuthInstallResult) Lines {
 		return append(out, UserEnvResult(r.UserEnv)...)
 	}
 	if r.UserEnvOffer {
-		out = out.add(KindInfo, "Para que CMD, Git Bash, los IDE y `claude` a secas usen la llave: Diagnóstico → \""+
+		out = out.add(KindInfo, "Para que CMD, Git Bash, los IDE y `claude` a secas usen la llave: Este equipo → \""+
 			app.UserEnvFixLabel+"\".")
 	}
 	return out

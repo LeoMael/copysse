@@ -14,12 +14,14 @@ interface Props {
 }
 
 const TEXT: Record<KnownKind | "any", { prompt: string; hint: string; ext?: string; description: string }> = {
-  any: { prompt: "Suelta aquí cualquier archivo de copysse", hint: "Conversaciones o una cuenta: copysse mira qué contiene.",
+  any: { prompt: "Suelta aquí cualquier archivo de copysse", hint: "Conversaciones, skills o una cuenta: copysse mira qué contiene.",
     description: "El que exportaste en el otro equipo. copysse mira qué contiene, no cómo se llama." },
-  account: { prompt: "Suelta aquí el archivo de tu cuenta", hint: "El que creaste en el otro equipo con «Llevar mi cuenta».", ext: ".copysse-auth",
-    description: "El archivo cifrado que creaste en el otro equipo con «Llevar mi cuenta»." },
-  conversations: { prompt: "Suelta aquí el archivo de conversaciones", hint: "El que creaste en el otro equipo con «Llevar conversaciones».", ext: ".copysse",
-    description: "El paquete que creaste en el otro equipo con «Llevar conversaciones»." },
+  account: { prompt: "Suelta aquí el archivo de tu cuenta", hint: "El que creaste en el otro equipo con Llevar → Cuenta.", ext: ".copysse-auth",
+    description: "El archivo cifrado que creaste con Llevar → Cuenta. No necesitas navegador: solo el archivo y su frase de paso." },
+  extensions: { prompt: "Suelta aquí el archivo de skills", hint: "El que creaste en el otro equipo con Llevar → Skills.", ext: ".copysse",
+    description: "El paquete que creaste en el otro equipo con Llevar → Skills." },
+  conversations: { prompt: "Suelta aquí el archivo de conversaciones", hint: "El que creaste en el otro equipo con Llevar → Conversaciones.", ext: ".copysse",
+    description: "El paquete que creaste en el otro equipo con Llevar → Conversaciones." },
 };
 
 /** Apartado 1 de las pantallas de traer: soltar o elegir el archivo y qué contiene (por su contenido). */

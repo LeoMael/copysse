@@ -1,5 +1,5 @@
 import type { Session } from "../../bridge/types";
-import { formatSize } from "../../lib/format";
+import { conversationsText, formatSize } from "../../lib/format";
 
 export interface ChatsForm {
   /** Carpeta del proyecto por la que se filtra ("" = todos). */
@@ -14,9 +14,6 @@ export interface ChatsForm {
 }
 
 export const EMPTY_CHATS: ChatsForm = { project: "", query: "", withMemory: false, withCheckpoints: false, out: null, share: false };
-
-/** Los pasos del asistente, en orden. */
-export const CHATS_STEPS = ["Elige las conversaciones", "Qué incluir y dónde guardar"];
 
 /** Carpetas de proyecto distintas, ordenadas. */
 export function projectsOf(items: Session[]): string[] {
@@ -40,6 +37,14 @@ export function visibleState(selected: string[], visible: string[]): boolean | "
   if (on === 0) return false;
   return on === visible.length ? true : "indeterminate";
 }
+
+/** Lo elegido en pocas palabras; null si no hay nada. */
+export function chosenText(items: Session[]): string | null {
+  return items.length > 0 ? `${conversationsText(items.length)} · ${totalSize(items)}` : null;
+}
+
+/** Qué falta si no hay ninguna marcada. */
+export const PICK_ONE = "Marca al menos una conversación.";
 
 /** Tamaño total de unas conversaciones. */
 export function totalSize(items: Session[]): string {

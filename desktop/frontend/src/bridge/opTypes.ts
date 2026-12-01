@@ -1,5 +1,8 @@
 // Eventos de las operaciones largas (Start*): lo que emite internal/desktop con op:*.
 import type { ChatRemoveInfo } from "./contentTypes";
+import type { TrashEmptyInfo } from "./chatTypes";
+import type { ExtCode } from "./extTypes";
+import type { DeliveryInfo, ServerStopInfo } from "./sessionTypes";
 import type { HandoffMemory, HandoffReturn, HandoffStarted } from "./handoffTypes";
 import type { ChoiceOption, Line } from "./types";
 
@@ -7,14 +10,25 @@ export interface OpReviewPayload {
   opId: string;
   lines: Line[];
 }
-/**
- * kind: qué se pregunta (el id del motor: handoff_token, keep_auth, memory…); memory, solo con kind "memory": lo que traería;
- * remove, solo con kind "server_chat_rm": lo que se borra del servidor.
- */
-export interface OpConfirmPayload {
-  opId: string; confirmId: string; kind?: string; question: Line; danger: boolean; memory?: HandoffMemory;
+/** Lo que acompaña a algunas preguntas, según su kind. */
+export interface OpConfirmDetails {
+  /** memory: lo que traería. */
+  memory?: HandoffMemory;
+  /** server_chat_rm y server_ext_rm: lo que se borra del servidor. */
   remove?: ChatRemoveInfo;
+  /** trash_empty: lo que se borra para siempre. */
+  trash?: TrashEmptyInfo;
+  /** runs_code: qué ejecuta cada una. */
+  code?: ExtCode[];
+  /** with_secrets: qué secretos viajan (nombres o tipos, nunca valores). */
+  secrets?: string[];
+  /** server_stop y handoff_stop: lo que se va a parar. */
+  stop?: ServerStopInfo;
+  /** no_delivery_passphrase y keep_no_passphrase: la entrega. */
+  delivery?: DeliveryInfo;
 }
+/** kind: qué se pregunta (el id del motor: handoff_token, keep_auth, memory…). */
+export interface OpConfirmPayload extends OpConfirmDetails { opId: string; confirmId: string; kind?: string; question: Line; danger: boolean }
 /** Una elección entre varias opciones; se responde con Choose(opId, chooseId, optionId). */
 export interface OpChoosePayload {
   opId: string;

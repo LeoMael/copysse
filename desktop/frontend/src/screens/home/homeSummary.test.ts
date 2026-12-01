@@ -1,30 +1,31 @@
-import { initialAccounts, initialTools } from "../../bridge/mock/data";
+import { initialAccounts } from "../../bridge/mock/data";
+import type { Server } from "../../bridge/serverTypes";
 import type { SetupItem } from "../../bridge/setupTypes";
 import type { Check } from "../../bridge/types";
-import { setupStatus } from "../setup/setupPlan";
-import { checksStatus } from "../../lib/checks";
-import { accountGroups, accountsStatus } from "./homeSummary";
+import { attention, type AttentionInput } from "./homeSummary";
 
-const item = (needed: boolean, blocked = ""): SetupItem => ({ id: "x", title: "x", detail: "", needed, needsAdmin: false, blocked });
+const item = (needed: boolean, blocked = ""): SetupItem => ({ id: "x", title: "Activar los comandos", detail: "", needed, needsAdmin: false, blocked });
+const warn = (title: string) => ({ level: "warn", title }) as Check;
+const none: AttentionInput = { setup: [], accounts: [], checks: [], server: { server: undefined, checks: undefined, error: undefined } };
+const vps = { name: "vps" } as Server;
 
-describe("Inicio: resumen del equipo", () => {
-  it("cuentas por herramienta, sin las herramientas que no tienen ninguna", () => {
-    const counts = accountGroups(initialTools(), initialAccounts()).map((g) => [g.tool.id, g.accounts.length]);
-    expect(counts).toEqual([["claude", 3], ["codex", 2], ["agy", 2]]);
-    expect(accountGroups(initialTools(), [])).toEqual([]);
+describe("Inicio: lo que pide atención", () => {
+  it("nada, o aún no se sabe: no sale nada", () => {
+    expect(attention(none)).toEqual([]);
+    expect(attention({ ...none, setup: undefined, accounts: undefined, checks: undefined })).toEqual([]);
+    expect(attention({ ...none, setup: [item(false), item(true, "política")] })).toEqual([]);
   });
 
-  it("cuentas que piden algo: sin sesión o con la sesión cerrada aquí (no la principal de Antigravity)", () => {
-    expect(accountsStatus(initialAccounts())).toEqual({ label: "2 cuentas sin sesión", tone: "warn" });
-    expect(accountsStatus(initialAccounts().filter((a) => a.loggedIn))).toEqual({ label: "Todo en orden", tone: "ok" });
+  it("lo más importante primero, cada cosa con su pantalla", () => {
+    const list = attention({ setup: [item(true)], accounts: initialAccounts(), checks: [warn("a"), warn("b"), warn("c"), warn("d")],
+      server: { server: vps, checks: [warn("permisos abiertos")], error: undefined } });
+    expect(list.map((a) => [a.id, a.title])).toEqual([
+      ["setup", "Preparar este equipo: falta 1 paso"], ["server", "1 aviso en vps"], ["accounts", "2 cuentas sin sesión"], ["checks", "4 avisos en este equipo"]]);
+    expect(list.map((a) => a.to)).toEqual([{ screen: "device" }, { screen: "server", tab: "status" }, { screen: "manage", tab: "accounts" }, { screen: "device" }]);
+    expect(list[3]!.detail).toBe("a, b, c y 1 más");
   });
 
-  it("diagnóstico y preparación en pocas palabras", () => {
-    const warn = { level: "warn" } as Check;
-    expect(checksStatus([warn])).toEqual({ label: "1 aviso", tone: "warn" });
-    expect(checksStatus([])).toEqual({ label: "Todo bien", tone: "ok" });
-    expect(setupStatus([item(false)])).toEqual({ label: "Listo", tone: "ok" });
-    expect(setupStatus([item(true), item(true), item(false)])).toEqual({ label: "Faltan 2 pasos", tone: "warn" });
-    expect(setupStatus([item(true, "política")])).toEqual({ label: "Hecho lo posible", tone: "muted" });
+  it("un servidor que no responde es lo más serio", () => {
+    expect(attention({ ...none, server: { server: vps, checks: undefined, error: "sin ruta" } })[0]).toMatchObject({ title: "vps no responde", detail: "sin ruta", tone: "danger" });
   });
 });

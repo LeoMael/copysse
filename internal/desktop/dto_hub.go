@@ -13,7 +13,7 @@ type Server struct {
 	Default bool     `json:"default"`
 	Spaces  []string `json:"spaces"` // espacios con llave en este equipo
 	// Team, si no es "", dice que es el usuario de ese grupo en el servidor
-	// (copysse-<grupo>): sale en la pantalla Grupo, no en Mi servidor.
+	// (copysse-<grupo>): sale en Servidor → Grupos, no como servidor propio.
 	Team string `json:"team"`
 }
 
@@ -48,6 +48,8 @@ type Delivery struct {
 	Keep      bool   `json:"keep"`
 	State     string `json:"state"`  // pending | consumed | expired
 	UsedBy    string `json:"usedBy"` // equipos que la instalaron, separados por comas
+	// NoPassphrase: se subió sin frase de entrega (no hace falta al instalarla).
+	NoPassphrase bool `json:"noPassphrase"`
 }
 
 // ServerSetupReq es la petición de StartServerSetup.
@@ -104,6 +106,8 @@ type AccountPushReq struct {
 	Mode     string `json:"mode"`     // token | creds
 	TTLHours int    `json:"ttlHours"` // 1–168; 0 = 24
 	Keep     bool   `json:"keep"`
+	// NoPassphrase: sin frase de entrega (por defecto, con ella).
+	NoPassphrase bool `json:"noPassphrase"`
 }
 
 // AccountPullReq es la petición de StartAccountPull.
@@ -112,4 +116,6 @@ type AccountPullReq struct {
 	Delivery string `json:"delivery"` // "" = la más reciente pendiente
 	Tool     string `json:"tool"`     // "" = la de la entrega
 	Account  string `json:"account"`  // "" = la de la entrega si existe aquí; si no, la principal
+	// NoPassphrase: la entrega es sin frase (Delivery.NoPassphrase).
+	NoPassphrase bool `json:"noPassphrase"`
 }

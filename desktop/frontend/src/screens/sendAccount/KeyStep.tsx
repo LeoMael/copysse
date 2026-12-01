@@ -32,7 +32,7 @@ export function KeyStep({ n, setup, tool, account, who }: Props) {
     <>
       <FlowSection n={n} title="Crear la llave" status={saved ? "done" : "active"} open={!saved} summary={summary}
         description="Una sola vez: la llave queda guardada en este equipo y después se lleva en el archivo.">
-        {setup.error ? <ErrorNote message={setup.error} todo="revisa el Diagnóstico y vuelve a intentarlo." />
+        {setup.error ? <ErrorNote message={setup.error} todo="mira el diagnóstico en Este equipo y vuelve a intentarlo." />
           : setup.data ? <KeyMethods setup={setup.data} tool={tool} account={account} who={who} auto={auto} manual={manual} />
           : <div role="status" aria-label="Cargando…"><Skeleton className="h-24" /></div>}
       </FlowSection>

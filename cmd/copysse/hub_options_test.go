@@ -10,7 +10,7 @@ import (
 // sin él, texto.
 func TestHubBadOptionsJSON(t *testing.T) {
 	hubCLI(t)
-	for _, cmd := range []string{"push", "pull", "server add", "server setup", "server ls", "server show", "server chat rm",
+	for _, cmd := range []string{"push", "pull", "server add", "server setup", "server ls", "server show", "server chat rm", "server chat show",
 		"server rm", "server check", "server key", "team init", "team join", "team ls", "team repair", "handoff",
 		"handoff status", "handoff back", "server sessions", "server session attach", "server session stop", "server session rm",
 		"server account ls", "server account rm", "device", "device rename"} {

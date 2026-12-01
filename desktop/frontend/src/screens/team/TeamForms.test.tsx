@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { renderWithBridge } from "../../test/render";
 import { expectNowhere } from "../../test/secrets";
-import { TeamScreen } from "./TeamScreen";
+import { ServerNav } from "../../test/serverNav";
 
 const PHRASE = "frase del grupo bien larga 7";
 type User = ReturnType<typeof renderWithBridge>["user"];
@@ -14,7 +14,7 @@ async function open(user: User, button: "Crear grupo" | "Unirme a un grupo") {
 describe("Grupo: crear un grupo y unirse", () => {
   it("crear: el administrador una vez, el nombre y la frase dos veces; dos confirmaciones de peligro y el éxito con lo siguiente", async () => {
     const onNavigate = vi.fn();
-    const { user, bridge } = renderWithBridge(<TeamScreen onNavigate={onNavigate} />);
+    const { user, bridge } = renderWithBridge(<ServerNav start={{ tab: "groups" }} onNavigate={onNavigate} />);
     const init = vi.spyOn(bridge, "StartTeamInit");
     await open(user, "Crear grupo");
     const bar = screen.getByRole("group", { name: "Acciones" });
@@ -37,11 +37,11 @@ describe("Grupo: crear un grupo y unirse", () => {
     expect(await screen.findByRole("heading", { name: "Grupo web creado" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Terminado" })).toHaveTextContent(/Añadir miembro.*con su llave pública/);
     await user.click(screen.getByRole("button", { name: "Ver conversaciones del grupo" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "hubChats", team: "web" });
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", tab: "chats", team: "web" });
   });
 
   it("crear: un grupo en el que ya estás no se vuelve a crear; las frases tienen que coincidir", async () => {
-    const { user, bridge } = renderWithBridge(<TeamScreen onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<ServerNav start={{ tab: "groups" }} />);
     const init = vi.spyOn(bridge, "StartTeamInit");
     await open(user, "Crear grupo");
     await user.type(screen.getByLabelText("Nombre del grupo"), "acme");
@@ -58,7 +58,7 @@ describe("Grupo: crear un grupo y unirse", () => {
   });
 
   it("unirse: el equipo del servidor sin usuario, el grupo y su frase; el servidor se llama <equipo>-<grupo>", async () => {
-    const { user, bridge } = renderWithBridge(<TeamScreen onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<ServerNav start={{ tab: "groups" }} />);
     const join = vi.spyOn(bridge, "StartTeamJoin");
     await open(user, "Unirme a un grupo");
     expect(screen.getByRole("region", { name: /Antes, tu llave/ })).toHaveTextContent(/~\/\.ssh\/id_ed25519\.pub/);
@@ -79,7 +79,7 @@ describe("Grupo: crear un grupo y unirse", () => {
   });
 
   it("unirse a un grupo ya registrado aquí (desde su tarjeta): sin equipo, solo la frase", async () => {
-    const { user, bridge } = renderWithBridge(<TeamScreen onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<ServerNav start={{ tab: "groups" }} />);
     const join = vi.spyOn(bridge, "StartTeamJoin");
     await user.click(await screen.findByRole("button", { name: "Unirme al grupo diseno…" }));
     expect(screen.getByLabelText("Nombre del grupo")).toHaveValue("diseno");

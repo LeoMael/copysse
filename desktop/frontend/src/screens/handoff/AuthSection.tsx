@@ -35,7 +35,7 @@ export function AuthSection({ n, s, tool, account }: Props) {
         <RadioCard value="auto" title="Automático" recommended>{autoText(s)}</RadioCard>
         <RadioCard value="token" title="Llevar mi llave de acceso" disabled={!hasToken}>
           {hasToken ? "La recibe el agente al arrancar y se borra del disco, pero lo que ejecute allí (pruebas, dependencias) puede leerla hasta que traigas el trabajo de vuelta. Te lo preguntaremos como acción con riesgo."
-            : "Esta cuenta no tiene llave guardada aquí: créala en Llevar mi cuenta → Llave de acceso."}
+            : "Esta cuenta no tiene llave guardada aquí: créala en Llevar → Cuenta → Llave de acceso."}
         </RadioCard>
         <RadioCard value="none" title="Iniciaré sesión yo allí">
           No viaja nada. Al ver el agente (con el comando que te daremos), inicia sesión en el servidor.

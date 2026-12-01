@@ -8,6 +8,7 @@
 // Servidor propio: ver serverOps.ts, hubOps.ts y contentOps.ts (lo que hay allí; por omisión ya hay un VPS preparado; sin él, `noServer`).
 // Grupos: ver teamOps.ts, teamHubOps.ts y teamSetupOps.ts (ya estás en «acme»; «diseno» está sin unirte); tu llave ssh
 // y salir de un grupo, memberOps.ts. Pasar el trabajo al servidor: ver handoffOps.ts («web» ya está allí).
+// Gestión (v0.4.0): conversaciones, chatOps.ts; skills, extOps.ts y extRemoteOps.ts; sesiones y estado del servidor, remoteSessionOps.ts.
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
@@ -22,6 +23,7 @@ import type { ServerUser } from "./handoffData";
 import { initSetup, setupSteps } from "./setupOps";
 import { serverOpsFor } from "./bridgeServer";
 import { teamOpsFor } from "./bridgeTeam";
+import { manageOpsFor } from "./bridgeManage";
 import { handoffOpsFor } from "./bridgeHandoff";
 import { tokenSetupSteps, type TokenSetupMode } from "./tokenSetupOps";
 
@@ -34,7 +36,7 @@ export interface MockOptions {
   firstRun?: boolean;
   /** El equipo ya está listo: nada de SetupPlan hace falta (ni bloqueado). */
   setupReady?: boolean;
-  /** Sin servidor propio registrado (Mi servidor abre «Preparar mi servidor»). Los grupos siguen. */
+  /** Sin servidor propio registrado (Servidor ofrece «Preparar mi servidor»). Los grupos siguen. */
   noServer?: boolean;
   /** Sin grupos registrados en este equipo. */
   noTeams?: boolean;
@@ -42,12 +44,18 @@ export interface MockOptions {
   noConsent?: boolean;
   /** Este equipo aún no tiene llave ssh (Unirme a un grupo ofrece crearla). */
   noSshKey?: boolean;
-  /** Sin ningún trabajo en el servidor (Inicio no enseña «En el servidor»). */
+  /** Sin ningún trabajo en el servidor (Inicio no enseña «Trabajando en tu servidor»). */
   noHandoffs?: boolean;
   /** El copysse del servidor ya está al día (sin «Subir copysse»). */
   copysseReady?: boolean;
   /** Con qué usuario se entra en el servidor (por omisión, el dedicado; unknown: no se pudo saber). */
   serverUser?: ServerUser;
+  /** Sin ninguna conversación en este equipo. */
+  noChats?: boolean;
+  /** Sin ninguna skill, ni aquí ni en el servidor. */
+  noSkills?: boolean;
+  /** El servidor no tiene copysse, o es demasiado antiguo para decir qué hay abierto. */
+  sessionsMissing?: "no_copysse" | "old_copysse";
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -82,6 +90,9 @@ function initialState(opts: MockOptions): MockState {
   if (opts.noHandoffs) st.handoffs = [];
   if (opts.copysseReady) st.copysse = "ok";
   if (opts.serverUser) withServerUser(st, opts.serverUser);
+  if (opts.noChats) st.sessions = {};
+  if (opts.noSkills) { st.manage.exts = []; st.manage.remoteExts = []; st.manage.favorites = []; }
+  if (opts.sessionsMissing) st.manage.sessionsMissing = opts.sessionsMissing;
   return st;
 }
 
@@ -115,6 +126,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     ...serverOpsFor(st, op, later),
     ...teamOpsFor(st, op, later),
     ...handoffOpsFor(st, op, later),
+    ...manageOpsFor(st, op, later),
     SetupPlan: () => later(() => st.setup),
     FirstRun: () => later(() => st.firstRun),
     StartSetup: (ids) => op(() => setupSteps(st, ids)),

@@ -8,9 +8,9 @@ import (
 // SharedWarning es el aviso breve de «Copiar mi sesión» con Codex: los dos
 // equipos comparten la sesión (Codex renueva el refresh token y su
 // documentación no lo prevé para varios equipos), y si uno se queda fuera
-// copysse lo dice en Mis cuentas.
+// copysse lo dice en Gestión → Cuentas.
 const SharedWarning = "los dos equipos comparten la sesión (Codex renueva el refresh token y no es un mecanismo " +
-	"oficial): si uno se queda fuera, copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar"
+	"oficial): si uno se queda fuera, copysse te lo dirá en Gestión → Cuentas (o en copysse account list) y la vuelves a copiar"
 
 // LoginGuide explica cómo iniciar sesión sin navegador en la cuenta con
 // `codex login --device-auth` (el método recomendado).

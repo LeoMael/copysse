@@ -13,17 +13,17 @@ interface Props {
 }
 
 function nextSteps(team: string, created: boolean) {
-  const share = <>Comparte conversaciones: <strong>Conversaciones en tu servidor</strong> → <strong>Dónde: Grupo {team}</strong> → <strong>Subir</strong>.
+  const share = <>Comparte conversaciones: <strong>Servidor</strong> → <strong>Conversaciones</strong> → <strong>Dónde: Grupo {team}</strong> → <strong>Subir</strong>.
     Antes verás qué verá el grupo.</>;
   if (created) {
     return [
       <>Dale la frase del grupo a cada miembro por un canal seguro. copysse no la guarda.</>,
-      <>Añade a cada miembro: <strong>Grupo</strong> → <strong>Administrar miembros</strong> → <strong>Añadir miembro</strong>, con su llave pública.</>,
+      <>Añade a cada miembro: <strong>Servidor</strong> → <strong>Grupos</strong> → <strong>Administrar miembros</strong> → <strong>Añadir miembro</strong>, con su llave pública.</>,
       share,
     ];
   }
   return [
-    <>Trae lo que suben los demás: <strong>Conversaciones en tu servidor</strong> → <strong>Dónde: Grupo {team}</strong> → <strong>Traer</strong>.
+    <>Trae lo que suben los demás: <strong>Servidor</strong> → <strong>Conversaciones</strong> → <strong>Dónde: Grupo {team}</strong> → <strong>Traer</strong>.
       Las de otras personas se continúan como rama tuya.</>,
     share,
   ];
@@ -36,7 +36,7 @@ export function TeamDone({ team, created, result, onDone, onNavigate }: Props) {
       description="Lo que compartas lo leerán las personas del grupo; el servidor no puede leer nada."
       next={nextSteps(team, created)}
       actions={<>
-        <Button variant="primary" onClick={() => onNavigate({ screen: "hubChats", team })}>Ver conversaciones del grupo</Button>
+        <Button variant="primary" onClick={() => onNavigate({ screen: "server", tab: "chats", team })}>Ver conversaciones del grupo</Button>
         <Button onClick={onDone}>Ver mis grupos</Button>
       </>} />
   );

@@ -1,4 +1,4 @@
-// Métodos simulados del servidor propio (Mi servidor, Conversaciones en tu servidor y entregas de cuenta).
+// Métodos simulados del servidor propio (Servidor: estado, conversaciones y entregas de cuenta).
 import type { BridgeMethods } from "../api";
 import { chatRemoveSteps, chatVersions, serverContent } from "./contentOps";
 import { accountPullSteps, accountPushSteps, hubList, pullSteps, pushSteps } from "./hubOps";

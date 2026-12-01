@@ -34,7 +34,7 @@ function heldWhere(back: HandoffReturn) {
 
 /** Cómo quedó el servidor, en llano. */
 export function serverText(back: HandoffReturn): string {
-  if (back.kept) return "El servidor se quedó como estaba: el trabajo sigue en Inicio → En el servidor; tráelo otra vez para traer lo nuevo y limpiarlo.";
+  if (back.kept) return "El servidor se quedó como estaba: el trabajo sigue en Inicio → Trabajando en tu servidor; tráelo otra vez para traer lo nuevo y limpiarlo.";
   if (back.cleaned && back.keepAuth) return "El servidor quedó sin carpeta de trabajo ni conversación. Tu llave sigue en esa cuenta del servidor: quítala de ella allí cuando ya no la necesites.";
   if (back.cleaned) return "El servidor quedó limpio: sin carpeta de trabajo, sin conversación y sin llave.";
   return "El servidor se quedó como estaba.";

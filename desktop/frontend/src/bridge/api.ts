@@ -18,10 +18,11 @@ import type { SetupItem } from "./setupTypes";
 import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq, ServerUseReq } from "./serverTypes";
 import type { PushPreview, SSHKeyInfo, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
 import type { ChatRemoveReq, ChatVersions, ServerContent, StoredChatRef } from "./contentTypes";
+import type { ManageMethods } from "./manageApi";
 import type { HandoffBackReq, HandoffEntry, HandoffPlan, HandoffReq } from "./handoffTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
-export interface BridgeMethods {
+export interface BridgeMethods extends ManageMethods {
   Tools(): Promise<Tool[]>;
   Accounts(tool: string): Promise<Account[]>;
   Sessions(tool: string, account: string, project: string, all: boolean): Promise<SessionList>;
@@ -87,7 +88,7 @@ export interface BridgeMethods {
   StartPush(req: PushReq): Promise<string>;
   /** op:done.resume trae el comando para continuar cada conversación. */
   StartPull(req: PullReq): Promise<string>;
-  /** Doble cifrado; la frase de entrega viaja una vez y no se guarda. Confirmaciones de peligro. */
+  /** Doble cifrado; la frase de entrega viaja una vez y no se guarda. Confirmaciones de peligro. Con req.noPassphrase va "" y pide además no_delivery_passphrase (y keep_no_passphrase con keep). */
   StartAccountPush(req: AccountPushReq, deliveryPassphrase: string): Promise<string>;
   StartAccountPull(req: AccountPullReq, deliveryPassphrase: string): Promise<string>;
 

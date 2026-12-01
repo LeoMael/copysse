@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
-import { TeamScreen } from "./TeamScreen";
+import { ServerNav } from "../../test/serverNav";
 
 type User = ReturnType<typeof renderWithBridge>["user"];
 
@@ -15,7 +15,7 @@ async function openJoin(user: User) {
 
 describe("Grupo: lo que hace un miembro en este equipo", () => {
   it("unirse: «Mostrar mi llave pública» la enseña entera para copiarla, sin pedirla antes de pulsar", async () => {
-    const { user, bridge } = renderWithBridge(<TeamScreen onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<ServerNav start={{ tab: "groups" }} />);
     const read = vi.spyOn(bridge, "SSHKey");
     const keyStep = await openJoin(user);
     expect(read).not.toHaveBeenCalled();
@@ -28,7 +28,7 @@ describe("Grupo: lo que hace un miembro en este equipo", () => {
 
   it("unirse sin llave: ofrece crearla, lo confirma y después la enseña", async () => {
     const bridge = createMockBridge({ delayMs: 0, noSshKey: true });
-    const { user } = renderWithBridge(<TeamScreen onNavigate={() => {}} />, bridge);
+    const { user } = renderWithBridge(<ServerNav start={{ tab: "groups" }} />, bridge);
     const create = vi.spyOn(bridge, "StartSSHKeyCreate");
     const keyStep = await openJoin(user);
     await user.click(within(keyStep).getByRole("button", { name: "Mostrar mi llave pública" }));
@@ -44,7 +44,7 @@ describe("Grupo: lo que hace un miembro en este equipo", () => {
   });
 
   it("salir de un grupo: dice qué se borra y qué se queda, lo confirma y el grupo desaparece", async () => {
-    const { user, bridge } = renderWithBridge(<TeamScreen onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<ServerNav start={{ tab: "groups" }} />);
     const leave = vi.spyOn(bridge, "StartTeamLeave");
     const remove = vi.spyOn(bridge, "StartServerRemove");
     const acme = await card("acme");

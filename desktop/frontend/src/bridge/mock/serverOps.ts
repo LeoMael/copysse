@@ -1,4 +1,4 @@
-// Guiones simulados de Mi servidor. Pistas para probar a mano: un administrador con «sin-huella» falla como
+// Guiones simulados de Servidor → Estado. Pistas para probar a mano: un administrador con «sin-huella» falla como
 // un servidor cuya huella no está en known_hosts; uno que no es root@ pide la contraseña de sudo (op:input
 // secreto). La frase del espacio y la de sudo se comprueban y se descartan: nunca se guardan.
 import type { ServerSetupReq, ServerUseReq } from "../serverTypes";

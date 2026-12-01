@@ -7,7 +7,6 @@ import { PassphrasePair } from "./PassphrasePair";
 import { PathField } from "../PathField";
 import { FlowSection } from "./FlowSection";
 import type { PassphraseState } from "./passphrase";
-import { StepIndicator } from "./StepIndicator";
 
 function Toggle() {
   const [open, setOpen] = useState(false);
@@ -38,15 +37,6 @@ describe("FlowSection: apartado numerado", () => {
     expect(region).toHaveTextContent("Qué se decide");
     expect(region).not.toHaveTextContent("Lo recomendado");
     expect(within(region).getByRole("button", { name: "Hecho (Cómo)" })).toHaveAttribute("aria-expanded", "true");
-  });
-});
-
-describe("StepIndicator", () => {
-  it("«Paso 2 de 3» y el paso actual marcado", () => {
-    render(<StepIndicator steps={["Uno", "Dos", "Tres"]} current={1} />);
-    const nav = screen.getByRole("navigation", { name: "Pasos" });
-    expect(nav).toHaveTextContent("Paso 2 de 3");
-    expect(within(nav).getAllByRole("listitem").find((li) => li.getAttribute("aria-current") === "step")).toHaveTextContent("Dos");
   });
 });
 

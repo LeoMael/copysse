@@ -1,12 +1,12 @@
 import { useState } from "react";
 import type { AuthExportMode, Tool, TokenSetup } from "../../bridge/types";
 import { useAuthExportPath, useTokenSetup } from "../../hooks/queries";
-import { defaultServer, useServers } from "../../hooks/serverQueries";
 import type { Server } from "../../bridge/serverTypes";
 import type { AccountChoice } from "../../hooks/useAccountChoice";
 import { useOperation, type Operation } from "../../hooks/useOperation";
 import type { Query } from "../../hooks/useQuery";
 import type { AccountRef } from "../../lib/accountChoice";
+import type { Via } from "../types";
 import { EMPTY_SEND, exportMode, methodOf, type Method, type SendForm } from "./sendForm";
 import { useSendSubmit, type SendSubmit } from "./useSendSubmit";
 
@@ -29,17 +29,11 @@ export interface SendAccountState {
   server: Server | undefined;
 }
 
-/**
- * Todo el estado de «Llevar mi cuenta». Lo escrito se conserva al cambiar de cuenta o de método. Con
- * `via: "server"` (desde Mi servidor) empieza en la entrega por el servidor.
- */
-export function useSendAccount(choice: AccountChoice, via?: "server"): SendAccountState {
+/** Todo el estado de Llevar → Cuenta. Lo escrito se conserva al cambiar de cuenta, de método o de destino. */
+export function useSendAccount(choice: AccountChoice, via: Via, server: Server | undefined): SendAccountState {
   const tool = choice.tool!;
   const { account } = choice;
-  const [raw, setForm] = useState<SendForm>(() => ({ ...EMPTY_SEND, via: via ?? "file" }));
-  const server = defaultServer(useServers().data);
-  // Sin servidor (o mientras se sabe si lo hay), la entrega por el servidor no se ofrece: archivo cifrado.
-  const form = server || raw.via !== "server" ? raw : { ...raw, via: "file" as const };
+  const [form, setForm] = useState<SendForm>(EMPTY_SEND);
   const patch = (p: Partial<SendForm>) => setForm((f) => ({ ...f, ...p }));
   const method = methodOf(form, tool.authModes);
   const mode = exportMode(form, tool.authModes);
@@ -47,7 +41,7 @@ export function useSendAccount(choice: AccountChoice, via?: "server"): SendAccou
   const defOut = useAuthExportPath(tool.id, account, mode ?? "creds", mode !== null);
   const out = form.out ?? defOut.data ?? "";
   const op = useOperation();
-  const send = useSendSubmit(tool.id, account, form, out, server?.name ?? "", op);
+  const send = useSendSubmit(tool.id, account, form, via, out, server?.name ?? "", op);
   const pickAccount = (ref: AccountRef) => { choice.set(ref); patch({ out: null }); };
   const needsKey = mode === "token" && setup.data?.hasToken !== true;
   return { tool, form, patch, pickAccount, method, mode, setup, needsKey, out, op, send, server };

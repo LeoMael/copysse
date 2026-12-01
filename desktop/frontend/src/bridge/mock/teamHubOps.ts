@@ -33,7 +33,7 @@ function shareWarnings(team: string, chats: PreviewChat[]): Line[] {
   return out;
 }
 
-const noConsent = (team: string) => `Falta tu consentimiento para compartir conversaciones con el grupo ${team}: ve a Grupo → Dar mi consentimiento`;
+const noConsent = (team: string) => `Falta tu consentimiento para compartir conversaciones con el grupo ${team}: ve a Servidor → Grupos → Dar mi consentimiento`;
 
 /** HubPushPreview: lo que subiría StartPush al grupo, sin subir nada. */
 export function pushPreview(st: MockState, req: PushReq): PushPreview {

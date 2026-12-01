@@ -1,20 +1,18 @@
 // Estado de una operación larga, derivado solo de los eventos del puente.
-import type { ChatRemoveInfo } from "../bridge/contentTypes";
-import type { HandoffMemory, HandoffReturn, HandoffStarted } from "../bridge/handoffTypes";
+import type { HandoffReturn, HandoffStarted } from "../bridge/handoffTypes";
+import type { OpConfirmDetails } from "../bridge/opTypes";
 import type { ChoiceOption, Line, OpEvent } from "../bridge/types";
+import { confirmDetailsOf } from "../lib/confirmDetails";
 
 export type OpPhase = "idle" | "starting" | "running" | "done" | "error";
 
-export interface OpQuestion {
+/** Con los detalles de su kind (los que enseña ConfirmDetails). */
+export interface OpQuestion extends OpConfirmDetails {
   confirmId: string;
   /** Qué se pregunta (el id del motor; "" si no llegó). */
   kind: string;
   question: Line;
   danger: boolean;
-  /** Con kind "memory": lo que traería la memoria del proyecto. */
-  memory?: HandoffMemory;
-  /** Con kind "server_chat_rm": lo que se borra del servidor. */
-  remove?: ChatRemoveInfo;
 }
 
 export interface OpChoice {
@@ -81,8 +79,8 @@ function onEvent(s: OpState, ev: OpEvent): OpState {
     case "op:review":
       return { ...s, review: ev.payload.lines };
     case "op:confirm": {
-      const { confirmId, kind, question, danger, memory, remove } = ev.payload;
-      return { ...s, question: { confirmId, kind: kind ?? "", question, danger, ...(memory ? { memory } : {}), ...(remove ? { remove } : {}) } };
+      const { confirmId, kind, question, danger } = ev.payload;
+      return { ...s, question: { confirmId, kind: kind ?? "", question, danger, ...confirmDetailsOf(ev.payload) } };
     }
     case "op:choose": {
       const { chooseId, question, options } = ev.payload;

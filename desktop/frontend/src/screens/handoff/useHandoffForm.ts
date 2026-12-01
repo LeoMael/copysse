@@ -33,16 +33,16 @@ export interface HandoffState {
   submit: () => void;
 }
 
-/** Todo el estado de «Pasar el trabajo al servidor». Cambiar de cuenta vuelve a empezar por el proyecto. */
-export function useHandoffForm(choice: AccountChoice): HandoffState {
+/** Todo el estado de «Pasar el trabajo al servidor» (con `initialChat`, empieza en ella y en su proyecto). Cambiar de cuenta vuelve a empezar por el proyecto. */
+export function useHandoffForm(choice: AccountChoice, initialChat = ""): HandoffState {
   const tool = choice.tool?.id ?? "";
   const { account } = choice;
-  const [form, setForm] = useState<HandoffForm>(EMPTY_HANDOFF);
+  const [form, setForm] = useState<HandoffForm>({ ...EMPTY_HANDOFF, chat: initialChat });
   const patch = (p: Partial<HandoffForm>) => setForm((f) => ({ ...f, ...p }));
   const sessions = useSessions(tool, account);
   const all = sessions.data?.items ?? [];
   const projects = recentProjects(all);
-  const project = form.project || projects[0]?.dir || "";
+  const project = form.project || all.find((c) => c.id === initialChat)?.cwd || projects[0]?.dir || "";
   const chats = chatsIn(all, project);
   const chat = pickChat(chats, form.chat);
   const servers = personalServers(useServers().data);

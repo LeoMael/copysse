@@ -1,39 +1,58 @@
-export type ScreenId = "home" | "importFile" | "sendAccount" | "receiveAccount" | "sendChats" | "receiveChats" | "accounts" | "doctor" | "setup"
-  | "server" | "serverContent" | "hubChats" | "team" | "handoff";
+/** Las seis pantallas del menú. Lo demás son pestañas (tab) o acciones (handoff, flow) dentro de ellas. */
+export type ScreenId = "home" | "manage" | "send" | "receive" | "server" | "device";
 
-/** A dónde ir, con lo que ya se sabe (p. ej., la cuenta elegida en Mis cuentas). */
+export type ManageTab = "chats" | "skills" | "accounts";
+export type ReceiveTab = "server" | "file";
+export type ServerTab = "sessions" | "chats" | "skills" | "accounts" | "status" | "groups";
+export type TabId = ManageTab | ReceiveTab | ServerTab;
+
+/** Qué se lleva o se trae. */
+export type What = "chats" | "skills" | "account";
+/** A dónde se lleva: tu servidor, un archivo u otro equipo por SSH. */
+export type Via = "server" | "file" | "ssh";
+
+/** Los asistentes de Servidor, que ocupan la pantalla entera mientras duran. */
+export type ServerFlow = "setup" | "createTeam" | "joinTeam";
+
+/** `handoff` para pasar un trabajo nuevo (cualquier otro valor es el id de uno que se trae de vuelta). */
+export const NEW_HANDOFF = "new";
+
+/** A dónde ir, con lo que ya se sabe (p. ej., la cuenta elegida en Gestión → Cuentas). */
 export interface NavTarget {
   screen: ScreenId;
-  /** Herramienta y cuenta con las que empieza la pantalla (p. ej., «Llevar a otro equipo» en una tarjeta). */
+  /** Pestaña con la que se abre (Gestión, Traer y Servidor). Sin ella, la primera. */
+  tab?: TabId;
+  /** Herramienta y cuenta con las que empieza la pantalla (p. ej., «Llevar a otro equipo» en una cuenta). */
   tool?: string;
   account?: string;
-  /** Archivo ya elegido (p. ej., soltado en Inicio): la pantalla empieza con él. */
+  /** Archivo ya elegido (p. ej., soltado en Inicio): Traer empieza con él. */
   path?: string;
-  /** De dónde viene lo que se trae o a dónde se lleva (p. ej., «Traer mi cuenta → Desde mi servidor»). */
-  via?: "server";
-  /** El grupo ya elegido (p. ej., «Ver conversaciones» en Grupo abre Conversaciones en tu servidor en ese grupo). */
+  /** Qué se lleva o se trae (Llevar y Traer). Sin él, conversaciones. */
+  what?: What;
+  /** A dónde se lleva (Llevar). Sin él, tu servidor si lo hay y, si no, un archivo. */
+  via?: Via;
+  /** El grupo ya elegido (p. ej., «Ver conversaciones» de un grupo). */
   team?: string;
-  /** Un trabajo en el servidor (Inicio → En el servidor → «Traer de vuelta» abre Pasar el trabajo para traerlo). */
+  /** Servidor → pasar un trabajo (NEW_HANDOFF) o traer de vuelta ese. */
   handoff?: string;
+  /** Servidor → un asistente: preparar un servidor, crear un grupo o unirse a uno. */
+  flow?: ServerFlow;
+  /** Conversaciones ya marcadas (ids de `tool`/`account`). */
+  chats?: string[];
+  /** Skills ya marcadas (sus referencias). */
+  exts?: string[];
+  /** Traer → De mi servidor: de cuál (sin él, el de por defecto) y la entrega de cuenta ya elegida. */
+  fromServer?: string;
+  delivery?: string;
 }
 
 export type Navigate = (to: NavTarget) => void;
 
 /**
- * Lo que recibe cada pantalla al abrirse. No hay una herramienta global: cada pantalla elige una cuenta
- * (y con ella su herramienta). `tool`/`account` solo son el valor inicial; sin ellos, la principal de la
- * primera herramienta detectada.
+ * Lo que recibe cada pantalla al abrirse: el destino (menos la propia pantalla) y cómo ir a otra. No hay una
+ * herramienta global: cada pantalla elige una cuenta (y con ella su herramienta). `tool`/`account` solo son el valor
+ * inicial; sin ellos, la principal de la primera herramienta detectada.
  */
-export interface WizardProps {
-  tool?: string;
-  account?: string;
-  /** Archivo ya elegido y reconocido. */
-  path?: string;
-  /** Empezar por el servidor propio (Llevar o Traer mi cuenta). */
-  via?: "server";
-  /** Empezar en ese grupo (Conversaciones en tu servidor). */
-  team?: string;
-  /** Traer de vuelta ese trabajo del servidor (Pasar el trabajo). */
-  handoff?: string;
+export interface ScreenProps extends Omit<NavTarget, "screen"> {
   onNavigate: Navigate;
 }

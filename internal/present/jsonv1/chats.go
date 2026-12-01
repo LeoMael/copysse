@@ -163,15 +163,47 @@ type SessionShowData struct {
 // SessionShow traduce Chats.Show.
 func SessionShow(r *app.ChatTranscript) (SessionShowData, []Warning) {
 	p := r.Page
-	d := SessionShowData{Session: localSession(r.Row), Messages: []Message{}, Total: p.Total, More: p.More, BadLines: p.BadLines}
+	return SessionShowData{Session: localSession(r.Row), Messages: messages(p), Total: p.Total, More: p.More, Next: nextMessage(p),
+		BadLines: p.BadLines}, Warnings(r.Warnings)
+}
+
+func messages(p domain.Transcript) []Message {
+	out := []Message{}
 	for _, m := range p.Messages {
-		d.Messages = append(d.Messages, Message{N: m.N, Role: m.Role, At: stamp(m.At), Kind: m.Kind, Text: m.Text,
+		out = append(out, Message{N: m.N, Role: m.Role, At: stamp(m.At), Kind: m.Kind, Text: m.Text,
 			ToolName: m.ToolName, Truncated: m.Truncated, Sidechain: m.Sidechain})
 	}
+	return out
+}
+
+// nextMessage es dónde empieza la página siguiente (0 si no hay más).
+func nextMessage(p domain.Transcript) int {
 	if n := len(p.Messages); p.More && n > 0 {
-		d.Next = p.Messages[n-1].N + 1
+		return p.Messages[n-1].N + 1
 	}
-	return d, Warnings(r.Warnings)
+	return 0
+}
+
+// ServerChatShowData es `server chat show`: como session show, con la
+// conversación guardada y la versión que se leyó.
+type ServerChatShowData struct {
+	Server   string      `json:"server"`
+	Space    string      `json:"space"`
+	Team     bool        `json:"team"`
+	Chat     StoredChat  `json:"chat"`
+	Version  ChatVersion `json:"version"`
+	Messages []Message   `json:"messages"`
+	Total    int         `json:"total"`
+	More     bool        `json:"more"`
+	Next     int         `json:"next,omitempty"`
+	BadLines int         `json:"bad_lines"`
+}
+
+// ServerChatShow traduce ServerContent.ShowChat.
+func ServerChatShow(r *app.ServerChatTranscript) ServerChatShowData {
+	p := r.Page
+	return ServerChatShowData{Server: r.Server, Space: r.Space, Team: r.Team, Chat: storedChat(r.Chat), Version: chatVersion(r.Version),
+		Messages: messages(p), Total: p.Total, More: p.More, Next: nextMessage(p), BadLines: p.BadLines}
 }
 
 // TrashLine es una conversación en la papelera.

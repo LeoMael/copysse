@@ -8,7 +8,7 @@ import type { AccountOps } from "./useAccountOps";
 
 export type Pending = { kind: "remove" | "details" | "live"; account: Account } | null;
 
-/** Los diálogos de Mis cuentas: los que piden algo antes (quitar, comprobar, detalles) y los de cada operación. */
+/** Los diálogos de Gestión → Cuentas: los que piden algo antes (quitar, comprobar, detalles) y los de cada operación. */
 export function AccountDialogs({ pending, close, ops }: { pending: Pending; close: () => void; ops: AccountOps }) {
   return (
     <>

@@ -6,26 +6,24 @@ import type { AuthExportMode } from "../../bridge/types";
  */
 export type Method = "creds" | "token" | "login";
 
-/** Lo elegido en «Llevar mi cuenta». Sin secretos: la frase de paso vive solo en el DOM. */
+/** Lo elegido en Llevar → Cuenta. Sin secretos: la frase de paso vive solo en el DOM. */
 export interface SendForm {
   /** null = el recomendado (methodOf). */
   method: Method | null;
-  /** Archivo cifrado, entrega por tu servidor (docs/SERVIDOR.md §13) o envío directo por SSH. */
-  via: Via;
   /** null = la ruta por defecto (DefaultAuthExportPath). */
   out: string | null;
   host: string;
   remote: string;
   /** Caducidad de la entrega por el servidor, en horas (1–168). */
   ttl: number;
+  /** Proteger la entrega por el servidor con una frase (encendida por defecto; en un archivo la frase va siempre). */
+  phrase: boolean;
 }
 
-export type Via = "file" | "server" | "ssh";
-
-export const EMPTY_SEND: SendForm = { method: null, via: "file", out: null, host: "", remote: "", ttl: 24 };
+export const EMPTY_SEND: SendForm = { method: null, out: null, host: "", remote: "", ttl: 24, phrase: true };
 
 /** Aviso honesto y breve de «Copiar mi sesión» (aquí y en la pantalla de éxito). */
-export const SHARED_NOTE = "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Mis cuentas y la vuelves a copiar.";
+export const SHARED_NOTE = "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Gestión → Cuentas y la vuelves a copiar.";
 
 /**
  * El método elegido o, si no se ha tocado (o la herramienta de la cuenta nueva no lo tiene), el

@@ -1,7 +1,11 @@
 import type { HandoffMemory } from "../../bridge/handoffTypes";
 import type { OpQuestion } from "../../hooks/opState";
 import { countText } from "../../lib/format";
+import { DeliveryDetails } from "./DeliveryDetails";
+import { CodeDetails, SecretsDetails } from "./ExtDetails";
 import { RemoveDetails } from "./RemoveDetails";
+import { StopDetails } from "./StopDetails";
+import { TrashDetails } from "./TrashDetails";
 
 /**
  * «memory» (traer de vuelta un trabajo): cuántas líneas nuevas trae la memoria del proyecto (se cuentan, no se enseñan:
@@ -21,8 +25,25 @@ function MemoryDetails({ memory: m }: { memory: HandoffMemory }) {
 }
 
 /** Lo que acompaña a algunas preguntas, según su `kind`. */
-export function ConfirmDetails({ question: { kind, memory, remove } }: { question: OpQuestion }) {
-  if (kind === "memory" && memory) return <MemoryDetails memory={memory} />;
-  if (kind === "server_chat_rm" && remove) return <RemoveDetails info={remove} />;
+export function ConfirmDetails({ question: { kind, memory, remove, trash, code, secrets, stop, delivery } }: { question: OpQuestion }) {
+  switch (kind) {
+    case "memory":
+      return memory ? <MemoryDetails memory={memory} /> : null;
+    case "server_chat_rm":
+    case "server_ext_rm":
+      return remove ? <RemoveDetails info={remove} /> : null;
+    case "trash_empty":
+      return trash ? <TrashDetails trash={trash} /> : null;
+    case "runs_code":
+      return code?.length ? <CodeDetails code={code} /> : null;
+    case "with_secrets":
+      return secrets?.length ? <SecretsDetails names={secrets} /> : null;
+    case "server_stop":
+    case "handoff_stop":
+      return stop ? <StopDetails stop={stop} /> : null;
+    case "no_delivery_passphrase":
+    case "keep_no_passphrase":
+      return delivery ? <DeliveryDetails delivery={delivery} /> : null;
+  }
   return null;
 }

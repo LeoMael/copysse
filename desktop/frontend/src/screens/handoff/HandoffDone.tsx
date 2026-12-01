@@ -21,7 +21,7 @@ export function HandoffDone({ started, result, onNavigate }: Props) {
       next={[
         <>Para verlo trabajar: <strong>Copiar comando para ver el agente</strong> y pégalo en una terminal (o en SSHorus).</>,
         <>Mientras tanto, no abras esta conversación en este equipo.</>,
-        <>Cuando termine: <strong>Inicio</strong> → <strong>En el servidor</strong> → <strong>Traer de vuelta</strong>.</>,
+        <>Cuando termine: <strong>Inicio</strong> → <strong>Trabajando en tu servidor</strong> → <strong>Traer de vuelta</strong>.</>,
       ]}
       actions={<>
         <Button variant="primary" onClick={() => onNavigate({ screen: "home" })}>Volver al inicio</Button>

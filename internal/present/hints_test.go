@@ -16,15 +16,15 @@ func TestDesktopSteps(t *testing.T) {
 		want  string
 	}{
 		{[]app.NextStep{app.StepForgetBadToken, app.StepLogin, app.StepNewToken},
-			"Ve a Diagnóstico → Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."},
-		{[]app.NextStep{app.StepLogin, app.StepNewToken}, "Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."},
-		{[]app.NextStep{app.StepNewToken}, "Ve a Llevar mi cuenta → Llave de acceso."},
-		{[]app.NextStep{app.StepForgetBadToken}, "Ve a Diagnóstico → Olvidar llave no válida."},
+			"Ve a Este equipo → Olvidar llave no válida, y luego Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso."},
+		{[]app.NextStep{app.StepLogin, app.StepNewToken}, "Ve a Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso."},
+		{[]app.NextStep{app.StepNewToken}, "Ve a Llevar → Cuenta → Llave de acceso."},
+		{[]app.NextStep{app.StepForgetBadToken}, "Ve a Este equipo → Olvidar llave no válida."},
 		{[]app.NextStep{app.StepRecopyToken, app.StepAutoToken},
-			"Vuelve a copiar solo la llave, entera, o ve a Llevar mi cuenta → Llave de acceso → Crear la llave automáticamente."},
-		{[]app.NextStep{app.StepHandoffs}, "Ve a Inicio → En el servidor."},
+			"Vuelve a copiar solo la llave, entera, o ve a Llevar → Cuenta → Llave de acceso → Crear la llave automáticamente."},
+		{[]app.NextStep{app.StepHandoffs}, "Ve a Servidor → Sesiones."},
 		{[]app.NextStep{app.StepNewToken, app.StepHandoffLogin},
-			"Ve a Llevar mi cuenta → Llave de acceso, o elige «Iniciaré sesión yo allí» en «Tu cuenta allí»."},
+			"Ve a Llevar → Cuenta → Llave de acceso, o elige «Iniciaré sesión yo allí» en «Tu cuenta allí»."},
 		{[]app.NextStep{"desconocido"}, ""},
 		{nil, ""},
 	}
@@ -49,8 +49,8 @@ func TestErrorTextStyles(t *testing.T) {
 		t.Errorf("CLI = %q", cli)
 	}
 	desk := ErrorText(err, HintDesktop)
-	want := "exportar la cuenta 2: la llave guardada de la cuenta 2 no vale: no la exporto. Ve a Diagnóstico → " +
-		"Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."
+	want := "exportar la cuenta 2: la llave guardada de la cuenta 2 no vale: no la exporto. Ve a Este equipo → " +
+		"Olvidar llave no válida, y luego Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso."
 	if desk != want {
 		t.Errorf("escritorio =\n %q\nquiero\n %q", desk, want)
 	}
@@ -87,19 +87,19 @@ func TestResultHintStyles(t *testing.T) {
 		deskWant  string
 	}{
 		{"instalar llave", AuthInstallResult(install), AuthInstallResultWith(install, desk),
-			"copysse auth status --live --account 2", "Mis cuentas → Comprobar de verdad"},
+			"copysse auth status --live --account 2", "Gestión → Cuentas → Comprobar con el servicio"},
 		{"comprobación rechazada", LiveCheck(&app.LiveCheck{Account: acc, Probe: app.LiveProbe{Outcome: app.LiveRejected}}),
 			LiveCheckWith(&app.LiveCheck{Account: acc, Probe: app.LiveProbe{Outcome: app.LiveRejected}}, desk),
-			"copysse account login 2", "Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."},
+			"copysse account login 2", "Ve a Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso."},
 		{"llave olvidada", FixResult(&app.FixResult{Fix: app.DoctorFix{Kind: app.FixForgetToken, Tool: domain.ToolClaude, Account: "2"}}),
 			FixResultWith(&app.FixResult{Fix: app.DoctorFix{Kind: app.FixForgetToken, Tool: domain.ToolClaude, Account: "2"}}, desk),
-			"copysse account login 2", "Mis cuentas → Iniciar sesión"},
+			"copysse account login 2", "Gestión → Cuentas → Iniciar sesión"},
 		{"varias cuentas", AddManyResult(manyResult(acc)), AddManyResultWith(manyResult(acc), desk),
-			"copysse account login NOMBRE", "ve a Mis cuentas → Iniciar sesión, o importa su archivo de cuenta con Traer mi cuenta a este equipo."},
+			"copysse account login NOMBRE", "ve a Gestión → Cuentas → Iniciar sesión, o importa su archivo de cuenta en Traer → De un archivo."},
 		{"archivo de cuenta", AuthExportResult(&app.AuthExportResult{Path: "/u/x.copysse-auth", Preview: &app.AuthPreview{Account: acc}}),
 			AuthExportResultWith(&app.AuthExportResult{Path: "/u/x.copysse-auth", Preview: &app.AuthPreview{Account: acc}}, desk),
-			"copysse auth import /u/x.copysse-auth --account 2", "ve a Traer mi cuenta a este equipo"},
-		{"estado", AuthStatusTable(rows), AuthStatusTableWith(rows, desk), "añade --live", "Mis cuentas → Comprobar de verdad"},
+			"copysse auth import /u/x.copysse-auth --account 2", "ve a Traer → De un archivo"},
+		{"estado", AuthStatusTable(rows), AuthStatusTableWith(rows, desk), "añade --live", "Gestión → Cuentas → Comprobar con el servicio"},
 	}
 	for _, c := range cases {
 		cli, d := joined(c.cli), joined(c.desk)
@@ -119,7 +119,7 @@ func manyResult(acc domain.Account) *app.AddManyResult {
 
 // Los pasos de los errores de servidores y de elegir conversación.
 func TestDesktopServerSteps(t *testing.T) {
-	for st, want := range map[app.NextStep]string{app.StepServers: "Ve a Mi servidor.", app.StepTeams: "Ve a Grupo.",
+	for st, want := range map[app.NextStep]string{app.StepServers: "Ve a Servidor.", app.StepTeams: "Ve a Servidor → Grupos.",
 		app.StepPickChat: "Elige otra conversación."} {
 		if got := DesktopSteps([]app.NextStep{st}); got != want {
 			t.Errorf("%s: %q, se esperaba %q", st, got, want)

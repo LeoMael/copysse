@@ -32,7 +32,7 @@ function StatusIcon({ status }: { status?: FileStatus }) {
 
 /**
  * El archivo ya elegido: nombre, carpeta, qué contiene y «Elegir otro…». Sigue aceptando que se suelte
- * otro encima. Es la misma tarjeta en Traer mi cuenta, Traer conversaciones e Importar archivo.
+ * otro encima. Es la misma tarjeta en Inicio y en Traer.
  */
 export function FileCard({ path, drop, status }: { path: string; drop: FileDropping; status?: FileStatus }) {
   return (

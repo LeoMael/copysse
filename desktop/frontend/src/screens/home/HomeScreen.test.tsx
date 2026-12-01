@@ -1,59 +1,73 @@
 import { screen, within } from "@testing-library/react";
 import { createMockBridge } from "../../bridge/mock";
-import type { Account } from "../../bridge/types";
 import { renderWithBridge } from "../../test/render";
 import { HomeScreen } from "./HomeScreen";
 
-describe("Inicio: lo frecuente arriba, tus cuentas y el estado del equipo", () => {
-  it("primero las tareas entre equipos y soltar un archivo; después tus cuentas y «Este equipo»", async () => {
+describe("Inicio", () => {
+  it("cuatro cosas y en este orden: pide atención, trabajando en tu servidor, seguir lo último y soltar un archivo", async () => {
+    renderWithBridge(<HomeScreen onNavigate={() => {}} />);
+    await screen.findByRole("group", { name: "web en vps" });
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label")).filter((l) => !l?.startsWith("Notifications"))).toEqual(["Pide atención", "Trabajando en tu servidor", "Seguir lo último", "Traer un archivo"]);
+    expect(screen.getAllByTestId("dropzone")).toHaveLength(1);
+  });
+
+  it("lo que pide atención lleva a su sitio; sin nada, lo dice", async () => {
+    const onNavigate = vi.fn();
+    const { user, unmount } = renderWithBridge(<HomeScreen onNavigate={onNavigate} />);
+    await user.click(await screen.findByRole("button", { name: "Ver estado: 2 avisos en vps" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", tab: "status" });
+    await user.click(await screen.findByRole("button", { name: "Ver cuentas: 2 cuentas sin sesión" }));
+    expect(onNavigate).toHaveBeenLastCalledWith({ screen: "manage", tab: "accounts" });
+    unmount();
+    const ready = createMockBridge({ delayMs: 0, noServer: true, setupReady: true });
+    renderWithBridge(<HomeScreen onNavigate={() => {}} />, { ...ready, DoctorChecks: async () => [], Accounts: async () => [] });
+    expect(await screen.findByText(/Todo en orden/)).toBeInTheDocument();
+  });
+
+  it("cada trabajo del servidor con su estado, el comando para verlo y «Traer de vuelta»", async () => {
     const onNavigate = vi.fn();
     const { user } = renderWithBridge(<HomeScreen onNavigate={onNavigate} />);
-    const [between, , accounts, device] = screen.getAllByRole("region");
-    expect(between).toHaveAccessibleName("Entre equipos");
-    expect(within(between!).getByRole("region", { name: "Importar archivo" })).toHaveTextContent("Suelta aquí cualquier archivo de copysse");
-    expect(accounts).toHaveAccessibleName("Tus cuentas");
-    expect(device).toHaveAccessibleName("Este equipo");
-    expect(await within(device!).findByRole("button", { name: /^Diagnóstico.*3 avisos$/ })).toBeInTheDocument();
-    expect(await within(device!).findByRole("button", { name: /^Preparar este equipo.*Falta 1 paso$/ })).toBeInTheDocument();
-    await user.click(await within(accounts!).findByRole("button", { name: "Ver todas (7)" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "accounts" });
+    const web = within(await screen.findByRole("region", { name: "Trabajando en tu servidor" })).getByRole("group", { name: "web en vps" });
+    expect(web).toHaveTextContent(/«Refactor del router».*En marcha.*en marcha desde hace 2 h · 5 archivos cambiados.*última actividad hace 3 minutos/);
+    expect(within(web).getByRole("button", { name: "Copiar comando para verlo" })).toBeInTheDocument();
+    await user.click(within(web).getByRole("button", { name: "Traer de vuelta web" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", tab: "sessions", handoff: "h-20261126-0830-9f2e" });
   });
 
-  it("las cuentas en sí, agrupadas por herramienta (correo, comando y estado); pulsar una abre Mis cuentas", async () => {
+  it("uno ya traído que dejó el servidor como estaba (kept) lo dice y se puede traer otra vez", async () => {
+    const bridge = createMockBridge({ delayMs: 0 });
+    const list = await bridge.HandoffStatus();
+    renderWithBridge(<HomeScreen onNavigate={() => {}} />, { ...bridge, HandoffStatus: async () => list.map((h) => (h.project === "movil" ? { ...h, kept: true } : h)) });
+    const movil = await screen.findByRole("group", { name: "movil en vps" });
+    expect(movil).toHaveTextContent(/Ya lo trajiste, pero el servidor se quedó como estaba.*tráelo otra vez para traer lo nuevo y limpiarlo/);
+    expect(within(movil).getByRole("button", { name: "Traer de vuelta movil" })).toBeInTheDocument();
+  });
+
+  it("sin trabajos ofrece pasar uno; sin servidor no sale; si no se pudo mirar, lo dice", async () => {
     const onNavigate = vi.fn();
-    const { user } = renderWithBridge(<HomeScreen onNavigate={onNavigate} />);
-    const accounts = within(screen.getByRole("region", { name: "Tus cuentas" }));
-    expect(await accounts.findByText("2 cuentas sin sesión")).toBeInTheDocument();
-    const claude = within(await accounts.findByRole("list", { name: "Cuentas de Claude Code" }));
-    expect(claude.getAllByRole("listitem")).toHaveLength(3);
-    const trabajo = claude.getByRole("button", { name: /mael@empresa\.example.*claude-trabajo.*Llave guardada/ });
-    expect(accounts.getByRole("list", { name: "Cuentas de Codex" })).toBeInTheDocument();
-    expect(accounts.getByRole("list", { name: "Cuentas de Antigravity" })).toBeInTheDocument();
-    await user.click(trabajo);
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "accounts", tool: "claude", account: "trabajo" });
+    const idle = renderWithBridge(<HomeScreen onNavigate={onNavigate} />, createMockBridge({ delayMs: 0, noHandoffs: true }));
+    await idle.user.click(await screen.findByRole("button", { name: "Pasar un trabajo" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", tab: "sessions", handoff: "new" });
+    idle.unmount();
+    const none = renderWithBridge(<HomeScreen onNavigate={() => {}} />, createMockBridge({ delayMs: 0, noHandoffs: true, noServer: true }));
+    await screen.findByRole("button", { name: /^Ver cuentas/ });
+    expect(screen.queryByRole("region", { name: "Trabajando en tu servidor" })).toBeNull();
+    none.unmount();
+    const bridge = createMockBridge({ delayMs: 0 });
+    renderWithBridge(<HomeScreen onNavigate={() => {}} />, { ...bridge, HandoffStatus: () => Promise.reject({ message: "no se pudo leer el estado" }) });
+    expect(await screen.findByText(/No se pudo mirar el trabajo que tienes en el servidor: no se pudo leer el estado/)).toBeInTheDocument();
   });
 
-  it("con muchas cuentas enseña las primeras y «y N más» lleva a Mis cuentas filtrada", async () => {
-    const base = createMockBridge({ delayMs: 0 });
-    const one = (await base.Accounts("")).find((a) => a.tool === "claude")!;
-    const many: Account[] = Array.from({ length: 5 }, (_, i) => ({ ...one, name: `n${i}`, command: `claude-n${i}`, email: `n${i}@example.com` }));
+  it("seguir lo último: su estado, copiar el comando, enviar y pasar al servidor con ella ya elegida", async () => {
     const onNavigate = vi.fn();
-    const { user } = renderWithBridge(<HomeScreen onNavigate={onNavigate} />, { ...base, Accounts: async () => many });
-    const claude = within(await screen.findByRole("list", { name: "Cuentas de Claude Code" }));
-    expect(claude.getAllByRole("listitem")).toHaveLength(3);
-    await user.click(screen.getByRole("button", { name: "y 2 más de Claude Code" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "accounts", tool: "claude", account: undefined });
-  });
-
-  it("mientras comprueba lo dice, y sin herramientas con cuentas lo explica en lugar de la lista", async () => {
-    const base = createMockBridge({ delayMs: 0 });
-    const never = new Promise<never>(() => {});
-    renderWithBridge(<HomeScreen onNavigate={() => {}} />, {
-      ...base, DoctorChecks: () => never,
-      Tools: async () => (await base.Tools()).map((t) => ({ ...t, caps: { ...t.caps, accounts: false } })),
-    });
-    const device = screen.getByRole("region", { name: "Este equipo" });
-    expect(within(device).getByRole("button", { name: /^Diagnóstico.*Comprobando…$/ })).toBeEnabled();
-    expect(await screen.findByText("Ninguna herramienta de este equipo permite tener varias cuentas.")).toBeInTheDocument();
+    const { user, bridge } = renderWithBridge(<HomeScreen onNavigate={onNavigate} />);
+    const [last] = (await bridge.ChatsList({ tool: "", account: "", project: "", open: false, sort: "", olderThanDays: 0 })).chats.filter((c) => c.state === "idle" && c.tool === "claude");
+    const from = { tool: last!.tool, account: last!.account, chats: [last!.id] };
+    const region = within(await screen.findByRole("region", { name: "Seguir lo último" }));
+    await user.click(await region.findByRole("button", { name: `Enviar «${last!.title}»` }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "send", what: "chats", ...from });
+    await user.click(await region.findByRole("button", { name: `Pasar «${last!.title}» al servidor` }));
+    expect(onNavigate).toHaveBeenLastCalledWith({ screen: "server", tab: "sessions", handoff: "new", ...from });
+    expect(region.getAllByRole("button", { name: "Copiar comando" }).length).toBeGreaterThan(0);
   });
 });

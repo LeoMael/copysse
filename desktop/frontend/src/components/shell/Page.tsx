@@ -15,7 +15,7 @@ export type PageSize = "form" | "full";
  * los inputs ocultos de Radix (radio, select) se posicionan dentro de la pantalla, que se desplaza con
  * <main>; sin un antecesor posicionado desplazaban la ventana entera. Ninguna sección lo repite.
  */
-const PAGE_CONTAINER = "@container/page relative mx-auto w-full max-w-[1200px] px-8 pt-7 pb-8";
+const PAGE_CONTAINER = "@container/page relative mx-auto w-full max-w-[1200px] px-8 pt-7 pb-8 max-sm:px-4 max-sm:pt-5";
 
 // Con panel lateral (hueco no vacío) y sitio (≥ 960 px de contenido): dos columnas, formulario a la
 // izquierda y el panel fijo (sticky) a la derecha. Sin panel o sin sitio: la columna centrada.

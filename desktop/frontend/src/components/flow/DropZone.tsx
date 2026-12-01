@@ -19,13 +19,13 @@ export function DropZone({ drop, prompt, hint, ext, big = false }: Props) {
   return (
     <div {...drop.target}
       className={cn("flex items-center rounded-lg border-2 border-dashed transition-colors",
-        big ? "flex-col justify-center gap-3 px-6 py-8 text-center" : "gap-4 px-4 py-3.5",
+        big ? "flex-col justify-center gap-3 px-6 py-8 text-center" : "flex-wrap gap-x-4 gap-y-3 px-4 py-3.5",
         drop.over ? "border-primary bg-primary-soft/60" : "border-input bg-surface-muted/40 hover:border-muted-foreground/40")}>
       <span className={cn("flex shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary-soft-foreground",
         big ? "size-12 [&_svg]:size-6" : "size-9 [&_svg]:size-4.5")}>
         <FileUp aria-hidden="true" />
       </span>
-      <div className={cn("flex min-w-0 flex-1 flex-col gap-0.5", big && "items-center")}>
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-0.5", big ? "items-center" : "basis-52")}>
         <p className={cn("font-medium", big ? "text-[15px]" : "text-sm")}>{drop.over ? "Suéltalo aquí" : prompt}</p>
         {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
         {ext && <p className="mt-1 font-mono text-xs text-muted-foreground">Archivo {ext}</p>}

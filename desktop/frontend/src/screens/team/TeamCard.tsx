@@ -53,7 +53,7 @@ export function TeamCard(props: Props) {
     <Card className="flex flex-col gap-3 px-5 py-4" aria-label={`Grupo ${t.team}`} role="region">
       <div className="flex flex-wrap items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary-soft-foreground [&_svg]:size-5"><UsersRound aria-hidden="true" /></span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
           <h2 className="text-[15px] font-semibold leading-6">{t.team}</h2>
           <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
             <span className="inline-flex items-center gap-1.5"><StatusDot tone={status.tone} />{status.label}</span>

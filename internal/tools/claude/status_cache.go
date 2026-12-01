@@ -11,7 +11,7 @@ import (
 
 // Caché de `claude auth status` y `claude --version` (Options.StatusTTL):
 // la app de escritorio pregunta el estado de cada cuenta en varias
-// pantallas seguidas (Mis cuentas, Diagnóstico) y en Windows cada
+// pantallas seguidas (Gestión → Cuentas, Diagnóstico) y en Windows cada
 // subproceso cuesta. Se guarda por carpeta y por llave (solo su sha256, en
 // memoria) y caduca a los StatusTTL; copysse la vacía al instalar o quitar
 // un secreto de la cuenta, al cerrar o iniciar sesión, y la app de

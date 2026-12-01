@@ -44,7 +44,7 @@ func (t *Tool) LoginGuide(acc domain.Account) string {
 func LoginGuide() string {
 	return `Antigravity CLI: varias cuentas de Google
 
-Requiere agy 1.5.16 o posterior. Crea cuentas en Mis cuentas o con
+Requiere agy 1.5.16 o posterior. Crea cuentas en Gestión → Cuentas o con
 copysse account add -t agy. Cada comando (agy2, agy3...) abre una cuenta
 con su propia carpeta y credenciales. Inicia sesión una vez en cada cuenta,
 desde la app o abriendo su comando y siguiendo el enlace de Google.

@@ -3,7 +3,7 @@ import { checksStatus } from "../../lib/checks";
 import { cn } from "../../lib/cn";
 import { LevelIcon } from "../lines/LevelIcon";
 
-/** Estado del diagnóstico ("Todo bien" / "3 avisos") como botón que lleva a Diagnóstico (de la caché). */
+/** Estado del diagnóstico ("Todo bien" / "3 avisos") como botón que lleva a Este equipo (de la caché). */
 export function HealthButton({ onGo }: { onGo: () => void }) {
   const checks = useChecks().data;
   if (!checks) return null;

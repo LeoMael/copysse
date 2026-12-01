@@ -208,7 +208,7 @@ func TestTeamErrorsSayWhereToGo(t *testing.T) {
 	noConsent := fmt.Errorf("%w acme: únete con «copysse team join acme --accept team_share»", app.ErrNoConsent)
 	h.hub.push = func(context.Context, app.PushRequest, app.Confirmer) (*app.PushResult, error) { return nil, noConsent }
 	if _, err := h.api.HubPushPreview(PushReq{Team: "acme"}); err == nil || strings.Contains(err.Error(), "copysse") ||
-		!strings.Contains(err.Error(), "Grupo → Dar mi consentimiento") {
+		!strings.Contains(err.Error(), "Servidor → Grupos → Dar mi consentimiento") {
 		t.Errorf("vista previa sin consentimiento: %v", err)
 	}
 	if _, err := h.api.StartPush(PushReq{Team: "acme"}); err != nil {
@@ -220,7 +220,7 @@ func TestTeamErrorsSayWhereToGo(t *testing.T) {
 	h.hub.list = func(app.PullRequest) (*app.HubListResult, error) {
 		return nil, fmt.Errorf("%w (acme en vps-acme): conéctalo con «copysse server add»", app.ErrNotConnected)
 	}
-	if _, err := h.api.HubList(PullReq{Team: "acme"}); err == nil || !strings.Contains(err.Error(), "Grupo → Unirme") {
+	if _, err := h.api.HubList(PullReq{Team: "acme"}); err == nil || !strings.Contains(err.Error(), "Servidor → Grupos → Unirme") {
 		t.Errorf("mirar un grupo sin unirse: %v", err)
 	}
 	h.team.init = func(context.Context, app.TeamRequest, app.Confirmer) (*app.TeamResult, error) {

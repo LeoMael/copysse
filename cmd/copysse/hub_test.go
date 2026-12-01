@@ -16,7 +16,7 @@ func hubCLI(t *testing.T) (home, proj string) {
 	srv := filepath.Join(home, "servidor")
 	mustMkdir(t, srv)
 	fakeBin(t, home, "ssh", "#!/bin/sh\nwhile [ $# -gt 0 ]; do case $1 in --) shift; break;; -o|-i) shift 2;; *) shift;; esac; done\n"+
-		"shift\ncd "+srv+" && HOME="+srv+" exec sh -c \"$*\"\n")
+		"shift\ncd "+srv+" && HOME="+srv+" PATH='"+pathWithout("copysse")+"' exec sh -c \"$*\"\n")
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	proj = filepath.Join(home, "web")
 	dir := filepath.Join(home, ".claude", "projects", encodeDir(proj))
@@ -27,6 +27,18 @@ func hubCLI(t *testing.T) (home, proj string) {
 		t.Fatal(err)
 	}
 	return home, proj
+}
+
+// pathWithout es el PATH sin las carpetas donde está instalado bin: el
+// «servidor» de las pruebas no ve el copysse de este equipo.
+func pathWithout(bin string) string {
+	var out []string
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if _, err := os.Stat(filepath.Join(dir, bin)); err != nil {
+			out = append(out, dir)
+		}
+	}
+	return strings.Join(out, string(os.PathListSeparator))
 }
 
 // jsonRun ejecuta copysse con stdin y devuelve el código y el objeto JSON.

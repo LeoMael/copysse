@@ -29,7 +29,7 @@ describe("accountView: la acción a la vista según el estado", () => {
 
   it("ayuda solo cuando hay algo que hacer", () => {
     expect(helpFor(base, ALL)).toBeNull();
-    expect(helpFor({ ...base, loggedIn: false, sessionClosed: true }, CODEX)).toMatch(/^En el otro equipo: Llevar mi cuenta → Copiar mi sesión/);
+    expect(helpFor({ ...base, loggedIn: false, sessionClosed: true }, CODEX)).toMatch(/^En el otro equipo: Llevar → Cuenta → Copiar mi sesión/);
     expect(helpFor({ ...base, formatOnly: true }, ALL)).toMatch(/Solo se comprobó la forma/);
     expect(helpFor({ ...base, loggedIn: false }, ALL)).toMatch(/Iniciar sesión/);
     expect(helpFor({ ...base, loggedIn: false }, NONE)).toBeNull();

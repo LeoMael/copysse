@@ -1,0 +1,51 @@
+import type { ServerContent, StoredChat, StoredSpace } from "../../../bridge/contentTypes";
+import { ErrorNote } from "../../../components/ErrorNote";
+import { Card } from "../../../components/ui/card";
+import { useTools } from "../../../hooks/queries";
+import type { Query } from "../../../hooks/useQuery";
+import { conversationsText, formatSize } from "../../../lib/format";
+import { toolNameIn } from "../../../lib/tools";
+import { ChatsSkeleton } from "./ChatsSkeleton";
+import { HubEmpty } from "./HubEmpty";
+import { StoredChatRow } from "./StoredChatRow";
+import type { ServerChatsOps } from "./useServerChatsOps";
+
+interface Props {
+  content: Query<ServerContent>;
+  /** El espacio elegido (tu espacio o un grupo); undefined mientras llega. */
+  space: StoredSpace | undefined;
+  /** Cuántas solo están aquí (para llevar a ellas si allí no hay nada). */
+  localCount: number;
+  onLocal: () => void;
+  busy: boolean;
+  /** No se puede subir (un grupo sin tu consentimiento). */
+  pushDisabled: boolean;
+  ops: ServerChatsOps;
+  onVersions: (c: StoredChat) => void;
+  onShow: (c: StoredChat) => void;
+}
+
+/** «Guardadas allí»: solo lo que de verdad está en el servidor, cuánto ocupa y sus acciones; si no se pudo leer, lo dice. */
+export function StoredChats({ content, space, localCount, onLocal, busy, pushDisabled, ops, onVersions, onShow }: Props) {
+  const tools = useTools().data;
+  if (content.error) return <ErrorNote message={content.error} todo="comprueba en Estado que el servidor responde y pulsa «Volver a mirar»." />;
+  if (!space) return content.data ? null : <ChatsSkeleton />;
+  const { team, chats, error } = space;
+  const name = team ? `Grupo ${team}` : "Tu espacio personal";
+  if (error) return <ErrorNote message={`No se pudo leer: ${error}`} todo={team ? "revisa el grupo en Grupos." : "comprueba en Estado que el servidor responde."} />;
+  if (chats.length === 0) return <HubEmpty tab="stored" otherCount={localCount} onOther={onLocal} />;
+  return (
+    <section aria-label={name} className="flex flex-col gap-2">
+      <p className="text-[13px] text-muted-foreground">{name}: {conversationsText(chats.length)} · {formatSize(space.size)}</p>
+      <Card>
+        <ul aria-label="Guardadas allí" className="divide-y divide-border">
+          {chats.map((c) => (
+            <StoredChatRow key={`${c.tool}/${c.id}`} chat={c} toolName={toolNameIn(tools, c.tool)} busy={busy} pushDisabled={pushDisabled}
+              onPush={() => ops.pushStored(c)} onPull={() => ops.pullStored(c)} onRemove={() => ops.remove(c)}
+              onVersions={() => onVersions(c)} onShow={() => onShow(c)} />
+          ))}
+        </ul>
+      </Card>
+    </section>
+  );
+}

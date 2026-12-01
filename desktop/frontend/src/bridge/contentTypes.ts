@@ -1,6 +1,7 @@
-// Tipos de «En tu servidor» (DESKTOP_BRIDGE.md, «Ampliación: lo que hay en tu servidor»). Mismo nombre en Go y en TS.
+// Tipos de lo que hay en tu servidor (DESKTOP_BRIDGE.md, «Ampliación: lo que hay en tu servidor»). Mismo nombre en Go y en TS.
 import type { HandoffEntry } from "./handoffTypes";
-import type { SyncStatus } from "./serverTypes";
+import type { RemoteExt } from "./extTypes";
+import type { Delivery, SyncStatus } from "./serverTypes";
 
 /** «Trabajando allí»: los traspasos de este equipo con el servidor. Con error, no se pudieron leer. */
 export interface ServerWork {
@@ -21,7 +22,7 @@ export interface StoredChat {
   by: string;
   /** De qué conversación es rama ("" = de ninguna). */
   parent: string;
-  /** La última versión. */
+  /** La última versión (crece, pero no empieza en 1: cuántas hay lo dice versions). */
   rev: number;
   /** Cuántas versiones se guardan. */
   versions: number;
@@ -50,6 +51,21 @@ export interface StoredSpace {
   error: string;
 }
 
+/** Las cuentas subidas (entregas) de tu espacio personal. */
+export interface ServerAccounts {
+  deliveries: Delivery[];
+  /** "" = se pudo leer. */
+  error: string;
+}
+
+/** Las skills subidas a tu espacio personal. */
+export interface ServerSkills {
+  size: number;
+  exts: RemoteExt[];
+  /** "" = se pudo leer. */
+  error: string;
+}
+
 /** Lo que hay en el servidor (server show), con el error de cada bloque en su sitio. */
 export interface ServerContent {
   /** El servidor personal ("" si solo hay grupos). */
@@ -57,6 +73,9 @@ export interface ServerContent {
   target: string;
   working: ServerWork;
   spaces: StoredSpace[];
+  /** Del espacio personal (vacíos si solo hay grupos). */
+  accounts: ServerAccounts;
+  skills: ServerSkills;
 }
 
 export interface ChatVersion {
@@ -91,7 +110,7 @@ export interface ChatRemoveReq {
   ids: string[];
 }
 
-/** Lo que acompaña a la confirmación de peligro server_chat_rm. */
+/** Lo que acompaña a las confirmaciones de peligro server_chat_rm y server_ext_rm. */
 export interface ChatRemoveInfo {
   titles: string[];
   /** Las que no están en este equipo: la del servidor puede ser la única copia (las que no se pudieron comparar, en la vista previa). */

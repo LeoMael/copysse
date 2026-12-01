@@ -4,13 +4,12 @@ import (
 	"time"
 
 	"copysse/internal/app"
-	"copysse/internal/domain"
 	"copysse/internal/present"
 )
 
 // Conversión de lo que hay en el servidor a los DTOs del puente.
 
-func contentOf(r *app.ServerShowResult, now time.Time) ServerContent {
+func contentOf(r *app.ServerShowResult, now time.Time, fav favorites) ServerContent {
 	out := ServerContent{Server: san(r.Server.Name), Target: san(r.Server.Target), Spaces: make([]StoredSpace, 0, len(r.Spaces)),
 		Working: ServerWork{Handoffs: make([]HandoffEntry, 0, len(r.Working.Handoffs)), Error: userMessage(r.Working.Err)}}
 	for _, l := range r.Working.Handoffs {
@@ -18,6 +17,11 @@ func contentOf(r *app.ServerShowResult, now time.Time) ServerContent {
 	}
 	for _, s := range r.Spaces {
 		out.Spaces = append(out.Spaces, spaceOf(s))
+	}
+	out.Accounts = ServerAccounts{Deliveries: deliveriesOf(r.Accounts.Deliveries), Error: userMessage(r.Accounts.Err)}
+	out.Skills = ServerSkills{Exts: []RemoteExt{}, Error: userMessage(r.Skills.Err)}
+	if l := r.Skills.List; l != nil {
+		out.Skills.Size, out.Skills.Exts = l.Size, remoteExtsOf(l.Exts, fav)
 	}
 	return out
 }
@@ -53,10 +57,14 @@ func storedOf(c app.HubStoredChat) StoredChat {
 func versionsOf(r *app.HubChatVersions) ChatVersions {
 	out := ChatVersions{Chat: storedOf(r.Chat), Versions: make([]ChatVersion, 0, len(r.Versions))}
 	for _, v := range r.Versions {
-		out.Versions = append(out.Versions, ChatVersion{N: v.N, PushedAt: rfc3339(v.PushedAt), By: san(v.By.Label()),
-			Size: v.Size, ToolVersion: san(v.ToolVersion), WithMemory: v.WithMemory})
+		out.Versions = append(out.Versions, versionOf(v))
 	}
 	return out
+}
+
+func versionOf(v app.HubChatVersion) ChatVersion {
+	return ChatVersion{N: v.N, PushedAt: rfc3339(v.PushedAt), By: san(v.By.Label()), Size: v.Size, ToolVersion: san(v.ToolVersion),
+		WithMemory: v.WithMemory}
 }
 
 // removeInfoOf son los detalles de la confirmación server_chat_rm.
@@ -74,22 +82,4 @@ func removeInfoOf(pv *app.ChatRemovePreview) *ChatRemoveInfo {
 		}
 	}
 	return out
-}
-
-// confirmDetails añade a la pregunta lo que la pantalla necesita para
-// explicarla, de la última vista previa enseñada: con memory, lo que traería
-// la memoria del proyecto (se rellena justo antes de preguntar); con
-// server_chat_rm, lo que se borra y de qué no hay copia aquí.
-func confirmDetails(ev *ConfirmEvent, q domain.Confirmation, reviewed app.Preview) {
-	switch pv := reviewed.(type) {
-	case *app.HandoffBackPreview:
-		if q.ID == domain.ConfirmMemory && pv.Memory != nil {
-			m := pv.Memory
-			ev.Memory = &HandoffMemory{Dir: san(m.Dir), Lines: m.Lines, Files: sanList(m.Files)}
-		}
-	case *app.ChatRemovePreview:
-		if q.ID == domain.ConfirmServerChatRm {
-			ev.Remove = removeInfoOf(pv)
-		}
-	}
 }

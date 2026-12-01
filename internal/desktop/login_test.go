@@ -28,8 +28,8 @@ func loginHarness(t *testing.T) *harness {
 	return h
 }
 
-// Caps.Login y Caps.LiveCheck dicen si Mis cuentas puede ofrecer «Iniciar
-// sesión» y «Comprobar de verdad» con esa herramienta.
+// Caps.Login y Caps.LiveCheck dicen si Gestión → Cuentas puede ofrecer «Iniciar
+// sesión» y «Comprobar con el servicio» con esa herramienta.
 func TestCapsLoginAndLiveCheck(t *testing.T) {
 	ts, err := loginHarness(t).api.Tools()
 	if err != nil || len(ts) != 2 || !ts[0].Caps.Login || !ts[0].Caps.LiveCheck || ts[1].Caps.Login || ts[1].Caps.LiveCheck {

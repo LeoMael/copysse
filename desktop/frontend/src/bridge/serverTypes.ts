@@ -11,7 +11,7 @@ export interface Server {
   default: boolean;
   /** Espacios con llave en este equipo. */
   spaces: string[];
-  /** "" = tu servidor personal; si no, el usuario de ese grupo (copysse-<grupo>): sale en Grupo, no en Mi servidor. */
+  /** "" = tu servidor personal; si no, el usuario de ese grupo (copysse-<grupo>): sale en Servidor → Grupos. */
   team: string;
 }
 
@@ -54,6 +54,8 @@ export interface Delivery {
   state: DeliveryState;
   /** Equipos que la instalaron, separados por comas. */
   usedBy: string;
+  /** Se subió sin frase de entrega: al instalarla no hace falta. */
+  noPassphrase?: boolean;
 }
 
 /** «Usar un usuario que ya tengo» (server add): dedicado o no, sin administrador. */
@@ -115,6 +117,8 @@ export interface AccountPushReq {
   /** 1–168; 0 = 24. */
   ttlHours: number;
   keep: boolean;
+  /** Sin frase de entrega (por defecto, false: con frase): va cifrada solo con la llave del espacio (dos confirmaciones de peligro más). */
+  noPassphrase?: boolean;
 }
 
 export interface AccountPullReq {
@@ -125,4 +129,6 @@ export interface AccountPullReq {
   tool: string;
   /** "" = la de la entrega si existe aquí; si no, la principal. */
   account: string;
+  /** La entrega es sin frase (Delivery.noPassphrase): la frase va "". */
+  noPassphrase?: boolean;
 }

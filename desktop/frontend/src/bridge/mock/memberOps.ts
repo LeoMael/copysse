@@ -34,7 +34,7 @@ const KEY_STAYS = "Tu llave ssh sigue en el servidor del grupo hasta que quien l
 
 export function teamLeaveSteps(st: MockState, server: string): Step[] {
   const srv = st.servers.find((s) => s.name === server.trim());
-  if (!srv?.team) throw { message: `${server} no es el servidor de un grupo: quítalo en Mi servidor` };
+  if (!srv?.team) throw { message: `${server} no es el servidor de un grupo: quítalo en Servidor → Estado` };
   const team = srv.team;
   const leave = () => {
     st.servers = st.servers.filter((s) => s.name !== srv.name);

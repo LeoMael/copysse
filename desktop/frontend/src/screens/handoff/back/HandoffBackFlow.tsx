@@ -23,7 +23,7 @@ export function HandoffBackFlow({ id, onNavigate }: { id: string; onNavigate: Na
       ? <BackConflicts back={state.back} result={state.result} onNavigate={onNavigate} />
       : <BackDone back={state.back} result={state.result} onNavigate={onNavigate} />;
   }
-  if (s.list.error) return <ErrorNote message={s.list.error} todo="vuelve a Inicio y ábrelo otra vez; si sigue, revisa el Diagnóstico." />;
+  if (s.list.error) return <ErrorNote message={s.list.error} todo="vuelve a Inicio y ábrelo otra vez; si sigue, mira el diagnóstico en Este equipo." />;
   if (s.list.loading) return <div role="status" aria-label="Cargando…" className="flex flex-col gap-3"><Skeleton className="h-24" /><Skeleton className="h-32" /></div>;
   if (!s.entry) {
     return (

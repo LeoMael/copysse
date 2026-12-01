@@ -39,7 +39,7 @@ function memoryQuestion(m: HandoffMemory): Line {
 
 /** Cómo quedó el servidor, como lo dibuja el motor (present.handoffCleanLines sin pistas de la terminal). */
 function cleanLines(back: HandoffReturn): Line[] {
-  if (back.kept) return [{ kind: "warn", text: "! El servidor se quedó como estaba: el trabajo sigue en Inicio → En el servidor; tráelo de vuelta otra vez para traer lo nuevo y limpiarlo." }];
+  if (back.kept) return [{ kind: "warn", text: "! El servidor se quedó como estaba: el trabajo sigue en Servidor → Sesiones; tráelo de vuelta otra vez para traer lo nuevo y limpiarlo." }];
   if (back.keepAuth) {
     return [{ kind: "ok", text: "✓ Servidor limpio: sin carpeta de trabajo ni conversación." },
       { kind: "warn", text: "! Tu llave sigue instalada en la cuenta default del servidor: quien entre en esa cuenta puede usarla hasta que la quites de ella en el servidor." }];
@@ -76,7 +76,7 @@ function finish(st: MockState, h: HandoffEntry, req: HandoffBackReq, memory: Han
 }
 
 export function handoffBackSteps(st: MockState, req: HandoffBackReq): Step[] {
-  const h = st.handoffs.find((x) => x.id === req.id) ?? fail(`no hay ningún traspaso en marcha con el id ${req.id}. Ve a Inicio → En el servidor.`);
+  const h = st.handoffs.find((x) => x.id === req.id) ?? fail(`no hay ningún traspaso en marcha con el id ${req.id}. Ve a Servidor → Sesiones.`);
   if (h.state === "running" && !req.stop) {
     return [{ kind: "error", lines: [{ kind: "error", text: "El agente sigue trabajando en el servidor: espera a que termine su respuesta y ciérralo (Copiar comando para verlo), o marca «Cerrar el agente si sigue trabajando»" }] }];
   }

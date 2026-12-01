@@ -188,8 +188,11 @@ func manyStored(ref string, n int) error {
 func (h *Hub) storedVersions(ctx context.Context, v *view, ch *domain.HubChat) *HubChatVersions {
 	out := &HubChatVersions{Server: v.srv.Name, Space: v.space, Team: v.team, Chat: h.storedChat(ctx, v, ch)}
 	for _, r := range slices.Backward(ch.Revs) {
-		out.Versions = append(out.Versions, HubChatVersion{N: r.N, PushedAt: r.PushedAt, By: r.By, Size: r.Size,
-			ToolVersion: r.ToolVersion, WithMemory: r.WithMemory})
+		out.Versions = append(out.Versions, versionOf(r))
 	}
 	return out
+}
+
+func versionOf(r domain.HubChatRev) HubChatVersion {
+	return HubChatVersion{N: r.N, PushedAt: r.PushedAt, By: r.By, Size: r.Size, ToolVersion: r.ToolVersion, WithMemory: r.WithMemory}
 }

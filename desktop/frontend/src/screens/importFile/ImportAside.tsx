@@ -6,13 +6,18 @@ import { KIND_INFO, type KnownKind } from "./fileKind";
 const NEXT: Record<KnownKind | "any", ReactNode[]> = {
   any: [
     "copysse mira qué contiene el archivo.",
-    "Te pide lo que falte: la frase de paso o la carpeta del proyecto.",
+    "Te pide lo que falte: la frase de paso, la carpeta del proyecto o la cuenta.",
     "Antes de escribir nada, ves un resumen y lo confirmas.",
   ],
   account: [
     "Antes de instalar, ves un resumen y lo confirmas.",
     "La cuenta queda en este equipo, sin navegador ni iniciar sesión.",
     "Abre una terminal nueva y usa la herramienta como siempre.",
+  ],
+  extensions: [
+    "Antes de instalar, ves qué trae y qué ejecuta código, y lo confirmas.",
+    "Se instalan en la cuenta elegida; lo que ya hubiera no se toca salvo que lo digas.",
+    "Abre una sesión nueva de la herramienta para usarlas.",
   ],
   conversations: [
     "Antes de traer nada, ves un resumen y lo confirmas.",

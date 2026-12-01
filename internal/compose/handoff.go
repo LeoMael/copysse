@@ -50,7 +50,7 @@ func (g *Graph) wireHandoff(o Options) (err error) {
 	if g.Devices, err = app.NewDevices(devices()); err != nil {
 		return err
 	}
-	if g.Content, err = app.NewServerContent(app.ServerContentDeps{Hub: g.Hub, Handoff: g.Handoff, Skills: g.Skills}); err != nil {
+	if g.Content, err = app.NewServerContent(app.ServerContentDeps{Hub: g.Hub, Handoff: g.Handoff, Skills: g.Skills, Bundles: g.bundlesAt}); err != nil {
 		return err
 	}
 	g.HandoffServer, err = app.NewHandoffServer(app.HandoffServerDeps{Space: handoff.Space{}, Wire: handoff.Wire{},

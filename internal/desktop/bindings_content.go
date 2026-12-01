@@ -10,7 +10,7 @@ import (
 	"copysse/internal/present"
 )
 
-// «En tu servidor» (DESKTOP_BRIDGE.md, "Ampliación: lo que hay en tu
+// Servidor → Conversaciones y Estado (DESKTOP_BRIDGE.md, "Ampliación: lo que hay en tu
 // servidor"): lo que trabaja allí, lo guardado en cada espacio y borrar del
 // servidor una conversación guardada (nunca la de este equipo).
 
@@ -22,7 +22,7 @@ func (a *API) ServerShow(server string) (ServerContent, error) {
 	if err != nil {
 		return ServerContent{}, userError(err)
 	}
-	return contentOf(res, a.d.Clock()), nil
+	return contentOf(res, a.d.Clock(), a.favorites()), nil
 }
 
 // ServerChatVersions son las versiones guardadas de una conversación de ese

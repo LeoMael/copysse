@@ -404,14 +404,14 @@ func TestDesktopHints(t *testing.T) {
 		t.Fatal(err)
 	}
 	js := jsonOf(t, h.ev.next(t, EventError).payload)
-	want := "Ve a Diagnóstico → Olvidar llave no válida, y luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."
+	want := "Ve a Este equipo → Olvidar llave no válida, y luego Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso."
 	if !strings.Contains(js, want) || strings.Contains(js, "copysse auth") || strings.Contains(js, "copysse account") {
 		t.Errorf("op:error = %s", js)
 	}
 	login := app.WithSteps(fmt.Errorf("`claude auth login` no terminó bien; inicia sesión a mano: ejecuta `claude2` y "+
 		"escribe /login: %w", app.ErrFallback), "`claude auth login` no terminó bien", app.StepLogin, app.StepNewToken)
 	if got := userMessage(fmt.Errorf("iniciar sesión en la cuenta 2: %w", login)); got != "iniciar sesión en la cuenta 2: "+
-		"`claude auth login` no terminó bien. Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso." {
+		"`claude auth login` no terminó bien. Ve a Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso." {
 		t.Errorf("inicio de sesión a mano = %q", got)
 	}
 	if !strings.Contains(login.Error(), "/login") {

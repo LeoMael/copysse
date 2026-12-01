@@ -1,3 +1,4 @@
+import type { ManageMethods } from "./manageApi";
 import { createWailsBridge } from "./wails";
 import { isMockMode } from "./index";
 
@@ -150,6 +151,32 @@ describe("puente Wails", () => {
     await expect(b.StartTeamLeave("vps-acme")).resolves.toBe("op-2");
     expect(api.StartSSHKeyCreate).toHaveBeenCalledWith();
     expect(api.StartTeamLeave).toHaveBeenCalledWith("vps-acme");
+  });
+
+  it("expone toda la gestión con los mismos nombres y argumentos", async () => {
+    const ref = { tool: "claude", account: "", id: "a" };
+    const ext = { tool: "claude", account: "", scope: "account" as const, kind: "skill" as const, name: "x", origin: "user" as const, project: "" };
+    const list = { tool: "", account: "", project: "", open: false, sort: "" as const, olderThanDays: 90 };
+    const calls: [keyof ManageMethods, unknown[]][] = [
+      ["ChatsList", [list]], ["ChatInfo", [ref]], ["ChatShow", [ref, -20, 0]], ["StartChatsRemove", [[ref]]], ["StartChatsPrune", [list]], ["ChatsTrash", []],
+      ["StartTrashRestore", [["t-1"]]], ["StartTrashEmpty", [0]], ["ExtList", [""]], ["ExtMatrix", ["claude"]], ["ExtShow", [ext, "SKILL.md"]],
+      ["StartExtCopy", [{ refs: [ext], toTool: "codex", toAccount: "", replace: false, withSecrets: false }]], ["DefaultExtExportPath", ["claude"]],
+      ["StartExtExport", [{ refs: [ext], withSecrets: true, out: "" }, "frase del paquete"]], ["StartExtImport", [{ path: "/x", toTool: "", toAccount: "", replace: false, withSecrets: false }, ""]],
+      ["StartExtRemove", [[ext]]], ["ExtTrash", []], ["StartExtTrashRestore", [["x-1"]]], ["StartExtTrashEmpty", [30]], ["ExtFavorites", []], ["ExtFavoriteSet", ["skill", "x", true]],
+      ["StartExtPush", [{ server: "", refs: [ext], fav: false, fromTool: "", fromAccount: "", replace: false, withSecrets: false }]],
+      ["StartExtPull", [{ server: "", refs: ["claude:skill:x@2"], fav: false, all: false, toTool: "", toAccount: "", replace: false }]], ["ExtRemoteList", ["vps"]],
+      ["ExtRemoteShow", ["vps", "claude:skill:x@2", ""]], ["StartExtRemoteRemove", [{ server: "vps", refs: ["claude:skill:x@2"] }]], ["ServerSessions", ["vps", true]],
+      ["ServerSessionAttach", ["vps", "h-1"]], ["StartServerSessionStop", ["vps", "claude:42@1"]], ["StartServerSessionRemove", ["vps", "claude:a"]], ["ServerStatus", ["vps"]],
+      ["StartCopysseUpdate", ["vps"]], ["StartDeliveryRemove", ["vps", "d-1"]], ["ServerChatShow", [{ server: "vps", team: "", tool: "claude", id: "a", rev: 0, from: 1, limit: 0 }]],
+      ["DeviceShow", []], ["StartDeviceRename", ["torre"]],
+    ];
+    const api = Object.fromEntries(calls.map(([m]) => [m, vi.fn(async (..._args: unknown[]): Promise<unknown> => m)]));
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge() as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    for (const [m, args] of calls) {
+      await expect(b[m]!(...args)).resolves.toBe(m);
+      expect(api[m]).toHaveBeenCalledWith(...args);
+    }
   });
 
   it("openURL usa runtime.BrowserOpenURL solo con https:// y sin runtime no falla", () => {

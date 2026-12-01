@@ -116,8 +116,7 @@ func (o *op) finish(res outcome, err error) {
 // pregunta que sigue).
 func (o *op) Review(_ context.Context, p app.Preview) error {
 	o.reviewed = p
-	o.events.Emit(EventReview, ReviewEvent{OpID: o.id,
-		Lines: lines(present.PreviewWith(p, desktopOpts))})
+	o.events.Emit(EventReview, ReviewEvent{OpID: o.id, Lines: lines(reviewLines(p))})
 	return nil
 }
 

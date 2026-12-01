@@ -15,9 +15,9 @@ export interface Caps {
   auth: boolean;
   accounts: boolean;
   credentials: boolean;
-  login: boolean; // sabe iniciar sesión sola (StartAccountLogin); sin ella, Mis cuentas no ofrece «Iniciar sesión»
+  login: boolean; // sabe iniciar sesión sola (StartAccountLogin); sin ella, Gestión → Cuentas no ofrece «Iniciar sesión»
   liveCheck: boolean; // sabe comprobar la sesión contra el servidor (StartLiveCheck)
-  hub: boolean; // sus conversaciones pueden ir al servidor propio; sin ella, «Conversaciones en tu servidor» no la ofrece
+  hub: boolean; // sus conversaciones pueden ir al servidor propio; sin ella, Servidor → Conversaciones no la ofrece
   handoff: boolean; // se puede pasar su trabajo al servidor (no experimental y sabe reanudar); sin ella, «Pasar el trabajo» no la ofrece
 }
 export interface Tool {
@@ -135,7 +135,7 @@ export interface TokenSetup {
 
 // Importar cualquier archivo y elegir entre reemplazar o agregar (DESKTOP_BRIDGE.md, ampliación).
 /** Qué contiene un archivo, mirado por su contenido (DetectFile). No extrae ni descifra nada. */
-export type FileKindId = "conversations" | "account" | "unknown";
+export type FileKindId = "conversations" | "extensions" | "account" | "unknown";
 export interface FileKind {
   kind: FileKindId;
   detail: Line[];

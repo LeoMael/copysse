@@ -11,12 +11,12 @@ import (
 // mi sesión) hace que los dos equipos la compartan: el refreshToken es de un
 // solo uso, y cuando uno la renueve el otro puede quedarse fuera.
 const credsShared = "los dos equipos comparten la sesión (no es un mecanismo oficial): si uno se queda fuera, " +
-	"copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar. Sin navegador ni email " +
+	"copysse te lo dirá en Gestión → Cuentas (o en copysse account list) y la vuelves a copiar. Sin navegador ni email " +
 	"en ningún equipo"
 
 // credsSharedImport es el mismo aviso visto desde el equipo de destino.
 const credsSharedImport = "este equipo comparte la sesión con el de origen (no es un mecanismo oficial): si uno se " +
-	"queda fuera, copysse te lo dirá en Mis cuentas (o en copysse account list) y la vuelves a copiar"
+	"queda fuera, copysse te lo dirá en Gestión → Cuentas (o en copysse account list) y la vuelves a copiar"
 
 // exportCreds lee las credenciales de la cuenta y devuelve solo
 // {"claudeAiOauth": …}: nada más sale del equipo.

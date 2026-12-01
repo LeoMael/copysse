@@ -30,7 +30,8 @@ func TestServerShowCommands(t *testing.T) {
 		t.Fatal("después de subir")
 	}
 	for _, args := range [][]string{{"pull", "--remote"}, {"pull", "--local"}, {"pull", "--list", "--remote", "--local"},
-		{"server", "chat", "rm"}, {"server", "chat", "rm", "no-existe-ese-id"}} {
+		{"server", "chat", "rm"}, {"server", "chat", "rm", "no-existe-ese-id"}, {"server", "chat", "show"},
+		{"server", "chat", "show", "no-existe-ese-id"}, {"server", "chat", "show", sessID + "@999"}} {
 		code, obj, out := jsonRun(t, "", append(args, "--json")...)
 		if code != 2 || obj["error"].(map[string]any)["code"] != "usage" {
 			t.Errorf("%v: %d %s", args, code, out)
@@ -53,6 +54,13 @@ func TestServerShowCommands(t *testing.T) {
 		len(obj["data"].(map[string]any)["versions"].([]any)) != 1 {
 		t.Fatalf("versiones: %d %v", code, obj)
 	}
+	code, obj, out := jsonRun(t, "", "server", "chat", "show", sessID[:8], "--from", "-1", "--json")
+	if d, _ := obj["data"].(map[string]any); code != 0 || len(d["messages"].([]any)) != 1 || d["version"].(map[string]any)["n"] == nil {
+		t.Fatalf("chat show: %d %s", code, out)
+	}
+	if code, _, out := jsonRun(t, "", "server", "chat", "show", sessID); code != 0 || !strings.Contains(out, "[1] ") {
+		t.Fatalf("chat show: %d %s", code, out)
+	}
 	if code, _, out := jsonRun(t, "", "server", "show"); code != 0 || !strings.Contains(out, "Guardado allí") {
 		t.Fatalf("show: %d %s", code, out)
 	}
@@ -68,7 +76,7 @@ func TestServerShowCommands(t *testing.T) {
 	if code, _, out := jsonRun(t, "", "server", "chat", "rm", sessID); code != 3 || !strings.Contains(out, "y estas referencias: "+ref) {
 		t.Fatalf("en la terminal: %d %s", code, out)
 	}
-	code, obj, out := jsonRun(t, "", "server", "chat", "rm", sessID, "--accept", "server_chat_rm", "--json")
+	code, obj, out = jsonRun(t, "", "server", "chat", "rm", sessID, "--accept", "server_chat_rm", "--json")
 	if e, _ := obj["error"].(map[string]any); code != 2 || e["code"] != "usage" || !strings.Contains(e["text"].(string), ref) {
 		t.Fatalf("rm sin versión: %d %s", code, out)
 	}

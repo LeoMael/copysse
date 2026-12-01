@@ -17,14 +17,14 @@ interface Props {
  * bloquea); si ninguna herramienta detectada lo permite, lo dice.
  */
 export function AccountGate({ choice, what, children }: Props) {
-  if (choice.error) return <ErrorNote message={choice.error} todo="revisa el Diagnóstico y vuelve a intentarlo." />;
+  if (choice.error) return <ErrorNote message={choice.error} todo="mira el diagnóstico en Este equipo y vuelve a intentarlo." />;
   if (choice.loading) {
     return <div className="flex flex-col gap-3" role="status" aria-label="Cargando…"><Skeleton className="h-24" /><Skeleton className="h-40" /></div>;
   }
   if (!choice.value) {
     return (
       <EmptyState icon={<Ban />} title={`Ninguna herramienta de este equipo permite ${what}.`}>
-        Mira en Diagnóstico qué herramientas encontró copysse.
+        Mira en Este equipo qué herramientas encontró copysse.
       </EmptyState>
     );
   }

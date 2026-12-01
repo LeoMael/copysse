@@ -3,7 +3,7 @@ import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { expectNowhere } from "../../test/secrets";
 import { menuAction } from "../../test/ui";
-import { AccountsScreen } from "./AccountsScreen";
+import { AccountsPanel } from "./AccountsPanel";
 
 const CODE = "codigo-login-SECRETO-4242";
 const URL = "https://claude.ai/oauth/authorize?code=true&client_id=copysse-login-simulado&state=xyz789";
@@ -15,9 +15,9 @@ function withoutSession() {
   return { ...base, Accounts: async (t: string) => (await base.Accounts(t)).map((a) => (a.name === "clientes" ? { ...a, loggedIn: false, formatOnly: false, auth: "sin sesión" } : a)) };
 }
 
-describe("Mis cuentas: iniciar sesión y comprobar con el servicio", () => {
+describe("Gestión → Cuentas: iniciar sesión y comprobar con el servicio", () => {
   it("sin sesión la acción a la vista es «Iniciar sesión» y no se ofrece «Comprobar»", async () => {
-    const { user } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />, withoutSession());
+    const { user } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />, withoutSession());
     const clientes = await card("mael@clientes.example");
     expect(clientes).toHaveTextContent("Sin iniciar");
     expect(within(clientes).getByRole("button", { name: "Iniciar sesión en mael@clientes.example" })).toHaveAttribute("data-variant", "secondary");
@@ -27,7 +27,7 @@ describe("Mis cuentas: iniciar sesión y comprobar con el servicio", () => {
   });
 
   it("iniciar sesión: enseña el enlace sin abrirlo, pide el código y vacía el campo", async () => {
-    const { user, bridge } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />);
     const start = vi.spyOn(bridge, "StartAccountLogin");
     const open = vi.spyOn(bridge, "openURL");
     const input = vi.spyOn(bridge, "Input");
@@ -53,18 +53,18 @@ describe("Mis cuentas: iniciar sesión y comprobar con el servicio", () => {
   });
 
   it("si no se puede iniciar sesión desde la app (fallback), explica cómo hacerlo en una terminal", async () => {
-    const { user } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />, withoutSession());
+    const { user } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />, withoutSession());
     await user.click(await screen.findByRole("button", { name: "Iniciar sesión en mael@clientes.example" }));
     const dialog = await screen.findByRole("dialog", { name: "Iniciar sesión en mael@clientes.example" });
     await user.type(await within(dialog).findByLabelText("Pega el código que muestra el navegador"), "fallo-123");
     await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
-    expect(await within(dialog).findByText(/^No se pudo iniciar sesión desde la app\. Ve a Mis cuentas → Iniciar sesión/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/^No se pudo iniciar sesión desde la app\. Ve a Gestión → Cuentas → Iniciar sesión/)).toBeInTheDocument();
     expect(within(dialog).getByText(/O hazlo en una terminal/)).toBeInTheDocument();
     expect(within(dialog).getByRole("group", { name: "Comando" })).toHaveTextContent("claude-clientes");
   });
 
   it("«Comprobar» explica que gasta cuota y no hace nada sin confirmar; luego enseña las líneas tal cual", async () => {
-    const { user, bridge } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />);
     const live = vi.spyOn(bridge, "StartLiveCheck");
     await user.click(await screen.findByRole("button", { name: "Comprobar mael@empresa.example" }));
     let confirm = screen.getByRole("dialog", { name: "Comprobar mael@empresa.example" });
@@ -82,7 +82,7 @@ describe("Mis cuentas: iniciar sesión y comprobar con el servicio", () => {
   });
 
   it("una cuenta con sesión de verdad tiene «Comprobar con el servicio» en el menú «…»", async () => {
-    const { user, bridge } = renderWithBridge(<AccountsScreen tool="claude" onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />);
     const live = vi.spyOn(bridge, "StartLiveCheck");
     await menuAction(user, "Más acciones para mael@clientes.example", "Comprobar con el servicio");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Comprobar" }));

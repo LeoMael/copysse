@@ -21,11 +21,11 @@ type Caps struct {
 	Credentials bool `json:"credentials"`
 	// Login: sabe iniciar sesión sola en una cuenta (StartAccountLogin);
 	// LiveCheck: sabe comprobar la sesión contra el servidor
-	// (StartLiveCheck). Sin ellos, Mis cuentas no ofrece esos botones.
+	// (StartLiveCheck). Sin ellos, Gestión → Cuentas no ofrece esos botones.
 	Login     bool `json:"login"`
 	LiveCheck bool `json:"liveCheck"`
 	// Hub: sus conversaciones pueden ir al servidor propio (app.Capabilities).
-	// Sin ella, «Conversaciones en tu servidor» no ofrece sus cuentas.
+	// Sin ella, Servidor → Conversaciones no ofrece sus cuentas.
 	Hub bool `json:"hub"`
 	// Handoff: se puede pasar su trabajo al servidor (Hub, no experimental
 	// y sabe reanudar). Sin ella, «Pasar el trabajo» no ofrece sus cuentas.
@@ -64,7 +64,7 @@ type Account struct {
 	FormatOnly bool `json:"formatOnly"`
 	// SessionClosed: la cuenta usa una sesión copiada (modo creds, «Copiar
 	// mi sesión») y la herramienta confirma que se cerró en este equipo
-	// (authMode creds && !loggedIn). Mis cuentas ofrece volver a copiarla.
+	// (authMode creds && !loggedIn). Gestión → Cuentas ofrece volver a copiarla.
 	SessionClosed bool `json:"sessionClosed"`
 	Sessions      int  `json:"sessions"` // -1 = no se pudo contar
 	Main          bool `json:"main"`
@@ -191,8 +191,18 @@ type ConfirmEvent struct {
 	// Memory (solo con kind memory, al traer de vuelta un trabajo): lo que
 	// la memoria del proyecto añadiría aquí.
 	Memory *HandoffMemory `json:"memory,omitempty"`
-	// Remove (solo con kind server_chat_rm): lo que se borra del servidor.
+	// Remove (server_chat_rm y server_ext_rm): lo que se borra del servidor.
 	Remove *ChatRemoveInfo `json:"remove,omitempty"`
+	// Trash (trash_empty): lo que se borra para siempre de la papelera.
+	Trash *TrashEmptyInfo `json:"trash,omitempty"`
+	// Code (runs_code): qué ejecuta cada extensión.
+	Code []ExtCode `json:"code,omitempty"`
+	// Secrets (with_secrets): qué secretos viajan (nombres o tipos).
+	Secrets []string `json:"secrets,omitempty"`
+	// Stop (server_stop y handoff_stop): lo que se va a parar.
+	Stop *ServerStopInfo `json:"stop,omitempty"`
+	// Delivery (no_delivery_passphrase y keep_no_passphrase): la entrega.
+	Delivery *DeliveryInfo `json:"delivery,omitempty"`
 }
 
 // DoneEvent es el final con éxito.

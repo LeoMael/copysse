@@ -40,11 +40,11 @@ func TestServerShow(t *testing.T) {
 	if err != nil || got.Server != "vps" || c.Server != "vps" || len(c.Spaces) != 2 || c.Working.Handoffs == nil {
 		t.Fatalf("ServerShow = %+v, %v (%+v)", c, err, got)
 	}
-	if c.Working.Error != "no hay sesión. Ve a Mi servidor." {
+	if c.Working.Error != "no hay sesión. Ve a Servidor." {
 		t.Errorf("error de «Trabajando allí»: %q", c.Working.Error)
 	}
 	own, team := c.Spaces[0], c.Spaces[1]
-	if own.Team != "" || own.Error != "" || team.Team != "acme" || team.Chats == nil || !strings.Contains(team.Error, "ve a Grupo → Unirme") {
+	if own.Team != "" || own.Error != "" || team.Team != "acme" || team.Chats == nil || !strings.Contains(team.Error, "ve a Servidor → Grupos → Unirme") {
 		t.Errorf("espacios: %+v", c.Spaces)
 	}
 	if s := own.Chats[0]; strings.Contains(s.Title, "\x1b") || !strings.HasPrefix(s.Title, "Arreglar") || s.By != "mael@fedora" || s.Author != "ana@portatil" || s.Rev != 4 || s.Versions != 3 ||
@@ -154,7 +154,7 @@ func TestStartChatRemoveRefused(t *testing.T) {
 		team string
 		err  error
 		want string
-	}{{"", busy, "está traspasada. Ve a Inicio → En el servidor."}, {"acme", app.ErrNotConnected, "ve a Grupo → Unirme"},
+	}{{"", busy, "está traspasada. Ve a Servidor → Sesiones."}, {"acme", app.ErrNotConnected, "ve a Servidor → Grupos → Unirme"},
 		{"acme", app.ErrNotMine, "no es solo tuya"}} {
 		h.cont.remove = func(_ context.Context, r app.ChatRemoveRequest, _ app.Confirmer) (*app.ChatRemoveResult, error) {
 			if r.Hub.Space != c.team {

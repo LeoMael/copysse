@@ -5,7 +5,7 @@ import type { Check } from "../types";
 
 export const MOCK_SERVER: Server = { name: "vps", target: "copysse@vps.example.com", hubDir: "~/.copysse-hub", default: true, spaces: ["personal"], team: "" };
 
-const STATUS_LABEL: Record<SyncStatus, string> = {
+export const STATUS_LABEL: Record<SyncStatus, string> = {
   up_to_date: "Al día",
   local_only: "Solo aquí",
   server_only: "Solo en el servidor",

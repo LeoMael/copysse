@@ -54,7 +54,7 @@ const ROWS = "@container divide-y divide-border";
 // Tarjetas de ancho mínimo fijo; las de una misma fila miden lo mismo (stretch).
 const CARDS = "grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3 bg-surface-muted/40 p-4";
 
-/** El cuerpo de una sección de Mis cuentas: cargando, sin cuentas o la lista (con la pista si solo hay una). */
+/** El cuerpo de una sección de Gestión → Cuentas: cargando, sin cuentas o la lista (con la pista si solo hay una). */
 export function ToolSectionBody({ name, count, loading, onAdd, children, view }: Props) {
   if (loading) return <LoadingRows name={name} />;
   if (count === 0) return <NoAccounts name={name} onAdd={onAdd} />;

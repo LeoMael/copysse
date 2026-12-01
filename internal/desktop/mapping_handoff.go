@@ -24,7 +24,7 @@ const fixInstallCopysse = "install-copysse"
 var checkDetails = map[string]string{
 	"copysse": "Pulsa «Subir copysse» para llevar el de este equipo (si el servidor es del mismo sistema).",
 	"ignored": "Si el agente los necesita, añádelos en «Archivos extra».",
-	"busy":    "Tráelo de vuelta (Inicio → En el servidor) o marca «Reemplazar el trabajo que hay allí».",
+	"busy":    "Tráelo de vuelta (Servidor → Sesiones) o marca «Reemplazar el trabajo que hay allí».",
 	"account": "Créala en el servidor o escribe otra en «Tu cuenta allí» → Cuenta en el servidor.",
 }
 
@@ -135,7 +135,7 @@ func handoffFailure(err error) present.Lines {
 }
 
 // busyHint es lo que hacer con el traspaso de ese proyecto que ya está allí.
-const busyHint = "Ya hay un trabajo de este proyecto en el servidor: tráelo de vuelta (Inicio → En el servidor) o marca " +
+const busyHint = "Ya hay un trabajo de este proyecto en el servidor: tráelo de vuelta (Servidor → Sesiones) o marca " +
 	"«Reemplazar el trabajo que hay allí»"
 
 // handoffError cambia las pistas de la terminal de los errores de pasar el
@@ -164,11 +164,11 @@ func backError(err error, stop bool) error {
 	switch {
 	case errors.As(err, &nc) && nc.Busy:
 		return &hintedError{err: err, msg: "El trabajo ya está aquí, pero el agente siguió trabajando en " + san(nc.Server) +
-			" después, así que allí no se borró nada: tráelo de vuelta otra vez (Inicio → En el servidor) para traer lo " +
+			" después, así que allí no se borró nada: tráelo de vuelta otra vez (Servidor → Sesiones) para traer lo " +
 			"nuevo y limpiarlo"}
 	case errors.As(err, &nc):
 		return &hintedError{err: err, msg: "El trabajo ya está aquí, pero no se pudo limpiar " + san(nc.Server) + ": " +
-			"vuelve a pulsar «Traer de vuelta» en Inicio → En el servidor para terminar de limpiarlo (" +
+			"vuelve a pulsar «Traer de vuelta» en Servidor → Sesiones para terminar de limpiarlo (" +
 			present.WithoutCLIFlags(san(nc.Err.Error())) + ")"}
 	case !stop && errors.Is(err, app.ErrHubLocked):
 		return &hintedError{err: err, msg: "El agente sigue trabajando en el servidor: espera a que termine su respuesta " +

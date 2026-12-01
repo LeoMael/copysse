@@ -159,10 +159,14 @@ type ChatVersionsData struct {
 func ChatVersions(r *app.HubChatVersions) ChatVersionsData {
 	d := ChatVersionsData{Server: r.Server, Space: r.Space, Team: r.Team, Chat: storedChat(r.Chat), Versions: []ChatVersion{}}
 	for _, v := range r.Versions {
-		d.Versions = append(d.Versions, ChatVersion{N: v.N, PushedAt: stamp(v.PushedAt), By: san(v.By.Label()), Size: v.Size,
-			ToolVersion: san(v.ToolVersion), WithMemory: v.WithMemory})
+		d.Versions = append(d.Versions, chatVersion(v))
 	}
 	return d
+}
+
+func chatVersion(v app.HubChatVersion) ChatVersion {
+	return ChatVersion{N: v.N, PushedAt: stamp(v.PushedAt), By: san(v.By.Label()), Size: v.Size, ToolVersion: san(v.ToolVersion),
+		WithMemory: v.WithMemory}
 }
 
 // ChatRemoveData es `server chat rm`. Lo borrado lleva su estado de ahora:

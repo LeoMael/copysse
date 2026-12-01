@@ -15,7 +15,7 @@ export function useServers(): Query<Server[]> {
   return useQuery("servers", () => bridge.Servers(), 5 * MINUTE);
 }
 
-/** Tus servidores personales: los de un grupo (copysse-<grupo>) van en la pantalla Grupo. */
+/** Tus servidores personales: los de un grupo (copysse-<grupo>) van en Servidor → Grupos. */
 export function personalServers(list: Server[] | undefined): Server[] | undefined {
   return list?.filter((s) => !s.team);
 }

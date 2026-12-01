@@ -48,7 +48,7 @@ export function BackKeepSection({ s }: { s: HandoffBackState }) {
       description="Por omisión, al traerlo se borran del servidor la carpeta de trabajo, la conversación y la llave: allí estaban en claro.">
       <CheckField label="Dejar la carpeta de trabajo en el servidor" checked={s.options.keepRemote}
         onChange={(keepRemote) => s.patch({ keepRemote, ...(keepRemote ? { keepAuth: false } : {}) })}
-        hint="El servidor se queda como está (también la conversación, en claro). El trabajo sigue en Inicio → En el servidor: tráelo otra vez para traer lo nuevo y limpiarlo." />
+        hint="El servidor se queda como está (también la conversación, en claro). El trabajo sigue en Inicio → Trabajando en tu servidor: tráelo otra vez para traer lo nuevo y limpiarlo." />
       {e.auth === "token" && (
         <CheckField label="Dejar mi llave de acceso en la cuenta del servidor" checked={s.options.keepAuth} disabled={s.options.keepRemote}
           onChange={(keepAuth) => s.patch({ keepAuth })}

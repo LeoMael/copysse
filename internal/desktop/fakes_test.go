@@ -265,18 +265,24 @@ func (fakeDoctor) Run(context.Context, string) (*app.DoctorReport, error) {
 
 // harness es un puente con fakes.
 type harness struct {
-	api   *API
-	ev    *fakeEvents
-	sess  *fakeSessions
-	auth  *fakeAuth
-	files *fakeFiles
-	accts *fakeAccounts
-	setup *fakeSetup
-	srv   *fakeServers
-	hub   *fakeHub
-	team  *fakeTeam
-	hand  *fakeHandoff
-	cont  *fakeContent
+	api    *API
+	ev     *fakeEvents
+	sess   *fakeSessions
+	auth   *fakeAuth
+	files  *fakeFiles
+	accts  *fakeAccounts
+	setup  *fakeSetup
+	srv    *fakeServers
+	hub    *fakeHub
+	team   *fakeTeam
+	hand   *fakeHandoff
+	cont   *fakeContent
+	chats  *fakeChats
+	ext    *fakeExt
+	skill  *fakeSkills
+	remote *fakeServerSessions
+	dev    *fakeDevices
+	tools  *fakeTools
 	// phrases son las frases con las que se construyó el último Servers/Hub.
 	phrases app.Passphrases
 }
@@ -285,8 +291,9 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}, files: &fakeFiles{},
 		accts: &fakeAccounts{}, setup: &fakeSetup{}, srv: &fakeServers{}, hub: &fakeHub{}, team: &fakeTeam{},
-		hand: &fakeHandoff{}, cont: &fakeContent{}}
-	d := Deps{Tools: fakeTools{tools: []app.Tool{fakeTool{id: "claude"}, fakeTool{id: "agy", exp: true}}},
+		hand: &fakeHandoff{}, cont: &fakeContent{}, chats: &fakeChats{}, ext: &fakeExt{}, skill: &fakeSkills{},
+		remote: &fakeServerSessions{}, dev: &fakeDevices{}, tools: &fakeTools{tools: []app.Tool{fakeTool{id: "claude"}, fakeTool{id: "agy", exp: true}}}}
+	d := Deps{Tools: h.tools,
 		Sessions: h.sess, Accounts: h.accts, Overview: fakeOverview{}, Resolver: fakeResolver{},
 		Auth: h.auth, Doctor: fakeDoctor{}, Setup: h.setup, Files: h.files, Events: h.ev, Dialogs: fakeDialogs{path: "/elegido"},
 		Server: HubDeps{Servers: h.srv, Hub: h.hub, Team: h.team, Handoff: h.hand, Content: h.cont,
@@ -297,6 +304,11 @@ func newHarness(t *testing.T) *harness {
 			TeamWith: func(p app.Passphrases) (TeamService, error) {
 				h.phrases = p
 				return h.team, nil
+			}},
+		Manage: ManageDeps{Chats: h.chats, Extensions: h.ext, Skills: h.skill, Sessions: h.remote, Devices: h.dev,
+			ExtensionsWith: func(pass string) (ExtensionsService, error) {
+				h.ext.gotPass = pass
+				return h.ext, nil
 			}},
 		AuthWith: func(pass string) (AuthService, error) {
 			h.auth.gotPass = pass

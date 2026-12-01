@@ -25,10 +25,10 @@ func accessLine(ca *app.CommandAccess, prefix string) Line {
 	cmd := san(ca.Command)
 	switch {
 	case !ca.Launcher:
-		return Line{KindWarn, fmt.Sprintf("%s`%s` todavía no funciona en CMD, Git Bash ni los IDE: en Diagnóstico pulsa «%s» "+
+		return Line{KindWarn, fmt.Sprintf("%s`%s` todavía no funciona en CMD, Git Bash ni los IDE: en Este equipo → Diagnóstico pulsa «%s» "+
 			"(o ejecuta copysse shell-init).", prefix, cmd, san(app.LaunchersFixLabel([]string{ca.Command})))}
 	case ca.PathKnown && !ca.OnPath && ca.CanAddPath:
-		return Line{KindWarn, fmt.Sprintf("%s%s no está en el PATH, así que las terminales no encontrarán `%s`: en Diagnóstico "+
+		return Line{KindWarn, fmt.Sprintf("%s%s no está en el PATH, así que las terminales no encontrarán `%s`: en Este equipo → Diagnóstico "+
 			"pulsa «%s» (o ejecuta copysse shell-init --install).", prefix, san(ca.BinDir), cmd, app.UserPathFixLabel)}
 	case ca.PathKnown && !ca.OnPath:
 		return Line{KindWarn, fmt.Sprintf("%s%s no está en el PATH, así que las terminales no encontrarán `%s`: %s; "+

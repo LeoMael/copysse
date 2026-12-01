@@ -17,22 +17,22 @@ type HintStyle int
 const (
 	// HintCLI: comandos para la terminal (por defecto).
 	HintCLI HintStyle = iota
-	// HintDesktop: acciones de la app de escritorio ("Mis cuentas → Iniciar sesión").
+	// HintDesktop: acciones de la app de escritorio ("Gestión → Cuentas → Iniciar sesión").
 	HintDesktop
 )
 
 // Acciones de la app de escritorio (los nombres de pantallas y botones de
 // desktop/frontend).
 const (
-	uiForgetToken = "Diagnóstico → Olvidar llave no válida"
-	uiLogin       = "Mis cuentas → Iniciar sesión"
-	uiNewToken    = "Llevar mi cuenta → Llave de acceso"
-	uiAutoToken   = "Llevar mi cuenta → Llave de acceso → Crear la llave automáticamente"
-	uiLiveCheck   = "Mis cuentas → Comprobar de verdad"
-	uiReceive     = "Traer mi cuenta a este equipo"
-	uiHandoffs    = "Inicio → En el servidor"
-	uiServers     = "Mi servidor"
-	uiTeams       = "Grupo"
+	uiForgetToken = "Este equipo → Olvidar llave no válida"
+	uiLogin       = "Gestión → Cuentas → Iniciar sesión"
+	uiNewToken    = "Llevar → Cuenta → Llave de acceso"
+	uiAutoToken   = "Llevar → Cuenta → Llave de acceso → Crear la llave automáticamente"
+	uiLiveCheck   = "Gestión → Cuentas → Comprobar con el servicio"
+	uiReceive     = "Traer → De un archivo"
+	uiHandoffs    = "Servidor → Sesiones"
+	uiServers     = "Servidor"
+	uiTeams       = "Servidor → Grupos"
 	uiLoginThere  = "elige «Iniciaré sesión yo allí» en «Tu cuenta allí»"
 )
 
@@ -58,8 +58,8 @@ func ErrorText(err error, s HintStyle) string {
 }
 
 // DesktopSteps escribe los siguientes pasos como acciones de la app de
-// escritorio, en una frase: "Ve a Diagnóstico → Olvidar llave no válida, y
-// luego Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso."
+// escritorio, en una frase: "Ve a Este equipo → Olvidar llave no válida, y
+// luego Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso."
 func DesktopSteps(steps []app.NextStep) string {
 	lead := ""
 	if slices.Contains(steps, app.StepForgetBadToken) {
@@ -81,7 +81,7 @@ func DesktopSteps(steps []app.NextStep) string {
 
 // desktopAlternatives son los pasos (salvo olvidar la llave) unidos con
 // "o". Un destino que abre la frase, o que sigue a una acción, lleva "ve a"
-// (salvo justo tras afterLead: "…, y luego Mis cuentas → …").
+// (salvo justo tras afterLead: "…, y luego Gestión → Cuentas → …").
 func desktopAlternatives(steps []app.NextStep, afterLead bool) string {
 	alts := ""
 	navRun := false // la alternativa anterior era un destino

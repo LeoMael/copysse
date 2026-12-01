@@ -107,7 +107,7 @@ func HandoffResultWith(r *app.HandoffResult, o PlanOptions) Lines {
 	rec := r.Record
 	back := "  Para traerlo de vuelta: copysse handoff back --id " + rec.ID
 	if o.NoCLIHints {
-		back = "  Para traerlo de vuelta: Inicio → En el servidor → Traer de vuelta"
+		back = "  Para traerlo de vuelta: Servidor → Sesiones → Traer de vuelta"
 	}
 	return Lines{}.add(KindOK, fmt.Sprintf("✓ El trabajo sigue en %s (traspaso %s).", san(rec.Server), rec.ID)).
 		add(KindInfo, "  Carpeta allí: "+san(rec.WorkDir),
@@ -315,7 +315,7 @@ func handoffCleanLines(r *app.HandoffBackResult, o PlanOptions) Lines {
 		return Lines{}.add(KindOK, "✓ Servidor limpio: sin carpeta de trabajo, sin conversación y sin llave.")
 	case r.Kept:
 		return Lines{}.add(KindWarn, cliHint(o, "! El servidor se quedó como estaba: el traspaso sigue en «copysse handoff status».",
-			"! El servidor se quedó como estaba: el trabajo sigue en Inicio → En el servidor; tráelo de vuelta otra vez para "+
+			"! El servidor se quedó como estaba: el trabajo sigue en Servidor → Sesiones; tráelo de vuelta otra vez para "+
 				"traer lo nuevo y limpiarlo."))
 	}
 	return nil

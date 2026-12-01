@@ -10,11 +10,14 @@ import (
 )
 
 // ServerContentDeps son las dependencias de ServerContent; todas
-// obligatorias salvo Skills (nil = no se miran).
+// obligatorias salvo Skills (nil = no se miran) y Bundles.
 type ServerContentDeps struct {
 	Hub     *Hub
 	Handoff *Handoff // los traspasos de este equipo
 	Skills  StoredSkills
+	// Bundles abre paquetes extrayéndolos dentro de dir (nil = los de
+	// Sessions, en la carpeta temporal), como SkillsDeps.Bundles.
+	Bundles func(dir string) BundleIO
 }
 
 // StoredSkills dice qué skills hay guardadas en un espacio (Skills).
@@ -196,6 +199,22 @@ func (c *ServerContent) servers(ctx context.Context, req ServerShowRequest) ([]d
 // o «herramienta:id»), buscado en los mismos espacios que Show o, si se
 // nombra el servidor, solo en el suyo: así se elige cuál si está en varios.
 func (c *ServerContent) Versions(ctx context.Context, req ServerShowRequest, ref string) (*HubChatVersions, error) {
+	hit, err := c.locate(ctx, req, ref)
+	if err != nil {
+		return nil, err
+	}
+	out := c.d.Hub.storedVersions(ctx, hit.v, hit.ch)
+	return out, c.d.Hub.saveState(ctx, hit.v)
+}
+
+// storedHit es un chat guardado y su espacio, ya leído.
+type storedHit struct {
+	v  *view
+	ch *domain.HubChat
+}
+
+// locate busca el único chat de ref. Ninguno o varios es un error de uso.
+func (c *ServerContent) locate(ctx context.Context, req ServerShowRequest, ref string) (*storedHit, error) {
 	list, err := c.servers(ctx, req)
 	if err != nil {
 		return nil, err
@@ -203,19 +222,19 @@ func (c *ServerContent) Versions(ctx context.Context, req ServerShowRequest, ref
 	if req.Server != "" {
 		list = list[:1] // el nombrado va primero
 	}
-	var found []*HubChatVersions
+	var found []*storedHit
 	var places []string
 	var failed error
 	for _, srv := range list {
-		vs, err := c.spaceVersions(ctx, srv, ref)
+		hit, err := c.locateIn(ctx, srv, ref)
 		switch {
 		case errors.Is(err, ErrUsage) || ctx.Err() != nil:
 			return nil, err
 		case err != nil && failed == nil:
 			failed = notJoined(srv, err)
-		case vs != nil:
-			found = append(found, vs)
-			places = append(places, storedPlace(&view{srv: srv, space: vs.Space, team: vs.Team}))
+		case hit != nil:
+			found = append(found, hit)
+			places = append(places, storedPlace(hit.v))
 		}
 	}
 	switch {
@@ -230,8 +249,8 @@ func (c *ServerContent) Versions(ctx context.Context, req ServerShowRequest, ref
 	return nil, noStored(ref, " en el servidor")
 }
 
-// spaceVersions busca ref en el espacio de srv (nil si no está).
-func (c *ServerContent) spaceVersions(ctx context.Context, srv domain.Server, ref string) (*HubChatVersions, error) {
+// locateIn busca ref en el espacio de srv (nil si no está).
+func (c *ServerContent) locateIn(ctx context.Context, srv domain.Server, ref string) (*storedHit, error) {
 	h := c.d.Hub
 	v, err := h.open(ctx, spaceOf(srv))
 	if err != nil {
@@ -242,7 +261,7 @@ func (c *ServerContent) spaceVersions(ctx context.Context, srv domain.Server, re
 	case 0:
 		return nil, h.saveState(ctx, v)
 	case 1:
-		return h.storedVersions(ctx, v, found[0]), h.saveState(ctx, v)
+		return &storedHit{v: v, ch: found[0]}, nil
 	}
 	return nil, manyStored(ref, len(found))
 }

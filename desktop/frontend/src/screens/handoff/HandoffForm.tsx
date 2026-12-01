@@ -20,8 +20,8 @@ import { useHandoffForm } from "./useHandoffForm";
  * «Pasar el trabajo al servidor» en apartados numerados: proyecto, conversación, servidor, qué se lleva, tu cuenta
  * allí, archivos extra y la comprobación. Un botón que dice lo que hace; antes, el plan y las confirmaciones.
  */
-export function HandoffForm({ choice, onNavigate }: { choice: AccountChoice; onNavigate: Navigate }) {
-  const s = useHandoffForm(choice);
+export function HandoffForm({ choice, chat, onNavigate }: { choice: AccountChoice; chat?: string; onNavigate: Navigate }) {
+  const s = useHandoffForm(choice, chat);
   const tool = choice.tool?.id ?? "";
   if (s.op.state.phase === "done") return <HandoffDone started={s.op.state.handoff} result={s.op.state.result} onNavigate={onNavigate} />;
   const running = s.op.state.phase === "starting" || s.op.state.phase === "running";

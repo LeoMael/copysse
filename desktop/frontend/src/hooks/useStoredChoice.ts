@@ -10,7 +10,7 @@ function read<T extends string>(key: string, allowed: readonly T[], fallback: T)
 }
 
 /**
- * Una preferencia de la interfaz que se recuerda en este equipo (p. ej., la vista de Mis cuentas). Si el
+ * Una preferencia de la interfaz que se recuerda en este equipo (p. ej., la vista de Gestión → Cuentas). Si el
  * almacenamiento no está disponible o guarda algo que ya no vale, se usa `fallback`; nunca falla.
  */
 export function useStoredChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {

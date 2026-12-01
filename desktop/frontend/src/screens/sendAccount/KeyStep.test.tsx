@@ -2,7 +2,7 @@ import { screen, within } from "@testing-library/react";
 import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { expectNowhere } from "../../test/secrets";
-import { SendAccountScreen } from "./SendAccountScreen";
+import { SendScreen } from "../send/SendScreen";
 
 const CODE = "codigo-navegador-SECRETO-98765";
 const URL = "https://claude.ai/oauth/authorize?code=true&client_id=copysse-simulado&state=abc123";
@@ -16,7 +16,7 @@ async function toKey(user: User) {
 
 describe("Llave de acceso en línea: método automático", () => {
   it("no abre el navegador solo (solo con «Abrir enlace»), pide el código (secreto, una vez, campo vaciado) y guarda la llave", async () => {
-    const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<SendScreen what="account" via="file" tool="claude" onNavigate={() => {}} />);
     const start = vi.spyOn(bridge, "StartTokenSetup");
     const input = vi.spyOn(bridge, "Input");
     const open = vi.spyOn(bridge, "openURL");
@@ -50,7 +50,7 @@ describe("Llave de acceso en línea: método automático", () => {
 
   it("si falla con fallback, muestra el método manual explicado", async () => {
     const bridge = createMockBridge({ delayMs: 0, tokenSetup: "fallback" });
-    const { user } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />, bridge);
+    const { user } = renderWithBridge(<SendScreen what="account" via="file" tool="claude" onNavigate={() => {}} />, bridge);
     const install = vi.spyOn(bridge, "StartTokenInstall");
     await toKey(user);
     await user.click(screen.getByRole("button", { name: "Crear la llave automáticamente" }));
@@ -66,7 +66,7 @@ describe("Llave de acceso en línea: método automático", () => {
   });
 
   it("«Prefiero hacerlo a mano» siempre disponible; en marcha cancela el automático", async () => {
-    const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<SendScreen what="account" via="file" tool="claude" onNavigate={() => {}} />);
     const cancel = vi.spyOn(bridge, "Cancel");
     await toKey(user);
     await user.click(screen.getByRole("button", { name: "Crear la llave automáticamente" }));
@@ -82,7 +82,7 @@ describe("Llave de acceso en línea: método automático", () => {
   });
 
   it("si el backend rechaza lo pegado, su mensaje sale junto al campo y se puede volver a pegar", async () => {
-    const { user, bridge } = renderWithBridge(<SendAccountScreen tool="claude" onNavigate={() => {}} />);
+    const { user, bridge } = renderWithBridge(<SendScreen what="account" via="file" tool="claude" onNavigate={() => {}} />);
     const install = vi.spyOn(bridge, "StartTokenInstall");
     await toKey(user);
     await user.click(screen.getByRole("button", { name: "Prefiero hacerlo a mano" }));

@@ -4,7 +4,7 @@ import { LineList } from "../../components/LineList";
 import type { Query } from "../../hooks/useQuery";
 import { UNKNOWN_TODO } from "./fileKind";
 
-const NOT_COPYSSE = "Este archivo no es de copysse: no contiene conversaciones ni una cuenta.";
+const NOT_COPYSSE = "Este archivo no es de copysse: no contiene conversaciones, skills ni una cuenta.";
 
 /**
  * El archivo elegido no es de copysse (o no se pudo leer): se dice en lenguaje llano, con el detalle del

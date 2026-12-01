@@ -34,6 +34,11 @@ func testContent(t *testing.T, w *world, a, b *machine) {
 	if d := expect(t, b.run("", "server", "show", "--versions", rmChatID[:8], "--json"), 0, "versiones"); len(list(d, "versions")) != 1 {
 		t.Fatalf("versiones: %v", d)
 	}
+	// B la lee sin bajarla.
+	d := expect(t, b.run("", "server", "chat", "show", rmChatID[:8], "--from", "-1", "--json"), 0, "chat show")
+	if ms := list(d, "messages"); len(ms) != 1 || ms[0].(map[string]any)["text"] != "para borrar del servidor" || b.sessionFile(rmChatID) != "" {
+		t.Fatalf("chat show: %v", d)
+	}
 	expect(t, a.run("", "server", "chat", "rm", rmChatID, "-y", "--json"), 3, "rm sin --accept")
 	r = a.run("", "server", "chat", "rm", rmChatID, "--dry-run", "--json")
 	pv, _ := expect(t, r, 0, "rm --dry-run")["preview"].(map[string]any)
@@ -57,7 +62,7 @@ func testContent(t *testing.T, w *world, a, b *machine) {
 	r = a.run("", "server", "chat", "rm", rmChatID, "--dry-run", "--json")
 	pv, _ = expect(t, r, 0, "rm --dry-run")["preview"].(map[string]any)
 	ref, _ = list(pv, "stored")[0].(map[string]any)["ref"].(string)
-	d := expect(t, a.run("", "server", "chat", "rm", ref, "--accept", "server_chat_rm", "--json"), 0, "rm")
+	d = expect(t, a.run("", "server", "chat", "rm", ref, "--accept", "server_chat_rm", "--json"), 0, "rm")
 	if len(list(d, "removed")) != 1 || d["freed"] == float64(0) || count() != before {
 		t.Fatalf("rm: %v (objetos %s, antes %s)", d, count(), before)
 	}

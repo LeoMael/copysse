@@ -51,6 +51,10 @@ Uso:
       y estado respecto a este equipo), y las cuentas y las skills subidas. Lo que no se
       puede leer lo dice en su bloque. --versions enseña las versiones guardadas de una
       conversación.
+  copysse server chat show ID[@N] [--server S] [--team EQUIPO] [--from N] [--limit N] [--json]
+      Lee una conversación guardada en el servidor, por páginas, como session show (con
+      @N, otra versión guardada; las da server show --versions). Se baja y se descifra en
+      una carpeta temporal 0700 de este equipo que se borra siempre: no se instala nada.
   copysse server chat rm ID... [--server S] [--team EQUIPO] [--dry-run] [-y]
                        [--accept server_chat_rm] [--json]
       Borra esas conversaciones DEL SERVIDOR, con todas sus versiones; nunca las de

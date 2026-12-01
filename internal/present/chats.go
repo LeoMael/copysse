@@ -142,6 +142,18 @@ func Transcript(t *app.ChatTranscript) Lines {
 	return append(out, Warnings(t.Warnings)...)
 }
 
+// ServerTranscript dibuja una página de una conversación guardada en el
+// servidor.
+func ServerTranscript(t *app.ServerChatTranscript) Lines {
+	where := "tu espacio de " + san(t.Server)
+	if t.Team {
+		where = "el grupo " + san(t.Space) + " (" + san(t.Server) + ")"
+	}
+	out := info(fmt.Sprintf("«%s», en %s: versión %d, subida el %s por %s", titleOf(t.Chat.Title), where, t.Version.N,
+		when(t.Version.PushedAt), san(t.Version.By.Label())), "")
+	return append(out, Transcript(&app.ChatTranscript{Page: t.Page})...)
+}
+
 func messageHead(m domain.ChatMessage) string {
 	head := fmt.Sprintf("[%d] %s", m.N, msgLabels[m.Role])
 	switch m.Kind {

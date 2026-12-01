@@ -11,8 +11,10 @@ export interface ServerReceiveState {
   deliveries: Query<Delivery[]>;
   /** Las pendientes, la más reciente primero. */
   pendingList: Delivery[];
-  /** La elegida (por omisión, la más reciente). */
+  /** La elegida (por omisión, la pedida al llegar o la más reciente). */
   delivery: Delivery | undefined;
+  /** Se llegó pidiendo una que ya no está pendiente. */
+  gone: boolean;
   pick: (id: string) => void;
   /** Cuentas de la herramienta de la entrega (solo esas pueden recibirla). */
   choice: AccountChoice;
@@ -27,11 +29,11 @@ export interface ServerReceiveState {
 
 const newestFirst = (a: Delivery, b: Delivery) => b.createdAt.localeCompare(a.createdAt);
 
-/** Traer mi cuenta desde el servidor: qué entrega, en qué cuenta y la frase de entrega (leída al enviar y borrada). */
-export function useServerReceive(server: Server, initial: { tool?: string; account?: string }): ServerReceiveState {
+/** Traer una cuenta desde el servidor: qué entrega, en qué cuenta y su frase de entrega (leída al enviar y borrada), si la lleva. */
+export function useServerReceive(server: Server, initial: { tool?: string; account?: string; delivery?: string }): ServerReceiveState {
   const deliveries = useDeliveries(server.name);
   const pendingList = (deliveries.data ?? []).filter((d) => d.state === "pending").sort(newestFirst);
-  const [pickedId, pick] = useState<string | null>(null);
+  const [pickedId, pick] = useState<string | null>(initial.delivery ?? null);
   const delivery = pendingList.find((d) => d.id === pickedId) ?? pendingList[0];
   const all = useAccountChoice("auth", { tool: delivery?.tool ?? initial.tool, account: initial.account });
   const choice = { ...all, groups: all.groups.filter((g) => !delivery || g.tool.id === delivery.tool) };
@@ -41,12 +43,14 @@ export function useServerReceive(server: Server, initial: { tool?: string; accou
   const op = useOperation();
   const install = () => {
     if (!delivery) return;
-    const secret = takeSecret(pass);
-    setMissing(!secret);
-    if (!secret) return void pass.current?.focus();
+    const noPassphrase = delivery.noPassphrase === true;
+    const secret = noPassphrase ? "" : takeSecret(pass);
+    setMissing(!secret && !noPassphrase);
+    if (!secret && !noPassphrase) return void pass.current?.focus();
     const own = target === "pick" && choice.tool?.id === delivery.tool;
     void op.run((b) => b.StartAccountPull({ server: server.name, delivery: delivery.id, tool: own ? delivery.tool : "",
-      account: own ? choice.account : "" }, secret));
+      account: own ? choice.account : "", noPassphrase }, secret));
   };
-  return { deliveries, pendingList, delivery, pick, choice, target, setTarget, pass, missing, op, install };
+  const gone = Boolean(initial.delivery && pickedId === initial.delivery && deliveries.data && delivery?.id !== initial.delivery);
+  return { deliveries, pendingList, delivery, gone, pick, choice, target, setTarget, pass, missing, op, install };
 }

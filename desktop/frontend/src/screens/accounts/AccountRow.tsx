@@ -13,6 +13,8 @@ import { useAccountItem, type AccountHandlers } from "./useAccountItem";
 const GRID =
   "grid items-center gap-x-3 gap-y-0.5 grid-cols-[auto_minmax(0,1fr)_auto_auto] " +
   "[grid-template-areas:'av_id_act_menu'_'av_st_act_menu'] " +
+  // Muy estrecho (móvil): la acción, en su propia línea.
+  "max-sm:grid-cols-[auto_minmax(0,1fr)_auto] max-sm:[grid-template-areas:'av_id_menu'_'av_st_menu'_'av_act_act'] " +
   "@3xl:grid-cols-[auto_minmax(0,1fr)_15rem_auto_auto] @3xl:[grid-template-areas:'av_id_st_act_menu']";
 
 export interface AccountViewProps {
@@ -33,7 +35,7 @@ export function AccountRow({ account: a, caps, handlers }: AccountViewProps) {
         <div className="min-w-0 [grid-area:st]">
           <AccountStatusLine status={item.status} helpId={help?.id} helpOpen={help?.open} onHelp={help?.toggle} />
         </div>
-        <div className="flex justify-end [grid-area:act] @3xl:w-[13.5rem]">{primary && <PrimaryAction kind={primary.kind} who={title} onClick={primary.run} />}</div>
+        <div className="flex justify-end [grid-area:act] max-sm:mt-1.5 max-sm:justify-start @3xl:w-[13.5rem]">{primary && <PrimaryAction kind={primary.kind} who={title} onClick={primary.run} />}</div>
         <div className="[grid-area:menu]"><AccountMenu title={title} loggedIn={a.loggedIn} a={item.menu} /></div>
       </div>
       <AccountHelp help={help} className="ml-12 mt-2.5" />

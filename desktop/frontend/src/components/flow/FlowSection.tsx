@@ -31,7 +31,7 @@ export function FlowSection({ n, title, status, description, summary, open = tru
     <section aria-labelledby={`${id}-t`} data-status={status}
       className={cn("rounded-lg border bg-surface shadow-xs transition-colors",
         status === "active" ? "border-primary/35" : "border-border", status === "pending" && "bg-surface/60 shadow-none")}>
-      <div className="flex items-start gap-3 px-5 py-4">
+      <div className="flex items-start gap-3 px-5 py-4 max-sm:px-4">
         <StepBadge n={n} status={status} />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
           <h2 id={`${id}-t`} className={cn("text-[15px] font-semibold leading-6 tracking-[-0.01em]", status === "pending" && "text-muted-foreground")}>
@@ -47,7 +47,7 @@ export function FlowSection({ n, title, status, description, summary, open = tru
           </Button>
         )}
       </div>
-      {showBody && children && <div id={`${id}-c`} className="flex flex-col gap-4 px-5 pb-5 pl-[60px]">{children}</div>}
+      {showBody && children && <div id={`${id}-c`} className="flex flex-col gap-4 px-5 pb-5 pl-[60px] max-sm:px-4 max-sm:pl-4">{children}</div>}
     </section>
   );
 }

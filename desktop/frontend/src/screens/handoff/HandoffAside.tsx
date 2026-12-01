@@ -8,7 +8,7 @@ export const HANDOFF_NEXT = [
   "Ves lo que se lleva y lo confirmas (tu llave y los archivos que suelen llevar secretos, aparte).",
   "Tu código y la conversación viajan al servidor por ssh; aquí no cambia nada.",
   "El agente sigue allí, en tmux: lo puedes ver con un comando desde cualquier terminal.",
-  "Cuando termine, Inicio → En el servidor → Traer de vuelta.",
+  "Cuando termine, Inicio → Trabajando en tu servidor → Traer de vuelta.",
 ];
 
 /** Lo elegido en «Pasar el trabajo al servidor» y lo que pasará después. */

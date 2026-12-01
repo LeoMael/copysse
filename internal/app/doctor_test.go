@@ -171,7 +171,7 @@ func TestDoctorSessionClosed(t *testing.T) {
 	}
 	if len(got) != 1 || got[0].Level != CheckWarn || got[0].Account != "alfa" || got[0].Fix != nil ||
 		!strings.Contains(got[0].Msg, "cuenta alfa: la sesión se cerró en este equipo") ||
-		!strings.Contains(got[0].Msg, "Llevar mi cuenta → Copiar mi sesión") || !strings.Contains(got[0].Msg, "Traer mi cuenta") {
+		!strings.Contains(got[0].Msg, "Llevar → Cuenta → Copiar mi sesión") || !strings.Contains(got[0].Msg, "Traer → De un archivo") {
 		t.Fatalf("avisos de sesión cerrada: %+v", got)
 	}
 	e.tool.status["alfa"] = domain.AuthStatus{Verified: true, LoggedIn: true}

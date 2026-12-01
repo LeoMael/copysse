@@ -1,14 +1,14 @@
 import { screen, within } from "@testing-library/react";
 import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
-import { AccountsScreen } from "./AccountsScreen";
+import { AccountsPanel } from "./AccountsPanel";
 
 const base = () => createMockBridge({ delayMs: 0 });
 
-describe("Mis cuentas: estados vacíos", () => {
+describe("Gestión → Cuentas: estados vacíos", () => {
   it("una herramienta con solo la principal explica para qué sirve añadir otra", async () => {
     const b = base();
-    renderWithBridge(<AccountsScreen tool="" onNavigate={() => {}} />,
+    renderWithBridge(<AccountsPanel tool="" onNavigate={() => {}} />,
       { ...b, Accounts: async (t: string) => (await b.Accounts(t)).filter((a) => !(a.tool === "codex" && !a.main)) });
     const codex = within(await screen.findByRole("region", { name: "Codex" }));
     expect(await codex.findAllByRole("listitem")).toHaveLength(1);
@@ -18,7 +18,7 @@ describe("Mis cuentas: estados vacíos", () => {
 
   it("una herramienta sin cuentas lo dice y ofrece añadir la primera", async () => {
     const b = base();
-    const { user } = renderWithBridge(<AccountsScreen tool="" onNavigate={() => {}} />,
+    const { user } = renderWithBridge(<AccountsPanel tool="" onNavigate={() => {}} />,
       { ...b, Accounts: async (t: string) => (await b.Accounts(t)).filter((a) => a.tool !== "agy") });
     const agy = within(await screen.findByRole("region", { name: "Antigravity" }));
     expect(await agy.findByText("Todavía no hay cuentas de Antigravity.")).toBeInTheDocument();
@@ -26,14 +26,14 @@ describe("Mis cuentas: estados vacíos", () => {
     expect(within(screen.getByRole("region", { name: "Añadir cuentas" })).getByRole("radio", { name: /Antigravity/ })).toBeChecked();
   });
 
-  it("sin herramientas con cuentas: lo explica y lleva a Diagnóstico", async () => {
+  it("sin herramientas con cuentas: lo explica y lleva a Este equipo", async () => {
     const b = base();
     const onNavigate = vi.fn();
-    const { user } = renderWithBridge(<AccountsScreen tool="" onNavigate={onNavigate} />,
+    const { user } = renderWithBridge(<AccountsPanel tool="" onNavigate={onNavigate} />,
       { ...b, Tools: async () => (await b.Tools()).map((t) => ({ ...t, caps: { ...t.caps, accounts: false } })) });
     expect(await screen.findByText("Ninguna herramienta de este equipo admite varias cuentas.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Añadir cuentas" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Ver Diagnóstico" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "doctor" });
+    expect(screen.queryByRole("button", { name: "Añadir cuentas" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Ver el diagnóstico" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "device" });
   });
 });

@@ -22,7 +22,7 @@ export interface AccountChoice {
 
 /**
  * Qué cuenta se usa en una pantalla. La herramienta no se elige aparte: es la de la cuenta. Por omisión,
- * la que llega al navegar (`initial`, p. ej. desde una tarjeta de Mis cuentas) o la principal de la
+ * la que llega al navegar (`initial`, p. ej. desde una fila de Gestión → Cuentas) o la principal de la
  * primera herramienta detectada que puede hacer `cap`.
  */
 export function useAccountChoice(cap: keyof Caps, initial: Partial<AccountRef> = {}): AccountChoice {

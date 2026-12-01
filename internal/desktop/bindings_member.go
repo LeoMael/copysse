@@ -55,7 +55,7 @@ func (a *API) StartTeamLeave(server string) (string, error) {
 		return "", userError(err)
 	}
 	if !isTeamServer(list, server) {
-		return "", fmt.Errorf("%s no es el servidor de un grupo: quítalo en Mi servidor", san(server))
+		return "", fmt.Errorf("%s no es el servidor de un grupo: quítalo en Servidor → Estado", san(server))
 	}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Server.Servers.Remove(ctx, server, false, c)

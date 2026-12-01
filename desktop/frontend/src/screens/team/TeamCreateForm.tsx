@@ -10,7 +10,7 @@ import { OpDialog } from "../../components/op/OpDialog";
 import { ActionBar } from "../../components/shell/ActionBar";
 import { Button } from "../../components/ui/button";
 import { validTarget } from "../../lib/server";
-import { SetupFailHint } from "../server/SetupFailHint";
+import { SetupFailHint } from "../server/setup/SetupFailHint";
 import type { Navigate } from "../types";
 import { TeamDone } from "./TeamDone";
 import { TeamExplainer } from "./TeamExplainer";

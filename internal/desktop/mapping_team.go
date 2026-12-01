@@ -63,9 +63,9 @@ func teamHubError(err error, team string) error {
 		return err
 	case errors.Is(err, app.ErrNoConsent):
 		return &hintedError{err: err, msg: fmt.Sprintf("Falta tu consentimiento para compartir conversaciones con el "+
-			"grupo %s: ve a Grupo → Dar mi consentimiento", t)}
+			"grupo %s: ve a Servidor → Grupos → Dar mi consentimiento", t)}
 	case errors.Is(err, app.ErrNotConnected):
-		return &hintedError{err: err, msg: fmt.Sprintf("Este equipo aún no está en el grupo %s: ve a Grupo → Unirme", t)}
+		return &hintedError{err: err, msg: fmt.Sprintf("Este equipo aún no está en el grupo %s: ve a Servidor → Grupos → Unirme", t)}
 	}
 	return err
 }

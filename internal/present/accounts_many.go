@@ -51,7 +51,7 @@ func AddManyResultWith(r *app.AddManyResult, o PlanOptions) Lines {
 	if len(made) > 0 {
 		how := "copysse account login NOMBRE, o importa su archivo de cuenta."
 		if o.Hints == HintDesktop {
-			how = "ve a " + uiLogin + ", o importa su archivo de cuenta con " + uiReceive + "."
+			how = "ve a " + uiLogin + ", o importa su archivo de cuenta en " + uiReceive + "."
 		}
 		out = out.add(KindInfo, "", "Siguiente paso: inicia sesión en cada una ("+strings.Join(made, ", ")+"): "+how)
 	}

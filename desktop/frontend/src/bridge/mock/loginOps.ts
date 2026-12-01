@@ -19,7 +19,7 @@ export function accountLoginSteps(st: MockState, tool: string, account: string):
     {
       kind: "input", secret: true, prompt: info("Pega el código que muestra el navegador"),
       then: (code) => code.trim().length < 6 || code.includes("fallo")
-        ? [{ kind: "error", fallback: true, lines: [{ kind: "error", text: "No se pudo iniciar sesión desde la app. Ve a Mis cuentas → Iniciar sesión o Llevar mi cuenta → Llave de acceso." }] }]
+        ? [{ kind: "error", fallback: true, lines: [{ kind: "error", text: "No se pudo iniciar sesión desde la app. Ve a Gestión → Cuentas → Iniciar sesión o Llevar → Cuenta → Llave de acceso." }] }]
         : [
           { kind: "install" },
           { kind: "effect", run: () => { acc.loggedIn = true; acc.auth = "claude.ai"; acc.formatOnly = false; acc.sessionClosed = false; } },

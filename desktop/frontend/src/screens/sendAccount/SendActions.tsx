@@ -1,7 +1,7 @@
 import { FileLock2, Send, Server } from "lucide-react";
 import { ActionBar } from "../../components/shell/ActionBar";
 import { Button } from "../../components/ui/button";
-import type { Via } from "./sendForm";
+import type { Via } from "../types";
 
 interface Props {
   hint: string;
@@ -21,7 +21,7 @@ const LABEL = {
   ssh: <><Send aria-hidden="true" /> Enviar por SSH</>,
 };
 
-/** El botón de «Llevar mi cuenta», siempre a la vista, que dice lo que hace: crear el archivo, dejarla en el servidor, enviar o Entendido. */
+/** El botón de Llevar → Cuenta, siempre a la vista, que dice lo que hace: crear el archivo, dejarla en el servidor, enviar o Entendido. */
 export function SendActions({ hint, login, via, disabled, formId, onHome }: Props) {
   return (
     <ActionBar hint={hint}>

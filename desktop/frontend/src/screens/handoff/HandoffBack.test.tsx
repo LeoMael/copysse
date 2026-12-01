@@ -69,7 +69,7 @@ describe("Traer de vuelta el trabajo del servidor", () => {
     const done = screen.getByRole("region", { name: "Terminado" });
     expect(done).toHaveTextContent("Se trajeron 2 archivos de vps a /home/mael/proyectos/movil, sin commit.");
     expect(done).toHaveTextContent("La memoria nueva no se trajo");
-    expect(screen.getByRole("region", { name: "Y ahora" })).toHaveTextContent(/El servidor se quedó como estaba: el trabajo sigue en Inicio → En el servidor/);
+    expect(screen.getByRole("region", { name: "Y ahora" })).toHaveTextContent(/El servidor se quedó como estaba: el trabajo sigue en Inicio → Trabajando en tu servidor/);
     expect(screen.getByRole("region", { name: "Y ahora" })).toHaveTextContent(`git diff copysse/antes-de-volver/${MOVIL_ID}/1 copysse/escrito/${MOVIL_ID}/1`);
     expect(done).not.toHaveTextContent(NO_CLI);
     expect((await bridge.HandoffStatus()).find((h) => h.id === MOVIL_ID)?.kept).toBe(true);

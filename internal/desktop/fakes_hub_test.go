@@ -52,6 +52,11 @@ type fakeHub struct {
 	pull        func(context.Context, app.PullRequest, app.Confirmer) (*app.PullResult, error)
 	pushAccount func(context.Context, app.AccountPushRequest, app.Confirmer) (*app.AccountPushResult, error)
 	pullAccount func(context.Context, app.AccountPullRequest, app.Confirmer) (*app.AccountPullResult, error)
+	rmDelivery  func(context.Context, app.AccountRemoveRequest, app.Confirmer) (*app.AccountRemoveResult, error)
+}
+
+func (f *fakeHub) RemoveDelivery(ctx context.Context, r app.AccountRemoveRequest, c app.Confirmer) (*app.AccountRemoveResult, error) {
+	return f.rmDelivery(ctx, r, c)
 }
 
 func (f *fakeHub) List(_ context.Context, r app.PullRequest) (*app.HubListResult, error) {
@@ -110,6 +115,11 @@ type fakeContent struct {
 	show     func(app.ServerShowRequest) (*app.ServerShowResult, error)
 	versions func(app.ServerShowRequest, string) (*app.HubChatVersions, error)
 	remove   func(context.Context, app.ChatRemoveRequest, app.Confirmer) (*app.ChatRemoveResult, error)
+	chat     func(app.ServerChatShowRequest) (*app.ServerChatTranscript, error)
+}
+
+func (f *fakeContent) ShowChat(_ context.Context, r app.ServerChatShowRequest) (*app.ServerChatTranscript, error) {
+	return f.chat(r)
 }
 
 func (f *fakeContent) Show(_ context.Context, r app.ServerShowRequest) (*app.ServerShowResult, error) {

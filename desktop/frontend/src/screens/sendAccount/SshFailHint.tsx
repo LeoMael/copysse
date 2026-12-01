@@ -7,7 +7,7 @@ export function SshFailHint() {
         <li>El otro equipo pide contraseña: esta app solo puede entrar con una clave SSH o un agente SSH.</li>
         <li>copysse no está instalado en el otro equipo.</li>
       </ul>
-      <p>Arréglalo o pliega «Enviar directo por SSH» para volver al archivo cifrado.</p>
+      <p>Arréglalo o elige «Archivo» en «A dónde» para llevarla en un archivo cifrado.</p>
     </>
   );
 }

@@ -11,7 +11,7 @@ export interface AccountHandlers {
   liveCheck: () => void;
   send: () => void;
   receive: () => void;
-  /** Volver a copiar mi sesión: abre «Traer mi cuenta» con el selector de archivo. */
+  /** Volver a copiar mi sesión: abre Traer con el selector de archivo. */
   recopy: () => void;
   details: () => void;
   remove: (() => void) | null;

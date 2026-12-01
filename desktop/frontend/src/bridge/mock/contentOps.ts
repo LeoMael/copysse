@@ -1,7 +1,7 @@
-// Guiones simulados de «En tu servidor»: lo que trabaja allí, lo guardado en cada espacio, sus versiones y borrarlo del
+// Guiones simulados de lo que hay en tu servidor: lo que trabaja allí, lo guardado en cada espacio, sus versiones y borrarlo del
 // servidor. Pistas: «diseno» no se puede leer (aún no te has unido); «Refactor del router» tiene un traspaso y no se deja
 // borrar; en un grupo, solo se borra lo que subió este equipo.
-import type { ChatRemoveReq, ChatVersions, ServerContent, StoredChat, StoredChatRef, StoredSpace } from "../contentTypes";
+import type { ChatRemoveReq, ChatVersions, ServerContent, ServerSkills, StoredChat, StoredChatRef, StoredSpace } from "../contentTypes";
 import type { HubChat, Server } from "../serverTypes";
 import type { Line } from "../types";
 import { chatLine, count, info, spaceHead } from "./hubShared";
@@ -26,10 +26,15 @@ const storedIn = (st: MockState, team: string) => st.chatsOf(team).filter((c) =>
 
 function spaceOf(st: MockState, srv: Server): StoredSpace {
   if (srv.team && !st.team(srv.team).joined) {
-    return { server: srv.name, team: srv.team, size: 0, chats: [], error: `Este equipo aún no está en el grupo ${srv.team}: ve a Grupo → Unirme` };
+    return { server: srv.name, team: srv.team, size: 0, chats: [], error: `Este equipo aún no está en el grupo ${srv.team}: ve a Servidor → Grupos → Unirme` };
   }
   const chats = storedIn(st, srv.team);
   return { server: srv.name, team: srv.team, size: chats.reduce((n, c) => n + c.storedSize, 0), chats, error: "" };
+}
+
+function pickSkills(st: MockState): Pick<ServerSkills, "size" | "exts"> {
+  const exts = st.manage.remoteExts.map((x) => ({ ...x, favorite: st.manage.isFavorite(`${x.kind}:${x.name}`) }));
+  return { size: exts.reduce((n, x) => n + x.storedSize, 0), exts };
 }
 
 export function serverContent(st: MockState, name: string): ServerContent {
@@ -38,6 +43,8 @@ export function serverContent(st: MockState, name: string): ServerContent {
   const personal = onlyTeams ? undefined : st.server(name);
   const list = personal ? [personal, ...teams] : teams;
   return { server: personal?.name ?? "", target: personal?.target ?? "", spaces: list.map((s) => spaceOf(st, s)),
+    accounts: { deliveries: personal ? st.deliveries : [], error: "" },
+    skills: personal ? { ...pickSkills(st), error: "" } : { size: 0, exts: [], error: "" },
     working: { handoffs: personal ? st.handoffs.filter((h) => h.server === personal.name) : [], error: "" } };
 }
 
@@ -52,7 +59,7 @@ export function chatVersions(st: MockState, ref: StoredChatRef): ChatVersions {
 /** Por qué no se deja borrar ("" = se puede), como lo dice el motor con las pistas de la app. */
 function refused(st: MockState, team: string, c: HubChat): string {
   if (st.handoffs.some((h) => h.chat === c.id && h.tool === c.tool)) {
-    return `la conversación ${c.id.slice(0, 8)} está traspasada al servidor vps: no se borra hasta cerrar ese traspaso. Ve a Inicio → En el servidor.`;
+    return `la conversación ${c.id.slice(0, 8)} está traspasada al servidor vps: no se borra hasta cerrar ese traspaso. Ve a Servidor → Sesiones.`;
   }
   if (team && c.by !== ME) {
     return `esa conversación del grupo no es solo tuya: «${c.title}» (${c.id.slice(0, 8)}) la creó ${c.by} (según el grupo); solo se borra lo que subiste desde este equipo`;

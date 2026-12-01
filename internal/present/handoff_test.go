@@ -104,7 +104,7 @@ func TestHandoffNoCLIHints(t *testing.T) {
 		t.Errorf("--keep-auth:\n%s", s)
 	}
 	res := &app.HandoffResult{Record: domain.HandoffRecord{ID: "h-1", Server: "vps"}, Attach: []string{"ssh", "vps"}}
-	if s := handoffText(HandoffResultWith(res, o)); strings.Contains(s, "copysse handoff") || !strings.Contains(s, "Inicio → En el servidor") {
+	if s := handoffText(HandoffResultWith(res, o)); strings.Contains(s, "copysse handoff") || !strings.Contains(s, "Servidor → Sesiones") {
 		t.Errorf("resultado para la app:\n%s", s)
 	}
 	if got := WithoutCLIFlags("se subirá al pasar el trabajo (--install-copysse)"); got != "se subirá al pasar el trabajo" {

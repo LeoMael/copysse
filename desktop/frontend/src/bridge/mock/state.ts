@@ -9,6 +9,7 @@ import { MOCK_SSH_KEY } from "./memberOps";
 import { initialDeliveries, initialHubChats, initialServerChecks, MOCK_SERVER } from "./serverData";
 import { initialTeamChats, initialTeams, MOCK_TEAM_SERVERS } from "./teamData";
 import type { HandoffEntry } from "../handoffTypes";
+import { ManageState } from "./manageState";
 import { initialHandoffs, type CopysseState, type ServerUser } from "./handoffData";
 
 export class MockState {
@@ -36,12 +37,16 @@ export class MockState {
   copysse: CopysseState = "old";
   /** Con qué clase de usuario se entra en cada servidor (sin él, el dedicado). */
   serverUsers: Record<string, ServerUser> = {};
+  /** Gestión (v0.4.0): papeleras, skills, lo abierto en el servidor y el nombre del equipo. */
+  manage = new ManageState();
+  /** El traspaso que pasó otro equipo ya se paró. */
+  stoppedOther = false;
 
   /** El servidor nombrado o, con "", el personal de por defecto (o el único personal). */
   server(name: string): Server {
     const own = this.servers.filter((x) => !x.team);
     const s = this.servers.find((x) => x.name === name) ?? (name ? undefined : own.find((x) => x.default) ?? own[0]);
-    if (!s) throw { message: own.length || name ? `No hay ningún servidor «${name}».` : "No hay servidores: prepara uno en Mi servidor." };
+    if (!s) throw { message: own.length || name ? `No hay ningún servidor «${name}».` : "No hay servidores: prepara uno en Servidor." };
     return s;
   }
 
@@ -57,7 +62,7 @@ export class MockState {
 
   team(name: string): TeamEntry {
     const t = this.teams.find((x) => x.team === name);
-    if (!t) throw { message: `No hay ningún servidor para el grupo ${name}: únete en Grupo → Unirme a un grupo.` };
+    if (!t) throw { message: `No hay ningún servidor para el grupo ${name}: únete en Servidor → Grupos → Unirme a un grupo.` };
     return t;
   }
 

@@ -51,6 +51,14 @@ API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Comprobado el 2026-11-30 sobre el á
 - `Presentación de marca Copysse IA.png` sigue fuera de git: el usuario no ha dicho si subirlo.
 - La prueba de la fase 3 con llave sigue esperando `copysse auth token setup --account 2`, que ejecuta el usuario.
 
+### Idea del usuario: ver los límites de cada cuenta (2026-12-01). Viable; por decidir cuándo
+
+- **Claude Code:** `.claude.json` de cada cuenta guarda `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour|seven_day{utilization,resets_at}` y otros que pueden ser nulos). Comprobado en la cuenta principal; la cuenta 2 no lo tiene. Formato interno, sin documentar.
+- **Codex:** los rollouts llevan `payload.rate_limits{primary,secondary{used_percent,window_minutes,resets_at},plan_type}`. Comprobado (1207 registros).
+- **agy (Antigravity):** `agy --output-format json -p "/usage"` (comprobado con 1.5.21): `command.data.groups[]{name,buckets[]{id,window(weekly|5h),remaining_fraction,reset_time}}`, con 0 turnos y 0 tokens. Grupos: modelos Gemini, y modelos Claude y GPT. Es lo que **queda**, no lo usado; `reset_time` 1970 = sin empezar a gastar; puede faltar (ventana «disabled», p. ej. la de 5 h con la semana agotada). No guarda la cuota en disco: hay que preguntar (usa la sesión de la cuenta, por su propia orden oficial). Otra cuenta: `--gemini_dir` y `AGY_CLI_FORCE_FILE_TOKEN_STORAGE=1`. Exigir una versión que lo soporte: en una antigua, `-p "/usage"` podría llegar al modelo como mensaje.
+- **OpenCode:** no visto.
+- **Diseño:** puerto opcional `UsageReader` por adaptador; `copysse account usage [--json]` y una barra por cuenta en Gestión → Cuentas. Solo lee lo que ya está en disco, con «a las HH:MM» y «ya se renovó» si pasó `resets_at`; sin dato, se dice. Preguntar en vivo usaría la sesión de la cuenta con una dirección sin documentar: no hacerlo por defecto.
+
 ### Pendiente inmediato
 
 - [x] Etiqueta `v0.2.0`, creada y empujada. Su release en borrador se borró el 2026-11-30 con permiso del usuario; lo sustituye la v0.3.1.

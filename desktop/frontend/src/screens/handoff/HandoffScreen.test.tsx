@@ -73,7 +73,7 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     expect(screen.getByRole("group", { name: "Comando para ver el agente" }))
       .toHaveTextContent(/^ssh -a -x -o ClearAllForwardings=yes .* -- copysse@vps\.example\.com tmux -L copysse attach -t copysse-claude-api-4be2a1/);
     expect(screen.getByRole("button", { name: "Copiar comando para ver el agente" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Y ahora" })).toHaveTextContent(/Inicio → En el servidor → Traer de vuelta/);
+    expect(screen.getByRole("region", { name: "Y ahora" })).toHaveTextContent(/Inicio → Trabajando en tu servidor → Traer de vuelta/);
   });
 
   it("si el proyecto ya está en el servidor, pide reemplazarlo y lo confirma como peligro", async () => {
@@ -123,7 +123,7 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     const onNavigate = vi.fn();
     const { user } = renderWithBridge(<HandoffScreen onNavigate={onNavigate} />, createMockBridge({ delayMs: 0, noServer: true }));
     await user.click(await screen.findByRole("button", { name: "Preparar mi servidor" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "server" });
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", flow: "setup" });
     expect(passButton()).toBeDisabled();
   });
 

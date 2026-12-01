@@ -32,7 +32,7 @@ export const SERVER_USER = "copysse";
 export const PERSONAL_SETUP: ServerSetupReq = { admin: "", name: "", user: "", default: false, team: "", member: "", memberKey: "", removeMember: "" };
 
 /**
- * Mi servidor en pocas palabras (Inicio): sin preparar, sin conexión o lo que diga su revisión. undefined
+ * Tu servidor en pocas palabras (Inicio): sin preparar, sin conexión o lo que diga su revisión. undefined
  * mientras se comprueba.
  */
 export function serverStatus(servers: Server[] | undefined, checks: Check[] | undefined, checkError: string | undefined): Status | undefined {

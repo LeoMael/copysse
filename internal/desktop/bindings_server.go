@@ -12,7 +12,7 @@ import (
 	"copysse/internal/present"
 )
 
-// Mi servidor (DESKTOP_BRIDGE.md, "Ampliación: servidor propio"): registrar,
+// Servidor → Estado (DESKTOP_BRIDGE.md, "Ampliación: servidor propio"): registrar,
 // preparar, revisar y quitar servidores. Las confirmaciones de peligro
 // (preparar como root, borrar el almacén) llegan como op:confirm con
 // danger: el puente es el Confirmer, nunca un ConfirmGate con --accept.

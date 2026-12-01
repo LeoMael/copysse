@@ -17,7 +17,7 @@ import { useTeamJoin, type TeamJoinState } from "./useTeamJoin";
 
 interface Props {
   teams: TeamEntry[];
-  /** Llegar desde un grupo ya registrado aquí (su tarjeta en Grupo). */
+  /** Llegar desde un grupo ya registrado aquí (su tarjeta en Grupos). */
   initial?: TeamEntry;
   onCancel: () => void;
   onDone: () => void;
@@ -41,7 +41,7 @@ function KeyNote({ n }: { n: number }) {
       <div className="flex flex-col gap-2.5">
         <p className="text-[13px] leading-5">
           Pásale tu llave pública ssh: el archivo que acaba en <code>.pub</code> (por ejemplo, <code>~/.ssh/id_ed25519.pub</code>). Es pública; la otra,
-          sin <code>.pub</code>, no se la des nunca. Él la añade en <strong>Grupo</strong> → <strong>Administrar miembros</strong> → <strong>Añadir miembro</strong>.
+          sin <code>.pub</code>, no se la des nunca. Él la añade en <strong>Servidor</strong> → <strong>Grupos</strong> → <strong>Administrar miembros</strong> → <strong>Añadir miembro</strong>.
         </p>
         <MyPublicKey />
       </div>

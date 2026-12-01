@@ -18,7 +18,7 @@ import { ReceiveChatsDone } from "./ReceiveChatsDone";
 
 const [REVIEW_TITLE] = NEXT_SECTIONS.conversations;
 
-/** Apartados 2–4 de Traer conversaciones: el resumen del paquete, dónde está el proyecto y qué más traer; un botón. */
+/** Apartados 2–4 de traer conversaciones de un archivo: el resumen del paquete, dónde está el proyecto y qué más traer; un botón. */
 export function ChatsImportPanel({ path, onHome }: { path: string; onHome: { label: string; run: () => void } }) {
   const bundle = useBundle(path, true);
   const [form, setForm] = useState<ImportForm>(EMPTY_IMPORT);

@@ -1,6 +1,6 @@
 package desktop
 
-// Tipos de «En tu servidor» (DESKTOP_BRIDGE.md, "Ampliación: lo que hay en
+// Tipos de lo guardado en el servidor (DESKTOP_BRIDGE.md, "Ampliación: lo que hay en
 // tu servidor"), con los mismos campos JSON que desktop/frontend/src/bridge/
 // contentTypes.ts. Los textos de error ya llevan las pistas de la app.
 
@@ -12,6 +12,22 @@ type ServerContent struct {
 	Target  string        `json:"target"`
 	Working ServerWork    `json:"working"`
 	Spaces  []StoredSpace `json:"spaces"`
+	// Accounts y Skills, del espacio personal (vacíos si solo hay grupos).
+	Accounts ServerAccounts `json:"accounts"`
+	Skills   ServerSkills   `json:"skills"`
+}
+
+// ServerAccounts son las cuentas subidas (entregas).
+type ServerAccounts struct {
+	Deliveries []Delivery `json:"deliveries"`
+	Error      string     `json:"error"` // "" = se pudo leer
+}
+
+// ServerSkills son las skills subidas.
+type ServerSkills struct {
+	Size  int64       `json:"size"`
+	Exts  []RemoteExt `json:"exts"`
+	Error string      `json:"error"` // "" = se pudo leer
 }
 
 // ServerWork es «Trabajando allí»: los traspasos de este equipo.
@@ -87,8 +103,8 @@ type ChatRemoveReq struct {
 	IDs []string `json:"ids"`
 }
 
-// ChatRemoveInfo es lo que acompaña a la confirmación de peligro
-// server_chat_rm (ConfirmEvent.Remove).
+// ChatRemoveInfo es lo que acompaña a las confirmaciones de peligro
+// server_chat_rm y server_ext_rm (ConfirmEvent.Remove).
 type ChatRemoveInfo struct {
 	Titles []string `json:"titles"`
 	// OnlyCopy son los títulos de las que no están en este equipo: la del

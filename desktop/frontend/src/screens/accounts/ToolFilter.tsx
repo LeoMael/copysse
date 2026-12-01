@@ -15,7 +15,7 @@ function Count({ n }: { n: number }) {
   return <span className="text-xs tabular-nums text-muted-foreground">{n}</span>;
 }
 
-/** Filtro rápido de Mis cuentas: todas o las de una herramienta, con cuántas cuentas tiene cada una. */
+/** Filtro rápido de Gestión → Cuentas: todas o las de una herramienta, con cuántas cuentas tiene cada una. */
 export function ToolFilter({ tools, accounts, filter, onFilter }: Props) {
   const countOf = (id: string) => accounts.filter((a) => a.tool === id).length;
   const total = tools.reduce((n, t) => n + countOf(t.id), 0);

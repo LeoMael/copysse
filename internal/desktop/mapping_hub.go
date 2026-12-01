@@ -67,7 +67,15 @@ func deliveryOf(l app.DeliveryLine) Delivery {
 	}
 	return Delivery{ID: san(d.ID), Tool: string(d.Tool), Account: san(d.Account), Mode: string(d.Mode),
 		From: san(d.From.Label()), CreatedAt: rfc3339(d.CreatedAt), ExpiresAt: rfc3339(d.ExpiresAt), Keep: d.Keep,
-		State: l.State, UsedBy: strings.Join(used, ", ")}
+		State: l.State, UsedBy: strings.Join(used, ", "), NoPassphrase: d.NoPassphrase()}
+}
+
+func deliveriesOf(list []app.DeliveryLine) []Delivery {
+	out := make([]Delivery, 0, len(list))
+	for _, l := range list {
+		out = append(out, deliveryOf(l))
+	}
+	return out
 }
 
 // hubFailure son las líneas que acompañan a un fallo del servidor: si la

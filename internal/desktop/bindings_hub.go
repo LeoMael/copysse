@@ -10,7 +10,7 @@ import (
 	"copysse/internal/present"
 )
 
-// Conversaciones en tu servidor y entregas de cuenta (DESKTOP_BRIDGE.md,
+// Servidor → Conversaciones y entregas de cuenta (DESKTOP_BRIDGE.md,
 // "Ampliación: servidor propio"). Sin carpeta actual, la app mira todos los
 // proyectos: el destino de una conversación nueva sale de su paquete y se
 // confirma, como al traer un archivo. Con req.Team, en lugar del espacio
@@ -32,11 +32,7 @@ func (a *API) Deliveries(server string) ([]Delivery, error) {
 	if err != nil {
 		return nil, userError(err)
 	}
-	out := make([]Delivery, 0, len(list))
-	for _, l := range list {
-		out = append(out, deliveryOf(l))
-	}
-	return out, nil
+	return deliveriesOf(list), nil
 }
 
 // StartPush sube, cifradas, las conversaciones req.IDs (vacío = todas las
@@ -73,12 +69,15 @@ func (a *API) StartPull(req PullReq) (string, error) {
 // StartAccountPush deja la sesión de una cuenta en el espacio personal,
 // cifrada dos veces: con la llave del espacio y con la frase de entrega,
 // que llega aquí y nunca se guarda. Caduca y, sin keep, sirve una sola vez.
+// Con req.NoPassphrase (apagado por defecto) va solo con la llave del espacio:
+// dos confirmaciones de peligro más (no_delivery_passphrase y, con keep,
+// keep_no_passphrase), y la frase tiene que llegar vacía.
 func (a *API) StartAccountPush(req AccountPushReq, deliveryPassphrase string) (string, error) {
 	m := domain.AuthMode(req.Mode)
 	if m != domain.AuthToken && m != domain.AuthCreds {
 		return "", errors.New("elige el modo: token o creds")
 	}
-	if err := checkNewPhrase(deliveryPassphrase); err != nil {
+	if err := checkDeliveryPhrase(req.NoPassphrase, deliveryPassphrase); err != nil {
 		return "", err
 	}
 	ttl := time.Duration(req.TTLHours) * time.Hour
@@ -89,7 +88,7 @@ func (a *API) StartAccountPush(req AccountPushReq, deliveryPassphrase string) (s
 		return "", errors.New("la caducidad debe estar entre 1 hora y 7 días")
 	}
 	r := app.AccountPushRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account), Mode: m,
-		TTL: ttl, Keep: req.Keep}
+		TTL: ttl, Keep: req.Keep, NoPassphrase: req.NoPassphrase}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		_, hub, err := a.hubWith(c, &opPhrases{delivery: deliveryPassphrase})
 		if err != nil {
@@ -99,14 +98,14 @@ func (a *API) StartAccountPush(req AccountPushReq, deliveryPassphrase string) (s
 		if err != nil {
 			return outcome{}, err
 		}
-		return outcome{lines: present.AccountPushResult(res)}, nil
+		return outcome{lines: deskLines(present.AccountPushResult(res))}, nil
 	}), nil
 }
 
 // StartAccountPull instala una entrega de cuenta con su frase de entrega.
 // Una frase incorrecta no revela nada y la entrega vuelve a su sitio.
 func (a *API) StartAccountPull(req AccountPullReq, deliveryPassphrase string) (string, error) {
-	if deliveryPassphrase == "" {
+	if deliveryPassphrase == "" && !req.NoPassphrase {
 		return "", errors.New("escribe la frase de entrega")
 	}
 	if err := checkPhraseLine(deliveryPassphrase); err != nil {
@@ -126,9 +125,21 @@ func (a *API) StartAccountPull(req AccountPullReq, deliveryPassphrase string) (s
 		// La instalación con las pistas de la app; lo de la entrega (borrada
 		// o no), como en la terminal.
 		ls := present.AuthInstallResultWith(res.Install, desktopOpts)
-		ls = append(ls, present.AccountPullResult(&app.AccountPullResult{Delivery: res.Delivery})...)
+		ls = append(ls, deskLines(present.AccountPullResult(&app.AccountPullResult{Delivery: res.Delivery}))...)
 		return outcome{lines: ls}, nil
 	}), nil
+}
+
+// checkDeliveryPhrase: una frase nueva, o ninguna si se pidió sin ella (con
+// las dos cosas no se sabría qué se quería).
+func checkDeliveryPhrase(none bool, phrase string) error {
+	switch {
+	case !none:
+		return checkNewPhrase(phrase)
+	case phrase != "":
+		return errors.New("hay una frase de entrega escrita y se pidió sin frase: elige una de las dos cosas")
+	}
+	return nil
 }
 
 func pullRequest(req PullReq) app.PullRequest {

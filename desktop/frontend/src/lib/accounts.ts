@@ -44,7 +44,7 @@ export type AccountStatus = Status<"ok" | "warn" | "muted">;
 export const SESSION_CLOSED = "Sesión cerrada en este equipo";
 
 /** Qué hacer con una sesión cerrada, en una línea: en el otro equipo se vuelve a copiar y aquí se trae. */
-export const SESSION_CLOSED_HINT = "En el otro equipo: Llevar mi cuenta → Copiar mi sesión. Aquí: Traer mi cuenta y elige ese archivo.";
+export const SESSION_CLOSED_HINT = "En el otro equipo: Llevar → Cuenta → Copiar mi sesión. Aquí: Traer → De un archivo, con ese archivo.";
 
 type StatusFields = Pick<Account, "loggedIn" | "formatOnly" | "sessionClosed"> & Partial<Pick<Account, "tool" | "main">>;
 

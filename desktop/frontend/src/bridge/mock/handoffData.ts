@@ -98,7 +98,7 @@ export function handoffChecks(c: CheckInput): Check[] {
   if (c.sudo) out.push(check("sudo-9", "error", `PELIGRO: el usuario ${userOf(c.target)} puede hacerse root con sudo o doas; un agente que corra en el servidor podría usarlo`, "usa un usuario dedicado sin sudo"));
   if (c.left.length) out.push(check("ignored-10", "warn", `no se llevan: ${c.left.join(", ")}`, "Si el agente los necesita, añádelos en «Archivos extra»."));
   const busy = `ya hay un traspaso de este proyecto en el servidor (sesión ${c.work} o carpeta ~/copysse-work/${c.work})`;
-  if (c.busy === "fail") out.push(check("busy-11", "error", busy, "Tráelo de vuelta (Inicio → En el servidor) o marca «Reemplazar el trabajo que hay allí»."));
+  if (c.busy === "fail") out.push(check("busy-11", "error", busy, "Tráelo de vuelta (Servidor → Sesiones) o marca «Reemplazar el trabajo que hay allí»."));
   if (c.busy === "replace") out.push(check("busy-11", "error", `${busy}: se reemplazará`));
   return out;
 }

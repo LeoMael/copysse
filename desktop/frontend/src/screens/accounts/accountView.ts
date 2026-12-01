@@ -1,4 +1,4 @@
-// Qué se muestra de cada cuenta en Mis cuentas: la acción visible según su estado, el resto para el menú
+// Qué se muestra de cada cuenta en Gestión → Cuentas: la acción visible según su estado, el resto para el menú
 // «…», la inicial del avatar y la ayuda de «¿Qué hago?». Sin React: se prueba aparte.
 import type { Account } from "../../bridge/types";
 import { SESSION_CLOSED_HINT } from "../../lib/accounts";

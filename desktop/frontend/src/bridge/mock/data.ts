@@ -26,7 +26,7 @@ export function initialAccounts(): Account[] {
     account("claude", "trabajo", { command: "claude-trabajo", email: "mael@empresa.example", emailSource: "stored", home: "/home/mael/.claude-trabajo", auth: "token", loggedIn: true, formatOnly: true }),
     account("claude", "clientes", { command: "claude-clientes", email: "mael@clientes.example", emailSource: "status", home: "/home/mael/.claude-clientes", auth: "OAuth (Max)", loggedIn: true }),
     account("codex", "principal", { email: "mael@example.com", emailSource: "status", home: "/home/mael/.codex", auth: "ChatGPT", loggedIn: true, main: true, active: true }),
-    // Sesión copiada que el otro equipo renovó: aquí se cerró (Mis cuentas ofrece volver a copiarla).
+    // Sesión copiada que el otro equipo renovó: aquí se cerró (Gestión → Cuentas ofrece volver a copiarla).
     account("codex", "trabajo", { command: "codex-trabajo", email: "mael@empresa.example", emailSource: "remembered", home: "/home/mael/.codex-trabajo", auth: "sesión cerrada", sessionClosed: true }),
   ];
 }
@@ -82,9 +82,9 @@ export const DOCTOR_LINES: Line[] = [
 export const PICKS = {
   file: "/home/mael/Descargas/sesiones-claude-2026-11-12.copysse",
   authFile: "/home/mael/Descargas/claude-personal-token-2026-11-12.copysse-auth",
-  /** La llave pública ssh de otro miembro (Grupo → Añadir miembro). */
+  /** La llave pública ssh de otro miembro (Servidor → Grupos → Añadir miembro). */
   pubKey: "/home/mael/Descargas/ana_ed25519.pub",
-  /** La llave ssh privada de este equipo (Mi servidor → Usar un usuario que ya tengo). */
+  /** La llave ssh privada de este equipo (Servidor → Estado → Añadir servidor → Usar un usuario que ya tengo). */
   sshKey: "/home/mael/.ssh/vps_ed25519",
   dir: "/home/mael/proyectos/api",
   saveDir: "/home/mael/Descargas",

@@ -26,7 +26,7 @@ function chatOf(st: MockState, req: HandoffReq): Session {
 function authOf(st: MockState, req: HandoffReq): "none" | "token" {
   const account = st.resolveAccount(req.tool, req.account);
   const hasToken = st.tokens.has(`${req.tool}/${account}`);
-  if (req.auth === "token" && !hasToken) fail(`la cuenta ${account} no tiene llave de acceso guardada. Ve a Llevar mi cuenta → Llave de acceso, o elige «Iniciaré sesión yo allí» en «Tu cuenta allí».`);
+  if (req.auth === "token" && !hasToken) fail(`la cuenta ${account} no tiene llave de acceso guardada. Ve a Llevar → Cuenta → Llave de acceso, o elige «Iniciaré sesión yo allí» en «Tu cuenta allí».`);
   if (req.auth === "none") return "none";
   return hasToken ? "token" : "none";
 }
@@ -111,7 +111,7 @@ export function handoffSteps(st: MockState, req: HandoffReq): Step[] {
     { kind: "install" },
     { kind: "effect", run: add },
     { kind: "done", lines: [{ kind: "ok", text: `✓ El trabajo sigue en ${srv.name} (traspaso ${id}).` }, info(`  Carpeta allí: /home/copysse/copysse-work/${plan.project}-4be2a1`),
-      info(`  Para verlo: ${entry.attach}`), info("  Para traerlo de vuelta: Inicio → En el servidor → Traer de vuelta")],
+      info(`  Para verlo: ${entry.attach}`), info("  Para traerlo de vuelta: Servidor → Sesiones → Traer de vuelta")],
     handoff: { id, server: srv.name, project: plan.project, title: plan.title, workDir: `/home/copysse/copysse-work/${plan.project}-4be2a1`, auth: plan.auth,
       attach: entry.attach, attachArgv: entry.attachArgv } },
   ];
@@ -119,13 +119,14 @@ export function handoffSteps(st: MockState, req: HandoffReq): Step[] {
 
 export function installCopysseSteps(st: MockState, server: string): Step[] {
   const srv = st.server(server);
-  if (st.copysse === "ok") return [{ kind: "done", lines: [{ kind: "ok", text: "✓ copysse ya está al día en el servidor." }] }];
+  if (st.copysse === "ok" && !st.manage.sessionsMissing) return [{ kind: "done", lines: [{ kind: "ok", text: "✓ copysse ya está al día en el servidor." }] }];
   const install = () => {
     st.copysse = "ok";
+    st.manage.sessionsMissing = "";
     st.serverChecks[srv.name] = (st.serverChecks[srv.name] ?? []).map((c) => (c.id.startsWith("srv-copysse") ? { ...copysseCheck("ok"), id: c.id } : c));
   };
   return [
-    { kind: "confirm", danger: false, question: info(`copysse no está en ${srv.name}: ¿subir este copysse (linux/amd64, 1.4.0) a ~/.local/bin/copysse del servidor?`) },
+    { kind: "confirm", id: "install_copysse", danger: false, question: info(`copysse no está en ${srv.name}: ¿subir este copysse (linux/amd64, 1.4.0) a ~/.local/bin/copysse del servidor?`) },
     { kind: "effect", run: install },
     { kind: "done", lines: [{ kind: "ok", text: "✓ copysse subido al servidor: /home/copysse/.local/bin/copysse" }] },
   ];

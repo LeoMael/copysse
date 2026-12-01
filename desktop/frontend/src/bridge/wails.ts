@@ -23,6 +23,15 @@ const METHODS = {
   StartAccountPull: true, ServerShow: true, ServerChatVersions: true, StartChatRemove: true, TeamList: true, HubPushPreview: true, StartTeamInit: true, StartTeamJoin: true,
   SSHKey: true, StartSSHKeyCreate: true, StartTeamLeave: true, StartTeamMembers: true,
   HandoffPreview: true, StartHandoff: true, HandoffStatus: true, StartHandoffBack: true, StartInstallCopysse: true,
+  ChatsList: true, ChatInfo: true, ChatShow: true, StartChatsRemove: true, StartChatsPrune: true, ChatsTrash: true,
+  StartTrashRestore: true, StartTrashEmpty: true,
+  ExtList: true, ExtMatrix: true, ExtShow: true, StartExtCopy: true, DefaultExtExportPath: true, StartExtExport: true,
+  StartExtImport: true, StartExtRemove: true, ExtTrash: true, StartExtTrashRestore: true, StartExtTrashEmpty: true,
+  ExtFavorites: true, ExtFavoriteSet: true, StartExtPush: true, StartExtPull: true, ExtRemoteList: true, ExtRemoteShow: true,
+  StartExtRemoteRemove: true,
+  ServerSessions: true, ServerSessionAttach: true, StartServerSessionStop: true, StartServerSessionRemove: true,
+  ServerStatus: true, StartCopysseUpdate: true, StartDeliveryRemove: true, ServerChatShow: true,
+  DeviceShow: true, StartDeviceRename: true,
   Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 

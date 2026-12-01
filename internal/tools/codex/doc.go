@@ -31,5 +31,5 @@
 // con el secretwrite.Writer inyectado (escritura atómica, con respaldo).
 // Copiar auth.json es «Copiar mi sesión»: los dos equipos comparten la
 // sesión y, como Codex rota el refresh token, uno puede quedarse fuera
-// (Mis cuentas lo dice y se vuelve a copiar).
+// (Gestión → Cuentas lo dice y se vuelve a copiar).
 package codex

@@ -106,7 +106,7 @@ export interface HandoffBackReq {
   server: string;
   /** Cerrar el agente si sigue en marcha, cuando lleve un rato sin actividad. */
   stop: boolean;
-  /** No limpiar el servidor: el trabajo sigue en «En el servidor» y otra vuelta lo trae y lo limpia. */
+  /** No limpiar el servidor: el trabajo sigue en Servidor → Sesiones y otra vuelta lo trae y lo limpia. */
   keepRemote: boolean;
   /** Dejar la llave instalada en la cuenta del servidor. Confirmación de peligro keep_auth. */
   keepAuth: boolean;
@@ -151,7 +151,7 @@ export interface HandoffReturn {
   heldDir: string;
   /** Con git, refs/copysse/sensibles/ID: la foto de vuelta con lo que suele llevar secretos, que la rama no lleva ("" si no hay). */
   sensitiveRef: string;
-  /** El servidor se quedó como estaba: el trabajo sigue en «En el servidor». */
+  /** El servidor se quedó como estaba: el trabajo sigue en Servidor → Sesiones. */
   kept: boolean;
   /** La llave quedó instalada en la cuenta del servidor. */
   keepAuth: boolean;

@@ -17,9 +17,9 @@ import { TargetSummaryShort } from "./TargetSummary";
 
 interface Props {
   path: string;
-  /** Herramienta de destino ya elegida (p. ej., desde Mis cuentas; solo cuenta si se elige la cuenta a mano). */
+  /** Herramienta de destino ya elegida (p. ej., desde Gestión → Cuentas; solo cuenta si se elige la cuenta a mano). */
   tool?: string;
-  /** Cuenta de destino ya elegida (p. ej., desde Mis cuentas): se abre «Elegir la cuenta». */
+  /** Cuenta de destino ya elegida (p. ej., desde Gestión → Cuentas): se abre «Elegir la cuenta». */
   account?: string;
   onHome: { label: string; run: () => void };
 }
@@ -27,7 +27,7 @@ interface Props {
 const [PASS_TITLE] = NEXT_SECTIONS.account;
 
 /**
- * Apartados 2 y 3 de Traer mi cuenta: la frase de paso y en qué cuenta se instala (por omisión «Según el
+ * Apartados 2 y 3 de traer una cuenta de un archivo: la frase de paso y en qué cuenta se instala (por omisión «Según el
  * archivo»: tool y account "", el backend elige y pregunta si hace falta). La frase se lee al enviar y se borra.
  */
 export function AccountImportPanel({ path, tool, account, onHome }: Props) {
