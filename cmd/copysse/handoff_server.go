@@ -24,6 +24,9 @@ var hereActions = map[string]func(*cli, context.Context, []string) error{
 	"clean":   (*cli).cmdHandoffClean,
 	"pack":    (*cli).cmdHandoffPack,
 	"run":     (*cli).cmdHandoffRun,
+	// Lo que pregunta `server sessions` del otro equipo.
+	"list":      (*cli).cmdHandoffList,
+	"stop-proc": (*cli).cmdHandoffStopProc,
 }
 
 // serveFlags son las opciones comunes de las órdenes del servidor.

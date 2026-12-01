@@ -29,6 +29,8 @@ type HubIndex struct {
 	Chats    map[string]*HubChat `json:"chats"`
 	Members  []Member            `json:"members"`
 	Accounts []*HubDelivery      `json:"accounts,omitempty"`
+	// Exts son las extensiones: solo las lleva el índice de ExtSpace.
+	Exts map[string]*HubExt `json:"exts,omitempty"`
 }
 
 // Member es una persona y su equipo, declarados (no es una firma).
@@ -158,6 +160,11 @@ func (x *HubIndex) Objects() map[string]bool {
 			out[r.Object] = true
 		}
 	}
+	for _, e := range x.Exts {
+		for _, r := range e.Revs {
+			out[r.Object] = true
+		}
+	}
 	return out
 }
 
@@ -166,6 +173,11 @@ func (x *HubIndex) ObjectSizes() map[string]int64 {
 	out := map[string]int64{}
 	for _, c := range x.Chats {
 		for _, r := range c.Revs {
+			out[r.Object] = r.Size
+		}
+	}
+	for _, e := range x.Exts {
+		for _, r := range e.Revs {
 			out[r.Object] = r.Size
 		}
 	}
@@ -239,6 +251,9 @@ type SyncState struct {
 	// Team es el consentimiento para compartir con el grupo (nil en el
 	// espacio personal, o si aún no se dio: push al grupo falla).
 	Team *TeamConsent `json:"team,omitempty"`
+	// Exts son las bases de las extensiones (solo en ExtSpace): por sitio de
+	// este equipo y clave del índice.
+	Exts map[string]map[string]*ExtBase `json:"exts,omitempty"`
 }
 
 // SyncBase es la última versión sincronizada de un chat, medida en este

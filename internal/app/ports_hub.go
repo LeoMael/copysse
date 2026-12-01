@@ -138,6 +138,12 @@ type PassCipher interface {
 	// caducidad), que UnlockDelivery devuelve para compararlo con el índice.
 	LockDelivery(p domain.SecretPayload, seal domain.DeliverySeal, pass string) ([]byte, error)
 	UnlockDelivery(data []byte, pass string) (domain.SecretPayload, domain.DeliverySeal, error) // ErrWrongPassphrase
+	// WrapDelivery es la capa interna de una entrega sin frase: la carga y su
+	// sello, autenticados con la identidad del espacio y marcados como «sin
+	// frase». No cifra: lo hace la capa de fuera. UnwrapDelivery la abre
+	// (ErrIntegrity si no es una de esas o no la hizo quien tiene la llave).
+	WrapDelivery(identity string, p domain.SecretPayload, seal domain.DeliverySeal) ([]byte, error)
+	UnwrapDelivery(identity string, data []byte) (domain.SecretPayload, domain.DeliverySeal, error)
 }
 
 // ObjectFiles prepara y abre en disco local los objetos de un espacio.

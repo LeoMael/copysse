@@ -26,12 +26,19 @@ type env struct {
 	doctor     *app.Doctor
 	setup      *app.Setup
 	extensions *app.Extensions
+	skills     *app.Skills
 	servers    *app.Servers
 	hub        *app.Hub
 	team       *app.Team
 	handoff    *app.Handoff
 	// content es lo que hay en el servidor (server show, server chat rm).
 	content *app.ServerContent
+	// serverSessions es lo que hay abierto en el servidor; devices, la
+	// identidad fija de este equipo.
+	serverSessions *app.ServerSessions
+	devices        *app.Devices
+	// chats gestiona las conversaciones de este equipo.
+	chats *app.Chats
 	// handoffServer es el lado del servidor (las órdenes ocultas).
 	handoffServer *app.HandoffServer
 	prompt        *secret.Prompt
@@ -60,7 +67,8 @@ func (c *cli) wire(ctx context.Context, o wireOpts) (*env, error) {
 	}
 	return &env{tools: g.Tools, sessions: g.Sessions, resolver: g.Resolver, accounts: g.Accounts,
 		shellSetup: g.ShellSetup, creds: g.Creds, overview: g.Overview, auth: g.Auth, doctor: g.Doctor, setup: g.Setup,
-		extensions: g.Extensions, servers: g.Servers, hub: g.Hub, team: g.Team, handoff: g.Handoff, handoffServer: g.HandoffServer, content: g.Content,
+		extensions: g.Extensions, skills: g.Skills, servers: g.Servers, hub: g.Hub, team: g.Team, handoff: g.Handoff, handoffServer: g.HandoffServer, content: g.Content,
+		serverSessions: g.ServerSessions, devices: g.Devices, chats: g.Chats,
 		prompt: g.Prompt, shell: g.Shell}, nil
 }
 

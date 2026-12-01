@@ -90,6 +90,9 @@ type CheckFailed struct {
 	Busy bool
 	// Ignored (handoff) es lo que no viajaría (HandoffPreview.Ignored).
 	Ignored []string
+	// Status (server check) es lo mismo que Checks, como datos; nil si no se
+	// miró todo.
+	Status *ServerStatus
 }
 
 func (e *CheckFailed) Error() string {

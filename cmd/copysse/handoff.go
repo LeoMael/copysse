@@ -57,7 +57,7 @@ func (c *cli) cmdHandoffStart(ctx context.Context, args []string) error {
 	fs.Var(&files, "with-file", "llevar también este archivo ignorado (.env…; repetible; --accept with_file)")
 	fs.BoolVar(&req.Replace, "replace", false, "reemplazar un traspaso de este proyecto que ya esté allí (--accept replace)")
 	fs.BoolVar(&req.DryRun, "dry-run", false, "revisar y mostrar lo que se haría sin pasar nada")
-	fs.BoolVar(&req.InstallCopysse, "install-copysse", false, "subir este copysse al servidor si falta")
+	fs.BoolVar(&req.InstallCopysse, "install-copysse", false, "subir este copysse al servidor si falta o es más antiguo")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {

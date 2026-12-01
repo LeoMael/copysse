@@ -15,9 +15,9 @@ func TestServerCheckSharedUser(t *testing.T) {
 		f.Tools[n] = true
 	}
 	srv := domain.Server{Name: "vps", Target: "mael@vps"}
-	dedicated := serverChecks(f, srv)
+	dedicated := serverChecks(f, srv, "v1.0.0")
 	f.Dedicated = false
-	if got := serverChecks(f, srv); !reflect.DeepEqual(got, dedicated) {
+	if got := serverChecks(f, srv, "v1.0.0"); !reflect.DeepEqual(got, dedicated) {
 		t.Fatalf("server check cambia con un usuario normal: %+v", got)
 	}
 	if c := sudoCheck(f); c.Level != CheckOK || c.Danger {

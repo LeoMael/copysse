@@ -47,7 +47,7 @@ exit 0
 // 0600; cambios en los dos lados dan el código 4 con las marcas y el
 // respaldo antes-de-volver existe; y la limpieza deja el servidor sin
 // carpeta, sin conversación y sin llave.
-func testHandoff(t *testing.T, w *world, a *machine) {
+func testHandoff(t *testing.T, w *world, a, b *machine) {
 	w.exec("printf '%s' " + shq(agentScript) + " > /usr/local/bin/claude && chmod 755 /usr/local/bin/claude")
 	if r := a.run(token()+"\n", "auth", "token", "install"); r.code != 0 {
 		t.Fatalf("auth token install: %s %s", r.stdout, r.stderr)
@@ -82,6 +82,7 @@ func testHandoff(t *testing.T, w *world, a *machine) {
 	if hs := list(d, "handoffs"); len(hs) != 1 || hs[0].(map[string]any)["state"] != "running" {
 		t.Fatalf("status: %v", d)
 	}
+	testForeignHandoff(t, w, a, b, id, tmux)
 	testHandoffBack(t, w, a, p, id, tmux)
 	if a.gitState(p) != before {
 		t.Fatal("volver movió HEAD, la rama o el índice de aquí")

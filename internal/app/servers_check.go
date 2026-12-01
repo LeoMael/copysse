@@ -27,6 +27,26 @@ type ServerCheckResult struct {
 	Fixed  bool // se corrigieron los permisos del almacén
 	// Installed es dónde quedó copysse si se subió (--install-copysse).
 	Installed string
+	// Status es lo mismo que Checks, como datos.
+	Status *ServerStatus
+}
+
+// ServerStatus es lo que se sabe del servidor: el usuario con el que entra
+// copysse, el copysse de allí, los agentes y lo que pide pasar el trabajo.
+type ServerStatus struct {
+	User      string
+	Dedicated bool // la cuenta lleva la marca de copysse (false también si no se sabe)
+	CanRoot   bool // es root o se puede hacer root (la comprobación sudo)
+	Copysse   CopysseThere
+	Agents    map[string]string // claude y codex: su versión ("" = no está)
+	Tmux, Git string            // su versión ("" = no está)
+	FreeKB    int64             // -1 si no se sabe
+}
+
+func serverStatus(f *ServerFacts, here string) *ServerStatus {
+	return &ServerStatus{User: f.User, Dedicated: f.Dedicated, CanRoot: sudoCheck(f).Danger, Copysse: copysseThere(f, here),
+		Agents: map[string]string{"claude": f.Versions["claude"], "codex": f.Versions["codex"]},
+		Tmux:   f.Versions["tmux"], Git: f.Versions["git"], FreeKB: f.FreeKB}
 }
 
 // Check revisa el servidor con una sola llamada ssh y, si los permisos del
@@ -41,7 +61,7 @@ func (s *Servers) Check(ctx context.Context, name string, c Confirmer) (*ServerC
 	if err != nil {
 		return nil, err
 	}
-	res := &ServerCheckResult{Server: srv, Checks: serverChecks(f, srv)}
+	res := &ServerCheckResult{Server: srv, Checks: s.checks(f, srv), Status: serverStatus(f, s.d.Version)}
 	if fix := permFix(res.Checks); fix != nil && c != nil {
 		if err := review(ctx, c, &ServerPreview{Server: srv, Checks: res.Checks}); err != nil {
 			return nil, err
@@ -58,12 +78,12 @@ func (s *Servers) Check(ctx context.Context, name string, c Confirmer) (*ServerC
 			if f, err = s.d.Prober.Probe(ctx, srv); err != nil {
 				return nil, err
 			}
-			res.Checks = serverChecks(f, srv)
+			res.Checks, res.Status = s.checks(f, srv), serverStatus(f, s.d.Version)
 		}
 	}
 	for _, ch := range res.Checks {
 		if ch.Level == CheckFail {
-			return res, &CheckFailed{Checks: res.Checks, First: ch.Msg}
+			return res, &CheckFailed{Checks: res.Checks, First: ch.Msg, Status: res.Status}
 		}
 	}
 	return res, nil
@@ -81,17 +101,44 @@ func permFix(checks []DoctorCheck) *DoctorFix {
 // serverChecks convierte lo observado en comprobaciones. Lo imprescindible
 // para el almacén es un fallo; lo que solo necesita pasar el trabajo (fase
 // 3: tmux, git, copysse y los agentes allí) es un aviso.
-func serverChecks(f *ServerFacts, srv domain.Server) []DoctorCheck {
+func serverChecks(f *ServerFacts, srv domain.Server, here string) []DoctorCheck {
 	out := []DoctorCheck{{Level: CheckOK, Kind: "ssh", Msg: "ssh conecta con " + srv.Target}}
 	out = append(out, osCheck(f), toolsCheck(f), spaceCheck(f), sudoCheck(f))
 	if p := permsCheck(f, srv); p != nil {
 		out = append(out, *p)
 	}
-	out = append(out, versionCheck(f, "tmux", 2, 0), versionCheck(f, "git", 2, 20))
-	for _, name := range []string{"copysse", "claude", "codex"} {
-		out = append(out, versionCheck(f, name, 0, 0))
+	return append(out, versionCheck(f, "tmux", 2, 0), versionCheck(f, "git", 2, 20), copysseCheck(copysseThere(f, here)),
+		versionCheck(f, "claude", 0, 0), versionCheck(f, "codex", 0, 0))
+}
+
+func (s *Servers) checks(f *ServerFacts, srv domain.Server) []DoctorCheck {
+	return serverChecks(f, srv, s.d.Version)
+}
+
+// copysseCheck: un copysse del servidor más antiguo que el de aquí, o que no
+// se puede comparar, es un aviso con su arreglo, nunca «bien».
+func copysseCheck(c CopysseThere) DoctorCheck {
+	if c.State == CopysseMissing {
+		return missingCheck("copysse")
 	}
-	return out
+	if w := c.UpdateWarning(); w != "" {
+		return DoctorCheck{Level: CheckWarn, Kind: "copysse", Msg: w, Detail: "actualízalo desde este equipo",
+			CLIHint: ": copysse server check --install-copysse"}
+	}
+	return DoctorCheck{Level: CheckOK, Kind: "copysse", Msg: "copysse " + c.Version}
+}
+
+// missingCheck: name no está, y solo hace falta para pasar el trabajo.
+func missingCheck(name string) DoctorCheck {
+	return DoctorCheck{Level: CheckWarn, Kind: checkKind(name), Msg: name + " no está en el servidor",
+		Detail: "solo hace falta para pasar el trabajo al servidor", CLIHint: " (handoff)"}
+}
+
+func checkKind(name string) string {
+	if name == "claude" || name == "codex" {
+		return "agent." + name
+	}
+	return name
 }
 
 func osCheck(f *ServerFacts) DoctorCheck {
@@ -187,14 +234,9 @@ var versionRe = regexp.MustCompile(`(\d+)\.(\d+)`)
 
 // versionCheck: lo que solo hace falta para pasar el trabajo es un aviso.
 func versionCheck(f *ServerFacts, name string, major, minor int) DoctorCheck {
-	kind := name
-	if name == "claude" || name == "codex" {
-		kind = "agent." + name
-	}
-	v := f.Versions[name]
+	kind, v := checkKind(name), f.Versions[name]
 	if v == "" {
-		return DoctorCheck{Level: CheckWarn, Kind: kind, Msg: name + " no está en el servidor",
-			Detail: "solo hace falta para pasar el trabajo al servidor", CLIHint: " (handoff)"}
+		return missingCheck(name)
 	}
 	if major > 0 && !atLeast(v, major, minor) {
 		return DoctorCheck{Level: CheckWarn, Kind: kind, Msg: fmt.Sprintf("%s es antiguo (%s; se necesita %d.%d)", name, v, major, minor)}

@@ -14,7 +14,7 @@ import (
 type ScratchDir func() (dir string, cleanup func() error, err error)
 
 // ExtensionsDeps son las dependencias de Extensions. Todas son obligatorias
-// salvo Clock (nil = la hora del sistema).
+// salvo Secrets y Clock (nil = la hora del sistema).
 type ExtensionsDeps struct {
 	Tools    ToolSource
 	Accounts AccountLookup
@@ -23,6 +23,7 @@ type ExtensionsDeps struct {
 	FS       Installer
 	Vault    SecretVault // cifra los secretos de un paquete (--with-secrets)
 	Scratch  ScratchDir
+	Secrets  SecretScanner // tapa posibles secretos de lo que se enseña (nil = no)
 	Clock    func() time.Time
 }
 

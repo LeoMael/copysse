@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/extkit"
 	"copysse/internal/infra/text"
 )
 
@@ -91,10 +92,53 @@ func redactSecrets(s string, secrets []domain.SecretRef) string {
 	return s
 }
 
+// markCode marca las cargas que ejecutan código según la misma lista que enseña
+// la confirmación (scripts, hooks, allowed-tools, órdenes en línea…): manda el
+// contenido, no lo que diga quien las trae. Las filas items se ponen igual.
+func markCode(ps []domain.ExtPayload, items []domain.Extension) {
+	runs := map[string]bool{}
+	for i := range ps {
+		if len(extkit.CodeHints(ps[i].Files)) > 0 {
+			ps[i].Ext.RunsCode, runs[ps[i].Ext.Key] = true, true
+		}
+	}
+	for i := range items {
+		items[i].RunsCode = items[i].RunsCode || runs[items[i].Key]
+	}
+}
+
+// hintLines es qué ejecuta cada una, una línea por cosa; sin nada que se
+// reconozca, lo de codeLines.
+func (e *Extensions) hintLines(ps []domain.ExtPayload) []ExtCodeLine {
+	var out []ExtCodeLine
+	for _, p := range ps {
+		hints := redactedHints(e.d.Secrets, p.Files)
+		if len(hints) == 0 || p.MCP != nil {
+			out = append(out, codeLines([]domain.ExtPayload{p})...)
+			continue
+		}
+		for _, h := range hints {
+			out = append(out, ExtCodeLine{Key: p.Ext.Key, Detail: redactSecrets(h, p.Secrets)})
+		}
+	}
+	return out
+}
+
+// redactedHints es extkit.CodeHints sin posibles secretos (s nil = no tapa).
+func redactedHints(s SecretScanner, files []domain.PayloadFile) []string {
+	out := extkit.CodeHints(files)
+	for i := range out {
+		if s != nil {
+			out[i] = s.Redact(out[i])
+		}
+	}
+	return out
+}
+
 // installedCode es lo que ejecutarán las extensiones que el plan escribe:
 // lo que se conserva, ya está igual o no se admite no se instala y no hace
 // falta avisar de su código.
-func installedCode(plan *ExtInstallPlan, ps []domain.ExtPayload) []ExtCodeLine {
+func (e *Extensions) installedCode(plan *ExtInstallPlan, ps []domain.ExtPayload) []ExtCodeLine {
 	keys := installedKeys(plan, ps)
 	var written []domain.ExtPayload
 	for _, p := range ps {
@@ -102,7 +146,7 @@ func installedCode(plan *ExtInstallPlan, ps []domain.ExtPayload) []ExtCodeLine {
 			written = append(written, p)
 		}
 	}
-	return codeLines(written)
+	return e.hintLines(written)
 }
 
 // installs dice si la acción del plan escribe algo.

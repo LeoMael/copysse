@@ -32,7 +32,9 @@ type AccountPullResult struct {
 
 // PullAccount toma una entrega de cuenta, la descifra con la identidad del
 // espacio y con la frase de entrega, e instala la sesión con el flujo de
-// siempre (Auth). Sin --keep la entrega se aparta en el servidor antes de
+// siempre (Auth). Una que se subió sin frase (lo dice el registro) no la pide,
+// y nunca vale como «sin frase» una que se subió con ella, ni al revés. Sin
+// --keep la entrega se aparta en el servidor antes de
 // bajarla (ningún otro equipo puede tomarla) y se borra al instalarla bien;
 // si algo falla, vuelve a su sitio. Una frase incorrecta no revela nada.
 func (h *Hub) PullAccount(ctx context.Context, req AccountPullRequest, c Confirmer) (*AccountPullResult, error) {
@@ -52,7 +54,7 @@ func (h *Hub) PullAccount(ctx context.Context, req AccountPullRequest, c Confirm
 	if err := gateAsk(ctx, c, pv, asks...); err != nil {
 		return nil, err
 	}
-	pass, err := h.d.Phrases.Passphrase(ctx, PassDelivery, false)
+	pass, err := h.deliveryPass(ctx, d)
 	if err != nil {
 		return nil, err
 	}
@@ -73,6 +75,24 @@ func (h *Hub) PullAccount(ctx context.Context, req AccountPullRequest, c Confirm
 		}
 	}
 	return &AccountPullResult{Server: v.srv.Name, Rev: rev, Delivery: *d, Install: ir, Preview: pv}, nil
+}
+
+// deliveryPass pide la frase de la entrega ("" si se subió sin ella).
+func (h *Hub) deliveryPass(ctx context.Context, d *domain.HubDelivery) (string, error) {
+	if d.NoPassphrase() {
+		return "", nil
+	}
+	return h.d.Phrases.Passphrase(ctx, PassDelivery, false)
+}
+
+// openInner abre la capa interna según lo que dice el registro. Una entrega
+// con frase no se puede abrir como si no la llevara (va cifrada con ella), ni
+// una sin frase como si la llevara: las dos formas no se confunden.
+func (h *Hub) openInner(v *view, d *domain.HubDelivery, inner []byte, pass string) (domain.SecretPayload, domain.DeliverySeal, error) {
+	if d.NoPassphrase() {
+		return h.d.Pass.UnwrapDelivery(v.identity, inner)
+	}
+	return h.d.Pass.UnlockDelivery(inner, pass)
 }
 
 // pickDelivery elige la entrega pendiente pedida o la más reciente.
@@ -143,7 +163,7 @@ func (h *Hub) openDelivery(v *view, d *domain.HubDelivery, sealed []byte, pass s
 		return domain.SecretPayload{}, err
 	}
 	defer clear(inner.Bytes())
-	p, seal, err := h.d.Pass.UnlockDelivery(inner.Bytes(), pass)
+	p, seal, err := h.openInner(v, d, inner.Bytes(), pass)
 	if err != nil {
 		return domain.SecretPayload{}, fmt.Errorf("abrir la entrega: %w", err)
 	}

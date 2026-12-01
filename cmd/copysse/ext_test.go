@@ -305,10 +305,10 @@ func TestExtCopyInterruptedExits130(t *testing.T) {
 	}
 }
 
-func TestExtUnknownErrorsExitOne(t *testing.T) {
+func TestExtBadOptionsExitTwo(t *testing.T) {
 	f := newExtFixture(t)
 	var out bytes.Buffer
-	if code := f.cli(&out).main([]string{"ext", "copy", "--all"}); code != 1 || !strings.Contains(out.String(), "error: falta --from") {
+	if code := f.cli(&out).main([]string{"ext", "copy", "--all"}); code != 2 || !strings.Contains(out.String(), "error: falta --from") {
 		t.Errorf("código %d\n%s", code, out.String())
 	}
 }

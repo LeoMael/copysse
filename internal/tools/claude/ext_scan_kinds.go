@@ -24,7 +24,7 @@ func (s *scanner) commands() []extItem {
 		}
 		e := s.base.newExt(domain.ExtCommand, name, f.path)
 		files := singleFile(path.Base(f.rel), f.data)
-		e.Hash = extkit.HashTree(files)
+		e.Hash, e.Size = extkit.HashTree(files), extkit.TreeSize(files)
 		e.Description = s.docDescription(&e, f.data)
 		out = append(out, extItem{ext: e, files: files})
 	}
@@ -81,7 +81,7 @@ func (s *scanner) agent(f mdFile) (extItem, bool) {
 	}
 	e := s.base.newExt(domain.ExtAgent, name, f.path)
 	files := singleFile(name+mdExt, f.data)
-	e.Hash = extkit.HashTree(files)
+	e.Hash, e.Size = extkit.HashTree(files), extkit.TreeSize(files)
 	e.Description = strings.TrimSpace(desc)
 	if fm.Has("mcpServers") {
 		e.HasSecrets = true
@@ -112,6 +112,6 @@ func (s *scanner) rule() []extItem {
 	e := s.base.newExt(domain.ExtRule, domain.ExtNameInstructions, p)
 	e.Description = "instrucciones globales de Claude Code (" + ruleFileName + ")"
 	files := singleFile(domain.ExtInstructionsFile, data)
-	e.Hash = extkit.HashTree(files)
+	e.Hash, e.Size = extkit.HashTree(files), extkit.TreeSize(files)
 	return []extItem{{ext: e, files: files}}
 }

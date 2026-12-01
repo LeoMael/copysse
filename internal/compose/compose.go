@@ -77,14 +77,22 @@ type Graph struct {
 	Setup      *app.Setup
 	Files      *app.FileDetector
 	Extensions *app.Extensions
-	Servers    *app.Servers
-	Hub        *app.Hub
-	Team       *app.Team
+	// Skills es ver, papelera, favoritas y servidor de las extensiones.
+	Skills  *app.Skills
+	Servers *app.Servers
+	Hub     *app.Hub
+	Team    *app.Team
 	// Handoff pasa el trabajo al servidor; HandoffServer es su lado allí.
 	Handoff       *app.Handoff
 	HandoffServer *app.HandoffServer
 	// Content enseña lo que hay en el servidor y borra de él conversaciones.
 	Content *app.ServerContent
+	// Chats gestiona las conversaciones de este equipo.
+	Chats *app.Chats
+	// ServerSessions enseña y para lo que hay abierto en el servidor.
+	ServerSessions *app.ServerSessions
+	// Devices es la identidad fija de este equipo.
+	Devices *app.Devices
 	Prompt  *secret.Prompt
 	Shell   domain.Shell
 
@@ -93,6 +101,8 @@ type Graph struct {
 	extDeps     app.ExtensionsDeps
 	serversDeps app.ServersDeps
 	hubDeps     app.HubDeps
+	// bundlesAt abre paquetes extrayéndolos en la carpeta que se le dé.
+	bundlesAt func(dir string) app.BundleIO
 }
 
 // infra son los adaptadores de infraestructura compartidos por los casos de uso.
@@ -133,6 +143,9 @@ func New(o Options) (*Graph, error) {
 		return nil, err
 	}
 	if err := g.wireHandoff(o); err != nil {
+		return nil, err
+	}
+	if err := g.wireChats(in); err != nil {
 		return nil, err
 	}
 	return g, nil
@@ -214,7 +227,7 @@ func (g *Graph) wireAccounts(in *infra) (err error) {
 
 // wireUseCases construye Sessions, Auth, Files y Doctor.
 func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
-	b := bundle.IO{Version: o.Version, TempDir: o.TempDir}
+	b := bundle.IO{Version: o.Version, TempDir: o.TempDir, Hostname: deviceName}
 	g.Sessions, err = app.NewSessions(app.SessionsDeps{Tools: in.reg, Accounts: g.Resolver, Bundles: b,
 		Output: b, Host: b, FS: in.fs, Secrets: secretscan.Scanner{}})
 	if err != nil {
@@ -222,7 +235,7 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 	}
 	g.authDeps = app.AuthDeps{Tools: in.reg, Accounts: g.Resolver, Modes: g.Accounts,
 		Tokens: in.tokens, TokenPaths: in.tokens, Files: sys.Files{}, Exists: sys.Files{}, Creator: g.Accounts, Emails: in.repo,
-		Hostname:  hostname,
+		Hostname:  deviceName,
 		Vault:     &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin},
 		Transport: transport.SSH{Stdin: o.Stdin, Stdout: o.Stdout},
 		Shell:     in.sh, Launchers: in.launchers, Path: in.path, UserEnv: sys.UserEnv{}, FS: in.fs}
@@ -233,7 +246,8 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 		return err
 	}
 	g.extDeps = app.ExtensionsDeps{Tools: in.reg, Accounts: g.Resolver, Bundles: b, Output: b, FS: in.fs,
-		Vault: &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin}, Scratch: scratchDir(o.TempDir)}
+		Vault: &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin}, Scratch: scratchDir(o.TempDir), Secrets: secretscan.Scanner{}}
+	g.bundlesAt = func(dir string) app.BundleIO { return bundle.IO{Version: o.Version, TempDir: dir} }
 	if g.Extensions, err = app.NewExtensions(g.extDeps); err != nil {
 		return err
 	}
@@ -310,7 +324,7 @@ func newRegistry(tokens secret.TokenStore) (*tools.Registry, error) {
 // escritorio, que lo vacía tras cada operación.
 const statusTTL = 30 * time.Second
 
-// hostname es el nombre de este equipo para las cargas de secretos.
+// hostname es el nombre de red de este equipo, si no hay nombre fijo.
 func hostname() string {
 	h, _ := os.Hostname()
 	return h

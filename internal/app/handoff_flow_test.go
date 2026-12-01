@@ -50,13 +50,26 @@ func newHandoffFlow(t *testing.T) *handoffFlow {
 	mustDo(t, err)
 	hf.server = srv
 	a.add(t)
-	ga := a.graph()
 	hf.link = &inproc{hf: hf}
-	hf.local, err = app.NewHandoff(app.HandoffDeps{Hub: ga.Hub, Prober: fakeFacts{}, Link: hf.link,
-		Snapshots: gitsnap.Snapshots{}, Records: handoff.Records{Dir: filepath.Join(a.home, "handoffs")},
-		Runtimes: fakeRuntimes{}, Version: "test", Rand: func() string { return "9f2e" }})
-	mustDo(t, err)
+	hf.prober(fakeFacts{})
 	return hf
+}
+
+// prober construye el lado de A con esa sonda.
+func (hf *handoffFlow) prober(p app.HubProber) {
+	h, err := app.NewHandoff(app.HandoffDeps{Hub: hf.a.graph().Hub, Prober: p, Link: hf.link, Snapshots: gitsnap.Snapshots{},
+		Records: hf.records(), Runtimes: fakeRuntimes{}, Version: "test", Rand: func() string { return "9f2e" }})
+	mustDo(hf.t, err)
+	hf.local = h
+}
+
+func (hf *handoffFlow) records() handoff.Records {
+	return handoff.Records{Dir: filepath.Join(hf.a.home, "handoffs")}
+}
+
+// forget quita el registro de este equipo, como si lo hubiera pasado otro.
+func (hf *handoffFlow) forget(rec domain.HandoffRecord) error {
+	return hf.records().Remove(context.Background(), rec.ID)
 }
 
 // project es el repo de A con un cambio sin commit, un .env y la
@@ -176,6 +189,10 @@ type inproc struct {
 	// afterPack, si no es nil, se ejecuta con la vuelta ya en dir (como un
 	// servidor hostil o un agente que sigue trabajando).
 	afterPack func(dir string)
+	// facts, si no es nil, cambia lo que responde el copysse del servidor.
+	facts func(*app.HandoffFacts)
+	// refuses es lo que responde RefusesEmptyToken.
+	refuses bool
 }
 
 func (l *inproc) server(f func() error) error {
@@ -190,6 +207,9 @@ func (l *inproc) Inspect(ctx context.Context, _ domain.Server, req app.HandoffIn
 			Tmux: req.Tmux, Runtimes: req.Runtimes})
 		return err
 	})
+	if err == nil && l.facts != nil {
+		l.facts(f)
+	}
 	return f, err
 }
 
@@ -241,6 +261,10 @@ func (l *inproc) Clean(ctx context.Context, _ domain.Server, _, id string, token
 	}
 	err = l.server(func() error { c, err = l.hf.server.Clean(ctx, "", id, in); return err })
 	return c, err
+}
+
+func (l *inproc) RefusesEmptyToken(context.Context, domain.Server, string) (bool, error) {
+	return l.refuses, nil
 }
 
 func (l *inproc) Attach(s domain.Server, tmux string) []string { return handoff.Link{}.Attach(s, tmux) }
@@ -313,7 +337,8 @@ func TestHandoffRefusals(t *testing.T) {
 }
 
 // TestHandoffChecks: sin copysse, con un tmux antiguo o poco disco, la
-// comprobación falla (código 6) y nada sale; --dry-run con
+// comprobación falla (código 6) y nada sale (con un copysse antiguo,
+// TestHandoffOldCopysse); --dry-run con
 // --install-copysse solo avisa; un servidor de otra arquitectura no recibe
 // el binario.
 func TestHandoffChecks(t *testing.T) {
@@ -336,7 +361,6 @@ func TestHandoffChecks(t *testing.T) {
 		"tmux viejo":  func(f *app.ServerFacts) { f.Versions["tmux"] = "tmux 1.8" },
 		"disco":       func(f *app.ServerFacts) { f.FreeKB = 10 },
 		"sin claude":  func(f *app.ServerFacts) { delete(f.Versions, "claude") },
-		"antiguo":     func(f *app.ServerFacts) { f.Versions["copysse"] = "copysse 1.1.9" },
 	} {
 		f := *good
 		f.Versions = map[string]string{"tmux": "tmux 3.4", "claude": "2.1.332", "copysse": "copysse 1.2.3"}

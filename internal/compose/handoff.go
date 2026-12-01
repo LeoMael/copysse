@@ -15,6 +15,7 @@ import (
 	"copysse/internal/infra/hub"
 	"copysse/internal/infra/hubstate"
 	"copysse/internal/infra/remote"
+	"copysse/internal/infra/sys"
 )
 
 // quitIdle es cuánto tiene que llevar el agente sin actividad para que
@@ -43,12 +44,19 @@ func (g *Graph) wireHandoff(o Options) (err error) {
 	if err != nil {
 		return err
 	}
-	if g.Content, err = app.NewServerContent(app.ServerContentDeps{Hub: g.Hub, Handoff: g.Handoff}); err != nil {
+	if g.ServerSessions, err = app.NewServerSessions(app.ServerSessionsDeps{Handoff: g.Handoff, Remote: link}); err != nil {
+		return err
+	}
+	if g.Devices, err = app.NewDevices(devices()); err != nil {
+		return err
+	}
+	if g.Content, err = app.NewServerContent(app.ServerContentDeps{Hub: g.Hub, Handoff: g.Handoff, Skills: g.Skills}); err != nil {
 		return err
 	}
 	g.HandoffServer, err = app.NewHandoffServer(app.HandoffServerDeps{Space: handoff.Space{}, Wire: handoff.Wire{},
 		Snapshots: gitsnap.Snapshots{}, Tmux: handoff.Tmux{}, Exec: handoff.Exec{}, Runtimes: handoff.Runtimes{},
 		Sessions: g.Sessions, Auth: g.Auth, Tools: g.Tools, Accounts: g.Resolver, Logs: hubstate.Logs{}, Version: o.Version,
+		Procs: sys.Processes{}, Holder: handoff.Procs{},
 		QuitIdle: handoffQuitIdle()})
 	return err
 }

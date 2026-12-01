@@ -119,7 +119,7 @@ func payloadFromDisk(v BundleView, listed map[string]bool, d diskExt) (domain.Ex
 	}
 	p.Files = files
 	if len(files) > 0 {
-		p.Ext.Hash = extkit.HashTree(files)
+		p.Ext.Hash, p.Ext.Size = extkit.HashTree(files), extkit.TreeSize(files)
 	}
 	// El índice no es de fiar: lo que ejecuta código se deduce del contenido,
 	// no de lo que el paquete diga (para que se pida la confirmación).

@@ -9,6 +9,7 @@ import (
 	"copysse/internal/app"
 	"copysse/internal/domain"
 	"copysse/internal/present"
+	"copysse/internal/present/jsonv1"
 )
 
 // diffFlags son las opciones de ext diff.
@@ -30,32 +31,40 @@ func (c *cli) cmdExtDiff(ctx context.Context, args []string) error {
 	fs.BoolVar(&d.all, "all", false, "todas las cuentas de cada herramienta")
 	fs.BoolVar(&d.allTools, "all-tools", false, "todas las herramientas que tienen extensiones ("+toolIDs(helpRegistry().WithExtensions())+")")
 	kinds := fs.String("kind", "", kindFlagHelp)
+	hf := addJSON(fs)
 	pos, err := parse(fs, args)
-	if err != nil {
-		return err
-	}
-	if err := noPositional(pos, "ext diff"); err != nil {
-		return err
+	if err == nil {
+		err = noPositional(pos, extDiffCmd)
 	}
 	q := app.ExtQuery{}
-	if q.Kinds, err = parseKinds(*kinds); err != nil {
-		return err
+	if err == nil {
+		q.Kinds, err = parseKinds(*kinds)
 	}
-	x, err := c.extEnv(ctx, wireOpts{})
 	if err != nil {
-		return err
+		return c.optionErr(extDiffCmd, args, err)
+	}
+	x, err := c.extEnv(ctx, wireOpts{quiet: hf.json})
+	if err != nil {
+		return c.extFail(extDiffCmd, hf, err)
 	}
 	targets, err := d.targets(ctx, x.accounts)
 	if err != nil {
-		return err
+		return c.optionErr(extDiffCmd, args, err)
 	}
 	m, err := x.svc.Matrix(ctx, targets, q)
 	if err != nil {
-		return extFailure(err, app.Target{})
+		return c.extFail(extDiffCmd, hf, extFailure(err, app.Target{}))
+	}
+	if hf.json {
+		data, warns := jsonv1.ExtDiff(m)
+		return jsonv1.Encode(c.out, jsonv1.Envelope{OK: true, Cmd: extDiffCmd, Data: data, Warnings: warns})
 	}
 	printLines(c.out, present.ExtMatrix(m))
 	return nil
 }
+
+// extDiffCmd es el nombre de ext diff en --json.
+const extDiffCmd = "ext diff"
 
 // toolSet son las herramientas pedidas con -t o --all-tools; sin ninguna, la
 // de por defecto.

@@ -62,6 +62,24 @@ type ServerShowData struct {
 	Target  string        `json:"target,omitempty"`
 	Working ServerWork    `json:"working"`
 	Stored  []ServerSpace `json:"stored"`
+	// Accounts (las entregas de cuenta) y Skills, del espacio personal; no van
+	// si solo se miran grupos.
+	Accounts *ServerAccounts `json:"accounts,omitempty"`
+	Skills   *ServerSkills   `json:"skills,omitempty"`
+}
+
+// ServerAccounts son las entregas de cuenta. Con error, no se pudieron leer.
+type ServerAccounts struct {
+	Deliveries []Delivery `json:"deliveries"`
+	Error      *Error     `json:"error,omitempty"`
+}
+
+// ServerSkills son las extensiones subidas. Con error, no se pudieron leer.
+type ServerSkills struct {
+	Rev        int       `json:"rev"`
+	Size       int64     `json:"size"`
+	Extensions []ExtLine `json:"extensions"`
+	Error      *Error    `json:"error,omitempty"`
 }
 
 // ServerShow traduce ServerContent.Show.
@@ -72,7 +90,21 @@ func ServerShow(r *app.ServerShowResult) ServerShowData {
 		d.Stored = append(d.Stored, ServerSpace{Server: s.Server, Space: s.Space, Team: s.Team, Rev: s.Rev, Size: s.Size,
 			Chats: storedChats(s.Chats), Error: blockError(s.Err)})
 	}
+	if r.Server.Name != "" {
+		d.Accounts = &ServerAccounts{Deliveries: Accounts("", r.Accounts.Deliveries).Accounts, Error: blockError(r.Accounts.Err)}
+		d.Skills = serverSkills(r.Skills)
+	}
 	return d
+}
+
+func serverSkills(s app.ServerSkills) *ServerSkills {
+	out := &ServerSkills{Extensions: []ExtLine{}, Error: blockError(s.Err)}
+	if s.List != nil {
+		out.Rev, out.Size, out.Extensions = s.List.Rev, s.List.Size, ExtLines(s.List.Exts)
+	} else if s.Err == nil {
+		return nil // no se miran
+	}
+	return out
 }
 
 func blockError(err error) *Error {

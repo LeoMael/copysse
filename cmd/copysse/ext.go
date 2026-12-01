@@ -12,25 +12,45 @@ import (
 // extSynopsis son las órdenes de `copysse ext` con sus opciones. Es la única
 // fuente: la ayuda de ext y la general (main.go, {{EXTSYNOPSIS}}) la usan.
 const extSynopsis = `  copysse ext list   [-t HERRAMIENTA] [--account CUENTA] [--kind TIPO,...]
-                     [--project DIR] [--all-info]
+                     [--project DIR] [--all-info] [--json]
                      inventario de una cuenta (--all-info: también lo que solo se muestra)
   copysse ext diff   [-t HERRAMIENTA,...] [--accounts A,B,... | --all] [--all-tools]
-                     [--kind TIPO,...]
+                     [--kind TIPO,...] [--json]
                      matriz: qué tiene cada cuenta (y herramienta) y qué difiere
   copysse ext copy   --from HERR[:CUENTA] --to HERR[:CUENTA]
                      (--kind TIPO,... | --name NOMBRE,... | --all)
-                     [--replace] [--with-secrets] [--dry-run] [--codex-agents-dir] [-y]
+                     [--replace] [--with-secrets] [--dry-run] [--codex-agents-dir]
+                     [-y] [--accept IDS] [--json]
                      pasa extensiones de una cuenta a otra, o de una herramienta a otra
   copysse ext export --from HERR[:CUENTA] (--kind TIPO,... | --name NOMBRE,... | --all)
-                     [--project DIR] [--with-secrets] [-o ARCHIVO] [-y]
+                     [--project DIR] [--with-secrets] [--passphrase-stdin] [-o ARCHIVO]
+                     [-y] [--accept IDS] [--json]
                      guarda extensiones en un paquete .copysse
   copysse ext import ARCHIVO [--to HERR[:CUENTA] | --to :CUENTA] [--kind TIPO,...] [--name NOMBRE,...]
-                     [--replace] [--with-secrets] [--dry-run] [--codex-agents-dir] [-y]
-                     instala las extensiones de un paquete`
+                     [--replace] [--with-secrets] [--passphrase-stdin] [--dry-run] [--codex-agents-dir]
+                     [-y] [--accept IDS] [--json]
+                     instala las extensiones de un paquete
+  copysse ext show   TIPO:NOMBRE [-t HERRAMIENTA] [--account CUENTA] [--file RUTA] [--project DIR]
+                     [--scope account|machine] [--json]
+                     datos, archivos y contenido
+  copysse ext rm     TIPO:NOMBRE... [-t HERRAMIENTA] [--account CUENTA] [--scope account|machine]
+                     [--dry-run] [-y] [--accept IDS] [--json]
+                     a la papelera (30 días)
+  copysse ext trash  list | restore ID... | empty [--older-than 7d] [--dry-run] [--accept trash_empty] [--json]
+  copysse ext fav    add TIPO:NOMBRE... | rm TIPO:NOMBRE... | ls [--json]
+  copysse ext push   (TIPO:NOMBRE... | --fav | --kind TIPO,... | --all) [--from HERR[:CUENTA]] [--server S]
+                     [--replace] [--with-secrets] [--dry-run] [-y] [--accept IDS] [--json]
+                     sube extensiones, cifradas, a tu espacio del servidor
+  copysse ext pull   (TIPO:NOMBRE... | --fav | --all | --list) [--to HERR[:CUENTA]] [--server S]
+                     [--replace] [--dry-run] [-y] [--accept IDS] [--json]
+                     trae extensiones de tu espacio del servidor
+  copysse ext remote ls | show TIPO:NOMBRE[@VERSIÓN] [--file RUTA] | rm TIPO:NOMBRE@VERSIÓN... [--dry-run]
+                     [--server S] [--accept server_ext_rm] [--json]
+                     lo que hay en el servidor, verlo sin instalarlo y borrarlo de allí`
 
 // extUsage es la ayuda de `copysse ext`; extUsageText rellena
 // {{EXTTOOLS}}, {{EXTINSTALL}} y {{EXTKINDS}} con el registro.
-const extUsage = `copysse ext — ver, comparar y pasar skills, commands, agents y reglas
+const extUsage = `copysse ext — ver, comparar, pasar, borrar y llevar al servidor skills, commands, agents y reglas
 
 Uso:
 ` + extSynopsis + `
@@ -55,6 +75,11 @@ viajan: quedan como ${NOMBRE}. Con --with-secrets viajan, y el paquete se cifra 
 una frase de paso que se pide en la terminal (sin terminal, por la entrada estándar).
 Lo que no es tuyo (skills de plugins, de la nube, las que trae el producto) no se copia.
 
+Todas admiten --json (un solo objeto; nunca pregunta). Con --json, o en las órdenes del
+servidor, -y acepta las confirmaciones normales y --accept id[,id], las de peligro.
+push y pull solo usan tu espacio personal: en un grupo serían código de otra persona.
+Lo que lleva posibles secretos no se sube sin --with-secrets.
+
 Ejemplos:
   copysse ext list --account trabajo --kind skill
   copysse ext diff --accounts default,trabajo
@@ -63,6 +88,8 @@ Ejemplos:
   copysse ext copy --from claude:trabajo --to codex --kind skill,command
   copysse ext export --from claude --all -o mis-extensiones.copysse
   copysse ext import mis-extensiones.copysse --to claude:trabajo --replace
+  copysse ext show skill:revisar --file scripts/check.sh
+  copysse ext push skill:revisar --from claude && copysse ext pull --list
 `
 
 // extCommands son las acciones de `copysse ext`.
@@ -72,6 +99,13 @@ var extCommands = map[string]command{
 	"copy":   (*cli).cmdExtCopy,
 	"export": (*cli).cmdExtExport,
 	"import": (*cli).cmdExtImport,
+	"show":   (*cli).cmdExtShow,
+	"rm":     (*cli).cmdExtRm,
+	"trash":  (*cli).cmdExtTrash,
+	"fav":    (*cli).cmdExtFav,
+	"push":   (*cli).cmdExtPush,
+	"pull":   (*cli).cmdExtPull,
+	"remote": (*cli).cmdExtRemote,
 }
 
 // cmdExt implementa "copysse ext ...".
@@ -82,7 +116,7 @@ func (c *cli) cmdExt(ctx context.Context, args []string) error {
 	}
 	cmd, ok := extCommands[args[0]]
 	if !ok {
-		return fmt.Errorf("acción desconocida: ext %s (mira `copysse ext help`)", args[0])
+		return c.optionErr("ext", args, fmt.Errorf("acción desconocida: ext %s (mira `copysse ext help`)", args[0]))
 	}
 	return cmd(c, ctx, args[1:])
 }
@@ -95,6 +129,7 @@ type accountLister interface {
 // extEnv son los casos de uso que necesitan los comandos ext.
 type extEnv struct {
 	svc      *app.Extensions
+	skills   *app.Skills // nil en las pruebas que no los usan
 	accounts accountLister
 }
 
@@ -107,7 +142,7 @@ func (c *cli) extEnv(ctx context.Context, o wireOpts) (*extEnv, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &extEnv{svc: e.extensions, accounts: e.resolver}, nil
+	return &extEnv{svc: e.extensions, skills: e.skills, accounts: e.resolver}, nil
 }
 
 // noPositional rechaza los argumentos sueltos de un comando que no los admite.

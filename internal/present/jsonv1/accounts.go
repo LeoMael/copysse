@@ -21,20 +21,23 @@ type Delivery struct {
 	CreatedAt string `json:"created_at"`
 	ExpiresAt string `json:"expires_at"`
 	Keep      bool   `json:"keep"`
-	State     string `json:"state,omitempty"`
-	Uses      []Use  `json:"uses"`
+	// Passphrase: lleva frase de entrega (false: se subió sin ella).
+	Passphrase bool   `json:"passphrase"`
+	State      string `json:"state,omitempty"`
+	Uses       []Use  `json:"uses"`
 }
 
 func delivery(d domain.HubDelivery, state string) Delivery {
 	out := Delivery{ID: d.ID, Tool: string(d.Tool), Account: san(d.Account), Mode: string(d.Mode), From: san(d.From.Label()),
-		CreatedAt: stamp(d.CreatedAt), ExpiresAt: stamp(d.ExpiresAt), Keep: d.Keep, State: state, Uses: []Use{}}
+		CreatedAt: stamp(d.CreatedAt), ExpiresAt: stamp(d.ExpiresAt), Keep: d.Keep, Passphrase: !d.NoPassphrase(), State: state,
+		Uses: []Use{}}
 	for _, u := range d.Uses {
 		out.Uses = append(out.Uses, Use{By: san(u.By.Label()), At: stamp(u.At)})
 	}
 	return out
 }
 
-// AccountsData es `server ls --accounts`.
+// AccountsData es `server ls --accounts` y `server account ls`.
 type AccountsData struct {
 	Server   string     `json:"server"`
 	Accounts []Delivery `json:"accounts"`
@@ -47,6 +50,19 @@ func Accounts(server string, list []app.DeliveryLine) AccountsData {
 		out.Accounts = append(out.Accounts, delivery(l.Delivery, l.State))
 	}
 	return out
+}
+
+// AccountRemoveData es `server account rm`.
+type AccountRemoveData struct {
+	Server  string   `json:"server"`
+	Rev     int      `json:"rev"`
+	Removed Delivery `json:"removed"`
+	DryRun  bool     `json:"dry_run,omitempty"`
+}
+
+// AccountRemove traduce Hub.RemoveDelivery.
+func AccountRemove(r *app.AccountRemoveResult) AccountRemoveData {
+	return AccountRemoveData{Server: r.Server, Rev: r.Rev, Removed: delivery(r.Delivery.Delivery, r.Delivery.State), DryRun: r.DryRun}
 }
 
 // AccountPushData es `push --account`.

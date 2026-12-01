@@ -111,7 +111,7 @@ func (h *Handoff) preview(ctx context.Context, req HandoffRequest, pl *handoffPl
 	pv := &HandoffPreview{Server: pl.srv, Project: pl.project, Root: pl.root, Tool: pl.lc.tool.ID(), Chat: pl.lc.session.ID,
 		Title: pl.lc.session.Label(), Snapshot: pl.kind, Changes: pl.facts.Dirty, History: pl.history, Auth: auth,
 		Ignored: pl.ignored(), Account: pl.account, Work: pl.work, Tmux: pl.tmux, Checks: env.checks,
-		SharedUser: !env.facts.Dedicated, Warnings: append(ws, sharedWarning(env.facts)...)}
+		SharedUser: !env.facts.Dedicated, Warnings: append(append(ws, env.copysseWarning()...), sharedWarning(env.facts)...)}
 	for _, f := range pl.files {
 		pv.Files = append(pv.Files, f.rel)
 	}
@@ -189,6 +189,7 @@ func (h *Handoff) send(ctx context.Context, pl *handoffPlan, env *handoffEnv, au
 		return nil, err
 	}
 	spec := h.spec(pl, id, *snap, auth == domain.HandoffAuthToken, replace)
+	spec.From = h.origin(env)
 	got, err := h.d.Link.Accept(ctx, pl.srv, env.bin, spec, parts)
 	if err != nil {
 		return nil, fmt.Errorf("pasar el trabajo a %s: %w", pl.srv.Name, err)

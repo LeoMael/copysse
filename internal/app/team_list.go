@@ -73,7 +73,7 @@ func (t *Team) entry(ctx context.Context, srv domain.Server) (TeamEntry, error) 
 // equipo escribió a la vez.
 func (h *Hub) addMember(ctx context.Context, v *view, me domain.Member) error {
 	for try := 1; ; try++ {
-		if v.index.HasMember(me) {
+		if h.hasMember(v, v.index) {
 			return h.saveState(ctx, v)
 		}
 		next, err := cloneIndex(v.index)

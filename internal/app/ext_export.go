@@ -35,7 +35,7 @@ func (e *Extensions) Export(ctx context.Context, req ExtExportRequest, c Confirm
 			Text: "El paquete llevará valores secretos (cifrados con una frase de paso). ¿Continuar?"}}, asks...)
 	}
 	pv.Confirmations = asks
-	if err := reviewAndConfirm(ctx, c, pv, asks...); err != nil {
+	if err := gateAsk(ctx, c, pv, asks...); err != nil {
 		return nil, err
 	}
 	return e.writeExtBundle(ctx, pv, src, names)

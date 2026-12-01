@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"strconv"
@@ -23,7 +24,12 @@ type handoffEnv struct {
 	bin    string
 	checks []DoctorCheck
 	busy   bool
-	// willInstall: con --dry-run, copysse se subiría al pasar el trabajo.
+	// there es el copysse que se usará allí y audited, que lleva las
+	// correcciones sin las que no se pasa el trabajo (auditedCopysse).
+	there   CopysseThere
+	audited bool
+	// willInstall: con --dry-run, copysse se subiría (o se actualizaría) al
+	// pasar el trabajo.
 	willInstall bool
 }
 
@@ -44,17 +50,22 @@ func (h *Handoff) probe(ctx context.Context, pl *handoffPlan, req HandoffRequest
 		if err != nil {
 			return nil, err
 		}
+		env.there = CopysseThere{Path: env.bin, Version: cleanVersion(env.remote.Version), Here: cleanVersion(h.d.Version)}
+		env.there.State = compareCopysse(env.there.Version, env.there.Here)
+		if env.audited, err = h.auditedCopysse(ctx, pl.srv, env); err != nil {
+			return nil, err
+		}
 	}
 	env.busy = env.remote != nil && (env.remote.Tmux || env.remote.WorkDir)
 	env.checks = h.checks(ctx, pl, env, req)
 	return env, nil
 }
 
-// ensureCopysse sube este copysse si falta y se pidió --install-copysse
-// (con --dry-run solo se anota que se subirá).
+// ensureCopysse sube este copysse si falta, es más antiguo o no se sabe, y se
+// pidió --install-copysse (con --dry-run solo se anota que se subirá).
 func (h *Handoff) ensureCopysse(ctx context.Context, pl *handoffPlan, req HandoffRequest, c Confirmer, env *handoffEnv) error {
 	f := env.facts
-	if pl.srv.Bin != "" || f.CopyssePath != "" || !req.InstallCopysse {
+	if pl.srv.Bin != "" || !req.InstallCopysse || !needsUpload(copysseThere(f, h.d.Version)) {
 		return nil
 	}
 	if req.DryRun {
@@ -94,7 +105,7 @@ func containsStr(list []string, s string) bool {
 func (h *Handoff) checks(ctx context.Context, pl *handoffPlan, env *handoffEnv, req HandoffRequest) []DoctorCheck {
 	f := env.facts
 	out := []DoctorCheck{{Level: CheckOK, Kind: "ssh", Msg: "ssh conecta con " + pl.srv.Target}, osCheck(f),
-		h.copysseCheck(f, env.willInstall), minVersion(f, "tmux", 2, 0)}
+		h.copysseCheck(env), minVersion(f, "tmux", 2, 0)}
 	if pl.kind == domain.SnapshotGit {
 		out = append(out, minVersion(f, "git", 2, 20), h.localGitCheck(ctx))
 	}
@@ -110,20 +121,28 @@ func (h *Handoff) checks(ctx context.Context, pl *handoffPlan, env *handoffEnv, 
 	return out
 }
 
-func (h *Handoff) copysseCheck(f *ServerFacts, willInstall bool) DoctorCheck {
-	v := f.Versions["copysse"]
+// copysseCheck: sin las correcciones de la auditoría es un fallo; más antiguo
+// que el de aquí, o sin saberse, un aviso.
+func (h *Handoff) copysseCheck(env *handoffEnv) DoctorCheck {
 	switch {
-	case willInstall:
+	case env.willInstall && env.remote == nil:
 		return DoctorCheck{Level: CheckWarn, Kind: "copysse", Msg: "copysse no está en el servidor: se subirá al pasar el " +
 			"trabajo (--install-copysse)"}
-	case f.CopyssePath == "":
+	case env.willInstall:
+		return DoctorCheck{Level: CheckWarn, Kind: "copysse", Msg: env.there.UpdateWarning() + ": se actualizará al pasar el " +
+			"trabajo (--install-copysse)"}
+	case env.remote == nil:
 		return DoctorCheck{Level: CheckFail, Kind: "copysse", Msg: "copysse no está en el servidor",
 			CLIHint: "instálalo con --install-copysse (sube este mismo binario si el sistema coincide)"}
-	case !sameOrNewer(v, h.d.Version):
-		return DoctorCheck{Level: CheckFail, Kind: "copysse", Msg: fmt.Sprintf("copysse del servidor es antiguo (%s; aquí %s)",
-			v, h.d.Version), CLIHint: "actualízalo con --install-copysse"}
+	case !env.audited:
+		return DoctorCheck{Level: CheckFail, Kind: "copysse", Msg: fmt.Sprintf("al copysse del servidor (%s) le faltan correcciones "+
+			"de seguridad, o no se puede saber si las lleva: para pasar el trabajo hace falta %s o posterior",
+			cmp.Or(env.there.Version, "no dice su versión"), domain.MinHandoffVersion), CLIHint: "actualízalo con --install-copysse"}
 	}
-	return DoctorCheck{Level: CheckOK, Kind: "copysse", Msg: "copysse en el servidor: " + v}
+	if w := env.there.UpdateWarning(); w != "" {
+		return DoctorCheck{Level: CheckWarn, Kind: "copysse", Msg: w, CLIHint: "actualízalo con --install-copysse"}
+	}
+	return DoctorCheck{Level: CheckOK, Kind: "copysse", Msg: "copysse en el servidor: " + env.there.Version}
 }
 
 // sameOrNewer: la versión remota es al menos de la misma versión menor que

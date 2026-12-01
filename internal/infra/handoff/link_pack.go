@@ -96,7 +96,12 @@ func readPack(br *bufio.Reader, dir string) (*domain.HandoffBackInfo, error) {
 //     enumerate=false, getent no enumera lo de sssd), y el usuario sale en
 //     la lista. Sin getent, o ante la duda, no vale. La de otros, nunca;
 //   - el sha256 de lo que llegó es $1, el de este equipo: si no, código 4;
-//   - se ejecuta allí.
+//   - se ejecuta allí (antes de ponerlo en su sitio y, otra vez, ya puesto).
+//
+// Si ya había un copysse, antes deja su copia en copysse.prev (cp -P: si era
+// un enlace, se copia el enlace) y, si el nuevo no arranca en su sitio, lo
+// devuelve (código 5; 6 si tampoco pudo devolverlo). Un copysse que no es un
+// archivo ni un enlace no se toca.
 //
 // Es fijo: su único argumento es el sha256 (64 cifras hexadecimales, ya
 // validadas). El temporal se llama copysse.new.PID: con otro nombre, el
@@ -127,8 +132,13 @@ const installScript = `umask 077; u=$(id -un) && g=$(id -g) || exit 1; ` +
 	`cat > "$t" || { rm -f "$t"; exit 1; }; ` +
 	`s=$( (sha256sum "$t" 2>/dev/null || shasum -a 256 "$t") | cut -d' ' -f1); ` +
 	`[ "$s" = "$1" ] || { rm -f "$t"; exit 4; }; ` +
-	`chmod 700 "$t" && "$t" version >/dev/null 2>&1 && mv -f "$t" "$d/copysse" && ` +
-	`printf '%s\n%s\n' '` + domain.HandoffMark + `' "$d/copysse" && exit 0; rm -f "$t"; exit 1`
+	`c="$d/copysse"; p="$d/copysse.prev"; b=; ` +
+	`chmod 700 "$t" && "$t" version >/dev/null 2>&1 </dev/null || { rm -f "$t"; exit 1; }; ` +
+	`if [ -f "$c" ] || [ -L "$c" ]; then b=1; rm -f "$p.$$"; cp -pP "$c" "$p.$$" && mv -f "$p.$$" "$p" || ` +
+	`{ rm -f "$t" "$p.$$"; exit 1; }; elif [ -e "$c" ]; then rm -f "$t"; exit 1; fi; ` +
+	`mv -f "$t" "$c" || { rm -f "$t"; exit 1; }; ` +
+	`if "$c" version >/dev/null 2>&1 </dev/null; then printf '%s\n%s\n' '` + domain.HandoffMark + `' "$c"; exit 0; fi; ` +
+	`if [ -z "$b" ]; then rm -f "$c"; exit 1; fi; cp -pP "$p" "$p.$$" && mv -f "$p.$$" "$c" || exit 6; exit 5`
 
 // Install sube binary al servidor y devuelve dónde quedó.
 func (l Link) Install(ctx context.Context, s domain.Server, binary string) (string, error) {
@@ -176,6 +186,11 @@ func installError(code int) error {
 	case 4:
 		return fmt.Errorf("%w: el copysse que llegó al servidor no es el que se subió (sha256 distinto): no se instaló",
 			app.ErrIntegrity)
+	case 5:
+		return fmt.Errorf("%w: el copysse nuevo no arranca en el servidor: se dejó el que había", app.ErrEnvIncomplete)
+	case 6:
+		return fmt.Errorf("%w: el copysse nuevo no arranca en el servidor y no se pudo devolver el que había: su copia está "+
+			"en ~/.local/bin/copysse.prev", app.ErrEnvIncomplete)
 	}
 	return fmt.Errorf("%w: no se pudo instalar copysse en el servidor (¿mismo sistema y arquitectura?)", app.ErrEnvIncomplete)
 }

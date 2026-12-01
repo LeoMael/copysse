@@ -23,8 +23,12 @@ type HandoffServerDeps struct {
 	Tools     ToolSource
 	Accounts  AccountLookup
 	Logs      LogStatter
-	Version   string
-	Clock     func() time.Time
+	// Procs y Holder, opcionales, permiten parar un agente abierto aquí sin
+	// copysse (StopProc).
+	Procs   ProcessLister
+	Holder  ProcessHolder
+	Version string
+	Clock   func() time.Time
 	// Sleep espera entre dos miradas al agente (nil = time.Sleep).
 	Sleep func(time.Duration)
 	// QuitIdle es cuánto tiene que llevar el agente sin actividad para
@@ -74,7 +78,7 @@ func (s *HandoffServer) Inspect(ctx context.Context, req HandoffInspectRequest) 
 		return nil, err
 	}
 	f := &HandoffFacts{Version: s.d.Version, Bin: self, Tmux: pane.Exists, WorkDir: s.d.Space.WorkExists(req.Work),
-		Runtimes: s.d.Runtimes.Versions(ctx, req.Runtimes)}
+		Runtimes: s.d.Runtimes.Versions(ctx, req.Runtimes), Features: domain.HandoffFeatures()}
 	if list, err := s.d.Auth.Status(ctx, Target{Tool: req.Tool, Account: req.Account}, false); err == nil && len(list) == 1 {
 		f.Account = true
 		f.LoggedIn = list[0].Err == nil && list[0].Status.Verified && list[0].Status.LoggedIn

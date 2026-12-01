@@ -34,7 +34,9 @@ type ServersDeps struct {
 	// Upload, opcional, sube este copysse al servidor (server check
 	// --install-copysse).
 	Upload *CopysseUpload
-	Clock  func() time.Time
+	// Version es la de este copysse ("" = no se sabe).
+	Version string
+	Clock   func() time.Time
 }
 
 // Servers registra servidores, conecta su espacio personal y los revisa
@@ -111,7 +113,7 @@ func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResu
 func (s *Servers) addTeam(ctx context.Context, srv domain.Server, f *ServerFacts) (*ServerAddResult, error) {
 	if !f.Gate {
 		base := srv.Target + " no entra por la puerta de un grupo: no es el usuario de un grupo preparado"
-		return nil, WithSteps(&CheckFailed{Checks: serverChecks(f, srv), First: fmt.Sprintf("%s con «copysse server setup "+
+		return nil, WithSteps(&CheckFailed{Checks: s.checks(f, srv), First: fmt.Sprintf("%s con «copysse server setup "+
 			"ADMIN@HOST --team %s»", base, srv.Team)}, fmt.Sprintf("%v: %s", ErrEnvIncomplete, base), StepTeams)
 	}
 	srv.Default = false
@@ -128,7 +130,7 @@ func (s *Servers) requireBasics(ctx context.Context, srv domain.Server) (*Server
 	if err != nil {
 		return nil, err
 	}
-	checks := serverChecks(f, srv)
+	checks := s.checks(f, srv)
 	for _, c := range checks {
 		if c.Level == CheckFail {
 			return nil, &CheckFailed{Checks: checks, First: c.Msg}

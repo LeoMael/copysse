@@ -43,13 +43,14 @@ Uso:
       Con --team registra el usuario de ese grupo (copysse-EQUIPO@host), sin espacio
       personal: después, «copysse team join EQUIPO».
   copysse server ls    [--accounts] [--server S] [--json]
-      --accounts muestra el registro de entregas de cuenta (sin secretos).
+      --accounts muestra el registro de entregas de cuenta (lo mismo que server account ls).
   copysse server show  [--server S] [--team EQUIPO] [--versions ID] [--json]
       Lo que hay en el servidor, sin cambiar nada: «Trabajando allí» (los traspasos de
       este equipo, también los que se trajeron y se quedaron) y «Guardado allí» (las
       conversaciones subidas a tu espacio y a cada grupo, con su fecha, autor, tamaño
-      y estado respecto a este equipo). Lo que no se puede leer lo dice en su bloque.
-      --versions enseña las versiones guardadas de una conversación.
+      y estado respecto a este equipo), y las cuentas y las skills subidas. Lo que no se
+      puede leer lo dice en su bloque. --versions enseña las versiones guardadas de una
+      conversación.
   copysse server chat rm ID... [--server S] [--team EQUIPO] [--dry-run] [-y]
                        [--accept server_chat_rm] [--json]
       Borra esas conversaciones DEL SERVIDOR, con todas sus versiones; nunca las de
@@ -61,6 +62,27 @@ Uso:
       subió o borró alguna, no se borra nada (chat_changed); sin la versión, --accept no
       vale. No borra una que tenga un traspaso ni, en un grupo, la que no subiste desde
       este equipo. Quien ya la bajó la conserva.
+  copysse server sessions [--all] [--server S] [--json]
+      Lo que hay abierto en el servidor con el usuario de copysse: los traspasos, los
+      pasara el equipo que los pasara, las conversaciones abiertas (con --all, también
+      las cerradas) y los claude o codex que no arrancó copysse. Solo lee. Se lo
+      pregunta al copysse de allí: si falta o es antiguo, dice cómo ponerlo al día.
+  copysse server session attach ID [--print] [--server S] [--json]
+      Entra en la sesión de un traspaso (está en tmux). --print solo enseña la orden.
+  copysse server session stop ID [--server S] [-y] [--accept server_stop] [--json]
+      ID es un traspaso (h-…), una conversación abierta o un proceso. Un traspaso de
+      este equipo se cierra como con «handoff back --stop» (-y). El de otro equipo o un
+      agente que no arrancó copysse es de peligro (--accept server_stop), y entonces el
+      proceso se nombra con su referencia HERRAMIENTA:PID@INICIO (la da server
+      sessions): si ya no es el mismo, no se para nada (process_changed). Se le pide que
+      termine; nunca se mata.
+  copysse server session rm ID [--server S] [--dry-run] [-y] [--json]
+      Manda una conversación del servidor a la papelera de allí (30 días). Ni las
+      abiertas ni las traspasadas.
+  copysse server account ls [--server S] [--json]
+  copysse server account rm ID [--server S] [--dry-run] [-y] [--json]
+      Las cuentas subidas (entregas) y borrar una: su archivo cifrado y su línea del
+      registro. La cuenta de cada equipo no se toca.
   copysse server rm    NOMBRE [--purge] [-y] [--accept purge] [--json]
       Con el servidor de un grupo es salir del grupo en este equipo: se borran su
       registro y la llave del grupo (las conversaciones ya traídas se quedan) y tu
@@ -74,11 +96,12 @@ Uso:
       --dedicated usa siempre ~/.ssh/copysse_ed25519, aunque haya otras (id_ed25519…),
       y la crea si falta (create_key).
   copysse server check [NOMBRE] [--install-copysse] [-y] [--json]
-      Revisa ssh, sistema, órdenes, espacio libre, que el usuario NO tenga sudo y los
-      permisos del almacén (ofrece chmod; -y lo acepta). --install-copysse sube este
-      copysse a ~/.local/bin del servidor si falta o es más antiguo y el sistema y la
-      arquitectura coinciden (confirmación install_copysse): hace falta para pasar el
-      trabajo (copysse handoff).
+      Revisa ssh, sistema, órdenes, espacio libre, que el usuario NO tenga sudo, si el
+      copysse de allí es más antiguo que el de aquí y los permisos del almacén (ofrece
+      chmod; -y lo acepta). --install-copysse sube este copysse a ~/.local/bin del
+      servidor si falta, es más antiguo o no se puede saber, y el sistema y la
+      arquitectura coinciden (confirmación install_copysse). El de antes queda en
+      copysse.prev y vuelve solo si el nuevo no arranca allí.
 
   copysse push [ID...] [--all] [--project DIR] [--team EQUIPO] [--server S] [-t H]
                [--account NOMBRE] [--with-memory] [--dry-run] [-y] [--accept IDS] [--json]
@@ -100,12 +123,16 @@ Uso:
       autor declarado: no es una firma ni autentica a nadie.
 
   copysse push --account [--share-account --account NOMBRE] [-t H] [--mode token|creds]
-               [--ttl 24h] [--keep] [--passphrase-stdin] [--accept account_share[,...]] [--json]
+               [--ttl 24h] [--keep] [--no-delivery-passphrase] [--passphrase-stdin]
+               [--accept account_share[,...]] [--json]
   copysse pull --account [--delivery ID] [-t H] [--passphrase-stdin] [--accept account_share] [--json]
       Lleva la sesión de una cuenta por el servidor: doble cifrado (tu espacio y una
       frase de entrega que nunca se guarda), un solo uso y caducidad (1h–168h, 24h por
       defecto). --keep la deja para varios equipos (--accept keep_delivery). Nunca va a
       un grupo. --account sin valor activa esto; --account NOMBRE elige la cuenta.
+      --no-delivery-passphrase la sube sin frase de entrega, cifrada solo con la llave
+      de tu espacio (--accept no_delivery_passphrase; con --keep, también
+      keep_no_passphrase). pull sabe cuál es y no pide frase si no la lleva.
 
 Con --json se imprime un solo objeto {"v":1,...} y nunca se pregunta: las frases van
 con --passphrase-stdin. Códigos de salida: 0 hecho, 1 error, 2 uso, 3 falta

@@ -99,6 +99,14 @@ var errorCodes = []struct {
 	{app.ErrChatChanged, ExitError, "chat_changed"},
 	{app.ErrChatHandedOff, ExitError, "chat_handed_off"},
 	{app.ErrNotMine, ExitError, "not_mine"},
+	{app.ErrTrashConflict, ExitError, "trash_conflict"},
+	{app.ErrTrashMissing, ExitError, "trash_missing"},
+	{app.ErrChatUnsupported, ExitError, "unsupported"},
+	{app.ErrProcessChanged, ExitError, "process_changed"},
+	{app.ErrExtNotFound, ExitError, "ext_not_found"},
+	{app.ErrNoExtensions, ExitError, "no_extensions"},
+	{app.ErrExtChanged, ExitError, "ext_changed"},
+	{app.ErrExtNotYours, ExitError, "ext_not_yours"},
 }
 
 // ExitCode es el código de salida de err.
@@ -149,6 +157,7 @@ func Failure(cmd string, err error) Envelope {
 	if errors.As(err, &cf) {
 		d := ServerCheck(&app.ServerCheckResult{Checks: cf.Checks})
 		d.Ignored = sanAll(cf.Ignored)
+		d.fill(cf.Status)
 		e.Data = d
 	}
 	var hc *app.HandoffConflicts

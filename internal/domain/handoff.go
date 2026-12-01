@@ -190,6 +190,9 @@ type HandoffSpec struct {
 	Files   []string `json:"files,omitempty"`
 	Token   bool     `json:"token,omitempty"` // viaja la llave de acceso
 	Replace bool     `json:"replace,omitempty"`
+	// From es quién lo pasa (nombre@equipo, declarado), para que se vea
+	// desde otro equipo. Solo viaja si el servidor lo entiende (FeatureFrom).
+	From string `json:"from,omitempty"`
 }
 
 // HandoffSpecFormat es la versión de la cabecera.
@@ -197,7 +200,8 @@ const HandoffSpecFormat = 1
 
 // Validate comprueba la cabecera antes de usar ningún nombre.
 func (s HandoffSpec) Validate() error {
-	checks := []error{ValidHandoffID(s.ID), ValidWorkName(s.Work), ValidTmuxName(s.Tmux), ValidAccountName(s.Account)}
+	checks := []error{ValidHandoffID(s.ID), ValidWorkName(s.Work), ValidTmuxName(s.Tmux), ValidAccountName(s.Account),
+		ValidOrigin(s.From)}
 	for _, err := range checks {
 		if err != nil {
 			return err

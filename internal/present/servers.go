@@ -178,6 +178,9 @@ func setupUserLine(user string, f *app.ProvisionFacts) string {
 // HubAccountPreview dibuja una entrega de cuenta antes de confirmarla.
 func HubAccountPreview(pv *app.HubAccountPreview) Lines {
 	d := pv.Delivery
+	if pv.Action == app.AuthHubRemove {
+		return info("Servidor "+san(pv.Server.Name)+", se borra la entrega de cuenta:", deliveryLine(app.DeliveryLine{Delivery: *d}))
+	}
 	var out Lines
 	if pv.Action == app.AuthHubPush {
 		out = info(fmt.Sprintf("Dejar la sesión de %s (cuenta %s, %s) en %s.", pv.Payload.Tool, san(pv.Account.Name),
@@ -186,7 +189,11 @@ func HubAccountPreview(pv *app.HubAccountPreview) Lines {
 		out = info(fmt.Sprintf("Instalar la sesión de %s que dejó %s (cuenta %s, %s).", d.Tool, san(d.From.Label()),
 			san(d.Account), DescribeMode(d.Mode)))
 	}
-	out = out.add(KindInfo, "  Va cifrada dos veces: con la llave del espacio y con una frase de entrega que no se guarda.")
+	if d != nil && d.NoPassphrase() {
+		out = out.add(KindDanger, "  Va SIN frase de entrega: cifrada solo con la llave del espacio.")
+	} else {
+		out = out.add(KindInfo, "  Va cifrada dos veces: con la llave del espacio y con una frase de entrega que no se guarda.")
+	}
 	if d != nil {
 		use := "se borra del servidor en cuanto se instale en otro equipo"
 		if d.Keep {
@@ -199,9 +206,13 @@ func HubAccountPreview(pv *app.HubAccountPreview) Lines {
 
 // AccountPushResult dibuja `push --account`.
 func AccountPushResult(r *app.AccountPushResult) Lines {
+	how := "te pedirá la misma frase de entrega"
+	if r.Delivery.NoPassphrase() {
+		how = "sin frase; necesita copysse v0.4.0 o posterior"
+	}
 	return Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Sesión de %s guardada en %s (entrega %s, caduca en %s).",
 		r.Delivery.Tool, san(r.Server), r.Delivery.ID, time.Until(r.Delivery.ExpiresAt).Round(time.Minute))},
-		{Kind: KindInfo, Text: "En el otro equipo: copysse pull --account (te pedirá la misma frase de entrega)."}}
+		{Kind: KindInfo, Text: "En el otro equipo: copysse pull --account (" + how + ")."}}
 }
 
 // AccountPullResult dibuja `pull --account`.
@@ -220,15 +231,31 @@ func Deliveries(server string, list []app.DeliveryLine) Lines {
 	}
 	out := info("Entregas de cuenta en " + san(server) + ":")
 	for _, l := range list {
-		d := l.Delivery
-		line := fmt.Sprintf("  %s  %s/%s  de %s  %s  %s", d.ID, d.Tool, san(d.Account), san(d.From.Label()),
-			d.CreatedAt.Local().Format("2006-01-02 15:04"), deliveryState(l.State))
-		for _, u := range d.Uses {
-			line += fmt.Sprintf(" · usada por %s el %s", san(u.By.Label()), u.At.Local().Format("2006-01-02 15:04"))
-		}
-		out = out.add(KindInfo, line)
+		out = out.add(KindInfo, deliveryLine(l))
 	}
 	return out
+}
+
+// deliveryLine es una entrega del registro.
+func deliveryLine(l app.DeliveryLine) string {
+	d := l.Delivery
+	line := fmt.Sprintf("  %s  %s/%s  de %s  %s  %s", san(d.ID), d.Tool, san(d.Account), san(d.From.Label()), when(d.CreatedAt),
+		deliveryState(l.State))
+	if d.NoPassphrase() {
+		line += " · sin frase de entrega"
+	}
+	for _, u := range d.Uses {
+		line += fmt.Sprintf(" · usada por %s el %s", san(u.By.Label()), when(u.At))
+	}
+	return line
+}
+
+// AccountRemoveResult dibuja `server account rm`.
+func AccountRemoveResult(r *app.AccountRemoveResult) Lines {
+	if r.DryRun {
+		return info("(simulación: no se borró nada)")
+	}
+	return Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Borrada de %s la entrega %s.", san(r.Server), san(r.Delivery.Delivery.ID))}}
 }
 
 func deliveryState(s string) string {

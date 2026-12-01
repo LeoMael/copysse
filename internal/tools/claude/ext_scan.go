@@ -104,7 +104,7 @@ func (s *scanner) skill(dir, name string) (extItem, bool) {
 		return extItem{}, false
 	}
 	e := s.base.newExt(domain.ExtSkill, name, dir)
-	e.Hash = extkit.HashTree(files)
+	e.Hash, e.Size = extkit.HashTree(files), extkit.TreeSize(files)
 	e.RunsCode = extkit.RunsCode(files)
 	e.Warnings = append(e.Warnings, treeWarns...)
 	desc, err := extkit.Description(md.Data)

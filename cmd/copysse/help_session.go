@@ -7,7 +7,13 @@ import (
 
 // sessionSynopsis son las órdenes de `copysse session` (en la ayuda general
 // y en la suya).
-const sessionSynopsis = `  copysse session list   [--project DIR | --all] [--account NOMBRE] [-t HERRAMIENTA]
+const sessionSynopsis = `  copysse session list   [--project DIR | --all] [--account NOMBRE | --all-accounts] [-t HERRAMIENTA]
+                         [--open] [--sort used|size|created] [--older-than 90d] [--json]
+  copysse session info   ID [--account NOMBRE] [-t HERRAMIENTA] [--json]
+  copysse session show   ID [--from N] [--limit N] [--json]   lee el chat (--from -N: los últimos N)
+  copysse session rm     ID... [--dry-run] [-y] [--json]      a la papelera (30 días)
+  copysse session prune  --older-than 90d [--project DIR | --all] [--all-accounts] [--dry-run] [-y] [--json]
+  copysse session trash  list | restore ID | empty [--older-than 7d] [--dry-run] [--accept trash_empty] [--json]
   copysse session export [ID...] [--latest] [--project DIR] [-o ARCHIVO]
                          [--with-memory] [--with-checkpoints] [--account NOMBRE]
                          [--share] [-t HERRAMIENTA] [-y] [--accept IDS] [--json]
@@ -30,12 +36,18 @@ const accountSynopsis = `  copysse account add    [NOMBRE] [--command HERRAMIENT
                                                     ("default" vuelve a la principal)
   copysse account creds  list|switch|logout ...   credenciales nativas de la herramienta`
 
-const sessionUsage = `copysse session — conversaciones de este equipo: listarlas y llevarlas en un archivo
+const sessionUsage = `copysse session — conversaciones de este equipo: verlas, leerlas, borrarlas y llevarlas en un archivo
 
 Uso:
 {{SESSIONSYNOPSIS}}
 
-list enseña las del proyecto (--all, las de todos). export las guarda en un paquete
+list enseña las del proyecto (--all, las de todos; --open, las abiertas ahora). Un ID vale entero
+o por su principio (8 caracteres). rm y prune las mueven a la papelera de copysse, de donde
+«session trash restore» las devuelve; no mueven las abiertas ni las traspasadas, ni la memoria
+del proyecto. La papelera se vacía sola a los 30 días (al usar rm, prune o trash); «trash empty»
+la vacía ya, para siempre, y pide --accept trash_empty.
+
+export las guarda en un paquete
 .copysse (tar.gz con manifiesto y sha256) e import las instala desde él: la herramienta
 sale del paquete y la memoria y los checkpoints de /rewind solo se aplican con
 --with-memory / --with-checkpoints. Las opciones de cada una, con -h.

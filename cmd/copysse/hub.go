@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"strings"
@@ -26,6 +27,7 @@ type chatFlags struct {
 	keep    bool
 	mode    string
 	deliv   string
+	noPass  bool
 }
 
 func (c *cli) chatFlags(name string, push bool) (*flag.FlagSet, *chatFlags) {
@@ -39,6 +41,8 @@ func (c *cli) chatFlags(name string, push bool) (*flag.FlagSet, *chatFlags) {
 	if push {
 		fs.DurationVar(&f.ttl, "ttl", domain.DefaultDeliveryTTL, "con --account: caducidad de la entrega (1h–168h)")
 		fs.BoolVar(&f.keep, "keep", false, "con --account: no borrarla al instalarla (peligro: --accept keep_delivery)")
+		fs.BoolVar(&f.noPass, "no-delivery-passphrase", false, "con --account: sin frase de entrega (peligro: --accept "+
+			"account_share,no_delivery_passphrase)")
 		fs.StringVar(&f.mode, "mode", "", "con --account: token (llave de acceso, recomendada) o creds (Copiar mi sesión)")
 	} else {
 		fs.StringVar(&f.deliv, "delivery", "", "con --account: id de la entrega (por defecto la más reciente)")
@@ -73,6 +77,9 @@ func (c *cli) cmdPush(ctx context.Context, args []string) error {
 	if f.share {
 		return c.pushAccount(ctx, f, tg)
 	}
+	if f.noPass {
+		return c.optionErr("push", args, errors.New("--no-delivery-passphrase solo va con --account"))
+	}
 	req := app.PushRequest{Hub: app.HubTarget{Server: f.hub.server, Space: f.team}, Local: tg, IDs: ids, All: f.all,
 		ProjectDir: f.project, WithMemory: *memory, DryRun: f.dryRun}
 	return c.hubRun(ctx, "push", f.hub, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
@@ -90,7 +97,7 @@ func (c *cli) pushAccount(ctx context.Context, f *chatFlags, tg app.Target) erro
 		tg.Tool = domain.DefaultTool
 	}
 	req := app.AccountPushRequest{Hub: app.HubTarget{Server: f.hub.server}, Local: tg, Mode: domain.AuthMode(f.mode),
-		TTL: f.ttl, Keep: f.keep, Team: f.team}
+		TTL: f.ttl, Keep: f.keep, Team: f.team, NoPassphrase: f.noPass}
 	return c.hubRun(ctx, "push", f.hub, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.hub.PushAccount(ctx, req, g)
 		if err != nil {

@@ -39,7 +39,7 @@ func TestHelpActions(t *testing.T) {
 func TestHelpSubcommands(t *testing.T) {
 	_, _, general := jsonRun(t, "", "help")
 	for cmd, actions := range map[string][]string{"account": {"add", "login", "list", "remove", "use", "creds"},
-		"session": {"list", "export", "import"}} {
+		"session": {"list", "info", "show", "rm", "prune", "trash", "export", "import"}} {
 		for _, ask := range []string{"help", "-h", "--help"} {
 			code, _, out := jsonRun(t, "", cmd, ask)
 			if code != 0 || strings.Contains(out, "{{") || !strings.HasPrefix(out, "copysse "+cmd+" — ") {

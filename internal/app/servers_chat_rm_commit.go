@@ -50,10 +50,8 @@ var notCommitted = []error{ErrHubLocked, ErrEnvIncomplete, ErrHubMissing, ErrMis
 // no, ErrRemovalUnknown: que sigan todas no dice que no se vayan a borrar (lo
 // que ya llegó puede estar esperando el candado allí).
 func (h *Hub) lostCommit(ctx context.Context, v *view, chats []*domain.HubChat, err error) (int, error) {
-	for _, e := range notCommitted {
-		if errors.Is(err, e) {
-			return 0, err
-		}
+	if surelyNotCommitted(err) {
+		return 0, err
 	}
 	if ctx.Err() != nil || h.reload(ctx, v) != nil {
 		return 0, unknownRemoval(err)

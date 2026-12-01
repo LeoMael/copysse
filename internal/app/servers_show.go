@@ -10,10 +10,16 @@ import (
 )
 
 // ServerContentDeps son las dependencias de ServerContent; todas
-// obligatorias.
+// obligatorias salvo Skills (nil = no se miran).
 type ServerContentDeps struct {
 	Hub     *Hub
 	Handoff *Handoff // los traspasos de este equipo
+	Skills  StoredSkills
+}
+
+// StoredSkills dice qué skills hay guardadas en un espacio (Skills).
+type StoredSkills interface {
+	RemoteList(ctx context.Context, tg HubTarget) (*HubExtList, error)
 }
 
 // ServerContent enseña lo que hay en el servidor (los traspasos y lo
@@ -43,7 +49,19 @@ type ServerWork struct {
 	Err      error
 }
 
-// ServerShowResult es lo que hay en el servidor: los dos bloques.
+// ServerAccounts son las cuentas subidas (el registro de entregas).
+type ServerAccounts struct {
+	Deliveries []DeliveryLine
+	Err        error
+}
+
+// ServerSkills son las skills subidas.
+type ServerSkills struct {
+	List *HubExtList // nil si no se miran o con Err
+	Err  error
+}
+
+// ServerShowResult es lo que hay en el servidor.
 type ServerShowResult struct {
 	// Server es el servidor personal (cero si solo se miran grupos).
 	Server  domain.Server
@@ -51,9 +69,12 @@ type ServerShowResult struct {
 	// Spaces es «Guardado allí»: el espacio personal y cada grupo de los
 	// servidores de grupo de este equipo. El que no se pudo leer lleva Err.
 	Spaces []HubSpaceContent
+	// Accounts y Skills, del espacio personal (vacíos si solo se miran grupos).
+	Accounts ServerAccounts
+	Skills   ServerSkills
 }
 
-// Show lee los dos bloques. Solo lee: en el servidor no cambia nada. Lo que
+// Show lee todos los bloques. Solo lee: en el servidor no cambia nada. Lo que
 // falla (sin red, sin la llave, sin unirse al grupo) sale en su bloque y lo
 // demás se enseña igual.
 func (c *ServerContent) Show(ctx context.Context, req ServerShowRequest) (*ServerShowResult, error) {
@@ -66,6 +87,8 @@ func (c *ServerContent) Show(ctx context.Context, req ServerShowRequest) (*Serve
 		if srv.Team == "" {
 			out.Server = srv
 			out.Working = c.working(ctx, srv)
+			out.Accounts = c.accounts(ctx, srv)
+			out.Skills = c.skills(ctx, srv)
 		}
 		out.Spaces = append(out.Spaces, c.space(ctx, srv))
 	}
@@ -78,6 +101,25 @@ func (c *ServerContent) Show(ctx context.Context, req ServerShowRequest) (*Serve
 func (c *ServerContent) working(ctx context.Context, srv domain.Server) ServerWork {
 	ls, err := c.d.Handoff.Status(ctx, HandoffStatusRequest{Server: srv.Name, All: true})
 	return ServerWork{Handoffs: ls, Err: err}
+}
+
+func (c *ServerContent) accounts(ctx context.Context, srv domain.Server) ServerAccounts {
+	ls, err := c.d.Hub.Deliveries(ctx, spaceOf(srv))
+	if err != nil {
+		return ServerAccounts{Err: notJoined(srv, err)}
+	}
+	return ServerAccounts{Deliveries: ls}
+}
+
+func (c *ServerContent) skills(ctx context.Context, srv domain.Server) ServerSkills {
+	if c.d.Skills == nil {
+		return ServerSkills{}
+	}
+	ls, err := c.d.Skills.RemoteList(ctx, spaceOf(srv))
+	if err != nil {
+		return ServerSkills{Err: notJoined(srv, err)}
+	}
+	return ServerSkills{List: ls}
 }
 
 func (c *ServerContent) space(ctx context.Context, srv domain.Server) HubSpaceContent {

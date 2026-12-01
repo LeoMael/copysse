@@ -96,6 +96,14 @@ type ServerCheckData struct {
 	// Ignored: en el fallo de `handoff`, lo que no viajaría (como en
 	// preview.handoff.ignored).
 	Ignored []string `json:"ignored,omitempty"`
+	// Lo mismo que checks, como datos (ServerStatus); no van en el fallo de
+	// otra orden que no lo miró todo.
+	Copysse *CopysseInfo      `json:"copysse,omitempty"`
+	User    *ServerUser       `json:"user,omitempty"`
+	Agents  map[string]string `json:"agents,omitempty"` // claude y codex: su versión ("" = no está)
+	Tmux    *string           `json:"tmux,omitempty"`   // su versión ("" = no está)
+	Git     *string           `json:"git,omitempty"`
+	Free    *int64            `json:"free,omitempty"` // bytes libres (no va si no se sabe)
 }
 
 var levelNames = map[app.CheckLevel]string{app.CheckOK: "ok", app.CheckWarn: "warn", app.CheckFail: "fail", app.CheckInfo: "info"}
@@ -103,6 +111,7 @@ var levelNames = map[app.CheckLevel]string{app.CheckOK: "ok", app.CheckWarn: "wa
 // ServerCheck traduce Servers.Check.
 func ServerCheck(r *app.ServerCheckResult) ServerCheckData {
 	out := ServerCheckData{Checks: []Check{}, Fixed: r.Fixed, Installed: san(r.Installed)}
+	out.fill(r.Status)
 	for _, c := range r.Checks {
 		out.Checks = append(out.Checks, Check{ID: c.Kind, Level: levelNames[c.Level], Text: san(c.Msg), Fix: san(c.TerminalDetail()),
 			Danger: c.Danger})

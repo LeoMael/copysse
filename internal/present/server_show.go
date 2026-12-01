@@ -25,6 +25,48 @@ func ServerShow(r *app.ServerShowResult, now time.Time, o PlanOptions) Lines {
 	for _, s := range r.Spaces {
 		out = append(out, spaceLines(s, o)...)
 	}
+	if r.Server.Name != "" {
+		out = append(out, accountBlock(r.Accounts, o)...)
+		out = append(out, skillBlock(r.Skills, o)...)
+	}
+	return out
+}
+
+// accountBlock son las entregas de cuenta, o por qué no se pudieron leer.
+func accountBlock(a app.ServerAccounts, o PlanOptions) Lines {
+	out := info("", "Cuentas:")
+	if a.Err != nil {
+		return out.add(KindError, "  ✗ No se pudo leer: "+san(ErrorText(a.Err, o.Hints)))
+	}
+	if len(a.Deliveries) == 0 {
+		return out.add(KindInfo, "  (ninguna)")
+	}
+	for _, l := range a.Deliveries {
+		out = out.add(KindInfo, deliveryLine(l))
+	}
+	return out
+}
+
+// skillBlock son las extensiones subidas.
+func skillBlock(s app.ServerSkills, o PlanOptions) Lines {
+	if s.List == nil && s.Err == nil {
+		return nil
+	}
+	out := info("", "Skills:")
+	if s.Err != nil {
+		return out.add(KindError, "  ✗ No se pudo leer: "+san(ErrorText(s.Err, o.Hints)))
+	}
+	if len(s.List.Exts) == 0 {
+		return out.add(KindInfo, "  (ninguna)")
+	}
+	for _, x := range s.List.Exts {
+		line := fmt.Sprintf("  %-7s %s «%s»  %s  subida el %s por %s · %s", san(string(x.Tool)), san(string(x.Kind)), titleOf(x.Name),
+			StatusLabel(x.Status), when(x.PushedAt), san(x.By.Label()), text.HumanSize(x.StoredSize))
+		if x.RunsCode {
+			line += " · ejecuta código"
+		}
+		out = out.add(KindInfo, line)
+	}
 	return out
 }
 

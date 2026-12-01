@@ -89,3 +89,28 @@ func TestDefaultDir(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestOwnDevices: los nombres con los que este equipo se unió a sus grupos,
+// sin repetir; lo dañado se salta.
+func TestOwnDevices(t *testing.T) {
+	ctx := context.Background()
+	s := Store{Dir: t.TempDir()}
+	if got := s.OwnDevices(); len(got) != 0 {
+		t.Fatalf("%v", got)
+	}
+	for space, dev := range map[string]string{"acme": "fedora", "otro": "fedora", "tres": "DA-B6", "personal": ""} {
+		st := domain.SyncState{}
+		if dev != "" {
+			st.Team = &domain.TeamConsent{Member: domain.Member{Name: "mael", Device: dev}}
+		}
+		if err := s.Save(ctx, "vps", space, st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(s.Dir, "vps", "roto.state.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.OwnDevices(); len(got) != 2 {
+		t.Fatalf("%v", got)
+	}
+}

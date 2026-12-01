@@ -21,6 +21,11 @@ var serverActions = map[string]func(*cli, context.Context, []string) error{
 	"key":   (*cli).cmdServerKey,
 	"show":  (*cli).cmdServerShow,
 	"chat":  (*cli).cmdServerChat,
+	// Lo que hay abierto allí y las cuentas subidas (server_session.go y
+	// server_account.go).
+	"sessions": (*cli).cmdServerSessions,
+	"session":  (*cli).cmdServerSession,
+	"account":  (*cli).cmdServerAccount,
 }
 
 func (c *cli) cmdServer(ctx context.Context, args []string) error {
@@ -118,12 +123,7 @@ func (c *cli) cmdServerList(ctx context.Context, args []string) error {
 	}
 	return c.hubRun(ctx, "server ls", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
 		if *accounts {
-			list, err := e.hub.Deliveries(ctx, app.HubTarget{Server: hf.server})
-			if err != nil {
-				return nil, err
-			}
-			srv, _ := e.servers.Resolve(ctx, hf.server)
-			return &hubOutput{data: jsonv1.Accounts(srv.Name, list), lines: present.Deliveries(srv.Name, list)}, nil
+			return deliveries(ctx, e, hf)
 		}
 		list, err := e.servers.List(ctx)
 		if err != nil {
@@ -156,7 +156,7 @@ func (c *cli) cmdServerRemove(ctx context.Context, args []string) error {
 
 func (c *cli) cmdServerCheck(ctx context.Context, args []string) error {
 	fs := c.newFlags("server check")
-	install := fs.Bool("install-copysse", false, "subir este copysse al servidor si falta (para pasar el trabajo)")
+	install := fs.Bool("install-copysse", false, "subir este copysse al servidor si falta o es más antiguo (guarda copia del que haya)")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {

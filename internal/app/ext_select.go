@@ -214,3 +214,6 @@ func prepareSecrets(ps []domain.ExtPayload, with bool) (names []string, values b
 	sort.Strings(names)
 	return names, values
 }
+
+// ExtCopyable dice si x se puede copiar a otra cuenta y subir al servidor.
+func ExtCopyable(x domain.Extension) bool { return copiable(x, false) == nil }

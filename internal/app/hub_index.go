@@ -102,7 +102,7 @@ func checkIndex(idx *domain.HubIndex) error {
 			return integrityError("el índice tiene una entrega no válida")
 		}
 	}
-	return nil
+	return checkExts(idx)
 }
 
 func checkChat(key string, ch *domain.HubChat, indexRev int) error {

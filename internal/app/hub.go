@@ -33,6 +33,9 @@ type HubDeps struct {
 	Secrets SecretScanner
 	// Me es quien sube (nombre y equipo declarados).
 	Me func() domain.Member
+	// Device, opcional, es la identidad de este equipo, con los nombres que
+	// tuvo antes (para reconocer lo suyo).
+	Device func() domain.Device
 	// NewID da un UUID v4 nuevo (ramas e ids de entrega).
 	NewID func() string
 	Clock func() time.Time
@@ -139,13 +142,14 @@ func (h *Hub) reload(ctx context.Context, v *view) error {
 	return nil
 }
 
-// member es quien sube: en un grupo, el miembro con el que este equipo se
-// unió (--name); si no, el usuario y el equipo de aquí.
+// member es quien sube: el usuario y el equipo de aquí; en un grupo, con el
+// nombre con el que este equipo se unió (--name).
 func (h *Hub) member(v *view) domain.Member {
+	me := h.d.Me()
 	if v.team && v.state.Team != nil && v.state.Team.Member.Name != "" {
-		return v.state.Team.Member
+		me.Name = v.state.Team.Member.Name
 	}
-	return h.d.Me()
+	return me
 }
 
 // saveState recuerda la revisión más alta vista y las bases de los chats.

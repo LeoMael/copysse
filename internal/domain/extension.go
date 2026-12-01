@@ -104,6 +104,7 @@ type Extension struct {
 	Project     string // ruta del proyecto si Scope == ScopeProject
 	Version     string
 	Hash        string // hash del contenido (extkit.HashTree); "" si no aplica
+	Size        int64  // bytes del contenido; 0 si no se lee (solo informativa)
 	Description string
 	Path        string // solo para mostrar
 	Transfer    TransferMode

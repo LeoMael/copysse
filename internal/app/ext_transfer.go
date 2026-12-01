@@ -86,12 +86,13 @@ type secretReveal func(ctx context.Context, ps []domain.ExtPayload) error
 // vuelve a planificar con ellos antes de escribir.
 func (e *Extensions) install(ctx context.Context, pv *ExtPreview, w ExtensionWriter, ps []domain.ExtPayload, req ExtInstallRequest, c Confirmer, reveal secretReveal) (*ExtTransferResult, error) {
 	dst := pv.To.Account
+	markCode(ps, pv.Items)
 	plan, err := planInstall(ctx, w, dst, ps, req)
 	if err != nil {
 		return nil, err
 	}
 	pv.Plan = plan
-	pv.Code = installedCode(plan, ps)
+	pv.Code = e.installedCode(plan, ps)
 	pv.Warnings = append(pv.Warnings, machineWarning(plan, dst.Tool)...)
 	pv.Confirmations = installAsks(pv, ps, dst)
 	switch {
@@ -105,7 +106,7 @@ func (e *Extensions) install(ctx context.Context, pv *ExtPreview, w ExtensionWri
 		}
 		return &ExtTransferResult{Preview: pv}, nil
 	}
-	if err := reviewAndConfirm(ctx, c, pv, pv.Confirmations...); err != nil {
+	if err := gateAsk(ctx, c, pv, pv.Confirmations...); err != nil {
 		return nil, err
 	}
 	if reveal != nil {

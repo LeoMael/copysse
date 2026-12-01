@@ -220,3 +220,12 @@ func (c *capped) Write(p []byte) (int, error) {
 	}
 	return len(p), nil
 }
+
+// Attach ejecuta con la terminal del usuario una orden de AttachArgv y espera
+// a que salga de la sesión. Solo pasa a ssh las variables de envAllow.
+func Attach(ctx context.Context, argv []string) error {
+	if len(argv) < 2 || argv[0] != "ssh" {
+		return fmt.Errorf("no es una orden de ssh")
+	}
+	return withAllowedEnv(sys.Runner{}).RunInteractive(ctx, sys.Cmd{Bin: argv[0], Args: argv[1:]})
+}

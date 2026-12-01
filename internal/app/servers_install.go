@@ -6,9 +6,9 @@ import (
 )
 
 // InstallCopysse es `server check --install-copysse`: si copysse falta en
-// el servidor (o es más antiguo que este), sube este binario (CopysseUpload,
-// con la confirmación install_copysse). Devuelve dónde quedó ("" si no
-// hizo falta).
+// el servidor, es más antiguo que este o no se puede saber, sube este binario
+// (CopysseUpload, con la confirmación install_copysse). Nunca cambia uno más
+// nuevo. Devuelve dónde quedó ("" si no hizo falta).
 func (s *Servers) InstallCopysse(ctx context.Context, name string, c Confirmer) (string, error) {
 	if s.d.Upload == nil {
 		return "", fmt.Errorf("%w: a Servers le falta Upload", ErrMisconfig)
@@ -24,7 +24,7 @@ func (s *Servers) InstallCopysse(ctx context.Context, name string, c Confirmer) 
 	if err != nil {
 		return "", err
 	}
-	if f.CopyssePath != "" && sameOrNewer(f.Versions["copysse"], s.d.Upload.Version) {
+	if !needsUpload(copysseThere(f, s.d.Upload.Version)) {
 		return "", nil
 	}
 	return s.d.Upload.Run(ctx, srv, f, c)

@@ -33,13 +33,25 @@ type Preview struct {
 	// que libera.
 	Stored []StoredChat `json:"stored,omitempty"`
 	Freed  int64        `json:"freed,omitempty"`
+	// Sessions, Kept y Trash: lo que mueve a la papelera `session rm` (o deja
+	// `session prune`) y lo que borra `session trash empty`; Freed, su tamaño.
+	Sessions []LocalSession `json:"sessions,omitempty"`
+	Kept     []KeptSession  `json:"kept,omitempty"`
+	Trash    []TrashLine    `json:"trash,omitempty"`
 	// Handoff es el detalle de `handoff` y `handoff back`.
 	Handoff *HandoffPlan `json:"handoff,omitempty"`
+	// ServerSession es el detalle de `server session stop` y `rm`.
+	ServerSession *SessionPreview `json:"server_session,omitempty"`
+	// Ext es el detalle de las órdenes de ext.
+	Ext *ExtPreview `json:"ext,omitempty"`
 }
 
 // PreviewOf traduce las vistas previas del servidor y la de exportar (nil si
 // no es una de ellas).
 func PreviewOf(p app.Preview) *Preview {
+	if v := localPreviewOf(p); v != nil {
+		return v
+	}
 	switch v := p.(type) {
 	case *app.TeamPreview:
 		return &Preview{Kind: v.Action, Server: v.Server.Name, Target: v.Server.Target, Space: v.Team, Team: v.Team,
@@ -82,8 +94,12 @@ func chatsPreviewOf(p app.Preview) *Preview {
 		return chatRemovePreview(v)
 	case *app.HubAccountPreview:
 		return accountPreview(v)
+	case *app.ServerStopPreview:
+		return stopPreview(v)
+	case *app.ServerSessionRmPreview:
+		return sessionRmPreview(v)
 	}
-	return nil
+	return extPreviewOf(p)
 }
 
 func accountPreview(v *app.HubAccountPreview) *Preview {

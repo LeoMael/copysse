@@ -88,6 +88,9 @@ func TestAll(t *testing.T, newTool NewToolFunc) {
 	if caps.Hub {
 		t.Run("Hub", func(t *testing.T) { TestHub(t, newTool) })
 	}
+	if _, ok := app.As[app.ChatCatalog](tool); ok {
+		t.Run("Chats", func(t *testing.T) { TestChats(t, newTool) })
+	}
 	if _, ok := app.As[app.SessionForker](tool); ok {
 		t.Run("Fork", func(t *testing.T) { TestFork(t, newTool) })
 	}

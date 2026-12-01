@@ -22,6 +22,7 @@ const (
 	spacePass = "frase-del-espacio-123"
 	lockWait  = time.Second
 	quitIdle  = time.Second
+	version   = "v0.4.0"
 )
 
 // world es el contenedor, el binario y la configuración de ssh compartida.
@@ -79,7 +80,7 @@ func (w *world) build() {
 	// actividad en vez de 20 (solo este binario de prueba). Sin cgo: el
 	// mismo binario corre en el contenedor (Alpine) tras --install-copysse.
 	cmd := exec.Command("go", "build", "-ldflags", "-X copysse/internal/compose.lockWait="+lockWait.String()+
-		" -X copysse/internal/compose.quitIdle="+quitIdle.String(), "-o", w.bin, "copysse/cmd/copysse")
+		" -X copysse/internal/compose.quitIdle="+quitIdle.String()+" -X main.Version="+version, "-o", w.bin, "copysse/cmd/copysse")
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 	out, err := cmd.CombinedOutput()
 	if err != nil {

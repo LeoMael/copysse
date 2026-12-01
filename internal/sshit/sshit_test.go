@@ -48,9 +48,12 @@ func TestServer(t *testing.T) {
 	step("older_head", func(t *testing.T) { testOlderHead(t, w, a) })
 	step("lock_busy", func(t *testing.T) { testLocked(t, w, a) })
 	step("accounts", func(t *testing.T) { testAccounts(t, w, a, b) })
+	step("no_passphrase", func(t *testing.T) { testNoPassphrase(t, w, a, b) })
 	step("content", func(t *testing.T) { testContent(t, w, a, b) })
 	step("team", func(t *testing.T) { testTeam(t, w, a, b) })
-	step("handoff", func(t *testing.T) { testHandoff(t, w, a) })
+	step("handoff", func(t *testing.T) { testHandoff(t, w, a, b) })
+	step("sessions", func(t *testing.T) { testSessions(t, w, a, b) })
+	step("old_remote", func(t *testing.T) { testOldRemote(t, w, a) })
 	step("server_rm", func(t *testing.T) { testRemove(t, a) })
 }
 

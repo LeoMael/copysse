@@ -32,7 +32,7 @@ func TestServerShowJSON(t *testing.T) {
 		{Server: "g", Space: "acme", Team: true, Err: app.ErrNotConnected}}}))
 	want := `"data":{"server":"vps","target":"u@h","working":{"handoffs":[]},"stored":[{"server":"vps","space":"personal","team":false,` +
 		`"rev":4,"size":3,"chats":[` + chat + `]},{"server":"g","space":"acme","team":true,"rev":0,"size":0,"chats":[],` +
-		`"error":{"code":"not_connected","text":"este equipo no está conectado a ese espacio"}}]}`
+		`"error":{"code":"not_connected","text":"este equipo no está conectado a ese espacio"}}],"accounts":{"deliveries":[]}}`
 	if !strings.Contains(got, want) {
 		t.Fatalf("server show:\n%s\nquiero\n%s", got, want)
 	}

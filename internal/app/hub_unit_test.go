@@ -173,7 +173,7 @@ func TestServerChecks(t *testing.T) {
 	srv := domain.Server{Target: "h"}
 	f := &ServerFacts{OS: "Plan9", FreeKB: 10, Tools: map[string]bool{}, Versions: map[string]string{"tmux": "tmux 1.8"},
 		HubExists: true, HubMode: "drwxr-xr-x", UID: "0", User: "root"}
-	checks := serverChecks(f, srv)
+	checks := serverChecks(f, srv, "v1.0.0")
 	byKind := map[string]DoctorCheck{}
 	for _, c := range checks {
 		byKind[c.Kind] = c
@@ -265,6 +265,13 @@ func (fakeCipher) LockDelivery(domain.SecretPayload, domain.DeliverySeal, string
 }
 func (fakeCipher) UnlockDelivery([]byte, string) (domain.SecretPayload, domain.DeliverySeal, error) {
 	return domain.SecretPayload{}, domain.DeliverySeal{}, nil
+}
+
+func (fakeCipher) WrapDelivery(string, domain.SecretPayload, domain.DeliverySeal) ([]byte, error) {
+	return nil, nil
+}
+func (fakeCipher) UnwrapDelivery(string, []byte) (domain.SecretPayload, domain.DeliverySeal, error) {
+	return domain.SecretPayload{}, domain.DeliverySeal{}, ErrIntegrity
 }
 
 type fakePhrases struct{ asked []string }

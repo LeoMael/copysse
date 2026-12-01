@@ -6,6 +6,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/present"
+	"copysse/internal/present/jsonv1"
 )
 
 // cmdExtCopy pasa extensiones de una cuenta a otra (de la misma herramienta
@@ -16,42 +17,68 @@ func (c *cli) cmdExtCopy(ctx context.Context, args []string) error {
 	to := fs.String("to", "", "cuenta de destino: HERRAMIENTA[:CUENTA]")
 	sel := addSelection(fs, true)
 	inst := addInstall(fs)
-	yes := addYes(fs)
+	hf := addConfirmJSON(fs)
 	pos, err := parse(fs, args)
-	if err != nil {
-		return err
-	}
-	if err := noPositional(pos, "ext copy"); err != nil {
-		return err
+	if err == nil {
+		err = noPositional(pos, extCopyCmd)
 	}
 	req := app.ExtTransferRequest{Install: inst.request(), DryRun: inst.dryRun}
-	if req.From, err = parseEnd("--from", *from); err != nil {
-		return err
+	if err == nil {
+		req.From, err = parseEnd("--from", *from)
 	}
-	if req.To, err = parseEnd("--to", *to); err != nil {
-		return err
+	if err == nil {
+		req.To, err = parseEnd("--to", *to)
 	}
-	if req.Select, err = sel.selection(true); err != nil {
-		return err
+	if err == nil {
+		req.Select, err = sel.selection(true)
 	}
-	x, err := c.extEnv(ctx, wireOpts{})
 	if err != nil {
-		return err
+		return c.optionErr(extCopyCmd, args, err)
 	}
-	conf := c.confirmer(*yes)
-	res, err := x.svc.Transfer(ctx, req, conf)
-	return c.finishInstall(ctx, conf, res, err, func(err error) error { return extFailure(err, req.From) })
+	x, err := c.extEnv(ctx, wireOpts{quiet: hf.json})
+	if err != nil {
+		return c.extFail(extCopyCmd, hf, err)
+	}
+	conf := c.confirmer(hf.yes)
+	res, err := x.svc.Transfer(ctx, req, extConfirmer(hf, conf))
+	return c.finishInstall(ctx, extCopyCmd, hf, conf, res, err, func(err error) error { return extFailure(err, req.From) })
+}
+
+// extCopyCmd es el nombre de ext copy en --json.
+const extCopyCmd = "ext copy"
+
+// extConfirmer es a quién pregunta una orden de ext: la terminal (con -y,
+// nadie) o, con --json, las reglas de las órdenes del servidor (código 3).
+func extConfirmer(hf *hubFlags, conf *cliConfirmer) app.Confirmer {
+	if hf.json {
+		return app.NewConfirmGate(hf.yes, hf.accepts(), nil)
+	}
+	return conf
+}
+
+// extFail es un fallo de una orden de ext: con --json, un sobre de error.
+func (c *cli) extFail(name string, hf *hubFlags, err error) error {
+	if hf.json {
+		return c.hubFail(name, hf, err)
+	}
+	return err
 }
 
 // finishInstall muestra el resultado de instalar (copy e import) y traduce
 // el error. Un fallo a mitad explica qué quedó hecho y dónde está el respaldo.
-func (c *cli) finishInstall(ctx context.Context, conf *cliConfirmer, res *app.ExtTransferResult, err error, hint func(error) error) error {
-	if err != nil {
-		if res != nil {
-			printLines(c.out, present.ExtInstallResult(res, err))
-			return fmt.Errorf("la instalación no terminó: %w", err)
-		}
+func (c *cli) finishInstall(ctx context.Context, name string, hf *hubFlags, conf *cliConfirmer, res *app.ExtTransferResult, err error,
+	hint func(error) error) error {
+	switch {
+	case err != nil && hf.json:
+		return c.hubFail(name, hf, hint(err))
+	case err != nil && res != nil:
+		printLines(c.out, present.ExtInstallResult(res, err))
+		return fmt.Errorf("la instalación no terminó: %w", err)
+	case err != nil:
 		return c.extCanceled(conf, hint(err))
+	case hf.json:
+		data, warns := jsonv1.ExtInstall(res)
+		return jsonv1.Encode(c.out, jsonv1.Envelope{OK: true, Cmd: name, Data: data, Warnings: warns})
 	}
 	printLines(c.out, present.ExtInstallResult(res, nil))
 	c.noteInterrupted(ctx, "la instalación")

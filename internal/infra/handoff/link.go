@@ -55,6 +55,7 @@ type envelope struct {
 var remoteErrors = map[string]error{
 	"usage": app.ErrUsage, "integrity": app.ErrIntegrity,
 	"hub_missing": app.ErrHubMissing, "env_incomplete": app.ErrEnvIncomplete,
+	"process_changed": app.ErrProcessChanged, "chat_open": app.ErrChatOpen, "chat_handed_off": app.ErrChatHandedOff,
 }
 
 // argv es la orden remota: bin handoff OP --hub-dir H ARGS…
@@ -230,6 +231,20 @@ func (l Link) Clean(ctx context.Context, s domain.Server, bin, id string, token 
 		return nil, err
 	}
 	return &out, nil
+}
+
+// noHandoff es un id con buena forma que nunca existe.
+const noHandoff = "h-20000101-0000-0000"
+
+// RefusesEmptyToken manda `handoff clean --keep-auth` con la entrada vacía y
+// un id que no existe: el código corregido la rechaza como uso incorrecto y el
+// anterior la daba por buena.
+func (l Link) RefusesEmptyToken(ctx context.Context, s domain.Server, bin string) (bool, error) {
+	err := l.call(ctx, s, argv(s, bin, "clean", noHandoff, "--keep-auth"), nil, nil)
+	if err == nil || errors.Is(err, app.ErrUsage) {
+		return err != nil, nil
+	}
+	return false, err
 }
 
 // Attach es la orden para engancharse a la sesión tmux del agente: ssh con

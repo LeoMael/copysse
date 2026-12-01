@@ -44,7 +44,7 @@ func loadSkill(e extEntry) (domain.ExtPayload, []domain.Warning, error) {
 	}
 	row := e.row()
 	desc, problems := checkSkill(e.name, files)
-	row.Hash = extkit.HashTree(files)
+	row.Hash, row.Size = extkit.HashTree(files), extkit.TreeSize(files)
 	row.Description = text.Sanitize(desc)
 	row.RunsCode = extkit.RunsCode(files)
 	row.Warnings = append(row.Warnings, discardWarnings(fmt.Sprintf("la skill %q", e.name), problems)...)
@@ -62,7 +62,7 @@ func loadMarkdown(e extEntry) (domain.ExtPayload, []domain.Warning, error) {
 		file.Path = domain.ExtInstructionsFile
 	}
 	row := e.row()
-	row.Hash = extkit.HashTree([]domain.PayloadFile{file})
+	row.Hash, row.Size = extkit.HashTree([]domain.PayloadFile{file}), int64(len(data))
 	label := fmt.Sprintf("la %s %q", kindLabel(e.kind), e.name)
 	switch {
 	case e.kind == domain.ExtRule && filepath.Base(filepath.Dir(e.path)) == "rules":

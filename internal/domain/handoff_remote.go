@@ -1,0 +1,138 @@
+package domain
+
+import (
+	"fmt"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Lo que hay abierto en el servidor (`server sessions`). Todo viene de allí:
+// es declarado y se valida y se recorta antes de usarlo.
+
+// HandoffThere es un traspaso que está en el servidor, lo hiciera el equipo
+// que lo hiciera.
+type HandoffThere struct {
+	ID      string    `json:"id"`
+	Tool    ToolID    `json:"tool"`
+	Chat    string    `json:"chat"`
+	Account string    `json:"account"`
+	Work    string    `json:"work"`
+	Cwd     string    `json:"cwd"`
+	Tmux    string    `json:"tmux"`
+	From    string    `json:"from,omitempty"`
+	Started time.Time `json:"started_at"`
+	// Live es el estado del agente. LiveErr: no se pudo saber.
+	Live    HandoffLive `json:"live"`
+	LiveErr string      `json:"live_error,omitempty"`
+}
+
+// RemoteThere es lo que dice `handoff list`: los traspasos y todos los agentes
+// abiertos por el usuario ssh, con su hora de inicio (la de `session list` no
+// la da de los que tienen una conversación).
+type RemoteThere struct {
+	Handoffs []HandoffThere `json:"handoffs"`
+	Agents   []RemoteProc   `json:"agents"`
+}
+
+// Validate comprueba lo que se usará como argumento de otra orden.
+func (h HandoffThere) Validate() error {
+	for _, err := range []error{ValidHandoffID(h.ID), ValidTmuxName(h.Tmux), ValidWorkName(h.Work), ValidOrigin(h.From)} {
+		if err != nil {
+			return err
+		}
+	}
+	if !h.Tool.Valid() {
+		return fmt.Errorf("herramienta no válida: %q", h.Tool)
+	}
+	return nil
+}
+
+// Holds dice si cwd es la carpeta de trabajo del traspaso o está dentro.
+func (h HandoffThere) Holds(cwd string) bool {
+	root := "/" + WorkDir(h.Work)
+	i := strings.Index(path.Clean(cwd)+"/", root+"/")
+	return cwd != "" && i >= 0
+}
+
+// RemoteProc es un proceso del agente en el servidor, con lo que hace falta
+// para saber que sigue siendo el mismo.
+type RemoteProc struct {
+	Tool    ToolID    `json:"tool"`
+	PID     int       `json:"pid"`
+	Started time.Time `json:"started"`
+	Cwd     string    `json:"cwd"`
+}
+
+// Ref nombra el proceso tal como se vio: «herramienta:pid@inicio» (unix). Si
+// el pid ya es de otro proceso, deja de valer.
+func (p RemoteProc) Ref() string {
+	return fmt.Sprintf("%s:%d@%d", p.Tool, p.PID, p.Started.Unix())
+}
+
+var procRefRe = regexp.MustCompile(`^([a-z][a-z0-9-]{0,31}):([0-9]{1,7})(?:@([0-9]{1,12}))?$`)
+
+// ParseProcRef lee «herramienta:pid[@inicio]»; pinned si lleva el inicio.
+func ParseProcRef(s string) (p RemoteProc, pinned, ok bool) {
+	m := procRefRe.FindStringSubmatch(s)
+	if m == nil {
+		return p, false, false
+	}
+	p.Tool = ToolID(m[1])
+	p.PID, _ = strconv.Atoi(m[2])
+	if m[3] != "" {
+		sec, _ := strconv.ParseInt(m[3], 10, 64)
+		p.Started, pinned = time.Unix(sec, 0).UTC(), true
+	}
+	return p, pinned, ValidPID(p.PID)
+}
+
+// maxPID es el mayor pid posible (Linux de 64 bits); el 1 nunca vale.
+const maxPID = 1 << 22
+
+// ValidPID: un pid que se puede señalar (nunca 0, 1 ni negativo, que sería un
+// grupo de procesos entero).
+func ValidPID(n int) bool { return n > 1 && n <= maxPID }
+
+// SameStart dice si dos horas de inicio son del mismo proceso: el sistema la
+// calcula desde el arranque y puede bailar un segundo.
+func SameStart(a, b time.Time) bool {
+	d := a.Sub(b)
+	return !a.IsZero() && !b.IsZero() && d >= -2*time.Second && d <= 2*time.Second
+}
+
+// RemoteSession es una conversación que está en el servidor.
+type RemoteSession struct {
+	Tool     ToolID
+	Account  string
+	ID       string
+	Title    string
+	Project  string
+	Cwd      string
+	LastUsed time.Time
+	Created  time.Time
+	Size     int64
+	Messages int
+	State    string
+	Open     *RemoteProc // nil si no está abierta
+}
+
+// RemoteOpen es lo que dice el copysse del servidor de sus conversaciones.
+type RemoteOpen struct {
+	Sessions  []RemoteSession
+	Processes []RemoteProc
+	// Truncated: había más de lo que se admite y se dejó fuera.
+	Truncated bool
+}
+
+// Confirmaciones y códigos de las sesiones del servidor.
+const (
+	// ConfirmServerStop: parar algo que copysse no arrancó, o que arrancó
+	// otro equipo (peligro).
+	ConfirmServerStop = "server_stop"
+	// ConfirmServerSessionRm: mandar una conversación del servidor a la
+	// papelera de allí (normal: se recupera).
+	ConfirmServerSessionRm = "server_session_rm"
+)

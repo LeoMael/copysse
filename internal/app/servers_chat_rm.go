@@ -173,19 +173,20 @@ func handedOff(ch *domain.HubChat, r domain.HandoffRecord) error {
 // nombre en lo suyo, así que hace falta además que la última versión la
 // subiera este equipo según su propio estado (SyncBase.Mine). Lo declarado
 // solo quita permiso (si alguna versión dice ser de otra persona u otro
-// equipo, no se borra), nunca lo da.
+// equipo, no se borra), nunca lo da; los nombres anteriores de este equipo
+// que constan aquí cuentan como suyos.
 func (h *Hub) mine(v *view, ch *domain.HubChat) error {
 	if !v.team {
 		return nil
 	}
-	me, title := h.member(v), text.Trunc(text.Sanitize(h.shown(v, ch.Title)), 60)
+	title := text.Trunc(text.Sanitize(h.shown(v, ch.Title)), 60)
 	for _, r := range ch.Revs {
-		if !r.By.Same(me) {
+		if !h.own(v, r.By) {
 			return fmt.Errorf("%w: «%s» (%s) tiene versiones de %s (según el grupo); solo se borra lo que subiste desde este equipo",
 				ErrNotMine, title, shortID(ch.ID), text.Sanitize(r.By.Label()))
 		}
 	}
-	if !ch.Author.Same(me) {
+	if !h.own(v, ch.Author) {
 		return fmt.Errorf("%w: «%s» (%s) la creó %s (según el grupo); solo se borra lo que subiste desde este equipo",
 			ErrNotMine, title, shortID(ch.ID), text.Sanitize(ch.Author.Label()))
 	}

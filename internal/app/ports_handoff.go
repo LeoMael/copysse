@@ -57,6 +57,9 @@ type HandoffFacts struct {
 	Tmux     bool              `json:"tmux_busy"` // ya hay una sesión con ese nombre
 	WorkDir  bool              `json:"workdir_busy"`
 	Runtimes map[string]string `json:"runtimes,omitempty"`
+	// Features es lo que sabe hacer (domain.HandoffFeatures; vacío hasta la
+	// v0.3.1, que no lo decía).
+	Features []string `json:"features,omitempty"`
 }
 
 // HandoffInspect es lo que se pregunta al servidor antes de pasar.
@@ -99,7 +102,12 @@ type HandoffLink interface {
 	// llave que se instala allí en la cuenta del traspaso; nil = ninguna. Se
 	// manda por stdin y se pone a cero.
 	Clean(ctx context.Context, s domain.Server, bin, id string, token []byte) (*HandoffCleaned, error)
+	// RefusesEmptyToken dice si el copysse de allí rechaza una llave vacía al
+	// limpiar (auditedCopysse). No cambia nada: el id no existe.
+	RefusesEmptyToken(ctx context.Context, s domain.Server, bin string) (bool, error)
 	// Install sube el binario local a ~/.local/bin/copysse (--install-copysse).
+	// Si ya había uno, deja su copia en copysse.prev y, si el nuevo no
+	// arranca, la devuelve a su sitio.
 	Install(ctx context.Context, s domain.Server, binary string) (string, error)
 	// Attach es la orden (argv entero) para engancharse a la sesión tmux
 	// del agente (§5.5), con el mismo endurecimiento que el resto de ssh.

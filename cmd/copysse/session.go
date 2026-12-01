@@ -11,55 +11,29 @@ import (
 	"copysse/internal/present/jsonv1"
 )
 
+// sessionActions son las acciones de `copysse session`.
+var sessionActions = map[string]command{
+	"list":   (*cli).cmdSessionList,
+	"info":   (*cli).cmdSessionInfo,
+	"show":   (*cli).cmdSessionShow,
+	"rm":     (*cli).cmdSessionRm,
+	"prune":  (*cli).cmdSessionPrune,
+	"trash":  (*cli).cmdSessionTrash,
+	"export": (*cli).cmdSessionExport,
+	"import": (*cli).cmdSessionImport,
+}
+
 func (c *cli) cmdSession(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("falta la acción: list, export o import (mira «copysse session help»)")
+		return errors.New("falta la acción: list, info, show, rm, prune, trash, export o import (mira «copysse session help»)")
 	}
 	if isHelp(args[0]) {
 		return c.showHelp(sessionUsage)
 	}
-	switch args[0] {
-	case "list":
-		return c.cmdSessionList(ctx, args[1:])
-	case "export":
-		return c.cmdSessionExport(ctx, args[1:])
-	case "import":
-		return c.cmdSessionImport(ctx, args[1:])
+	if run, ok := sessionActions[args[0]]; ok {
+		return run(c, ctx, args[1:])
 	}
 	return fmt.Errorf("acción desconocida: session %s (mira «copysse session help»)", args[0])
-}
-
-func (c *cli) cmdSessionList(ctx context.Context, args []string) error {
-	fs := c.newFlags("session list")
-	project := fs.String("project", ".", "carpeta del proyecto")
-	all := fs.Bool("all", false, "todas las sesiones de todos los proyectos")
-	tf := addTarget(fs, accountHelp)
-	if _, err := parse(fs, args); err != nil {
-		return err
-	}
-	tg, err := tf.target()
-	if err != nil {
-		return err
-	}
-	q := app.SessionQuery{All: *all}
-	if !*all {
-		if q.Cwd, err = sys.RealPath(*project); err != nil {
-			return err
-		}
-	}
-	e, err := c.wire(ctx, wireOpts{})
-	if err != nil {
-		return err
-	}
-	list, err := e.sessions.ListSessions(ctx, tg, q)
-	if err != nil {
-		return err
-	}
-	if !*all {
-		printLines(c.out, present.Lines{{Text: present.SessionsHeader(q.Cwd)}, {}})
-	}
-	printLines(c.out, present.SessionsTable(list))
-	return nil
 }
 
 // exportFlags son las opciones de session export.

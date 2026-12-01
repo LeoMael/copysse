@@ -24,6 +24,9 @@ type AccountPushRequest struct {
 	TTL   time.Duration   // 0 = 24 h
 	Keep  bool            // no se borra al instalarla (varios equipos)
 	Team  string          // siempre es un error: las cuentas nunca van a un grupo
+	// NoPassphrase: sin frase de entrega, cifrada solo con la llave del
+	// espacio (confirmación de peligro no_delivery_passphrase).
+	NoPassphrase bool
 }
 
 // HubAccountPreview es una entrega de cuenta antes de confirmarla.
@@ -47,10 +50,21 @@ type AccountPushResult struct {
 	Preview  *HubAccountPreview
 }
 
-// accountConfirmations son las confirmaciones de peligro de una entrega.
+// accountConfirmations son las confirmaciones de peligro de una entrega; keep,
+// si al subirla se deja para varios equipos.
 func accountConfirmations(pv *HubAccountPreview, mode domain.AuthMode, keep bool) []domain.Confirmation {
-	out := []domain.Confirmation{{ID: domain.ConfirmAccountShare, Danger: true, Text: "Quien tenga el servidor y las dos " +
-		"frases (la del espacio y la de entrega) puede usar tu cuenta. ¿Seguir?"}}
+	noPass := pv.Delivery.NoPassphrase()
+	who := "Quien tenga el servidor y las dos frases (la del espacio y la de entrega) puede usar tu cuenta. ¿Seguir?"
+	if noPass {
+		who = "Va sin frase de entrega: quien tenga la llave de tu espacio (o su frase) y entre en el servidor puede usar tu " +
+			"cuenta. ¿Seguir?"
+	}
+	out := []domain.Confirmation{{ID: domain.ConfirmAccountShare, Danger: true, Text: who}}
+	if noPass && pv.Action == AuthHubPush {
+		out = append(out, domain.Confirmation{ID: domain.ConfirmNoDeliveryPass, Danger: true, Text: "Sin la frase de entrega se " +
+			"pierde la segunda cerradura: quien entre en cualquiera de tus equipos conectados, o robe la llave de tu espacio, " +
+			"podrá abrir esta cuenta mientras no caduque ni se use. El servidor solo sigue sin poder abrirla. ¿Subirla sin frase?"})
+	}
 	if mode == domain.AuthCreds {
 		out = append(out, domain.Confirmation{ID: domain.ConfirmCredsShared, Danger: true, Text: "Es «Copiar mi sesión»: " +
 			"cuando uno de los dos equipos renueve la sesión, el otro se quedará fuera. La llave de acceso " +
@@ -60,13 +74,18 @@ func accountConfirmations(pv *HubAccountPreview, mode domain.AuthMode, keep bool
 		out = append(out, domain.Confirmation{ID: domain.ConfirmKeepDelivery, Danger: true, Text: "La entrega " +
 			"se conserva: no se borra al instalarla: podrá usarse en varios equipos hasta que caduque. ¿Seguir?"})
 	}
+	if keep && noPass {
+		out = append(out, domain.Confirmation{ID: domain.ConfirmKeepNoPass, Danger: true, Text: "Sin frase y para varios equipos: " +
+			"hasta que caduque, cada equipo que tenga la llave de tu espacio puede instalar esta cuenta las veces que quiera, sin " +
+			"que se te pregunte nada. ¿Dejarla así?"})
+	}
 	return out
 }
 
 // PushAccount deja la sesión de una cuenta en el espacio personal, con
 // doble cifrado: dentro, la frase de entrega (que se pide ahora y nunca se
-// guarda); fuera, la identidad del espacio. Caduca y, por defecto, solo se
-// puede instalar una vez.
+// guarda); fuera, la identidad del espacio. Con NoPassphrase, solo lo de
+// fuera. Caduca y, por defecto, solo se puede instalar una vez.
 func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirmer) (*AccountPushResult, error) {
 	ttl, err := checkAccountRequest(req.Team, req.Hub.Space, req.TTL)
 	if err != nil {
@@ -82,21 +101,14 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 		return nil, err
 	}
 	now := h.now()
-	d := &domain.HubDelivery{ID: "d-" + h.d.NewID()[:8], Tool: p.Tool, Account: acc.Name, Mode: p.Mode,
+	d := &domain.HubDelivery{ID: domain.NewDeliveryID(h.d.NewID()[:8], req.NoPassphrase), Tool: p.Tool, Account: acc.Name, Mode: p.Mode,
 		From: h.d.Me(), CreatedAt: now, ExpiresAt: now.Add(ttl), Keep: req.Keep}
 	pv := &HubAccountPreview{Action: AuthHubPush, Server: v.srv, Space: v.space, Account: acc, Payload: payloadInfo(p),
 		Delivery: d, Warnings: ws}
 	if err := gateAsk(ctx, c, pv, accountConfirmations(pv, p.Mode, req.Keep)...); err != nil {
 		return nil, err
 	}
-	pass, err := h.d.Phrases.Passphrase(ctx, PassDelivery, true)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.checkDeliveryPass(ctx, v, pass); err != nil {
-		return nil, err
-	}
-	inner, err := h.d.Pass.LockDelivery(p, d.Seal(), pass)
+	inner, err := h.sealInner(ctx, v, d, p)
 	if err != nil {
 		return nil, err
 	}
@@ -105,6 +117,22 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 		return nil, err
 	}
 	return &AccountPushResult{Server: v.srv.Name, Rev: rev, Delivery: *d, Preview: pv}, nil
+}
+
+// sealInner es la capa interna de la entrega: con frase de entrega (que se
+// pide) o, sin ella, autenticada con la llave del espacio.
+func (h *Hub) sealInner(ctx context.Context, v *view, d *domain.HubDelivery, p domain.SecretPayload) ([]byte, error) {
+	if d.NoPassphrase() {
+		return h.d.Pass.WrapDelivery(v.identity, p, d.Seal())
+	}
+	pass, err := h.d.Phrases.Passphrase(ctx, PassDelivery, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := h.checkDeliveryPass(ctx, v, pass); err != nil {
+		return nil, err
+	}
+	return h.d.Pass.LockDelivery(p, d.Seal(), pass)
 }
 
 // checkDeliveryPass rechaza una frase de entrega que abre key.age: sería

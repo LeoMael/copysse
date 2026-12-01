@@ -2,14 +2,13 @@ package compose
 
 import (
 	"os"
-	"os/user"
 	"path/filepath"
 	"runtime"
 	"time"
 
 	"copysse/internal/app"
-	"copysse/internal/domain"
 	"copysse/internal/ids"
+	"copysse/internal/infra/extstore"
 	"copysse/internal/infra/handoff"
 	"copysse/internal/infra/hub"
 	"copysse/internal/infra/hubstate"
@@ -29,20 +28,31 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	space := secret.Space{}
 	phrases := &secret.Passphrases{Prompt: g.Prompt, FromStdin: o.PassphraseStdin, NoPrompt: o.Batch && !o.PassphraseStdin}
 	repo := serverrepo.Repo{}
-	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store, Me: me,
+	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store, Me: me, Version: o.Version,
 		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}, TeamKeys: client,
 		Upload: &app.CopysseUpload{Link: handoff.Link{SSH: ssh}, Self: uploadBinary(o), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 			Version: o.Version}}
 	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
 		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space}, Logs: hubstate.Logs{},
 		Phrases: phrases, Tools: in.reg, Accounts: g.Resolver, Sessions: g.Sessions, Auth: g.Auth, FS: in.fs,
-		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Secrets: secretscan.Scanner{}, Me: me, NewID: ids.NewUUID}
+		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Secrets: secretscan.Scanner{}, Me: me, Device: thisDevice,
+		NewID: ids.NewUUID}
 	g.Servers, g.Hub, err = g.HubWith(phrases)
 	if err != nil {
 		return err
 	}
+	if g.Skills, err = g.SkillsWith(g.Extensions); err != nil {
+		return err
+	}
 	g.Team, err = g.TeamWith(phrases)
 	return err
+}
+
+// SkillsWith es un Skills igual que g.Skills pero con otro Extensions (el de
+// una sola operación: ExtensionsWith).
+func (g *Graph) SkillsWith(e *app.Extensions) (*app.Skills, error) {
+	return app.NewSkills(app.SkillsDeps{Ext: e, Hub: g.Hub, Admin: g.serversDeps.Admin, Trash: extstore.Trash{},
+		Favorites: extstore.Favorites{}, Secrets: secretscan.Scanner{}, Bundles: g.bundlesAt})
 }
 
 // TeamWith es un Team igual que g.Team pero con otras frases de paso (como
@@ -132,13 +142,4 @@ func hubScratch(dir string) app.ScratchDir {
 		}
 		return d, func() error { return os.RemoveAll(d) }, nil
 	}
-}
-
-// me es quien sube: el usuario y el nombre de este equipo (declarados).
-func me() domain.Member {
-	name := "yo"
-	if u, err := user.Current(); err == nil && u.Username != "" {
-		name = filepath.Base(u.Username)
-	}
-	return domain.Member{Name: name, Device: hostname()}
 }

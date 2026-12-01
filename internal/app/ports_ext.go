@@ -134,6 +134,26 @@ type ExtensionWriter interface {
 	PlanExtensionInstall(ctx context.Context, acc domain.Account, p []domain.ExtPayload, req ExtInstallRequest) (*ExtInstallPlan, error)
 }
 
+// ExtRoot es una carpeta donde una herramienta guarda extensiones del usuario
+// de un tipo y alcance: lo que está directamente dentro (una carpeta por
+// skill, un .md por command o agent) se puede mover a la papelera.
+type ExtRoot struct {
+	Dir   string
+	Kind  domain.ExtKind
+	Scope domain.ExtScope
+	// Deep admite también subcarpetas (los commands y agents de Claude).
+	Deep bool
+}
+
+// ExtensionRemover es opcional: dónde están las extensiones del usuario que
+// se pueden borrar (y a dónde puede volver una de la papelera). No incluye
+// reglas, plugins, lo sincronizado, lo del producto ni lo de un proyecto. Una
+// carpeta que es un enlace (o está dentro de uno) sale también con su ruta
+// real. Solo lee.
+type ExtensionRemover interface {
+	RemovableRoots(ctx context.Context, acc domain.Account) ([]ExtRoot, error)
+}
+
 // NativeExtensionInstaller es opcional: para extensiones que se instalan con
 // la CLI nativa de la herramienta (plugins) en lugar de un fsplan.Plan. Mismo
 // patrón que NativeImporter.

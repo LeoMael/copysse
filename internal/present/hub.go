@@ -234,7 +234,7 @@ func NeedsConfirmation(nc *app.NeedsConfirmation) Lines {
 	}
 	if len(danger) > 0 {
 		again := "Para seguir, repite la orden con --accept " + strings.Join(danger, ",")
-		if pv, ok := nc.Preview.(*app.ChatRemovePreview); ok {
+		if pv, ok := nc.Preview.(interface{ Refs() []string }); ok {
 			again += " y estas referencias: " + san(strings.Join(pv.Refs(), " "))
 		}
 		out = out.add(KindDanger, again)
