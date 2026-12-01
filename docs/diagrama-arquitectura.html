@@ -282,7 +282,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
 <script id="spec" type="application/json">
 {
   "titulo": "Arquitectura de copysse",
-  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con el servidor propio de las fases 1, 2 y 3 y lo añadido en la v0.3.0. Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, y todo lo que guardas en él va cifrado antes de salir. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
+  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con el servidor propio de las fases 1, 2 y 3 y lo de las v0.3.0 y v0.4.0 (gestión, papelera, skills y sesiones del servidor). Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, y todo lo que guardas en él va cifrado antes de salir. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
   "enlaces": [
     {
       "texto": "Servidor propio (SERVIDOR.md)",
@@ -293,7 +293,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "href": "ARQUITECTURA.md"
     }
   ],
-  "descripcion": "En tu PC, la CLI y la app de escritorio usan el mismo núcleo de copysse, que habla con un adaptador por herramienta (Claude Code, Codex, Antigravity y OpenCode), escribe en las carpetas de cada cuenta con un instalador transaccional y guarda su configuración y sus llaves. Un único componente ssh endurecido conecta con tu otro PC y con tu servidor, donde sshd da paso al usuario copysse con tu almacén cifrado, al usuario del grupo a través de su puerta y al administrador, que solo se usa al preparar. Para pasar el trabajo, gitsnap hace la foto del proyecto y, en el servidor, el agente sigue en una sesión de tmux sobre una carpeta de trabajo propia, con el estado del traspaso en el almacén. SSHorus hace el paso de root por MCP.",
+  "descripcion": "En tu PC, la CLI y la app de escritorio usan el mismo núcleo de copysse, que habla con un adaptador por herramienta (Claude Code, Codex, Antigravity y OpenCode), escribe en las carpetas de cada cuenta con un instalador transaccional y guarda su configuración y sus llaves. Un único componente ssh endurecido conecta con tu otro PC y con tu servidor, donde sshd da paso al usuario copysse con tu almacén cifrado, al usuario del grupo a través de su puerta y al administrador, que solo se usa al preparar. Para pasar el trabajo, gitsnap hace la foto del proyecto y, en el servidor, el agente sigue en una sesión de tmux sobre una carpeta de trabajo propia, con el estado del traspaso en el almacén. Las conversaciones y skills que borras van a una papelera de tu PC, y las skills que subes quedan cifradas en un espacio propio. SSHorus hace el paso de root por MCP.",
   "lienzo": {
     "x": 0,
     "y": 0,
@@ -361,11 +361,11 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "k": "client",
       "n": "App",
       "tag": "React · Wails v2",
-      "simple": "La ventana con botones: Inicio, Mis cuentas, Llevar y traer, Diagnóstico, y en «Tu servidor», Mi servidor, Conversaciones y Grupo. No decide nada: todo se lo pide al puente.",
+      "simple": "La ventana con botones, en seis menús: Inicio, Gestión, Llevar, Traer, Servidor y Este equipo. No decide nada: todo se lo pide al puente.",
       "guarda": [
         "Nada: ningún secreto en el estado de React"
       ],
-      "tech": "<p><code>desktop/frontend/src/</code>: React 19, TypeScript y Vite. Pantallas en <code>screens/</code> (accounts, doctor, home, hubChats, server, team, sendAccount, receiveChats…).</p><p>Barra lateral en cuatro grupos (UX_DESKTOP.md). Cada confirmación de peligro pasa por un diálogo que el frontend no puede saltarse.</p><p>Wails v2 en el mismo proceso que el núcleo; en Linux, WebKitGTK 4.1 (<code>webkit2_41</code>).</p>"
+      "tech": "<p><code>desktop/frontend/src/</code>: React 19, TypeScript y Vite. Pantallas en <code>screens/</code> (home, manage, send, receive, server, device…); el visor del chat, en <code>components/chat</code>.</p><p>Seis entradas con pestañas (UX_DESKTOP.md). El texto de los chats y de las skills llega plano y saneado: nunca se pinta como HTML. Cada confirmación de peligro pasa por un diálogo que el frontend no puede saltarse.</p><p>Wails v2 en el mismo proceso que el núcleo; en Linux, WebKitGTK 4.1 (<code>webkit2_41</code>).</p>"
     },
     "puente": {
       "x": 275,
@@ -391,7 +391,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Nada"
       ],
-      "tech": "<p>Órdenes de <code>cmd/copysse/main.go</code>: <code>session</code>, <code>account</code>, <code>auth</code>, <code>ext</code>, <code>server</code> (setup, add, ls, show, chat rm, rm, check, key), <code>push</code>, <code>pull</code>, <code>team</code> (init, join, ls, repair), <code>handoff</code> (status, back), <code>doctor</code>, <code>setup</code>, <code>shell-init</code> y <code>ui</code> (la TUI, Bubble Tea).</p><p>Reglas comunes: <code>--json</code> imprime un solo objeto y nunca pregunta; <code>-y</code> acepta lo normal; lo peligroso solo con <code>--accept ID</code>. Códigos de salida 0–8 y 130.</p><p>También es el lanzador de las cuentas extra: si se llama <code>claude2</code>, abre Claude con esa cuenta (multi-call).</p>"
+      "tech": "<p>Órdenes de <code>cmd/copysse/main.go</code>: <code>session</code> (list, info, show, rm, prune, trash, export, import), <code>account</code>, <code>auth</code>, <code>ext</code> (list, diff, copy, export, inspect, import, show, rm, trash, fav, push, pull, remote), <code>device</code>, <code>server</code> (setup, add, ls, show, chat show, chat rm, sessions, session, account, rm, check, key), <code>push</code>, <code>pull</code>, <code>team</code> (init, join, ls, repair), <code>handoff</code> (status, back), <code>doctor</code>, <code>setup</code>, <code>shell-init</code> y <code>ui</code> (la TUI, Bubble Tea).</p><p>Reglas comunes: <code>--json</code> imprime un solo objeto y nunca pregunta; <code>-y</code> acepta lo normal; lo peligroso solo con <code>--accept ID</code>. Códigos de salida 0–8 y 130.</p><p>También es el lanzador de las cuentas extra: si se llama <code>claude2</code>, abre Claude con esa cuenta (multi-call).</p>"
     },
     "sshorus": {
       "x": 635,
@@ -446,7 +446,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Nada en disco: escribe a través de otras piezas"
       ],
-      "tech": "<p><code>internal/app</code>: <code>Sessions</code>, <code>Accounts</code>, <code>Auth</code>, <code>Doctor</code>, <code>Setup</code>, <code>Servers</code>, <code>Hub</code> (push y pull), <code>Team</code> y <code>Handoff</code> (pasar el trabajo; en el servidor, <code>HandoffServer</code>). Depende solo de interfaces (<code>ports*.go</code>); las herramientas se descubren por los puertos que implementan.</p><p>La tabla «al día / subir / bajar / se separaron» es <code>hub_sync.go</code>, pura y sin E/S. <code>ConfirmGate</code> junta las confirmaciones que faltan. Recibe el <code>Confirmer</code> en cada llamada.</p>"
+      "tech": "<p><code>internal/app</code>: <code>Sessions</code>, <code>Accounts</code>, <code>Auth</code>, <code>Doctor</code>, <code>Setup</code>, <code>Servers</code>, <code>Hub</code> (push y pull), <code>Team</code> y <code>Handoff</code> (pasar el trabajo; en el servidor, <code>HandoffServer</code>), <code>Chats</code> y <code>Skills</code> (v0.4.0: gestión, papelera y skills), <code>ServerSessions</code> y <code>Devices</code>. Depende solo de interfaces (<code>ports*.go</code>); las herramientas se descubren por los puertos que implementan.</p><p>La tabla «al día / subir / bajar / se separaron» es <code>hub_sync.go</code>, pura y sin E/S. <code>ConfirmGate</code> junta las confirmaciones que faltan. Recibe el <code>Confirmer</code> en cada llamada.</p>"
     },
     "present": {
       "x": 455,
@@ -485,7 +485,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Nada"
       ],
-      "tech": "<ul><li>Chats: <code>&lt;carpeta&gt;/projects/&lt;cwd&gt;/&lt;id&gt;.jsonl</code> y su carpeta.</li><li><code>SessionLogger</code>, <code>SessionForker</code> (copia con <code>sessionId</code> nuevo) y <code>ForkResumer</code>: <code>claude --resume ID --fork-session</code>.</li><li><code>ShareScrubber</code> (<code>share.go</code>): al compartir con un grupo tapa instrucciones, memoria y avisos del sistema, y quita email, <code>accountUuid</code> y <code>organizationUuid</code>.</li><li>Cuenta: <code>auth status</code>, llave de acceso (<code>setup-token</code>) y «Copiar mi sesión».</li></ul>"
+      "tech": "<ul><li>Chats: <code>&lt;carpeta&gt;/projects/&lt;cwd&gt;/&lt;id&gt;.jsonl</code> y su carpeta.</li><li><code>SessionLogger</code>, <code>SessionForker</code> (copia con <code>sessionId</code> nuevo) y <code>ForkResumer</code>: <code>claude --resume ID --fork-session</code>.</li><li><code>ShareScrubber</code> (<code>share.go</code>): al compartir con un grupo tapa instrucciones, memoria y avisos del sistema, y quita email, <code>accountUuid</code> y <code>organizationUuid</code>.</li><li>Gestión: qué conversaciones hay, cuáles están abiertas, qué archivos son de cada una y leer sus mensajes (<code>ChatCatalog</code>, <code>AgentTracker</code>, <code>ChatOwner</code>, <code>TranscriptReader</code>).</li><li>Cuenta: <code>auth status</code>, llave de acceso (<code>setup-token</code>) y «Copiar mi sesión».</li></ul>"
     },
     "codex": {
       "x": 275,
@@ -576,16 +576,18 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "k": "store",
       "n": "Configuración",
       "tag": "~/.config/copysse",
-      "simple": "Lo que copysse recuerda: tus cuentas, tus servidores y por dónde va cada chat. Sin secretos.",
+      "simple": "Lo que copysse recuerda: tus cuentas, tus servidores, por dónde va cada chat y el nombre de este equipo. También las dos papeleras. Sin llaves ni tokens.",
       "guarda": [
         "accounts.json",
         "servers.json",
         "launchers.json",
         "Estado de cada espacio",
         "Consentimiento del grupo",
-        "handoffs/<id>.json: cada traspaso"
+        "handoffs/<id>.json: cada traspaso",
+        "trash/ y ext-trash/: papeleras (30 días)",
+        "device.json y favoritas"
       ],
-      "tech": "<p><code>sys.ConfigDir()</code> (en Linux <code>~/.config/copysse</code>). El estado de cada espacio, con la base de cada chat (tamaño y sha256 del registro), va en <code>hub/&lt;servidor&gt;/&lt;espacio&gt;.state.json</code> (0600); allí queda también el consentimiento del grupo.</p><p>Marca de equipo preparado: <code>setup-done</code>.</p><p>Cada traspaso al servidor, en <code>handoffs/&lt;id&gt;.json</code> (0600): servidor, proyecto, conversación, la foto <code>S</code>, la base del chat, la sesión tmux y si quedó <code>Kept</code> o <code>Returned</code>. Sin la llave.</p>"
+      "tech": "<p><code>sys.ConfigDir()</code> (en Linux <code>~/.config/copysse</code>). El estado de cada espacio, con la base de cada chat (tamaño y sha256 del registro), va en <code>hub/&lt;servidor&gt;/&lt;espacio&gt;.state.json</code> (0600); allí queda también el consentimiento del grupo.</p><p>Marca de equipo preparado: <code>setup-done</code>.</p><p>Cada traspaso al servidor, en <code>handoffs/&lt;id&gt;.json</code> (0600): servidor, proyecto, conversación, la foto <code>S</code>, la base del chat, la sesión tmux y si quedó <code>Kept</code> o <code>Returned</code>. Sin la llave.</p><p>v0.4.0: <code>trash/</code> (conversaciones) y <code>ext-trash/</code> (skills), cada una con su candado entre procesos (<code>infra/lockfile</code>); <code>device.json</code> (nombre fijo e id del equipo) y <code>ext-favorites.json</code>. Lo que se tira sale tal cual de la cuenta y vuelve sin pisar nada (ARQUITECTURA.md §8).</p>"
     },
     "cuentas": {
       "x": 275,
@@ -681,7 +683,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Su llave autorizada"
       ],
-      "tech": "<p>Cada orden es <code>sh -c '&lt;hub.sh&gt;' hub &lt;orden&gt; &lt;args&gt;</code>: el script va embebido en copysse, no se instala nada. Argumentos validados y citados; los datos solo por la entrada y la salida estándar; <code>umask 077</code>.</p><p>Escribir: subida a <code>tmp/</code>, candado <code>mkdir lock</code> (15 s, si no código 7), comprobar que HEAD sigue igual y <code>mv</code>. Un servidor caído o ruidoso no deja nada a medias.</p><p>Fase 3: el mismo usuario ejecuta las órdenes ocultas de su copysse (<code>handoff accept|inspect|state|quit|clean|pack|run --hub-dir H</code>), siempre con los datos por stdin y stdout, la marca <code>@@copysse-handoff-1@@</code> delante y la máscara 077.</p><p>También vale un usuario normal que ya tienes (<code>server add</code>, sin administrador). La sonda solo dice <code>dedicated=1</code> si la cuenta lleva la marca de <code>server setup</code> en <code>/etc/passwd</code>; si no, pasar el trabajo avisa y pide <code>handoff_shared_user</code> (SERVIDOR.md §14).</p>"
+      "tech": "<p>Cada orden es <code>sh -c '&lt;hub.sh&gt;' hub &lt;orden&gt; &lt;args&gt;</code>: el script va embebido en copysse, no se instala nada. Argumentos validados y citados; los datos solo por la entrada y la salida estándar; <code>umask 077</code>.</p><p>Escribir: subida a <code>tmp/</code>, candado <code>mkdir lock</code> (15 s, si no código 7), comprobar que HEAD sigue igual y <code>mv</code>. Un servidor caído o ruidoso no deja nada a medias.</p><p>Fase 3: el mismo usuario ejecuta las órdenes ocultas de su copysse (<code>handoff accept|inspect|state|quit|clean|pack|run|list|stop-proc --hub-dir H</code>), siempre con los datos por stdin y stdout, la marca <code>@@copysse-handoff-1@@</code> delante y la máscara 077.</p><p>También vale un usuario normal que ya tienes (<code>server add</code>, sin administrador). La sonda solo dice <code>dedicated=1</code> si la cuenta lleva la marca de <code>server setup</code> en <code>/etc/passwd</code>; si no, pasar el trabajo avisa y pide <code>handoff_shared_user</code> (SERVIDOR.md §14).</p>"
     },
     "almacen": {
       "x": 1240,
@@ -705,11 +707,11 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "k": "data",
       "n": "Entregas de cuenta",
       "tag": "credenciales/ · un uso",
-      "simple": "Una cuenta que dejas para otro PC, con doble cifrado. Se borra al usarla o, si nadie la recoge, a las 24 h.",
+      "simple": "Una cuenta que dejas para otro PC, con doble cifrado por defecto. Se borra al usarla o, si nadie la recoge, a las 24 h.",
       "guarda": [
         "credenciales/<caducidad>-<sha256>.age"
       ],
-      "tech": "<p>Solo en el espacio personal: <code>push --account --team</code> es el código 2. Dentro va un sello <code>{id, expires_at}</code> que se compara con el índice al bajar. <code>--ttl</code> de 1 h a 7 d; <code>--keep</code>, con su propia confirmación de peligro, la deja para varios PC.</p><p>El borrado lo hace el servidor; uno comprometido podría guardar una copia cifrada, que sin las dos frases no se abre.</p>"
+      "tech": "<p>Solo en el espacio personal: <code>push --account --team</code> es el código 2. Dentro va un sello <code>{id, expires_at}</code> que se compara con el índice al bajar. <code>--ttl</code> de 1 h a 7 d; <code>--keep</code>, con su propia confirmación de peligro, la deja para varios PC.</p><p>El borrado lo hace el servidor; uno comprometido podría guardar una copia cifrada, que sin las dos frases no se abre.</p><p>v0.4.0: la frase de entrega es opcional y viene <b>encendida</b>. Sin ella el id es <code>dn-…</code> (no un campo, que un copysse v0.3.1 borraría), va solo con la llave del espacio y, al bajarla, hay que nombrarla y aceptar <code>unverified_delivery</code> (SERVIDOR.md §19.2).</p>"
     },
     "handoffs": {
       "x": 880,
@@ -724,23 +726,22 @@ details.det[open] summary::before{transform:rotate(45deg)}
         "<id>.token (0600), solo hasta que arranca el agente",
         "Packed y Sent: lo que vio pack"
       ],
-      "tech": "<p>SERVIDOR.md §5.3 y §17. Dentro de <code>~/.copysse-hub</code>, junto a <code>spaces/</code>; la carpeta se queda al limpiar. <code>accept</code> guarda el estado antes que la llave (B-7) y la limpieza borra la llave lo primero y el estado lo último (A1).</p><p>Cada orden del servidor barre las carpetas <code>handoffs/in-*</code> y los <code>.token</code> sin estado de más de una hora. Mirar el servidor (<code>inspect</code>, <code>state</code>) no la crea.</p>"
+      "tech": "<p>SERVIDOR.md §5.3 y §17. Dentro de <code>~/.copysse-hub</code>, junto a <code>spaces/</code>; la carpeta se queda al limpiar. <code>accept</code> guarda el estado antes que la llave (B-7) y la limpieza borra la llave lo primero y el estado lo último (A1).</p><p>Cada orden del servidor barre las carpetas <code>handoffs/in-*</code> de una orden muerta (llevan un candado dentro) y los <code>.token</code> sin estado de más de una hora. <code>server sessions</code> los enseña todos; uno que no se puede leer bloquea lo suyo: ni se para ni se borra. Mirar el servidor (<code>inspect</code>, <code>state</code>) no la crea.</p>"
     },
     "skills": {
       "x": 1240,
       "y": 245,
       "ic": "bookmark",
       "k": "data",
-      "n": "Skills favoritas",
-      "tag": "idea · cifradas",
-      "simple": "Idea tuya: marcar skills favoritas y guardarlas cifradas en tu espacio, para instalarlas en cualquier PC o cuenta con una orden.",
-      "guarda": [],
-      "tech": "<p>HOJA_DE_RUTA.md (2026-11-26): sobre lo que ya hace <code>copysse ext</code>, con <code>ext push</code> / <code>ext pull</code> o <code>push --skills</code>. Mismo almacén, mismo cifrado y misma lista blanca; nunca secretos sin <code>--with-secrets</code>. Después de la fase 3; sin código.</p>",
-      "flag": [
-        "prop",
-        "Propuesto"
+      "n": "Tus skills",
+      "tag": "espacio aparte · cifradas",
+      "simple": "Skills, comandos, agentes y reglas que subes a tu espacio, cifradas, para ponerlas en cualquier PC o cuenta. Nunca a un grupo: serían código de otra persona.",
+      "guarda": [
+        "Espacio personal-copysse-extensions",
+        "Su índice, su HEAD y sus objetos",
+        "5 versiones de cada una"
       ],
-      "opt": true
+      "tech": "<p>SERVIDOR.md §19.4 y EXTENSIONES.md §13. Espacio aparte, con la llave del personal: un copysse v0.3.1 borraría por huérfanos los objetos que su índice no nombra (<code>TestExtOldClientSafe</code>). Candado, MAC y limpieza propios; lo crea el primer <code>ext push</code>.</p><p><code>ext remote show</code> y <code>pull</code> descifran en una carpeta temporal 0700 que se borra siempre. Los MCP y los plugins no van.</p>"
     },
     "tmux": {
       "x": 880,
@@ -1562,8 +1563,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           1208,
           245
         ]
-      ],
-      "opt": true
+      ]
     },
     "gate_almg": {
       "a": "gate",
@@ -1609,7 +1609,8 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "<b>Cifrado:</b> age X25519 por espacio, llave envuelta con tu frase (scrypt 2^20) e índice con HMAC. Las cuentas, además, con una frase de entrega.",
       "<b>Servidor:</b> usuario <code>copysse</code> (tu espacio), <code>copysse-&lt;grupo&gt;</code> por grupo tras <code>gate.sh</code>, y el administrador solo al preparar.",
       "<b>Pasar el trabajo:</b> <code>handoff</code>, <code>handoff status</code> y <code>handoff back</code>; la foto y la vuelta son <code>infra/gitsnap</code>, y en el servidor, <code>copysse handoff accept|run|pack|clean</code>, tmux en <code>-L copysse</code> y la carpeta <code>~/copysse-work</code> (SERVIDOR.md §5 y §17).",
-      "<b>Ver y borrar:</b> <code>server show</code> (lo que trabaja allí y lo guardado en cada espacio) y <code>server chat rm</code>, que nunca toca lo de tus equipos (<code>app.ServerContent</code>; SERVIDOR.md §18)."
+      "<b>Ver y borrar:</b> <code>server show</code> (lo que trabaja allí y lo guardado en cada espacio) y <code>server chat rm</code>, que nunca toca lo de tus equipos (<code>app.ServerContent</code>; SERVIDOR.md §18).",
+      "<b>Gestión (v0.4.0):</b> <code>app.Chats</code> y <code>app.Skills</code>: leer, borrar a una papelera de 30 días con candado entre procesos, y llevar skills cifradas a tu espacio; <code>app.ServerSessions</code>, lo que hay abierto en el servidor (ARQUITECTURA.md §8, EXTENSIONES.md §12 y §13, SERVIDOR.md §19)."
     ],
     "pista": "Pulsa una ficha para ver su detalle, o abre «Recorrido animado» para seguir un escenario paso a paso."
   },
@@ -1797,7 +1798,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "push",
           "t": "Pides subir tus chats",
           "s": "Al terminar en este PC, escribes copysse push. Sin más, sube los chats del proyecto en el que estás que han cambiado.",
-          "d": "<code>push [ID…] [--all] [--project DIR] [-t H] [--account C]</code>. En la app: «Conversaciones en tu servidor» → «Subir»."
+          "d": "<code>push [ID…] [--all] [--project DIR] [-t H] [--account C]</code>. En la app: Llevar → Conversaciones → Mi servidor."
         },
         {
           "path": [
@@ -2450,7 +2451,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "push --account",
           "t": "Dejas tu cuenta en el servidor",
           "s": "Escribes copysse push --account. Sirve para empezar en otro PC sin volver a iniciar sesión.",
-          "d": "<code>--account</code> sin valor = llevar la cuenta; con valor sigue eligiendo la cuenta local. Para otra cuenta: <code>--share-account --account NOMBRE</code>. En la app: Llevar mi cuenta → «Por mi servidor»."
+          "d": "<code>--account</code> sin valor = llevar la cuenta; con valor sigue eligiendo la cuenta local. Para otra cuenta: <code>--share-account --account NOMBRE</code>. En la app: Llevar → Cuenta → Mi servidor."
         },
         {
           "path": [
@@ -2486,7 +2487,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "doble cifrado",
           "t": "La cifra dos veces",
           "s": "Primero con una frase de entrega que escribes ahora y no se guarda en ningún sitio; después con la llave de tu espacio. Si alguien saca la frase del espacio, sigue sin poder abrirla.",
-          "d": "<code>secret.Space.LockDelivery</code>: sello <code>{format, delivery:{id, expires_at}, payload}</code>. Una frase de entrega igual a la del espacio se rechaza (se comprueba abriendo <code>key.age</code>).",
+          "d": "<code>secret.Space.LockDelivery</code>: sello <code>{format, delivery:{id, expires_at}, payload}</code>. Por defecto, siempre; con <code>--no-delivery-passphrase</code> (peligro) va solo con la llave del espacio. Una frase de entrega igual a la del espacio se rechaza (se comprueba abriendo <code>key.age</code>).",
           "set": {
             "cli": [
               "",
@@ -2505,7 +2506,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "subir",
           "t": "La deja con caducidad",
           "s": "Queda en tu espacio y caduca a las 24 h, o lo que pidas entre 1 hora y 7 días. Nunca va a un grupo.",
-          "d": "<code>credenciales/&lt;caducidad unix&gt;-&lt;sha256&gt;.age</code>; el registro de entregas va dentro del índice cifrado (<code>server ls --accounts</code>). Cada orden borra antes lo caducado.",
+          "d": "<code>credenciales/&lt;caducidad unix&gt;-&lt;sha256&gt;.age</code>; el registro de entregas va dentro del índice cifrado (<code>server account ls</code>; <code>server account rm</code> la quita). Cada orden borra antes lo caducado.",
           "ne": "cu_ent",
           "st": "SUBIDA",
           "set": {
@@ -2523,7 +2524,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "pull --account",
           "t": "En el otro PC, la recoges",
           "s": "En tu otro PC escribes copysse pull --account y aceptas el mismo aviso.",
-          "d": "En la app: Traer mi cuenta → «Desde mi servidor»."
+          "d": "En la app: Traer → De mi servidor → Cuenta. Una entrega <b>sin frase</b> (<code>dn-…</code>) nunca se elige sola: se nombra con <code>--delivery ID --no-delivery-passphrase</code> y se acepta <code>unverified_delivery</code>, porque nada prueba quién la dejó."
         },
         {
           "path": [
@@ -2609,7 +2610,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           ],
           "w": "session export",
           "t": "Exportas un chat a un archivo",
-          "s": "Escribes copysse session export (o, en la app, Llevar conversaciones).",
+          "s": "Escribes copysse session export (o, en la app, Llevar → Conversaciones).",
           "d": "<code>session export [ID…] [--latest] [-o ARCHIVO] [--with-memory] [--with-checkpoints]</code> Para otra persona, <code>--share</code>: los mismos filtros que un grupo."
         },
         {
@@ -2718,6 +2719,187 @@ details.det[open] summary::before{transform:rotate(45deg)}
       ]
     },
     {
+      "n": "Gestión: leer, borrar y recuperar una conversación",
+      "c": "ok",
+      "estado": {
+        "titulo": "La conversación",
+        "lista": [
+          [
+            "CUENTA",
+            "En su cuenta"
+          ],
+          [
+            "PAPELERA",
+            "En la papelera"
+          ]
+        ],
+        "inicial": "CUENTA"
+      },
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "ui"
+          ],
+          "w": "Gestión",
+          "t": "Abres Gestión → Conversaciones",
+          "s": "Ves las conversaciones de todas tus herramientas y cuentas, con su último uso, lo que ocupan y cómo están. No se conecta a ningún sitio.",
+          "d": "<code>ChatsList</code> → <code>app.Chats.List</code>. En la terminal: <code>session list --all --all-accounts</code>. Hasta 1 MiB se lee entero cada registro; si es mayor, el principio y el final (lo aproximado lleva ≈)."
+        },
+        {
+          "path": [
+            "puente",
+            "core",
+            "claude",
+            "cuentas"
+          ],
+          "w": "leer",
+          "rt": "mensajes",
+          "t": "Lees el chat",
+          "s": "Lo enseña por páginas, empezando por lo último. Es texto, nunca una página web: nada de lo que haya dentro puede ejecutarse.",
+          "d": "<code>ChatShow</code>: <code>TranscriptReader</code> del adaptador, línea a línea con topes (200 mensajes por página, 1000 como mucho). Claude Code y Codex. Al cerrar el visor se suelta la memoria.",
+          "ne": "puente_core"
+        },
+        {
+          "path": [
+            "core",
+            "claude"
+          ],
+          "w": "¿se puede?",
+          "t": "Antes de borrar, comprueba",
+          "s": "No borra una que esté abierta ni una que trabaje en el servidor. Si no puede saberlo, tampoco.",
+          "d": "<code>AgentTracker</code> y <code>ProcessLister</code> (procesos vivos), <code>handoffs/</code> de aquí y los que llegaron a este equipo. Los subagentes de Codex, también. Se repite al confirmar y justo antes de mover: si cambió, <code>chat_changed</code>.",
+          "ne": "core_claude"
+        },
+        {
+          "path": [
+            "puente",
+            "present"
+          ],
+          "w": "plan",
+          "rt": "pregunta",
+          "t": "Te enseña el plan y pregunta",
+          "s": "Dice qué va a la papelera, cuánto ocupa y si puede ser la única copia. Es una pregunta normal, porque se puede recuperar.",
+          "d": "<code>StartChatsRemove</code> / <code>session rm</code>: confirmación <code>session_rm</code>. Por antigüedad: <code>StartChatsPrune</code> / <code>session prune --older-than 90d</code>, que deja con su motivo lo que no puede mover.",
+          "ne": "puente_present",
+          "set": {
+            "puente": [
+              "¿mover?",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "candado",
+          "t": "Coge el candado de la papelera",
+          "s": "Solo un copysse a la vez toca la papelera: ni dos ventanas ni la app y la terminal se pisan.",
+          "d": "<code>&lt;config&gt;/trash.lock</code> (<code>infra/lockfile</code>: flock o LockFileEx). Lo suelta el sistema si el proceso muere. Espera 5 s; si no, <code>busy</code> (código 7).",
+          "ne": "core_cfg",
+          "set": {
+            "puente": [
+              "",
+              "info"
+            ],
+            "config": [
+              "candado",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "instalador",
+            "cuentas"
+          ],
+          "w": "mover",
+          "t": "Mueve todo o nada",
+          "s": "Se lleva la conversación y lo que es solo suyo. La memoria del proyecto y lo que comparten otras se queda. Si algo falla a mitad, vuelve a su sitio.",
+          "d": "<code>fsx</code>; qué es de cada una lo dice el adaptador (<code>ChatOwner</code>, <code>infra/owned</code>), sin seguir enlaces. Entre discos: copia con nombre temporal, fsync, renombrar y, al final, borrar el original.",
+          "ne": "inst_cuentas",
+          "set": {
+            "cuentas": [
+              "sin el chat",
+              "mut"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "papelera",
+          "t": "Queda 30 días en la papelera",
+          "s": "La entrada no se ve hasta que está entera. Mirar la papelera nunca borra nada.",
+          "d": "<code>trash/.new-&lt;id&gt;</code> → <code>trash/&lt;id&gt;</code> con <code>manifest.json</code> y <code>files/</code>. Caduca con la más tardía de tres fechas y solo se borra lo que ya se vio caducado 24 h antes, al usar <code>rm</code>/<code>prune</code> o abrir la app; sin fecha, o incompleta, no caduca.",
+          "ne": "core_cfg",
+          "st": "PAPELERA",
+          "k": "ok",
+          "set": {
+            "config": [
+              "30 días",
+              "ok"
+            ]
+          },
+          "obs": [
+            "si copysse muere a mitad, el siguiente lo arregla"
+          ]
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "restaurar",
+          "t": "Te arrepientes",
+          "s": "La pides de vuelta. Si en su sitio hay otra cosa, no se pisa.",
+          "d": "<code>StartTrashRestore</code> / <code>session trash restore ID</code>; con conflicto, <code>trash_conflict</code> y «Recuperar» (<code>--partial</code>): devuelve lo que falta y deja lo que choca al lado, como <code>archivo.copysse-&lt;id&gt;</code>.",
+          "ne": "core_cfg",
+          "obs": []
+        },
+        {
+          "path": [
+            "core",
+            "instalador",
+            "cuentas"
+          ],
+          "w": "devolver",
+          "t": "Vuelve a su cuenta",
+          "s": "Todo vuelve a donde estaba y puedes seguirla como siempre.",
+          "d": "La fecha se pone al día para que la herramienta no la limpie por antigua. La entrada se borra solo si no queda nada en ella.",
+          "ne": "inst_cuentas",
+          "st": "CUENTA",
+          "k": "ok",
+          "set": {
+            "cuentas": [
+              "de vuelta",
+              "ok"
+            ],
+            "config": [
+              "",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "trash empty",
+          "t": "Vaciarla es otra cosa",
+          "s": "Vaciar la papelera sí es para siempre: es una pregunta de peligro.",
+          "d": "<code>session trash empty [--older-than 7d] --accept trash_empty</code>; <code>-y</code> no basta. Las skills tienen su propia papelera (<code>ext trash</code>).",
+          "k": "warn"
+        }
+      ]
+    },
+    {
       "n": "Pasar el trabajo al servidor",
       "c": "ok",
       "estado": {
@@ -2771,7 +2953,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "server check",
           "t": "Mira qué hay en el servidor",
           "s": "Comprueba que allí hay tmux, git, copysse y el agente, sitio en el disco y que no hay otro traspaso del mismo proyecto. Si falta copysse, puede subirlo él mismo si se lo permites.",
-          "d": "§5.4: <code>ssh</code>, <code>os</code>, <code>copysse</code>, <code>tmux</code>, <code>git</code> (local ≥ 2.40), <code>agent</code>, <code>account</code>, <code>runtime.*</code>, <code>space</code>, <code>ignored</code>, <code>busy</code> (código 7) y <code>perms</code>; un fallo es el código 6. <code>--install-copysse</code> (confirmación <code>install_copysse</code>) sube el binario y comprueba su sha256 y los permisos de <code>~/.local/bin</code>. Mirar no crea carpetas.",
+          "d": "§5.4: <code>ssh</code>, <code>os</code>, <code>copysse</code>, <code>tmux</code>, <code>git</code> (local ≥ 2.40), <code>agent</code>, <code>account</code>, <code>runtime.*</code>, <code>space</code>, <code>ignored</code>, <code>busy</code> (código 7) y <code>perms</code>; un fallo es el código 6. <code>--install-copysse</code> (confirmación <code>install_copysse</code>) sube el binario y comprueba su sha256 y los permisos de <code>~/.local/bin</code>. Exige copysse v0.3.1 o posterior allí, mirando cómo se porta y no solo lo que dice. Mirar no crea carpetas.",
           "ne": "ssh_sshd"
         },
         {
@@ -2906,7 +3088,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           ],
           "w": "handoffs/ID.json",
           "t": "Apunta que está en el servidor",
-          "s": "Este PC recuerda que ese chat sigue en el servidor. En la app sale en Inicio, en «En el servidor».",
+          "s": "Este PC recuerda que ese chat sigue en el servidor. En la app sale en Inicio, en «Trabajando en tu servidor», y en Servidor → Sesiones.",
           "d": "<code>&lt;config&gt;/handoffs/ID.json</code> (0600), id <code>h-AAAAMMDD-HHMM-xxxx</code>: servidor, proyecto, herramienta, chat, <code>S</code>, la base y la sesión tmux. <code>handoff status</code> lo enseña con <code>state</code> (<code>running</code>, <code>stopped</code>, <code>missing</code>) y <code>changes</code>."
         },
         {
@@ -3399,7 +3581,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "w": "chat rm",
           "t": "Pides borrar una del servidor",
           "s": "Primero miras qué se borraría: copysse te da una referencia con la versión que has visto.",
-          "d": "<code>server chat rm ID… --dry-run</code>: <code>preview.stored[].ref</code> = <code>herramienta:id@rev</code>. El id, entero, por su principio (8 o más) o como <code>herramienta:id</code>. En la app: «En tu servidor» → «Borrar del servidor…».",
+          "d": "<code>server chat rm ID… --dry-run</code>: <code>preview.stored[].ref</code> = <code>herramienta:id@rev</code>. El id, entero, por su principio (8 o más) o como <code>herramienta:id</code>. En la app: Servidor → Conversaciones → «Borrar del servidor…».",
           "obs": []
         },
         {
@@ -3478,6 +3660,297 @@ details.det[open] summary::before{transform:rotate(45deg)}
       ]
     },
     {
+      "n": "Skills: revisarlas y llevarlas por tu servidor",
+      "c": "ok",
+      "estado": {
+        "titulo": "La skill en el otro PC",
+        "lista": [
+          [
+            "NO",
+            "No está"
+          ],
+          [
+            "INSTALADA",
+            "Instalada"
+          ]
+        ],
+        "inicial": "NO"
+      },
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "ext push",
+          "t": "Subes una skill",
+          "s": "Escribes copysse ext push skill:revisar, o la eliges en Llevar → Skills. Con --fav van tus favoritas.",
+          "d": "<code>ext push (REF… | --fav | --kind | --all) [--from HERR[:CUENTA]]</code>. Sin nombrar nada, error de uso. <code>ext fav add|rm|ls</code>: <code>ext-favorites.json</code>."
+        },
+        {
+          "path": [
+            "core",
+            "claude",
+            "cuentas"
+          ],
+          "w": "leer",
+          "t": "Lee solo lo tuyo",
+          "s": "Lee la carpeta de la skill. Lo de plugins, de la nube o del producto no es tuyo y no va.",
+          "d": "Puertos de extensiones del adaptador. Si está en la cuenta y en el equipo, <code>--scope</code> dice cuál.",
+          "ne": "core_claude"
+        },
+        {
+          "path": [
+            "core"
+          ],
+          "w": "mirar dentro",
+          "t": "Busca secretos y código",
+          "s": "Mira si lleva contraseñas o llaves y qué ejecuta. Lo que parece secreto no sube sin que lo pidas.",
+          "d": "<code>infra/secretname</code> y <code>infra/secretscan</code>; <code>--with-secrets</code> es de peligro. <code>extkit.CodeHints</code>: ante la duda, ejecuta.",
+          "set": {
+            "core": [
+              "¿secretos?",
+              "warn"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "skills"
+          ],
+          "w": "cifrada",
+          "rt": "rev",
+          "t": "Queda cifrada en tu espacio",
+          "s": "Se cifra en tu PC y se guarda en un espacio aparte. El servidor no puede leerla y un copysse antiguo no la toca.",
+          "d": "<code>personal-copysse-extensions</code>: índice con MAC, HEAD y candado propios. Nunca a un grupo (código 2).",
+          "ne": "cu_skills",
+          "k": "ok",
+          "set": {
+            "skills": [
+              "subida",
+              "ok"
+            ],
+            "core": [
+              "",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "ext pull",
+          "t": "En otro PC, la pides",
+          "s": "Escribes copysse ext pull skill:revisar --to claude:2. Antes puedes leerla con ext remote show, sin instalarla.",
+          "d": "<code>ext pull (REF… | --fav | --all) [--to HERR[:CUENTA]]</code>; <code>ext remote show REF[@N]</code> descifra en una carpeta temporal 0700 que se borra siempre."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "skills"
+          ],
+          "w": "bajar",
+          "rt": "objeto",
+          "t": "La baja y la comprueba",
+          "s": "La baja, comprueba que es la que dice la lista y la abre en una carpeta temporal privada.",
+          "d": "sha256, MAC del índice y hash del contenido recalculado: manda el contenido, no lo que diga el índice.",
+          "ne": "cu_skills"
+        },
+        {
+          "path": [
+            "cli",
+            "present"
+          ],
+          "w": "peligro",
+          "rt": "lo que ejecuta",
+          "t": "Enseña lo que ejecuta y pregunta",
+          "s": "Si ejecuta programas, los ves y lo aceptas expresamente: decir que sí a todo no basta.",
+          "d": "<code>runs_code</code> es de peligro en copy, import y pull: <code>--accept runs_code</code> o en una terminal de verdad, nunca <code>-y</code> ni una tubería.",
+          "set": {
+            "cli": [
+              "¿aceptas?",
+              "warn"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core"
+          ],
+          "w": "plugin: no",
+          "t": "Si es un plugin, se para",
+          "s": "Una carpeta que también es un plugin ejecutaría cosas al abrir la siguiente sesión, sin usar la skill. Esa no se instala si no lo pides aparte.",
+          "d": "<code>.claude-plugin</code> y parecidos (EXTENSIONES.md §6): <code>unsupported</code>, <code>cause: plugin</code>. Con <code>--allow-plugin</code>, confirmación de peligro <code>ext_plugin</code>.",
+          "k": "warn",
+          "set": {
+            "cli": [
+              "",
+              "info"
+            ]
+          },
+          "obs": [
+            "la de este ejemplo no lo es y sigue"
+          ]
+        },
+        {
+          "path": [
+            "core",
+            "instalador",
+            "cuentas"
+          ],
+          "w": "instalar",
+          "t": "La instala sin pisar nada",
+          "s": "La pone en la cuenta que elegiste. Si allí hay otra distinta, se conserva, salvo que pidas reemplazarla, y entonces queda una copia.",
+          "d": "Todo o nada, en un solo <code>fsx.Apply</code>; <code>--replace</code> deja respaldo.",
+          "ne": "inst_cuentas",
+          "k": "ok",
+          "st": "INSTALADA",
+          "set": {
+            "cuentas": [
+              "skill puesta",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "skills"
+          ],
+          "w": "remote rm",
+          "t": "Borrarla del servidor",
+          "s": "Se borra con todas sus versiones, nombrando la versión que viste. La de tus equipos se queda.",
+          "d": "<code>ext remote rm REF@N --accept server_ext_rm</code>; si otro equipo la cambió, <code>ext_changed</code> y no se borra nada.",
+          "ne": "cu_skills",
+          "k": "warn",
+          "set": {
+            "skills": [
+              "borrada",
+              "mut"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "n": "Mirar y parar lo que hay abierto en tu servidor",
+      "c": "ok",
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "server sessions",
+          "t": "Preguntas qué hay abierto",
+          "s": "Escribes copysse server sessions, o abres Servidor → Sesiones. Solo mira.",
+          "d": "<code>server sessions [--all] [--server S]</code> (<code>app.ServerSessions.List</code>). Nunca en el servidor de un grupo."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user"
+          ],
+          "w": "preguntar",
+          "t": "Responde el copysse de allí",
+          "s": "Pregunta al copysse que hay en el servidor. Si falta o es antiguo, lo dice y cómo ponerlo al día.",
+          "d": "<code>handoff list</code> y <code>session list --all --all-accounts --open --json</code>, con topes. <code>missing: no_copysse | old_copysse</code> → <code>server check --install-copysse</code>.",
+          "ne": "sshd_cu"
+        },
+        {
+          "path": [
+            "cu_user",
+            "handoffs"
+          ],
+          "w": "traspasos",
+          "rt": "todos",
+          "t": "Los trabajos, de cualquier PC tuyo",
+          "s": "Salen todos los trabajos pasados a ese usuario, también los que pasaste desde otro PC. Traerlos de vuelta solo se puede desde el que los pasó.",
+          "d": "<code>from</code> es declarado; <code>here</code> dice si fue este equipo. Uno ilegible sale como <code>unreadable</code> y nada suyo se para ni se borra."
+        },
+        {
+          "path": [
+            "cu_user"
+          ],
+          "w": "procesos",
+          "t": "Y los agentes sueltos",
+          "s": "También los claude y codex que abriste allí a mano, si son del mismo usuario.",
+          "d": "Conversaciones abiertas (<code>HERRAMIENTA:CUENTA:ID</code>) y procesos (<code>HERRAMIENTA:PID@INICIO</code>). Lo que solo lleva el nombre de la herramienta se ve, pero sin referencia."
+        },
+        {
+          "path": [
+            "cli",
+            "present"
+          ],
+          "w": "lista",
+          "t": "Lo enseña en tres grupos",
+          "s": "Trabajos, conversaciones abiertas y procesos. Lo que no se pudo mirar lo dice y lo demás sale igual.",
+          "d": "<code>handoffs[]</code>, <code>sessions[]</code>, <code>processes[]</code>, <code>handoffs_error</code>, <code>sessions_error</code>, <code>truncated</code>."
+        },
+        {
+          "path": [
+            "tu",
+            "cli"
+          ],
+          "w": "session stop",
+          "t": "Pides parar uno",
+          "s": "Parar un trabajo de este PC es una pregunta normal. Uno de otro PC, o un agente suelto, es de peligro y hay que nombrarlo tal como se vio.",
+          "d": "<code>handoff_stop</code> (normal) o <code>server_stop</code> (peligro; con <code>--accept</code>, la referencia lleva la hora de inicio).",
+          "k": "warn",
+          "set": {
+            "cli": [
+              "¿parar?",
+              "warn"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user"
+          ],
+          "w": "parar",
+          "t": "El servidor lo comprueba otra vez",
+          "s": "Allí vuelve a mirar que es el mismo programa, del mismo usuario y de la misma hora. Si no lo es, no hace nada. Le pide que termine; nunca lo mata.",
+          "d": "pidfd en Linux; ejecutable, uid e inicio (±2 s); si no, <code>process_changed</code>. SIGTERM y 15 s; si no termina, código 7. Un traspaso propio se cierra como <code>handoff back --stop</code>.",
+          "ne": "core_ssh",
+          "k": "ok",
+          "set": {
+            "cli": [
+              "",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core"
+          ],
+          "w": "ante la duda",
+          "t": "Si no se puede saber, no se para",
+          "s": "Si no se sabe qué trabajos hay, o si dos conversaciones dicen el mismo proceso, no se para nada.",
+          "d": "AUDITORIA_v0.4.0.md, B1, B2 y B3. <code>server session rm</code> manda una conversación a la papelera de allí con las mismas reglas.",
+          "k": "warn"
+        }
+      ]
+    },
+    {
       "n": "SSHorus con botones (fase 4)",
       "c": "prop",
       "pasos": [
@@ -3517,52 +3990,6 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "tag": "Pendiente",
           "s": "SSHorus abre una pestaña del servidor enganchada a la sesión tmux del agente, para verlo y escribirle desde cualquier PC.",
           "d": "<code>ssh -t -- vps tmux -L copysse attach -t copysse-…</code> (campo <code>attach</code> del JSON). SSHorus necesita un modo «enganchar sesión externa» solo para <code>-L copysse</code>."
-        }
-      ]
-    },
-    {
-      "n": "Skills favoritas en tu servidor (idea)",
-      "c": "prop",
-      "pasos": [
-        {
-          "path": [
-            "tu",
-            "cli"
-          ],
-          "w": "ext push",
-          "t": "Marcas tus skills favoritas",
-          "tag": "Propuesto",
-          "s": "Marcarías skills y otras extensiones como favoritas, en la CLI y en la app.",
-          "d": "HOJA_DE_RUTA.md (idea del 2026-11-26): <code>ext push</code> / <code>ext pull</code> o <code>push --skills</code>; primero la CLI con <code>--json</code>."
-        },
-        {
-          "path": [
-            "core",
-            "claude",
-            "cuentas"
-          ],
-          "w": "leer",
-          "t": "Las lee de tu cuenta",
-          "tag": "Propuesto",
-          "s": "Con lo que ya hace copysse ext: solo lo tuyo, y nunca secretos sin --with-secrets.",
-          "d": "Misma lista blanca de lo que puede viajar que <code>ext export</code>.",
-          "ne": "core_claude"
-        },
-        {
-          "path": [
-            "core",
-            "ssh",
-            "sshd",
-            "cu_user",
-            "skills"
-          ],
-          "w": "subir cifradas",
-          "rt": "skills",
-          "t": "Quedan cifradas en tu espacio",
-          "tag": "Propuesto",
-          "s": "Se guardan cifradas en tu espacio personal, y en cualquier PC o cuenta las reinstalas con una orden.",
-          "d": "Mismo almacén y mismo cifrado que los chats. Después de la fase 3.",
-          "ne": "cu_skills"
         }
       ]
     }

@@ -88,7 +88,7 @@ func TestPutCrossDevice(t *testing.T) {
 	if _, err := os.Lstat(a.Path); !os.IsNotExist(err) {
 		t.Fatalf("sigue el original: %v", err)
 	}
-	if err := tr.RestoreExt(ctx, out[0].ID, a.Path); err != nil {
+	if err := tr.RestoreExt(ctx, out[0].ID, a.Path, false); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(filepath.Join(a.Path, "x.sh")); err != nil || fi.Mode().Perm() != 0o755 {
@@ -107,7 +107,7 @@ func TestRestoreNeverOverwrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	again := skillAt(t, home, "a")
-	if err := tr.RestoreExt(ctx, out[0].ID, again.Path); !errors.Is(err, fsplan.ErrExists) {
+	if err := tr.RestoreExt(ctx, out[0].ID, again.Path, false); !errors.Is(err, fsplan.ErrExists) {
 		t.Fatalf("%v", err)
 	}
 	// Ni a través de un enlace roto que ocupe su sitio.
@@ -115,7 +115,7 @@ func TestRestoreNeverOverwrites(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(filepath.Join(home, "nada"), again.Path); err == nil {
-		if err := tr.RestoreExt(ctx, out[0].ID, again.Path); !errors.Is(err, fsplan.ErrExists) {
+		if err := tr.RestoreExt(ctx, out[0].ID, again.Path, false); !errors.Is(err, fsplan.ErrExists) {
 			t.Fatalf("enlace: %v", err)
 		}
 	}
@@ -136,7 +136,7 @@ func TestHostileIDs(t *testing.T) {
 		if err := tr.DeleteExt(ctx, []string{id}); err == nil {
 			t.Errorf("borrar %q", id)
 		}
-		if err := tr.RestoreExt(ctx, id, filepath.Join(out, "x")); err == nil {
+		if err := tr.RestoreExt(ctx, id, filepath.Join(out, "x"), false); err == nil {
 			t.Errorf("restaurar %q", id)
 		}
 	}
@@ -235,7 +235,7 @@ func TestDefaultPlaces(t *testing.T) {
 	}
 	done, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := tr.RestoreExt(done, "x-20261130-100000-00000001", filepath.Join(home, "a")); !errors.Is(err, context.Canceled) {
+	if err := tr.RestoreExt(done, "x-20261130-100000-00000001", filepath.Join(home, "a"), false); !errors.Is(err, context.Canceled) {
 		t.Fatalf("%v", err)
 	}
 }

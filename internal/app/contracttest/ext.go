@@ -174,9 +174,25 @@ func checkExtReader(t testing.TB, tool app.Tool, acc domain.Account, fx ExtFixtu
 	for _, p := range payloads {
 		checkPayload(t, p, listed[p.Ext.Key])
 	}
+	checkRefScopes(t, rd, acc, refs)
 	missing := []domain.ExtRef{{Kind: domain.ExtSkill, Name: "no-existe-0000", Origin: domain.OriginUser}}
 	if got, _, err := rd.ReadExtensions(context.Background(), acc, missing); err == nil && len(got) > 0 {
 		t.Errorf("ReadExtensions(inexistente) devuelve %d cargas sin error", len(got))
+	}
+}
+
+// checkRefScopes: una referencia con alcance nunca lee la de otro: o la de ese
+// alcance, o un error.
+func checkRefScopes(t testing.TB, rd app.ExtensionReader, acc domain.Account, refs []domain.ExtRef) {
+	t.Helper()
+	for _, r := range refs {
+		for _, sc := range []domain.ExtScope{domain.ScopeAccount, domain.ScopeMachine} {
+			r.Scope = sc
+			got, _, err := rd.ReadExtensions(context.Background(), acc, []domain.ExtRef{r})
+			if err == nil && (len(got) != 1 || got[0].Ext.Scope != sc) {
+				t.Errorf("ReadExtensions(%s de alcance %s) devuelve otra: %+v", r.Key(), sc, got)
+			}
+		}
 	}
 }
 
@@ -205,7 +221,7 @@ func fixtureRefs(t testing.TB, tool app.Tool, acc domain.Account, fx ExtFixture)
 		if !ok {
 			t.Fatalf("ListExtensions no devuelve la extensión %s del Fixture", k)
 		}
-		refs = append(refs, domain.ExtRef{Kind: e.Kind, Name: e.Name, Origin: e.Origin, Project: e.Project})
+		refs = append(refs, e.Ref())
 	}
 	return refs, byKey
 }

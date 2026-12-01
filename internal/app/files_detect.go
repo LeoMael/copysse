@@ -13,7 +13,7 @@ type FileKind string
 // Clases de archivo que reconoce DetectFile.
 const (
 	FileConversations FileKind = "conversations" // paquete .copysse (gzip+tar con manifiesto de copysse)
-	FileExtensions    FileKind = "extensions"    // paquete .copysse de extensiones (skills, MCP…)
+	FileExtensions    FileKind = "extensions"    // paquete .copysse de extensiones (skills, commands, agents o reglas)
 	FileAccount       FileKind = "account"       // inicio de sesión cifrado con age (.copysse-auth)
 	FileUnknown       FileKind = "unknown"       // cualquier otra cosa
 )

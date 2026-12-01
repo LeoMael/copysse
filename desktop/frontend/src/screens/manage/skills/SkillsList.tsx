@@ -2,12 +2,12 @@ import { useState } from "react";
 import type { ExtItem, ExtMatrix } from "../../../bridge/extTypes";
 import { CopyExts } from "../../../components/ext/CopyExts";
 import { ExtViewer } from "../../../components/ext/ExtViewer";
-import { bySource, clashing, extId, isFileKind } from "../../../components/ext/extView";
+import { bySource, extId, isFileKind } from "../../../components/ext/extView";
 import { presenceOf, presenceText } from "../../../components/ext/extPresence";
 import { usePlaces } from "../../../components/ext/usePlaces";
 import { OpDialog } from "../../../components/op/OpDialog";
+import { SplitView } from "../../../components/shell/SplitView";
 import { Card } from "../../../components/ui/card";
-import { useAllAccounts } from "../../../hooks/queries";
 import { useOperation } from "../../../hooks/useOperation";
 import { useSelection } from "../../../hooks/useSelection";
 import type { Navigate } from "../../types";
@@ -15,7 +15,7 @@ import { SkillRow } from "./SkillRow";
 import { SkillsBulk } from "./SkillsBulk";
 
 interface Props {
-  /** Todas (para saber cuáles se pisan) y las que se ven. */
+  /** Todas y las que se ven. */
   items: ExtItem[];
   shown: ExtItem[];
   matrix: ExtMatrix | undefined;
@@ -36,28 +36,30 @@ export function SkillsList({ items, shown, matrix, onNavigate }: Props) {
   const selection = useSelection("skills");
   const [viewing, setViewing] = useState<ExtItem | null>(null);
   const [copying, setCopying] = useState<ExtItem[] | null>(null);
-  const clashes = clashing(items, useAllAccounts().data ?? []);
   const chosen = items.filter((x) => selection.has(extId(x)));
   const send = (list: ExtItem[]) => sendTo(onNavigate, list);
-  const remove = (list: ExtItem[]) => void op.run((b) => b.StartExtRemove(list));
+  const remove = (list: ExtItem[]) => {
+    setViewing(null);
+    void op.run((b) => b.StartExtRemove(list));
+  };
   return (
-    <>
-      <Card>
+    <SplitView empty="Pulsa «Ver» en una skill para leerla aquí." className="gap-4">
+      <Card className="relative fill:min-h-24 fill:overflow-y-auto">
         <ul aria-label="Skills" className="divide-y divide-border">
           {shown.map((x) => {
             const presence = presenceOf(x, matrix);
             return (
-              <SkillRow key={extId(x)} x={x} place={place(x)} presence={presence ? presenceText(presence, place) : ""} clashes={clashes} checked={selection.has(extId(x))}
+              <SkillRow key={extId(x)} x={x} place={place(x)} presence={presence ? presenceText(presence, place) : ""} checked={selection.has(extId(x))} current={viewing !== null && extId(viewing) === extId(x)}
                 busy={op.state.phase !== "idle"} onToggle={() => selection.toggle(extId(x))} onView={() => setViewing(x)} onCopy={() => setCopying([x])}
                 onSend={() => send([x])} onRemove={() => remove([x])} />
             );
           })}
         </ul>
       </Card>
-      {chosen.length > 0 && <SkillsBulk chosen={chosen} clashes={clashes} onClear={() => selection.set([])} onCopy={setCopying} onSend={send} onRemove={remove} />}
-      {viewing && <ExtViewer item={viewing} place={place(viewing)} onClose={() => setViewing(null)} />}
+      {chosen.length > 0 && <SkillsBulk chosen={chosen} onClear={() => selection.set([])} onCopy={setCopying} onSend={send} onRemove={remove} />}
+      {viewing && <ExtViewer key={extId(viewing)} item={viewing} place={place(viewing)} onClose={() => setViewing(null)} />}
       {copying && <CopyExts items={copying} onClose={() => setCopying(null)} />}
       <OpDialog title="Borrar" op={op} />
-    </>
+    </SplitView>
   );
 }

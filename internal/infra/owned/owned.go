@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"copysse/internal/app"
 )
@@ -67,9 +68,10 @@ func (l *Lister) add(out *app.OwnedFiles, seen map[string]bool, path string) err
 	case err != nil:
 		return err
 	case fi.IsDir():
-		out.Files = append(out.Files, app.OwnedFile{Path: path, Size: treeSize(path), Dir: true})
+		size, mod := measureTree(path, fi.ModTime())
+		out.Files = append(out.Files, app.OwnedFile{Path: path, Size: size, Dir: true, Mod: mod})
 	default:
-		out.Files = append(out.Files, app.OwnedFile{Path: path, Size: fi.Size()})
+		out.Files = append(out.Files, app.OwnedFile{Path: path, Size: fi.Size(), Mod: fi.ModTime()})
 	}
 	return nil
 }
@@ -133,17 +135,26 @@ func Reachable(base, path string) (bool, error) {
 	return true, nil
 }
 
-// treeSize es lo que ocupan los archivos normales bajo dir; lo que no se
-// puede medir no suma.
-func treeSize(dir string) int64 {
+// measureTree es lo que ocupan los archivos normales bajo dir y la fecha más
+// reciente (mod, la de dir, o la de algo de dentro); lo que no se puede
+// medir no suma.
+func measureTree(dir string, mod time.Time) (int64, time.Time) {
 	var n int64
 	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if err == nil && d.Type().IsRegular() {
-			if fi, err := d.Info(); err == nil {
-				n += fi.Size()
-			}
+		if err != nil {
+			return nil
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return nil
+		}
+		if d.Type().IsRegular() {
+			n += fi.Size()
+		}
+		if fi.ModTime().After(mod) {
+			mod = fi.ModTime()
 		}
 		return nil
 	})
-	return n
+	return n, mod
 }

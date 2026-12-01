@@ -123,20 +123,14 @@ func payloadFromDisk(v BundleView, listed map[string]bool, d diskExt) (domain.Ex
 	}
 	// El índice no es de fiar: lo que ejecuta código se deduce del contenido,
 	// no de lo que el paquete diga (para que se pida la confirmación).
-	p.Ext.RunsCode = p.Ext.RunsCode || runsCodeByContent(p)
+	p.Ext.RunsCode, p.Ext.Plugin = p.Ext.RunsCode || runsCodeByContent(p), extkit.IsPlugin(p.Files)
 	return p, nil
 }
 
-// runsCodeByContent dice si el contenido de p ejecuta código: scripts en una
-// skill o un MCP que lanza un comando.
+// runsCodeByContent dice si el contenido de p ejecuta código: sus archivos o
+// un MCP que lanza un comando.
 func runsCodeByContent(p domain.ExtPayload) bool {
-	switch p.Ext.Kind {
-	case domain.ExtSkill:
-		return extkit.RunsCode(p.Files)
-	case domain.ExtMCP:
-		return p.MCP != nil && p.MCP.Transport == domain.MCPStdio
-	}
-	return false
+	return extkit.RunsCode(p.Files) || p.MCP != nil && p.MCP.Transport == domain.MCPStdio
 }
 
 // checkExtRow comprueba los valores de la fila del índice.

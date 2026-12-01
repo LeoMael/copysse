@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/extkit"
 	"copysse/internal/infra/text"
 )
 
@@ -55,8 +56,9 @@ func (s *Skills) remoteDetail(ctx context.Context, v *view, x *domain.HubExt, re
 	file string) (*ExtDetail, error) {
 	line := s.locals().line(ctx, v, x)
 	line.Rev, line.Size, line.Bytes, line.Files, line.By, line.PushedAt = rev.N, rev.Size, rev.Bytes, rev.Files, rev.By, rev.PushedAt
-	out := &ExtDetail{Ext: p.Ext, Files: fileInfos(p.Files), Code: s.codeHints(p.Files), Remote: &line}
-	out.Ext.RunsCode = out.Ext.RunsCode || len(out.Code) > 0
+	out := &ExtDetail{Ext: p.Ext, Files: fileInfos(p.Files), Code: s.allHints(p.Files), Remote: &line}
+	out.Ext.RunsCode, out.Ext.Plugin = out.Ext.RunsCode || len(out.Code) > 0, extkit.IsPlugin(p.Files)
+	line.Plugin = out.Ext.Plugin
 	out.Ext.HasSecrets = out.Ext.HasSecrets || rev.WithSecrets
 	out.Ext.Scope, out.Ext.Account = "", "" // no está en ninguna cuenta: lo dice Remote
 	line.RunsCode, line.WithSecrets = out.Ext.RunsCode, rev.WithSecrets

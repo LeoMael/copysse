@@ -1,6 +1,5 @@
 // Las extensiones (skills, comandos, agentes, reglas…) en palabras del usuario. Sin React: se prueba aparte.
 import type { ExtItem, ExtKind, ExtOrigin, ExtRef, RemoteExt } from "../../bridge/extTypes";
-import type { Account } from "../../bridge/types";
 import { plural } from "../../lib/format";
 
 /** Las herramientas cuyas extensiones sabe gestionar copysse. */
@@ -40,36 +39,17 @@ export function whyNotRemovable(x: ExtItem): string {
 }
 
 /** Lo que no se puede hacer con ella y por qué, en una línea ("" si se puede todo). */
-export function limitsText(x: ExtItem, clashes: Set<string>): string {
+export function limitsText(x: ExtItem): string {
   const rm = whyNotRemovable(x);
-  const cp = whyNotCopyable(x, clashes);
+  const cp = whyNotCopyable(x);
   if (cp && cp === rm) return `No se puede copiar, enviar ni borrar: ${cp}.`;
   return [cp && `No se puede copiar ni enviar: ${cp}.`, rm && `No se puede borrar: ${rm}.`].filter(Boolean).join(" ");
 }
 
 /** Por qué no se puede copiar ni enviar ("" = se puede). */
-export function whyNotCopyable(x: ExtItem, clashes: Set<string>): string {
-  if (clashes.has(extId(x))) return "está con el mismo nombre en la cuenta y en el equipo: borra o cambia de nombre una de las dos";
+export function whyNotCopyable(x: ExtItem): string {
   if (x.copyable) return "";
   return x.origin === "user" ? "copysse solo la muestra" : ORIGIN_WHY[x.origin].split(":")[0]!;
-}
-
-/**
- * Las que están a la vez en la cuenta y en el equipo con el mismo nombre: el motor no sabe cuál copiar (pide el origen) y
- * aquí se dice antes. Lo del equipo se lee con la cuenta principal.
- */
-export function clashing(items: ExtItem[], accounts: Account[]): Set<string> {
-  // Las cuentas añadidas de Antigravity no ven lo del equipo: ahí no hay choque.
-  const mine = items.filter((x) => x.origin === "user" && x.tool !== "agy");
-  const isMain = (x: ExtItem) => accounts.some((a) => a.tool === x.tool && a.name === x.account && a.main);
-  const out = new Set<string>();
-  for (const shared of mine.filter((x) => x.scope === "machine")) {
-    for (const own of mine.filter((x) => x.scope === "account" && x.tool === shared.tool && x.key === shared.key)) {
-      out.add(extId(own));
-      if (isMain(own)) out.add(extId(shared));
-    }
-  }
-  return out;
 }
 
 /** «Ejecuta código: a, b» (solo las que lo hacen; "" si ninguna). */
@@ -78,7 +58,7 @@ export function codeText(list: { name: string; runsCode: boolean }[]): string {
   return code.length > 0 ? `${plural(code.length, "Ejecuta", "Ejecutan")} código: ${code.map((x) => x.name).join(", ")}` : "";
 }
 
-/** El estado de una del servidor. Las que se separaron no se guardan aparte (como una conversación): no se tocan salvo que se pida. */
+/** El estado de una del servidor. El texto de las que se separaron es largo («Distinta aquí y en el servidor…»): aquí va corto. */
 export const remoteStatusText = (x: Pick<RemoteExt, "status" | "statusLabel">) => (x.status === "diverged" ? "Cambió aquí y allí" : x.statusLabel);
 
 export interface ExtFilter {

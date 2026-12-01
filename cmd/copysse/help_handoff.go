@@ -33,8 +33,12 @@ Uso:
       aparte, de forma normal (-y o --accept handoff_shared_user). Que pueda hacerse
       root sigue siendo un aviso de peligro.
       --replace reemplaza un traspaso del mismo proyecto que siga allí (peligro:
-      --accept replace). --install-copysse sube este copysse a ~/.local/bin si el
-      servidor no lo tiene y es del mismo sistema y arquitectura.
+      --accept replace). Hace falta allí un copysse 0.3.1 o posterior (código 6 si
+      no): --install-copysse sube este a ~/.local/bin si falta, es más antiguo o no se
+      puede saber, y el sistema y la arquitectura coinciden (confirmación
+      install_copysse). Uno que dice ser igual o más nuevo, pero no se comporta como
+      tal (le faltan correcciones de seguridad), se cambia con --accept
+      reinstall_copysse (peligro).
   copysse handoff status [SERVIDOR] [--project DIR | --all] [--json]
       Si el agente sigue en marcha, cuántos archivos cambió y la orden para verlo.
   copysse handoff back [SERVIDOR] [--id ID] [--project DIR] [--stop] [--keep-remote]

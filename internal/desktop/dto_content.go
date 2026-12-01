@@ -69,6 +69,11 @@ type StoredChat struct {
 	Note        string `json:"note"` // por qué no se puede traer ("" = se puede)
 	// LocalAccount es la cuenta de este equipo donde está ("" = no está aquí).
 	LocalAccount string `json:"localAccount"`
+	// CanRead: se puede leer (ServerChatShow). CanRemove: se puede borrar del
+	// servidor; si no, KeepNote dice por qué.
+	CanRead   bool   `json:"canRead"`
+	CanRemove bool   `json:"canRemove"`
+	KeepNote  string `json:"keepNote"`
 }
 
 // ChatVersion es una versión guardada de una conversación.

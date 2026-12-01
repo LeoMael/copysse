@@ -19,6 +19,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/lockfile"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/sys"
 )
@@ -34,6 +35,7 @@ var (
 const (
 	keyExt   = ".key"
 	stateExt = ".state.json"
+	lockExt  = ".state.lock"
 )
 
 func (s Store) serverDir(server string) (string, error) {
@@ -102,6 +104,25 @@ func (s Store) Save(ctx context.Context, server, space string, st domain.SyncSta
 		return err
 	}
 	return secret.WriteFileAtomic(p, append(data, '\n'))
+}
+
+// Update (app.HubState).
+func (s Store) Update(ctx context.Context, server, space string, change func(*domain.SyncState)) error {
+	p, err := s.file(server, space, lockExt)
+	if err != nil {
+		return err
+	}
+	l, err := lockfile.Acquire(ctx, p, lockfile.DefaultWait)
+	if err != nil {
+		return err
+	}
+	defer l.Release()
+	st, err := s.Load(ctx, server, space)
+	if err != nil {
+		return err
+	}
+	change(&st)
+	return s.Save(ctx, server, space, st)
 }
 
 // LoadKey lee la identidad del espacio; app.ErrNotConnected si no está.

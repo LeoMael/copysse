@@ -6,7 +6,7 @@ import { Callout } from "../Callout";
 /** Subir una cuenta sin frase de entrega (no_delivery_passphrase y keep_no_passphrase): lo que se pierde y lo que sigue igual. */
 export function DeliveryDetails({ delivery: d }: { delivery: DeliveryInfo }) {
   return (
-    <div role="group" aria-label="Sin frase de entrega" className="flex flex-col gap-3 text-[13px]">
+    <div role="group" aria-label="Sin frase de entrega" className="flex flex-col gap-3 text-[0.8125rem]">
       <Callout tone="danger" title="Lo que se pierde">
         <p>
           Quien entre en uno de tus equipos conectados, o robe la llave de tu espacio, y llegue a {d.server} puede usar la cuenta

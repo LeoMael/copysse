@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/scratch"
+	"copysse/internal/infra/sys"
 )
 
 // removeTree borra p entero sin seguir enlaces (un enlace se borra como
@@ -44,11 +46,11 @@ func removeTree(p string) error {
 // está vacía o ya no está, se deja.
 func rmdirEmpty(d string) { _ = syscall.Rmdir(d) }
 
-// Sweep borra las carpetas temporales (in-*) del almacén en las que nada
-// cambió en age: las de un accept o un pack que murió a medias, con la
-// llave, la foto o la conversación en claro. Una orden viva toca la suya
-// cada poco (Scratch), así que una lenta no pierde la suya. Borra también
-// las llaves (<id>.token) sin estado de más de age: las de un accept que
+// Sweep borra las carpetas temporales (in-*) del almacén de un accept o un
+// pack que murió a medias, con la llave, la foto o la conversación en claro:
+// enseguida si su candado quedó libre (Scratch) y, sin marca (de una versión
+// anterior), si nada cambió en age. Lo que no tiene la forma de las de copysse
+// se deja (infra/scratch). Borra también las llaves (<id>.token) sin estado de más de age: las de un accept que
 // murió antes de guardarlo (auditoría B-7; ahora el estado va antes).
 func (s Space) Sweep(hubDir string, age time.Duration) error {
 	dir, err := s.statesIn(hubDir) // sin carpeta no hay nada que barrer, y no se crea
@@ -63,13 +65,26 @@ func (s Space) Sweep(hubDir string, age time.Duration) error {
 	for _, e := range entries {
 		p := filepath.Join(dir, e.Name())
 		switch {
-		case e.IsDir() && strings.HasPrefix(e.Name(), "in-") && time.Since(newest(p)) >= age:
-			errs = append(errs, removeTree(p))
+		case scratchPrefix(e.Name()) != "":
+			rule := scratch.Rule{Prefix: scratchPrefix(e.Name()), MaxAge: age, Unmarked: age, Mine: sys.OwnedByMe, Remove: removeTree}
+			_, err := rule.Reap(p, time.Now())
+			errs = append(errs, err)
 		case orphanToken(dir, e, age):
 			errs = append(errs, ignoreMissing(os.Remove(p)))
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// scratchPrefix es el prefijo que Scratch dio a name («in-accept-», «in-ID-»);
+// "" si no puede ser suya.
+func scratchPrefix(name string) string {
+	i := strings.LastIndexByte(name, '-')
+	id, ok := strings.CutPrefix(name[:max(i, 0)], "in-")
+	if !ok || id != "accept" && domain.ValidHandoffID(id) != nil {
+		return ""
+	}
+	return name[:i+1]
 }
 
 // orphanToken: e es la llave <id>.token de un traspaso sin <id>.json y
@@ -84,20 +99,4 @@ func orphanToken(dir string, e fs.DirEntry, age time.Duration) bool {
 	}
 	info, err := e.Info()
 	return err == nil && time.Since(info.ModTime()) >= age
-}
-
-// newest es el último cambio en p o en lo que tiene dentro (una pieza
-// grande que sigue llegando cambia su archivo, no la carpeta).
-func newest(p string) time.Time {
-	var last time.Time
-	_ = filepath.WalkDir(p, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
-		if info, ierr := d.Info(); ierr == nil && info.ModTime().After(last) {
-			last = info.ModTime()
-		}
-		return nil
-	})
-	return last
 }

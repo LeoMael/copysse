@@ -46,7 +46,7 @@ export function ProjectSection({ n, choice, s }: Props) {
         </RadioGroup>
       )}
       {!s.sessions.loading && shown.length === 0 && (
-        <p className="text-[13px] text-muted-foreground">Esta cuenta aún no tiene conversaciones: elige la carpeta del proyecto.</p>
+        <p className="text-[0.8125rem] text-muted-foreground">Esta cuenta aún no tiene conversaciones: elige la carpeta del proyecto.</p>
       )}
       <div><Button size="sm" onClick={pick}><FolderOpen aria-hidden="true" /> Elegir otra carpeta…</Button></div>
     </FlowSection>

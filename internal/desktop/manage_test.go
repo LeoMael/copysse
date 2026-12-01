@@ -120,7 +120,7 @@ func TestChatsQueries(t *testing.T) {
 // pregunta, sin nombrar la CLI.
 func TestChatsRemoveAndTrash(t *testing.T) {
 	h := manageHarness(t)
-	entry := domain.TrashEntry{ID: "t-20261130-100000-0000aaaa", Tool: "claude", Account: "default", Chat: "c1", Title: evil, Size: 9}
+	entry := domain.TrashEntry{ID: "t-20261130-100000-0000aaaa", Tool: "claude", Account: "default", Chat: "c1", Title: evil, Size: 9, At: contentAt}
 	kept := app.WithSteps(errors.New("está traspasada (tráela con «copysse handoff back --id h-1»)"), "está traspasada", app.StepHandoffs)
 	pv := &app.TrashPreview{Chats: []app.ChatRow{manageRow()}, Kept: []app.KeptChat{{Row: manageRow(), Err: kept}}, Size: 10}
 	var req app.TrashRequest
@@ -164,8 +164,8 @@ func TestChatsRemoveAndTrash(t *testing.T) {
 	if tr, err := h.api.ChatsTrash(); err != nil || tr.Entries[0].ID != entry.ID || tr.Entries[0].ExpiresAt == "" || strings.Contains(tr.Entries[0].Title, "\x1b") {
 		t.Errorf("papelera: %+v %v", tr, err)
 	}
-	h.chats.restore = func(ref string) (*app.TrashRestored, error) {
-		if ref == "mal" {
+	h.chats.restore = func(r app.RestoreRequest) (*app.TrashRestored, error) {
+		if r.Ref == "mal" {
 			return nil, app.WithSteps(errors.New("no está en la papelera (mírala con «copysse session trash list»)"), "no está en la papelera")
 		}
 		return &app.TrashRestored{Entry: entry}, nil
@@ -205,9 +205,9 @@ func TestChatsRemoveAndTrash(t *testing.T) {
 func TestServerSessionsBridge(t *testing.T) {
 	h := newHarness(t)
 	proc := domain.RemoteProc{Tool: "claude", PID: 42, Started: contentAt, Cwd: evil}
-	chat := app.RemoteChat{RemoteSession: domain.RemoteSession{Tool: "claude", ID: "c1", Title: evil, Open: &proc, State: domain.ChatOpen}}
+	chat := app.RemoteChat{RemoteSession: domain.RemoteSession{Tool: "claude", Account: "work", ID: "c1", Title: evil, Open: &proc, State: domain.ChatOpen}}
 	mine := app.RemoteHandoff{HandoffThere: domain.HandoffThere{ID: "h-1", Tool: "codex", Live: domain.HandoffLive{State: domain.HandoffRunning}},
-		Record: &domain.HandoffRecord{Project: "web", Title: evil}, Attach: []string{"ssh", "vps", "tmux attach"}}
+		Record: &domain.HandoffRecord{Project: "web", Title: evil, Kept: true, Returned: true}, Attach: []string{"ssh", "vps", "tmux attach"}}
 	h.remote.list = func(r app.ServerSessionsRequest) (*app.ServerSessionsResult, error) {
 		if r.Server != "vps" || !r.All {
 			t.Errorf("petición: %+v", r)
@@ -220,10 +220,10 @@ func TestServerSessionsBridge(t *testing.T) {
 	if err != nil || !s.Copysse.NeedsUpdate || s.Copysse.Warning == "" || s.Missing != "old_copysse" || s.SessionsError == "" || s.HandoffsError != "" {
 		t.Fatalf("sesiones: %+v %v", s, err)
 	}
-	if hd := s.Handoffs[0]; !hd.Here || hd.Project != "web" || hd.Attach != "ssh vps 'tmux attach'" || len(hd.AttachArgv) != 3 {
+	if hd := s.Handoffs[0]; !hd.Here || !hd.Kept || !hd.Returned || hd.Project != "web" || hd.Attach != "ssh vps 'tmux attach'" || len(hd.AttachArgv) != 3 {
 		t.Errorf("traspaso: %+v", hd)
 	}
-	if c := s.Sessions[0]; c.Ref != "claude:c1" || c.Open.Ref != proc.Ref() || s.Processes[0].Ref != "" {
+	if c := s.Sessions[0]; c.Ref != "claude:work:c1" || c.Open.Ref != proc.Ref() || s.Processes[0].Ref != "" {
 		t.Errorf("conversación: %+v %+v", c, s.Processes)
 	}
 	clean(t, s)
@@ -322,7 +322,8 @@ func TestServerChatShowBridge(t *testing.T) {
 func TestAccountPushNoPassphrase(t *testing.T) {
 	h := newHarness(t)
 	var got app.AccountPushRequest
-	d := domain.HubDelivery{ID: domain.NewDeliveryID("0000aaaa", true), Tool: "claude", Account: "default", Mode: domain.AuthToken, ExpiresAt: contentAt, Keep: true}
+	d := domain.HubDelivery{ID: domain.NewDeliveryID("0000aaaa", true), Tool: "claude", Account: "default", Mode: domain.AuthToken,
+		CreatedAt: contentAt, ExpiresAt: contentAt, Keep: true}
 	h.hub.pushAccount = func(ctx context.Context, r app.AccountPushRequest, c app.Confirmer) (*app.AccountPushResult, error) {
 		got = r
 		pv := &app.HubAccountPreview{Action: app.AuthHubPush, Server: domain.Server{Name: "vps"}, Delivery: &d}
@@ -357,19 +358,34 @@ func TestAccountPushNoPassphrase(t *testing.T) {
 	if ds, err := h.api.Deliveries("vps"); err != nil || !ds[0].NoPassphrase {
 		t.Errorf("entregas: %+v %v", ds, err)
 	}
-	h.hub.pullAccount = func(ctx context.Context, _ app.AccountPullRequest, _ app.Confirmer) (*app.AccountPullResult, error) {
-		_, err := h.phrases.Passphrase(ctx, app.PassDelivery, false)
-		return nil, err
+	var pull app.AccountPullRequest
+	h.hub.pullAccount = func(ctx context.Context, r app.AccountPullRequest, c app.Confirmer) (*app.AccountPullResult, error) {
+		pull = r
+		pv := &app.HubAccountPreview{Action: app.AuthHubPull, Server: domain.Server{Name: "vps"}, Delivery: &d}
+		return &app.AccountPullResult{Delivery: d}, ask(ctx, c, pv,
+			domain.Confirmation{ID: domain.ConfirmUnverifiedDelivery, Danger: true, Text: "¿Sin comprobar?"})
 	}
-	if _, err := h.api.StartAccountPull(AccountPullReq{Server: "vps"}, ""); err == nil {
-		t.Error("sin frase se rechaza")
+	for name, start := range map[string]func() (string, error){
+		"sin frase y sin decirlo": func() (string, error) { return h.api.StartAccountPull(AccountPullReq{Server: "vps"}, "") },
+		"frase y sin frase": func() (string, error) {
+			return h.api.StartAccountPull(AccountPullReq{Server: "vps", Delivery: d.ID, NoPassphrase: true}, "una frase bien larga")
+		},
+	} {
+		if _, err := start(); err == nil {
+			t.Error(name)
+		}
 	}
-	if _, err := h.api.StartAccountPull(AccountPullReq{Server: "vps", NoPassphrase: true}, ""); err != nil {
-		t.Error(err)
+	if id, err = h.api.StartAccountPull(AccountPullReq{Server: "vps", Delivery: d.ID, NoPassphrase: true}, ""); err != nil {
+		t.Fatal(err)
 	}
-	if js := clean(t, h.ev.next(t, EventError).payload); !strings.Contains(js, "falta la frase") {
-		t.Errorf("la entrega sí llevaba frase: %s", js)
+	h.ev.next(t, EventReview)
+	q := h.ev.next(t, EventConfirm).payload.(ConfirmEvent)
+	if !pull.NoPassphrase || pull.Delivery != d.ID || q.Kind != "unverified_delivery" || q.Delivery == nil || q.Delivery.ID != d.ID ||
+		q.Delivery.CreatedAt == "" {
+		t.Fatalf("pull sin frase: %+v %+v", pull, q)
 	}
+	_ = h.api.Answer(id, q.ConfirmID, false)
+	h.ev.next(t, EventError)
 }
 
 // TestDeliveryRemoveAndDevice: borrar una entrega y el nombre del equipo.
@@ -386,7 +402,7 @@ func TestDeliveryRemoveAndDevice(t *testing.T) {
 	if js := clean(t, h.ev.next(t, EventDone).payload); got.ID != "d-1" || got.DryRun || !strings.Contains(js, "d-1") {
 		t.Errorf("entrega: %s %+v", js, got)
 	}
-	h.dev.dev = domain.Device{Name: "fedora", CreatedAt: contentAt}
+	h.dev.dev = domain.Device{Name: "torre", CreatedAt: contentAt}
 	if _, err := h.api.StartDeviceRename("mal@nombre"); err == nil {
 		t.Error("nombre no válido")
 	}
@@ -396,7 +412,7 @@ func TestDeliveryRemoveAndDevice(t *testing.T) {
 	if js := clean(t, h.ev.next(t, EventDone).payload); !strings.Contains(js, "portátil") {
 		t.Errorf("renombrar: %s", js)
 	}
-	if d, err := h.api.DeviceShow(); err != nil || d.Name != "portátil" || len(d.Aliases) != 1 || d.Aliases[0] != "fedora" {
+	if d, err := h.api.DeviceShow(); err != nil || d.Name != "portátil" || len(d.Aliases) != 1 || d.Aliases[0] != "torre" {
 		t.Errorf("equipo: %+v %v", d, err)
 	}
 	if _, err := h.api.StartDeliveryRemove("vps", ""); err == nil {

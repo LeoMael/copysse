@@ -53,7 +53,7 @@ type Capabilities struct {
 	NativeImport bool
 	Credentials  bool // credenciales nativas que se listan y cambian
 	LoginGuide   bool // explica cómo iniciar sesión a mano
-	Extensions   bool // lista extensiones (skills, MCP…)
+	Extensions   bool // lista extensiones (skills, commands, agents o reglas)
 	ExtInstall   bool // instala extensiones traducidas del modelo canónico
 	// Hub: sus conversaciones pueden ir al servidor propio (catálogo,
 	// exportar, importar y registro principal; docs/SERVIDOR.md).

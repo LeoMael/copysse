@@ -243,6 +243,13 @@ func TestServerChatRemoveTeam(t *testing.T) {
 	if len(sp.Chats) != 1 || strings.Contains(sp.Chats[0].Title, teamSecret) || sp.Chats[0].By.Name != "mael" {
 		t.Fatalf("show del grupo: %+v", sp)
 	}
+	// Show dice qué se puede borrar desde cada equipo, y por qué no.
+	if c := sp.Chats[0]; !errors.Is(c.Keep, app.ErrNotMine) || !c.CanRead {
+		t.Fatalf("show de la de otra persona: %+v", c)
+	}
+	if c := a.show(t, app.ServerShowRequest{Team: teamName}).Spaces[0].Chats[0]; c.Keep != nil {
+		t.Fatalf("show de la propia: %v", c.Keep)
+	}
 	if err := rm(b); !errors.Is(err, app.ErrNotMine) || jsonv1.ErrorCode(err) != "not_mine" || !strings.Contains(err.Error(), "mael@") {
 		t.Fatalf("la de otra persona: %v", err)
 	}

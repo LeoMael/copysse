@@ -131,7 +131,25 @@ func (c *ServerContent) space(ctx context.Context, srv domain.Server) HubSpaceCo
 		tg := spaceOf(srv)
 		return HubSpaceContent{Server: tg.Server, Space: tg.Space, Team: srv.Team != "", Err: notJoined(srv, err)}
 	}
+	c.keepHandedOff(ctx, res.Chats)
 	return *res
+}
+
+// keepHandedOff marca las que no se pueden borrar por tener un traspaso de este
+// equipo. Si no se pueden leer, ninguna se puede.
+func (c *ServerContent) keepHandedOff(ctx context.Context, chats []HubStoredChat) {
+	recs, err := c.d.Handoff.d.Records.List(ctx)
+	for i := range chats {
+		ch := &chats[i]
+		if err != nil && ch.Keep == nil {
+			ch.Keep = fmt.Errorf("leer los traspasos de este equipo: %w", err)
+		}
+		for _, r := range recs {
+			if r.Chat == ch.ID && r.Tool == ch.Tool {
+				ch.Keep = handedOff(ch.ID, r)
+			}
+		}
+	}
 }
 
 // spaceOf es el espacio de un servidor: el personal o el de su grupo.

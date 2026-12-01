@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { AccountPicker } from "../../components/account/AccountPicker";
+import { FlowGrid } from "../../components/flow/FlowGrid";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { useDone } from "../../components/flow/useDone";
 import { OpDialog } from "../../components/op/OpDialog";
@@ -46,7 +47,7 @@ export function SendAccountForm({ choice, onDone, via, onVia, server, onNavigate
   const ready = ssh ? form.host.trim() !== "" : send.phraseOk;
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <FlowGrid>
         <FlowSection n={n} title="Cuenta" status="done" description="La que quieres usar en el otro equipo.">
           <AccountPicker groups={choice.groups} value={choice.value} onChange={s.pickAccount} hideLabel />
         </FlowSection>
@@ -57,7 +58,7 @@ export function SendAccountForm({ choice, onDone, via, onVia, server, onNavigate
           <DestinationSection n={destN} status={s.needsKey ? "pending" : ready ? "done" : "active"} s={s} via={via} onVia={onVia} mode={mode}
             formId={formId} onSubmit={() => { if (!grouped) send.submit(mode); }} />
         )}
-      </div>
+      </FlowGrid>
       {!grouped && (
         <>
           <SendActions hint={sendHint(hints)} login={login} via={via}

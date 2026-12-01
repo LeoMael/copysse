@@ -71,6 +71,7 @@ func (r Runner) RunPTY(ctx context.Context, c Cmd, h PTYHandler) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrPTYUnavailable, sanitizedError{err})
 	}
+	defer track()()
 	run := &ptyRun{pty: p, h: h, max: c.MaxOutput, tree: newProcTree()}
 	defer run.closePTY()
 	_ = p.Resize(PTYCols, PTYRows)

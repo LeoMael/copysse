@@ -144,8 +144,11 @@ type TrashedChat struct {
 	Cwd       string `json:"cwd"`
 	LastUsed  string `json:"lastUsed"`
 	TrashedAt string `json:"trashedAt"`
-	ExpiresAt string `json:"expiresAt"`
+	ExpiresAt string `json:"expiresAt"` // "" = no caduca
 	Size      int64  `json:"size"`
+	// Problem dice qué le falta o con qué choca ("" = está entera): se
+	// recupera con StartTrashRecover y no caduca sola.
+	Problem string `json:"problem"`
 }
 
 // ChatTrash es la papelera de conversaciones.
@@ -153,6 +156,7 @@ type ChatTrash struct {
 	Entries  []TrashedChat `json:"entries"`
 	Size     int64         `json:"size"`
 	Expired  int           `json:"expired"`
+	Broken   int           `json:"broken"` // las que no se pueden leer: solo se borran al vaciar
 	Warnings []Line        `json:"warnings"`
 }
 

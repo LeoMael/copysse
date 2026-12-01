@@ -39,7 +39,7 @@ function ResultList({ results }: { results: PartResult[] }) {
             <Icon className={cn("mt-0.5 size-4.5 shrink-0", cls)} aria-hidden="true" />
             <div className="flex min-w-0 flex-1 flex-col gap-2">
               <p className="text-sm font-medium">{whatLabel(what)} <span className={cn("font-normal", cls)}>· {text}</span></p>
-              <LineList lines={lines} className="text-[13px]" />
+              <LineList lines={lines} className="text-[0.8125rem]" />
               {out && <SavedFile path={out} locked={what === "account"} />}
             </div>
           </li>
@@ -54,10 +54,10 @@ function PartialPanel({ title, description, actions, children }: { title: string
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
-    <section aria-label="Resultado" className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
+    <section data-wide="" aria-label="Resultado" className="overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
       <div className="flex flex-col gap-0.5 border-b border-warning/30 bg-warning-soft/60 px-6 py-5">
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold leading-7 tracking-[-0.01em] outline-none">{title}</h2>
-        <p className="text-[13px] text-muted-foreground">{description}</p>
+        <p className="text-[0.8125rem] text-muted-foreground">{description}</p>
       </div>
       <div className="flex flex-col gap-5 px-6 py-5">{children}</div>
       <div className="flex flex-wrap items-center gap-2 border-t border-border bg-surface-muted/40 px-6 py-3.5">{actions}</div>

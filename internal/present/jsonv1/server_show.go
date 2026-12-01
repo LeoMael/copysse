@@ -31,6 +31,11 @@ type StoredChat struct {
 	Status       string `json:"status"`
 	Note         string `json:"note,omitempty"`
 	LocalAccount string `json:"local_account,omitempty"`
+	// CanRead: server chat show la sabe enseñar. CanRemove: server chat rm la
+	// puede borrar (si no, keep dice por qué).
+	CanRead   bool   `json:"can_read"`
+	CanRemove bool   `json:"can_remove"`
+	Keep      string `json:"keep,omitempty"`
 }
 
 // Parent es de qué conversación y versión sale una rama.
@@ -126,7 +131,14 @@ func storedChat(c app.HubStoredChat) StoredChat {
 	return StoredChat{Tool: string(c.Tool), ID: c.ID, Title: san(c.Title), Project: project(c.Project),
 		Author: san(c.Author.Label()), By: san(c.By.Label()), Parent: parent(c.Parent), Rev: c.Rev, Ref: san(c.Ref()), Versions: c.Versions,
 		Size: c.Size, StoredSize: c.StoredSize, PushedAt: stamp(c.PushedAt), Status: string(c.Status), Note: san(c.Note),
-		LocalAccount: san(c.LocalAccount)}
+		LocalAccount: san(c.LocalAccount), CanRead: c.CanRead, CanRemove: c.Keep == nil, Keep: errText(c.Keep)}
+}
+
+func errText(err error) string {
+	if err == nil {
+		return ""
+	}
+	return san(err.Error())
 }
 
 func parent(p *domain.ChatParent) *Parent {

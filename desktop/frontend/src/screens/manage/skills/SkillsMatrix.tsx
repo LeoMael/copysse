@@ -18,12 +18,12 @@ const CELL: Record<ExtCellState, { label: string; icon: typeof Check; className:
 
 function Cell({ state }: { state: ExtCellState }) {
   const { label, icon: Icon, className } = CELL[state];
-  return <span className={cn("inline-flex items-center gap-1.5 text-[13px]", className)}><Icon className="size-3.5" aria-hidden="true" /> {label}</span>;
+  return <span className={cn("inline-flex items-center gap-1.5 text-[0.8125rem]", className)}><Icon className="size-3.5" aria-hidden="true" /> {label}</span>;
 }
 
 function Head({ columns, place }: { columns: ExtColumn[]; place: (c: ExtColumn) => string }) {
   return (
-    <thead className="border-b border-border bg-surface-muted/60">
+    <thead className="border-b border-border bg-surface-muted fill:sticky fill:top-0 fill:z-20">
       <tr>
         <th scope="col" className="sticky left-0 z-10 bg-surface-muted px-4 py-2 font-medium">Skill</th>
         {columns.map((c) => (
@@ -43,10 +43,10 @@ export function SkillsMatrix({ matrix, shown }: { matrix: Query<ExtMatrix>; show
   if (!m) return matrix.error ? <ErrorNote message={matrix.error} todo="pulsa «Volver a mirar»." /> : <div role="status" aria-label="Comparando…"><Skeleton className="h-64" /></div>;
   const rows = m.rows.filter((r) => shown.some((x) => x.key === r.key && x.origin === r.origin && x.project === r.project));
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-[13px] text-muted-foreground">«Igual» y «Distinta» se miden con la primera cuenta, de izquierda a derecha, donde está. Lo que solo se muestra (plugins, nube) no se compara.</p>
+    <div className="flex flex-col gap-2 fill:min-h-0 fill:flex-1">
+      <p className="text-[0.8125rem] text-muted-foreground">«Igual» y «Distinta» se miden con la primera cuenta, de izquierda a derecha, donde está. Lo que solo se muestra (plugins, nube) no se compara.</p>
       <LineList lines={m.warnings} label="Avisos de la comparación" />
-      <div className="overflow-x-auto rounded-lg border border-border bg-surface" tabIndex={0} role="region" aria-label="Comparación entre cuentas">
+      <div className="overflow-x-auto rounded-lg relative fill:min-h-24 fill:overflow-y-auto border border-border bg-surface" tabIndex={0} role="region" aria-label="Comparación entre cuentas">
         <table className="w-full text-left text-sm">
           <Head columns={m.columns} place={place} />
           <tbody className="divide-y divide-border">

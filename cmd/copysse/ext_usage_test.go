@@ -43,7 +43,7 @@ func flagNames(t *testing.T, action string) []string {
 // Toda opción que declara un comando de ext sale en su uso (que es el mismo
 // texto en `copysse help` y en `copysse ext help`); así no se desfasa.
 func TestExtUsageListsEveryFlag(t *testing.T) {
-	for _, action := range []string{"list", "diff", "copy", "export", "import", "show", "rm", "push", "pull"} {
+	for _, action := range []string{"list", "diff", "copy", "export", "inspect", "import", "show", "rm", "push", "pull"} {
 		section := extSection(t, extSynopsis, action)
 		for _, n := range flagNames(t, action) {
 			if n == "tool" { // alias largo de -t

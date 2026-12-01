@@ -56,6 +56,10 @@ type Cmd struct {
 	Timeout time.Duration
 	// MaxOutput limita Output.Stdout (0 = Runner.MaxOutput).
 	MaxOutput int
+	// KeepChildren: al cancelar Run o vencer el tiempo se detiene solo el
+	// programa y no lo que él lanzó (ssh: la conexión maestra que deja detrás
+	// la usan otras órdenes).
+	KeepChildren bool
 }
 
 // Output es lo que dejó una ejecución. Un código de salida distinto de 0 no
@@ -81,7 +85,8 @@ type Runner struct {
 
 // Run ejecuta c y espera a que termine. Error = no se pudo ejecutar
 // (sys.ErrNotInstalled), no respondió a tiempo (ErrTimeout), se canceló
-// ctx o la salida superó el tope.
+// ctx o la salida superó el tope; en esos tres casos se detiene el programa
+// con todos sus descendientes (salvo KeepChildren).
 func (r Runner) Run(ctx context.Context, c Cmd) (Output, error) {
 	timeout := r.timeout(c)
 	rctx, cancel := context.WithTimeout(ctx, timeout)
@@ -96,7 +101,7 @@ func (r Runner) Run(ctx context.Context, c Cmd) (Output, error) {
 	if c.Stderr != nil {
 		cmd.Stderr = c.Stderr
 	}
-	err := cmd.Run()
+	err := runTree(cmd, c.KeepChildren)
 	out := Output{Stdout: stdout.buf, Stderr: stderr.buf}
 	if err == nil {
 		return out, nil
@@ -115,6 +120,23 @@ func (r Runner) Run(ctx context.Context, c Cmd) (Output, error) {
 		return out, nil
 	}
 	return out, startError(name, err)
+}
+
+// runTree es cmd.Run; al cancelar su contexto detiene también a sus
+// descendientes, salvo keep.
+func runTree(cmd *exec.Cmd, keep bool) error {
+	defer track()()
+	if keep {
+		return cmd.Run()
+	}
+	tree := newProcTree()
+	defer tree.close()
+	cmd.Cancel = tree.kill
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	tree.attach(cmd.Process)
+	return cmd.Wait()
 }
 
 // command es el exec.Cmd no interactivo de c (Run): sin ventana de

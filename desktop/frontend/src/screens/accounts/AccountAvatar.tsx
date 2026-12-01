@@ -8,7 +8,7 @@ export function AccountAvatar({ account: a, size = "md" }: { account: Pick<Accou
   return (
     <span aria-hidden="true" data-tool-tone={toolMeta(a.tool).tone}
       className={cn("flex shrink-0 select-none items-center justify-center rounded-full bg-tool-soft font-semibold text-tool-fg ring-1 ring-inset ring-tool/25",
-        size === "md" ? "size-9 text-[13px]" : "size-7 text-[11.5px]")}>
+        size === "md" ? "size-9 text-[0.8125rem]" : "size-7 text-[0.71875rem]")}>
       {avatarText(a)}
     </span>
   );

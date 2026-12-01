@@ -38,11 +38,11 @@ export function ToolSection({ tool, accounts, loading, onAdd, handlersFor, view 
           <div className="flex min-w-0 flex-col gap-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <ToolIcon tool={tool.id} name={tool.name} />
-              <h2 className="text-[15px] font-semibold leading-6 tracking-[-0.01em]">{name}</h2>
+              <h2 className="text-[0.9375rem] font-semibold leading-6 tracking-[-0.01em]">{name}</h2>
               {tool.experimental && <ExperimentalBadge />}
-              {!loading && <span className="text-[13px] text-muted-foreground">{countText(accounts.length, "cuenta", "cuentas")}</span>}
+              {!loading && <span className="text-[0.8125rem] text-muted-foreground">{countText(accounts.length, "cuenta", "cuentas")}</span>}
             </div>
-            {tool.id === "agy" && <p className="max-w-3xl text-[12.5px] leading-5 text-muted-foreground">{AGY_NOTE}</p>}
+            {tool.id === "agy" && <p className="max-w-3xl text-[0.78125rem] leading-5 text-muted-foreground">{AGY_NOTE}</p>}
           </div>
           <Button size="sm" onClick={onAdd} aria-label={`Añadir cuenta de ${name}`}><Plus aria-hidden="true" />Añadir</Button>
         </header>

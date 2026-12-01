@@ -33,9 +33,12 @@ type ServerChatTranscript struct {
 }
 
 // ShowChat lee los mensajes de una conversación guardada en el servidor, con
-// el mismo TranscriptReader que Chats.Show. No instala ni anota nada: lo
-// bajado y lo descifrado pasan por carpetas temporales 0700 de este equipo
-// que se borran antes de volver, también si falla o se cancela.
+// el mismo TranscriptReader que Chats.Show. No instala nada: lo bajado y lo
+// descifrado pasan por carpetas temporales 0700 de este equipo que se borran
+// antes de volver, también si falla o se cancela (si el proceso muere de
+// golpe, las barre el siguiente arranque, sin esperar: infra/scratch). Solo
+// anota la revisión del índice que vio (SyncState.MaxRev), como server show: así se
+// nota después si el servidor retrocede.
 func (c *ServerContent) ShowChat(ctx context.Context, req ServerChatShowRequest) (*ServerChatTranscript, error) {
 	if req.Page.Limit < 0 {
 		return nil, usageError("el número de mensajes no puede ser negativo")

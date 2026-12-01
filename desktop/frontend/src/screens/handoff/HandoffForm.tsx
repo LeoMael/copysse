@@ -1,4 +1,5 @@
 import { MonitorUp } from "lucide-react";
+import { FlowGrid } from "../../components/flow/FlowGrid";
 import { OpDialog } from "../../components/op/OpDialog";
 import { ActionBar } from "../../components/shell/ActionBar";
 import { Button } from "../../components/ui/button";
@@ -27,7 +28,7 @@ export function HandoffForm({ choice, chat, onNavigate }: { choice: AccountChoic
   const running = s.op.state.phase === "starting" || s.op.state.phase === "running";
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <FlowGrid>
         <ProjectSection n={1} choice={choice} s={s} />
         <ChatSection n={2} s={s} />
         <ServerSection n={3} s={s} onNavigate={onNavigate} />
@@ -35,7 +36,7 @@ export function HandoffForm({ choice, chat, onNavigate }: { choice: AccountChoic
         <AuthSection n={5} s={s} tool={tool} account={choice.account} />
         <FilesSection n={6} s={s} />
         <ChecksSection n={7} s={s} />
-      </div>
+      </FlowGrid>
       <ActionBar hint={hintOf(s.project, s.chat, s.server, s.plan.data, s.plan.error)}>
         <Button variant="primary" onClick={s.submit} disabled={running || !s.plan.data?.ready}>
           <MonitorUp aria-hidden="true" /> Pasar el trabajo al servidor

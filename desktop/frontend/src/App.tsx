@@ -39,7 +39,8 @@ export function App() {
       <Sidebar current={screen} onGo={go} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <TopBar screen={screen} onGo={go} />
-        <main className="min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]">
+        {/* Cada pantalla (Page) se desplaza dentro y mide este hueco: @container main. */}
+        <main className="min-h-0 min-w-0 flex-1 [container:main/size]">
           <Screen key={nav.n} {...target} onNavigate={onNavigate} />
         </main>
       </div>

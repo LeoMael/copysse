@@ -40,14 +40,7 @@ func (o *op) Choose(ctx context.Context, ch domain.Choice) (string, error) {
 	defer o.dropChoice(id)
 	o.events.Emit(EventChoose, ChooseEvent{OpID: o.id, ChooseID: id, Options: opts,
 		Question: Line{Kind: kindName(present.KindInfo), Text: shown.Text}})
-	select {
-	case opt := <-pc.reply:
-		return opt, nil
-	case <-ctx.Done():
-		return "", ctx.Err()
-	case <-o.ctx.Done():
-		return "", o.ctx.Err()
-	}
+	return wait(ctx, o, pc.reply)
 }
 
 func (o *op) dropChoice(id string) {

@@ -82,13 +82,27 @@ func extRest(kept, skipped []app.HubExtLine, same int, ws []domain.Warning, o Pl
 	if len(kept) > 0 && !o.NoCLIHints {
 		out = out.add(KindInfo, "Con --replace se reemplazan (lo de este equipo va al respaldo; lo del servidor queda como versión anterior).")
 	}
+	return append(out, extSkippedHints(skipped, o)...)
+}
+
+// extSkippedHints dice con qué opción irían las saltadas.
+func extSkippedHints(skipped []app.HubExtLine, o PlanOptions) Lines {
+	secrets, plugins := false, false
 	for _, l := range skipped {
-		if len(l.Secrets) > 0 && !o.NoCLIHints {
-			return out.add(KindInfo, "Con --with-secrets también van las que llevan posibles secretos.")
-		}
+		secrets, plugins = secrets || len(l.Secrets) > 0, plugins || l.Plugin
+	}
+	var out Lines
+	if secrets && !o.NoCLIHints {
+		out = out.add(KindInfo, "Con --with-secrets también van las que llevan posibles secretos.")
+	}
+	if plugins && !o.NoCLIHints {
+		out = out.add(KindInfo, allowPluginHint)
 	}
 	return out
 }
+
+// allowPluginHint es cómo instalar también las que son plugins.
+const allowPluginHint = "Con --allow-plugin se instalan también las que son plugins (pide confirmarlo: --accept ext_plugin)."
 
 func extPullPreview(pv *app.ExtPullPreview, o PlanOptions) Lines {
 	out := info(fmt.Sprintf("Instalar de tu espacio de %s:", san(pv.Server.Name)))
@@ -125,9 +139,12 @@ func extRemoteRemovePreview(pv *app.ExtRemoteRemovePreview, o PlanOptions) Lines
 }
 
 func extStoredLine(l app.HubExtLine, pad string) Line {
-	s := fmt.Sprintf("%s%s  %s  %s · %s · subida el %s por %s", pad, san(l.Key()), StatusLabel(l.Status),
+	s := fmt.Sprintf("%s%s  %s  %s · %s · subida el %s por %s", pad, san(l.Key()), ExtStatusLabel(l.Status),
 		text.Pluralf(l.Versions, "%d versión", "%d versiones"), text.HumanSize(l.StoredSize), extDate(l.PushedAt), san(l.By.Label()))
-	if l.RunsCode {
+	switch {
+	case l.Plugin:
+		s += " · es también un plugin: ejecuta código al abrir una sesión"
+	case l.RunsCode:
 		s += " · ejecuta código"
 	}
 	if l.Note != "" {
@@ -189,7 +206,7 @@ func ExtRemoteRemoveResult(r *app.ExtRemoteRemoveResult) Lines {
 	}
 	var out Lines
 	for _, l := range r.Removed {
-		out = out.add(KindOK, fmt.Sprintf("✓ Borrada del servidor %s · %s", san(l.Key()), StatusLabel(l.Status)))
+		out = out.add(KindOK, fmt.Sprintf("✓ Borrada del servidor %s · %s", san(l.Key()), ExtStatusLabel(l.Status)))
 	}
 	out = out.add(KindInfo, "Se liberaron "+text.HumanSize(r.Freed)+" en "+san(r.Server)+".")
 	return append(out, ExtWarnings(r.Warnings)...)

@@ -67,6 +67,7 @@ type OpenChat struct {
 type Process struct {
 	PID, PPID int
 	Argv      []string // en Windows, solo el ejecutable
+	Split     bool     // Argv está partido por espacios: un argumento puede salir en varios (macOS)
 	Exe       string   // ruta del ejecutable ("" = no se sabe)
 	Cwd       string   // "" = no se sabe
 	Started   time.Time

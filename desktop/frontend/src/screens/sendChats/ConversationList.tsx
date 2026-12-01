@@ -2,7 +2,7 @@ import type { Session } from "../../bridge/types";
 import { useRowWindow } from "../../hooks/useRowWindow";
 import type { Selection } from "../../hooks/useSelection";
 import { toggleVisible, visibleState } from "./chatsForm";
-import { ConversationRow, ROW_HEIGHT } from "./ConversationRow";
+import { ConversationRow, ROW_REM } from "./ConversationRow";
 import { SelectAllBar } from "./SelectAllBar";
 
 /**
@@ -10,15 +10,15 @@ import { SelectAllBar } from "./SelectAllBar";
  * Con muchas (≥ 200) solo se pintan las visibles.
  */
 export function ConversationList({ items, selection }: { items: Session[]; selection: Selection }) {
-  const win = useRowWindow(items.length, ROW_HEIGHT, 400);
+  const { attach, ...win } = useRowWindow(items.length, ROW_REM, 400);
   const ids = items.map((s) => s.id);
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
       <SelectAllBar visible={items} state={visibleState(selection.ids, ids)} onToggle={() => selection.set(toggleVisible(selection.ids, ids))} />
-      <div className="max-h-[max(220px,calc(100vh-460px))] overflow-y-auto" onScroll={win.onScroll} data-testid="convo-scroll">
+      <div ref={attach} className="max-h-[max(14rem,50cqh)] overflow-y-auto" onScroll={win.onScroll} data-testid="convo-scroll">
         <ul aria-label="Conversaciones" style={{ paddingTop: win.padTop, paddingBottom: win.padBottom }}>
           {items.slice(win.start, win.end).map((s) => (
-            <ConversationRow key={s.id} s={s} checked={selection.has(s.id)} onToggle={() => selection.toggle(s.id)} />
+            <ConversationRow key={s.id} s={s} height={win.rowHeight} checked={selection.has(s.id)} onToggle={() => selection.toggle(s.id)} />
           ))}
         </ul>
       </div>

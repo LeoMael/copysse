@@ -26,6 +26,19 @@ describe("Servidor → Sesiones: los trabajos", () => {
     expect(onNavigate).toHaveBeenLastCalledWith({ screen: "server", tab: "sessions", handoff: "new" });
   });
 
+  it("dice si ya se trajo, si falta limpiar o si no se puede leer su estado (entonces no se para)", async () => {
+    const bridge = mock();
+    const data = await bridge.ServerSessions("vps", false);
+    const [web, , other] = data.handoffs;
+    open({ ...bridge, ServerSessions: async () => ({ ...data, handoffs: [{ ...web!, kept: true }, { ...web!, id: "h-2", project: "api", returned: true },
+      { ...other!, id: "h-3", work: "rota", state: "missing", attach: "", unreadable: true, error: "dañado" }] }) });
+    expect(await card("web en vps")).toHaveTextContent(/el servidor se quedó como estaba/);
+    expect(await card("api en vps")).toHaveTextContent(/falta limpiar el servidor/);
+    const bad = await card("rota en vps");
+    expect(bad).toHaveTextContent(/Su estado no se puede leer.*dañado/);
+    expect(within(bad).queryByRole("button", { name: /^Parar/ })).toBeNull();
+  });
+
   it("Entrar da la orden para copiar", async () => {
     const { user } = open();
     await user.click(within(await card("tienda en vps")).getByRole("button", { name: "Entrar en tienda" }));
@@ -72,13 +85,13 @@ describe("Servidor → Sesiones: lo abierto sin copysse", () => {
     await user.click(screen.getByRole("checkbox", { name: "Ver también las cerradas" }));
     await user.click(await screen.findByRole("button", { name: "Borrar «Actualizar nginx» del servidor" }));
     await user.click(await screen.findByRole("button", { name: "Sí" }));
-    expect(remove).toHaveBeenCalledWith("vps", "claude:6a7b8c9d-0000-4000-8000-00000000bb02");
+    expect(remove).toHaveBeenCalledWith("vps", "claude:default:6a7b8c9d-0000-4000-8000-00000000bb02");
     await user.click(await screen.findByRole("button", { name: "Cerrar" }));
     await waitFor(async () => expect(await list()).not.toHaveTextContent("Actualizar nginx"));
     await user.click(screen.getByRole("button", { name: "Parar «Copias de seguridad de la base»" }));
     await user.click(await screen.findByRole("checkbox", { name: "Entiendo el riesgo" }));
     await user.click(screen.getByRole("button", { name: "Sí, continuar" }));
-    expect(stop).toHaveBeenCalledWith("vps", "claude:6a7b8c9d-0000-4000-8000-00000000bb01");
+    expect(stop).toHaveBeenCalledWith("vps", "claude:default:6a7b8c9d-0000-4000-8000-00000000bb01");
   });
 
   it("un proceso suelto se para por su referencia; sin ella, no", async () => {

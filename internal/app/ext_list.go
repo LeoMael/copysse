@@ -13,7 +13,7 @@ import (
 // tipo, origen y nombre. Si la herramienta no tiene catálogo de extensiones
 // devuelve ErrUnsupported.
 func (e *Extensions) List(ctx context.Context, tg Target, q ExtQuery) (ExtList, error) {
-	_, cat, err := port[ExtensionCatalog](e.d.Tools, tg.Tool, "listar extensiones")
+	t, cat, err := port[ExtensionCatalog](e.d.Tools, tg.Tool, "listar extensiones")
 	if err != nil {
 		return ExtList{}, err
 	}
@@ -22,21 +22,28 @@ func (e *Extensions) List(ctx context.Context, tg Target, q ExtQuery) (ExtList, 
 		return ExtList{}, err
 	}
 	acc.Tool = tg.Tool
-	return listWith(ctx, cat, acc, q)
+	return e.listWith(ctx, t, cat, acc, q)
 }
 
-// listWith pide el inventario al catálogo, lo filtra, completa la
-// herramienta y lo ordena (sin tocar lo que devolvió el adaptador).
-func listWith(ctx context.Context, cat ExtensionCatalog, acc domain.Account, q ExtQuery) (ExtList, error) {
+// listWith pide el inventario al catálogo, lo filtra, lo completa (la
+// herramienta, si se puede borrar) y lo ordena, sin tocar lo que devolvió el
+// adaptador. Las descripciones van sin posibles secretos.
+func (e *Extensions) listWith(ctx context.Context, t Tool, cat ExtensionCatalog, acc domain.Account, q ExtQuery) (ExtList, error) {
 	list, err := cat.ListExtensions(ctx, acc, q)
 	if err != nil {
 		return ExtList{}, fmt.Errorf("listar las extensiones de %s: %w", acc.Tool, err)
 	}
 	items := filterExtensions(list.Items, q)
+	roots, err := removableRoots(ctx, t, acc)
+	if err != nil {
+		roots = nil // no borra extensiones
+	}
 	for i := range items {
 		if items[i].Tool == "" {
 			items[i].Tool = acc.Tool
 		}
+		items[i].Description = e.redact(items[i].Description)
+		items[i].Removable = mayRemove(items[i]) == nil && removableAt(roots, items[i].Kind, items[i].Scope, items[i].Path)
 	}
 	sortExtensions(items)
 	return ExtList{Tool: acc.Tool, Account: acc.Name, Items: items, Warnings: list.Warnings}, nil

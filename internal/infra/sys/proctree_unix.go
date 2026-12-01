@@ -3,6 +3,7 @@
 package sys
 
 import (
+	"errors"
 	"os"
 	"sync"
 	"syscall"
@@ -14,7 +15,7 @@ import (
 // sigue en el grupo y no hay que cerrarlo.
 type procTree struct {
 	mu     sync.Mutex
-	pid    int
+	proc   *os.Process
 	killed bool // se pidió detenerlo (quizá antes de attach)
 }
 
@@ -25,7 +26,7 @@ func newProcTree() *procTree { return &procTree{} }
 func (t *procTree) attach(p *os.Process) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.pid = p.Pid
+	t.proc = p
 	if t.killed {
 		t.killLocked()
 	}
@@ -37,15 +38,19 @@ func (t *procTree) kill() error {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.killed = true
-	if t.pid > 0 {
+	if t.proc != nil {
 		t.killLocked()
 	}
 	return nil
 }
 
+// killLocked no usa el pid a secas para el programa: os.Process sabe si ya se
+// recogió (y entonces ese pid, y lo que descienda de él, puede ser de otro).
 func (t *procTree) killLocked() {
-	kids := descendants(t.pid)
-	_ = syscall.Kill(t.pid, syscall.SIGKILL)
+	kids := descendants(t.proc.Pid)
+	if errors.Is(t.proc.Kill(), os.ErrProcessDone) {
+		return
+	}
 	for _, pid := range kids {
 		_ = syscall.Kill(pid, syscall.SIGKILL)
 	}

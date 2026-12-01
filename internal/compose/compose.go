@@ -26,6 +26,8 @@ import (
 	"copysse/internal/infra/filekind"
 	"copysse/internal/infra/installer"
 	"copysse/internal/infra/launcher"
+	"copysse/internal/infra/remote"
+	"copysse/internal/infra/scratch"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/secretscan"
 	"copysse/internal/infra/secretwrite"
@@ -101,6 +103,7 @@ type Graph struct {
 	extDeps     app.ExtensionsDeps
 	serversDeps app.ServersDeps
 	hubDeps     app.HubDeps
+	ssh         remote.SSH // el de las órdenes del almacén y de los traspasos
 	// bundlesAt abre paquetes extrayéndolos en la carpeta que se le dé.
 	bundlesAt func(dir string) app.BundleIO
 }
@@ -149,6 +152,21 @@ func New(o Options) (*Graph, error) {
 		return nil, err
 	}
 	return g, nil
+}
+
+// closeWait es lo que Close espera a lo que ya se canceló.
+const closeWait = 10 * time.Second
+
+// Close deja el equipo sin nada de este proceso antes de salir: espera a que
+// las órdenes canceladas terminen sus programas y borren sus carpetas
+// temporales (como mucho closeWait) y cierra las conexiones maestras de ssh
+// que usó. La app de escritorio la llama al cerrarse, tras cancelarlo todo;
+// la CLI no: así la orden siguiente no vuelve a conectar.
+func (g *Graph) Close() {
+	for end := time.Now().Add(closeWait); sys.Running()+scratch.Live() > 0 && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	g.ssh.StopMasters(context.Background())
 }
 
 func newInfra(o Options) (*infra, error) {
@@ -246,7 +264,7 @@ func (g *Graph) wireUseCases(in *infra, o Options) (err error) {
 		return err
 	}
 	g.extDeps = app.ExtensionsDeps{Tools: in.reg, Accounts: g.Resolver, Bundles: b, Output: b, FS: in.fs,
-		Vault: &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin}, Scratch: scratchDir(o.TempDir), Secrets: secretscan.Scanner{}}
+		Vault: &secret.Vault{Prompt: g.Prompt, Stdin: o.Stdin}, Scratch: scratchDir(o.TempDir), Secrets: secretscan.Scanner{SkipExamples: true}}
 	g.bundlesAt = func(dir string) app.BundleIO { return bundle.IO{Version: o.Version, TempDir: dir} }
 	if g.Extensions, err = app.NewExtensions(g.extDeps); err != nil {
 		return err
@@ -290,13 +308,7 @@ func (g *Graph) ExtensionsWith(v app.SecretVault) (*app.Extensions, error) {
 // scratchDir crea carpetas temporales privadas (0700) bajo dir ("" = la
 // temporal del sistema) para el secreto cifrado de un paquete de extensiones.
 func scratchDir(dir string) app.ScratchDir {
-	return func() (string, func() error, error) {
-		d, err := os.MkdirTemp(dir, "copysse-ext-")
-		if err != nil {
-			return "", nil, err
-		}
-		return d, func() error { return os.RemoveAll(d) }, nil
-	}
+	return func() (string, func() error, error) { return scratch.New(dir, "copysse-ext-") }
 }
 
 // RegistryWarnings son los avisos de la carga del registro de cuentas

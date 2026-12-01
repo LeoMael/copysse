@@ -10,9 +10,11 @@ export function DeviceScreen({ onNavigate }: ScreenProps) {
   return (
     <Page size="full">
       <PageHeader title="Este equipo" description="Lo que copysse necesita aquí y qué tal está, con lo que se arregla con un clic." />
-      <div className="flex flex-col gap-8">
-        <SetupPanel onLater={() => onNavigate({ screen: "home" })} />
-        <DeviceName />
+      <div className="grid items-start gap-8 @min-[66rem]/page:grid-cols-2 @min-[66rem]/page:gap-6">
+        <div className="flex min-w-0 flex-col gap-8">
+          <SetupPanel onLater={() => onNavigate({ screen: "home" })} />
+          <DeviceName />
+        </div>
         <DoctorPanel />
       </div>
     </Page>

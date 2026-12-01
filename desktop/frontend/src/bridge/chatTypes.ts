@@ -148,15 +148,20 @@ export interface TrashedChat {
   cwd: string;
   lastUsed: string;
   trashedAt: string;
+  /** "" = no caduca (no se sabe desde cuándo está). */
   expiresAt: string;
   size: number;
+  /** Qué le falta o con qué choca ("" = está entera): se recupera con StartTrashRecover y no caduca sola. */
+  problem: string;
 }
 
 export interface ChatTrash {
   entries: TrashedChat[];
   size: number;
-  /** Las caducadas que se acaban de borrar al mirar. */
+  /** Las que ya caducaron (mirar la papelera no las borra). */
   expired: number;
+  /** Las que no se pueden leer: solo se borran al vaciar. */
+  broken: number;
   warnings: Line[];
 }
 

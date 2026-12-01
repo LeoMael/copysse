@@ -44,7 +44,7 @@ func newFlow(t *testing.T) *flow {
 	if runtime.GOOS == "windows" {
 		t.Skip("ssh falso en sh")
 	}
-	root := t.TempDir()
+	root := flowRoot(t)
 	if r, err := filepath.EvalSymlinks(root); err == nil {
 		root = r
 	}
@@ -60,6 +60,20 @@ func newFlow(t *testing.T) *flow {
 	t.Setenv("XDG_RUNTIME_DIR", "")
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	return f
+}
+
+// flowRoot es t.TempDir, o una corta si la temporal tiene un nombre muy largo:
+// la ruta del proyecto va dentro del nombre de una carpeta (255 como mucho) y
+// Claude la resume si pasa de 200.
+func flowRoot(t *testing.T) string {
+	dir := t.TempDir()
+	if runtime.GOOS == "windows" || len(dir) <= 120 {
+		return dir
+	}
+	dir, err := os.MkdirTemp("/tmp", "prueba-")
+	mustDo(t, err)
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
 }
 
 func mustDo(t *testing.T, errs ...error) {

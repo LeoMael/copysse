@@ -75,7 +75,7 @@ func (t *Tool) ReadExtensions(ctx context.Context, acc domain.Account, refs []do
 			return nil, nil, fmt.Errorf("leer extensiones de agy: %w", err)
 		}
 		e, ok := findEntry(sc.entries, ref)
-		if !ok {
+		if !ok || !scopeMatches(ref, acc) {
 			return nil, nil, fmt.Errorf("%w: %s", ErrExtNotFound, ref.Key())
 		}
 		p, w, err := loadEntry(e)
@@ -89,6 +89,20 @@ func (t *Tool) ReadExtensions(ctx context.Context, acc domain.Account, refs []do
 		warns = append(warns, w...)
 	}
 	return out, warns, nil
+}
+
+// scopeMatches: lo del usuario es del equipo en la cuenta principal y de la
+// cuenta en las adicionales.
+func scopeMatches(ref domain.ExtRef, acc domain.Account) bool {
+	switch {
+	case ref.Scope == "":
+		return true
+	case ref.Origin == domain.OriginProject:
+		return ref.Scope == domain.ScopeProject
+	case acc.IsMain():
+		return ref.Scope == domain.ScopeMachine
+	}
+	return ref.Scope == domain.ScopeAccount
 }
 
 func isolateExtension(e *domain.Extension, acc domain.Account) {

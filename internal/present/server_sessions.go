@@ -34,7 +34,7 @@ func ServerSessions(r *app.ServerSessionsResult, o PlanOptions) Lines {
 		out = out.add(KindInfo, "  "+procText(p, o))
 	}
 	if r.Truncated {
-		out = out.add(KindWarn, "  Hay más: se enseñan las primeras.")
+		out = out.add(KindWarn, "  Hay más: se enseñan los más recientes.")
 	}
 	return out
 }
@@ -71,9 +71,11 @@ func remoteHandoffLines(h app.RemoteHandoff, o PlanOptions) Lines {
 	if !h.Here() {
 		who = "lo pasó " + firstNonEmpty(san(h.From), "otro equipo (no consta cuál)") + ": solo se trae desde él"
 	}
-	line := fmt.Sprintf("  %s  %s  %s  %s  %s · %s", h.ID, san(string(h.Tool)), san(h.Work), agentStates[h.Live.State],
-		text.Pluralf(h.Live.Changes, "%d cambio", "%d cambios"), who)
-	out := info(line)
+	state := agentStates[h.Live.State] + "  " + text.Pluralf(h.Live.Changes, "%d cambio", "%d cambios")
+	if h.Unreadable {
+		state = "no se puede leer su estado"
+	}
+	out := info(fmt.Sprintf("  %s  %s  %s  %s · %s", h.ID, Dash(san(string(h.Tool))), Dash(san(h.Work)), state, who))
 	if h.Err != "" {
 		out = out.add(KindWarn, "      "+san(h.Err))
 	}

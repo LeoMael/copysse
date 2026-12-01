@@ -10,6 +10,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/fsx"
 	"copysse/internal/infra/owned"
 )
 
@@ -20,45 +21,52 @@ func storedRel(base, rel string) string {
 	return filepath.Join(filesName, base, filepath.FromSlash(rel))
 }
 
-// mover mueve los archivos de una entrada y sabe deshacerlo.
+// mover mueve los archivos de una entrada, en los dos sentidos.
 type mover struct {
-	s    Store
-	dir  string // carpeta de la entrada
-	base string // carpeta de la cuenta
-	done []domain.TrashFile
+	mv  fsx.Mover
+	dir string // carpeta de la entrada
+	e   domain.TrashEntry
+}
+
+func newMover(s Store, dir string, e domain.TrashEntry) *mover {
+	mv := s.Mover
+	mv.Part = fsx.DefaultPart + e.ID + "-"
+	return &mover{mv: mv, dir: dir, e: e}
 }
 
 func (m *mover) live(f domain.TrashFile) string {
-	return filepath.Join(m.base, filepath.FromSlash(f.Path))
+	return filepath.Join(m.e.Base, filepath.FromSlash(f.Path))
 }
 
 func (m *mover) stored(f domain.TrashFile) string {
-	return filepath.Join(m.dir, storedRel(m.base, f.Path))
+	return filepath.Join(m.dir, storedRel(m.e.Base, f.Path))
 }
 
 // out mueve f de la cuenta a la papelera.
 func (m *mover) out(f domain.TrashFile) error {
-	ok, err := owned.Reachable(m.base, m.live(f))
+	if err := m.reachable(f); err != nil {
+		return err
+	}
+	_, err := m.mv.MoveAside(m.live(f), m.dir, storedRel(m.e.Base, f.Path))
+	return err
+}
+
+// reachable exige que a f, en la cuenta, se llegue sin pasar por un enlace.
+func (m *mover) reachable(f domain.TrashFile) error {
+	ok, err := owned.Reachable(m.e.Base, m.live(f))
+	if err == nil && !ok {
+		err = fmt.Errorf("%s está tras un enlace: no se toca", m.live(f))
+	}
+	return err
+}
+
+// back mueve src (en la papelera) a dst (en la cuenta), donde no hay nada.
+func (m *mover) back(src, dst string) error {
+	fi, err := os.Lstat(src)
 	if err != nil {
 		return err
 	}
-	if !ok {
-		return fmt.Errorf("%s está tras un enlace: no se mueve", m.live(f))
-	}
-	if _, err := m.s.Mover.MoveAside(m.live(f), m.dir, storedRel(m.base, f.Path)); err != nil {
-		return err
-	}
-	m.done = append(m.done, f)
-	return nil
-}
-
-// back devuelve f a la cuenta, sin pisar nada.
-func (m *mover) back(f domain.TrashFile) error {
-	if err := m.free(f); err != nil {
-		return err
-	}
-	src, dst := m.stored(f), m.live(f)
-	if !f.Dir {
+	if !fi.IsDir() {
 		// Un enlace duro no pisa nunca: ni aunque el destino aparezca ahora.
 		if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
 			return err
@@ -69,37 +77,52 @@ func (m *mover) back(f domain.TrashFile) error {
 			return conflict(dst)
 		}
 	}
-	_, err := m.s.Mover.MoveAside(src, filepath.Dir(dst), filepath.Base(dst))
+	_, err = m.mv.MoveAside(src, filepath.Dir(dst), filepath.Base(dst))
 	return err
-}
-
-// free exige que en el destino de f no haya nada y que no esté tras un enlace.
-func (m *mover) free(f domain.TrashFile) error {
-	dst := m.live(f)
-	ok, err := owned.Reachable(m.base, dst)
-	if err != nil {
-		return err
-	}
-	if !ok {
-		return fmt.Errorf("%s está tras un enlace: no se restaura", dst)
-	}
-	if _, err := os.Lstat(dst); err == nil {
-		return conflict(dst)
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	return nil
 }
 
 func conflict(p string) error { return fmt.Errorf("%s %w: no se pisa", p, app.ErrTrashConflict) }
 
-// undo deshace lo movido a la papelera, lo último primero. Sigue aunque algo
-// falle: lo que no se pudo devolver sigue en la papelera.
-func (m *mover) undo() error {
-	var errs []error
-	for i := len(m.done) - 1; i >= 0; i-- {
-		errs = append(errs, m.back(m.done[i]))
+// dropParts borra las copias a medias entre discos de esta entrada que dejó
+// una orden que murió: el original de cada una sigue entero (fsx.Mover.Part).
+// Al mezclar carpetas se copia también dentro de ellas (merge.go).
+func (m *mover) dropParts() {
+	for _, f := range m.e.Files {
+		places := []string{m.stored(f)}
+		if m.reachable(f) == nil {
+			places = append(places, m.live(f))
+		}
+		for _, p := range places {
+			m.dropPartsIn(filepath.Dir(p))
+			if f.Dir {
+				m.dropPartsUnder(p)
+			}
+		}
 	}
-	m.done = nil
-	return errors.Join(errs...)
 }
+
+// dropPartsIn borra las que están directamente en dir.
+func (m *mover) dropPartsIn(dir string) {
+	entries, _ := os.ReadDir(dir)
+	for _, e := range entries {
+		if e.IsDir() && m.isPart(e.Name()) {
+			_ = os.RemoveAll(filepath.Join(dir, e.Name()))
+		}
+	}
+}
+
+// dropPartsUnder borra las que están bajo dir, sin seguir enlaces.
+func (m *mover) dropPartsUnder(dir string) {
+	if realDir(dir) != nil {
+		return
+	}
+	_ = filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || !d.IsDir() || !m.isPart(d.Name()) {
+			return nil
+		}
+		_ = os.RemoveAll(p)
+		return fs.SkipDir
+	})
+}
+
+func (m *mover) isPart(name string) bool { return strings.HasPrefix(name, fsx.DefaultPart+m.e.ID+"-") }

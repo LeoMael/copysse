@@ -22,7 +22,7 @@ export function StoredSkillRow({ ext, busy, onView, onPull, onRemove }: Props) {
         <Button size="sm" onClick={onView} aria-label={`Ver «${ext.name}»`}><Eye aria-hidden="true" /> Ver</Button>
         <Button size="sm" disabled={busy} onClick={onPull} aria-label={`Bajar «${ext.name}»`}><ArrowDownToLine aria-hidden="true" /> Bajar a…</Button>
         <Button size="sm" variant="ghost" className="text-danger hover:bg-danger-soft" disabled={busy} onClick={onRemove}
-          aria-label={`Borrar del servidor «${ext.name}»`}><Trash2 aria-hidden="true" /> Borrar del servidor…</Button>
+          title="Borrar del servidor" aria-label={`Borrar del servidor «${ext.name}»`}><Trash2 aria-hidden="true" /> <span className="@max-[60rem]/list:sr-only">Borrar del servidor…</span></Button>
       </span>
     </li>
   );

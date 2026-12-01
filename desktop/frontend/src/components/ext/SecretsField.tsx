@@ -28,7 +28,7 @@ export function SecretsField({ checked, onChange, hint, create, open }: Props) {
       {checked && create && (
         <>
           <PassphrasePair first={create.p1} second={create.p2} onChange={create.onPassphrase} />
-          {create.error && <p role="alert" className="text-[13px] text-danger">{create.error}</p>}
+          {create.error && <p role="alert" className="text-[0.8125rem] text-danger">{create.error}</p>}
         </>
       )}
       {checked && open && <PasswordField label="Frase de paso" inputRef={open} hint="La que se puso al guardar el archivo con los secretos." />}

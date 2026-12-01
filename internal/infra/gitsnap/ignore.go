@@ -3,10 +3,10 @@ package gitsnap
 import (
 	"context"
 	"fmt"
-	"os"
 	"os/exec"
 	"strings"
 
+	"copysse/internal/infra/scratch"
 	"copysse/internal/infra/sys"
 )
 
@@ -80,14 +80,14 @@ func ignoreRepo(ctx context.Context, root string) (r repo, done func(), ok bool,
 	if isGitRoot(ctx, root) {
 		return r, func() {}, true, nil
 	}
-	tmp, err := os.MkdirTemp("", "copysse-ignorados-")
+	tmp, clean, err := scratch.New("", "copysse-ignorados-")
 	if err != nil {
 		return repo{}, nil, false, err
 	}
 	if _, err := r.out("init", "-q", "--bare", tmp); err != nil {
-		_ = os.RemoveAll(tmp)
+		_ = clean()
 		return repo{}, nil, false, fmt.Errorf("leer .gitignore: %w", err)
 	}
 	r.env = append(r.env, "GIT_DIR="+tmp, "GIT_WORK_TREE="+root)
-	return r, func() { _ = os.RemoveAll(tmp) }, true, nil
+	return r, func() { _ = clean() }, true, nil
 }

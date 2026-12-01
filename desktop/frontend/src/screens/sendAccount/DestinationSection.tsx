@@ -41,7 +41,7 @@ export function DestinationSection({ n, status, s, via, onVia, mode, formId, onS
   const t = via === "server" && !form.phrase ? NO_PHRASE : TEXT[via];
   const onPhrase = (phrase: boolean) => { send.forget(); patch({ phrase }); };
   return (
-    <FlowSection n={n} status={status} title={t.title} description={t.description}>
+    <FlowSection n={n} wide={mode !== "token"} status={status} title={t.title} description={t.description}>
       <form id={formId} aria-label="Llevar la cuenta" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
         {via === "ssh" && <SshFields form={form} patch={patch} onFile={() => onVia("file")} />}
         {/* Oculto (no desmontado) con SSH: al volver, la frase escrita sigue ahí. Apagarla por el servidor la vacía. */}

@@ -105,7 +105,7 @@ func (h *Hub) nextExts(v *view, items []extPushItem, toolVersion string) (*domai
 		next.Exts = map[string]*domain.HubExt{}
 	}
 	me, now := h.member(v), h.now()
-	if !next.HasMember(me) {
+	if !h.hasMember(v, next) {
 		m := me
 		m.JoinedAt = now
 		next.Members = append(next.Members, m)
@@ -122,7 +122,7 @@ func (h *Hub) nextExts(v *view, items []extPushItem, toolVersion string) (*domai
 		}
 		x.Description = text.Trunc(text.Sanitize(it.line.Description), 300)
 		x.AddRev(domain.HubExtRev{N: n, Object: it.sealed.object, Size: it.sealed.size, Hash: extkit.HashTree(it.payload.Files),
-			Bytes: it.line.Bytes, Files: it.line.Files, RunsCode: it.line.RunsCode, WithSecrets: it.line.WithSecrets, By: me,
+			Bytes: it.line.Bytes, Files: it.line.Files, RunsCode: it.line.RunsCode, Plugin: it.line.Plugin, WithSecrets: it.line.WithSecrets, By: me,
 			PushedAt: now, ToolVersion: toolVersion})
 		objs = append(objs, HubUpload{Name: it.sealed.object + ".age", Path: it.sealed.path})
 	}

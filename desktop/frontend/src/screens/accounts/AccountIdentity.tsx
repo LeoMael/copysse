@@ -19,7 +19,7 @@ export function AccountIdentity({ account: a, title }: { account: Account; title
         {a.main && <Badge>Principal</Badge>}
         {a.active && !a.main && <Badge tone="accent">Por defecto</Badge>}
       </div>
-      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12.5px] leading-5 text-muted-foreground">
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.78125rem] leading-5 text-muted-foreground">
         {a.email ? <code className="max-w-full truncate text-foreground/80">{a.command}</code> : <span className="truncate">Sin correo conocido</span>}
         {count && <><span aria-hidden="true">·</span><span className="shrink-0">{count}</span></>}
         {via && (

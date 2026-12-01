@@ -129,6 +129,9 @@ export interface AccountPullReq {
   tool: string;
   /** "" = la de la entrega si existe aquí; si no, la principal. */
   account: string;
-  /** La entrega es sin frase (Delivery.noPassphrase): la frase va "". */
+  /**
+   * La entrega es sin frase (Delivery.noPassphrase): la frase va "" y `delivery` no puede ir vacío. Tiene que coincidir con la de
+   * verdad; si no, es un error.
+   */
   noPassphrase?: boolean;
 }

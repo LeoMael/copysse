@@ -7,8 +7,8 @@ import (
 	"syscall"
 )
 
-// ownedByMe: p (sin seguir enlaces) es de este usuario.
-func ownedByMe(p string) bool {
+// OwnedByMe: p (sin seguir enlaces) es de este usuario.
+func OwnedByMe(p string) bool {
 	fi, err := os.Lstat(p)
 	if err != nil {
 		return false

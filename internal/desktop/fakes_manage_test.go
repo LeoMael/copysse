@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"errors"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -15,7 +16,8 @@ type fakeChats struct {
 	remove  func(context.Context, app.TrashRequest, app.Confirmer) (*app.TrashResult, error)
 	prune   func(context.Context, app.PruneRequest, app.Confirmer) (*app.TrashResult, error)
 	trash   func() (*app.TrashList, error)
-	restore func(string) (*app.TrashRestored, error)
+	swept   int
+	restore func(app.RestoreRequest) (*app.TrashRestored, error)
 	empty   func(context.Context, app.EmptyTrashRequest, app.Confirmer) (*app.EmptyTrashResult, error)
 }
 
@@ -33,8 +35,12 @@ func (f *fakeChats) Prune(ctx context.Context, r app.PruneRequest, c app.Confirm
 	return f.prune(ctx, r, c)
 }
 func (f *fakeChats) Trash(context.Context) (*app.TrashList, error) { return f.trash() }
-func (f *fakeChats) Restore(_ context.Context, ref string) (*app.TrashRestored, error) {
-	return f.restore(ref)
+func (f *fakeChats) SweepTrash(context.Context) (int, error) {
+	f.swept++
+	return 0, errors.New("ocupada")
+}
+func (f *fakeChats) Restore(_ context.Context, req app.RestoreRequest) (*app.TrashRestored, error) {
+	return f.restore(req)
 }
 func (f *fakeChats) EmptyTrash(ctx context.Context, r app.EmptyTrashRequest, c app.Confirmer) (*app.EmptyTrashResult, error) {
 	return f.empty(ctx, r, c)
@@ -68,9 +74,13 @@ func (f *fakeExt) Import(ctx context.Context, r app.ExtImportRequest, c app.Conf
 
 // fakeSkills delega en funciones de cada prueba; las favoritas, en memoria.
 type fakeSkills struct {
+	inspect  func(app.ExtInspectRequest) (*app.ExtBundle, error)
 	show     func(app.ExtShowRequest) (*app.ExtDetail, error)
 	remove   func(context.Context, app.ExtRemoveRequest, app.Confirmer) (*app.ExtRemoveResult, error)
 	trash    []domain.ExtTrashed
+	broken   []domain.TrashBroken
+	swept    int
+	damaged  bool
 	restore  func([]string) ([]domain.ExtTrashed, error)
 	empty    func(context.Context, app.ExtTrashEmptyRequest, app.Confirmer) (*app.ExtTrashEmptyResult, error)
 	fav      []domain.ExtRef
@@ -87,10 +97,12 @@ func (f *fakeSkills) Show(_ context.Context, r app.ExtShowRequest) (*app.ExtDeta
 func (f *fakeSkills) Remove(ctx context.Context, r app.ExtRemoveRequest, c app.Confirmer) (*app.ExtRemoveResult, error) {
 	return f.remove(ctx, r, c)
 }
-func (f *fakeSkills) TrashList(context.Context) ([]domain.ExtTrashed, []domain.Warning, error) {
-	return f.trash, nil, nil
+func (f *fakeSkills) TrashList(context.Context) (*app.ExtTrashList, error) {
+	return &app.ExtTrashList{Items: f.trash, Broken: f.broken}, nil
 }
-func (f *fakeSkills) TrashRestore(_ context.Context, ids []string) ([]domain.ExtTrashed, error) {
+func (f *fakeSkills) SweepTrash(context.Context) (int, error) { f.swept++; return 0, nil }
+func (f *fakeSkills) TrashRestore(_ context.Context, ids []string, damaged bool) ([]domain.ExtTrashed, error) {
+	f.damaged = damaged
 	return f.restore(ids)
 }
 func (f *fakeSkills) TrashEmpty(ctx context.Context, r app.ExtTrashEmptyRequest, c app.Confirmer) (*app.ExtTrashEmptyResult, error) {
@@ -113,6 +125,9 @@ func (f *fakeSkills) Pull(ctx context.Context, r app.ExtPullRequest, c app.Confi
 }
 func (f *fakeSkills) RemoteList(_ context.Context, tg app.HubTarget) (*app.HubExtList, error) {
 	return f.remote(tg)
+}
+func (f *fakeSkills) Inspect(_ context.Context, req app.ExtInspectRequest) (*app.ExtBundle, error) {
+	return f.inspect(req)
 }
 func (f *fakeSkills) RemoteShow(_ context.Context, tg app.HubTarget, ref, file string) (*app.ExtDetail, error) {
 	return f.remShow(tg, ref, file)
@@ -162,6 +177,7 @@ func (manageTool) ReadTranscript(context.Context, domain.Account, domain.Chat, a
 func (manageTool) ChatFiles(context.Context, domain.Account, []domain.Chat) ([]app.ChatFiles, error) {
 	return nil, nil
 }
+func (manageTool) OwnsPath(string, bool) bool { return true }
 func (manageTool) ResumeArgs(a domain.Account, id string) ([]string, []string) {
 	return []string{"claude", "--resume", id}, nil
 }

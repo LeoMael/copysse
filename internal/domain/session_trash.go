@@ -23,13 +23,15 @@ const (
 	WarnServerCopyKept = "server_copy_kept"
 	// WarnLeftBehind: algo de la conversación no se movió (está tras un enlace).
 	WarnLeftBehind = "left_behind"
+	// WarnTrashHeld: pasaron su fecha en la papelera y no se borran solas.
+	WarnTrashHeld = "trash_held"
 )
 
 var trashIDRe = regexp.MustCompile(`^t-[0-9]{8}-[0-9]{6}-[0-9a-f]{8}$`)
 
 // NewTrashID es t-AAAAMMDD-HHMMSS-xxxxxxxx.
 func NewTrashID(now time.Time, rnd string) string {
-	return "t-" + now.UTC().Format("20060102-150405") + "-" + rnd
+	return "t-" + now.UTC().Format(trashIDTime) + "-" + rnd
 }
 
 // ValidTrashID comprueba la forma de un id de papelera.
@@ -62,6 +64,35 @@ type TrashEntry struct {
 	Files []TrashFile `json:"files"`
 	// Lines son las líneas que se quitaron de registros compartidos.
 	Lines []TrashLines `json:"lines,omitempty"`
+	// Stamp es la fecha del archivo del manifiesto y Check, cómo está lo
+	// suyo: se miran al leerlo.
+	Stamp time.Time  `json:"-"`
+	Check TrashCheck `json:"-"`
+}
+
+// TrashCheck dice qué no cuadra en una entrada. Las rutas, como en TrashFile.
+type TrashCheck struct {
+	InPlace   []string // sigue (o ya volvió) en la cuenta, no en la papelera
+	Missing   []string // no está en ningún sitio
+	Conflicts []string // está en la papelera y en la cuenta hay otra cosa
+}
+
+// Estados de una entrada de la papelera.
+const (
+	TrashOK         = "ok"
+	TrashIncomplete = "incomplete" // se quedó a medias o le falta algo
+	TrashClash      = "conflict"   // hay algo en el sitio de lo suyo
+)
+
+// State resume Check.
+func (e TrashEntry) State() string {
+	switch {
+	case len(e.Check.Conflicts) > 0:
+		return TrashClash
+	case len(e.Check.InPlace)+len(e.Check.Missing) > 0:
+		return TrashIncomplete
+	}
+	return TrashOK
 }
 
 // TrashFile es un archivo o una carpeta en la papelera.
@@ -78,11 +109,72 @@ type TrashLines struct {
 	Lines [][]byte `json:"lines"`
 }
 
-// Expires es cuándo caduca.
-func (e TrashEntry) Expires() time.Time { return e.At.Add(TrashTTL) }
+// Since es desde cuándo está en la papelera: la más tardía de las fechas del
+// manifiesto, de su archivo y de su id. Cero = no se sabe.
+func (e TrashEntry) Since() time.Time {
+	if e.At.IsZero() {
+		return time.Time{}
+	}
+	out := e.At
+	if e.Stamp.After(out) {
+		out = e.Stamp
+	}
+	if id, err := time.Parse(trashIDTime, trashIDDate(e.ID)); err == nil && id.After(out) {
+		out = id
+	}
+	return out
+}
 
-// Expired dice si ya caducó.
-func (e TrashEntry) Expired(now time.Time) bool { return !e.Expires().After(now) }
+// Expires es cuándo caduca (cero = nunca: no tiene fecha).
+func (e TrashEntry) Expires() time.Time {
+	since := e.Since()
+	if since.IsZero() {
+		return since
+	}
+	return since.Add(TrashTTL)
+}
+
+// Expired dice si ya pasó su fecha.
+func (e TrashEntry) Expired(now time.Time) bool {
+	at := e.Expires()
+	return !at.IsZero() && !at.After(now)
+}
+
+// TrashBroken es una entrada de la papelera (de conversaciones o de
+// extensiones) que no se puede leer: no se sabe de dónde salió, así que ni se
+// restaura ni caduca; se puede borrar al vaciar.
+type TrashBroken struct {
+	ID    string
+	Path  string // dónde está, para recuperarla a mano
+	Why   string
+	Size  int64
+	Stamp time.Time // la última vez que cambió
+}
+
+// Since es desde cuándo está, como mucho: la más tardía de las fechas de su
+// carpeta y de su id.
+func (b TrashBroken) Since() time.Time {
+	if len(b.ID) > len("t-")+len(trashIDTime) {
+		if at, err := time.Parse(trashIDTime, b.ID[len("t-"):len("t-")+len(trashIDTime)]); err == nil && at.After(b.Stamp) {
+			return at
+		}
+	}
+	return b.Stamp
+}
+
+// trashIDTime es la fecha dentro de un id de papelera.
+const trashIDTime = "20060102-150405"
+
+func trashIDDate(id string) string {
+	if ValidTrashID(id) != nil {
+		return ""
+	}
+	return id[len("t-") : len("t-")+len(trashIDTime)]
+}
+
+// TrashGrace es cuánto se espera desde que se ve caducada una entrada hasta
+// borrarla: un reloj mal puesto durante un rato no vacía la papelera.
+const TrashGrace = 24 * time.Hour
 
 // maxAgeHours es la antigüedad más grande que se admite (100 años).
 const maxAgeHours = 24 * 365 * 100

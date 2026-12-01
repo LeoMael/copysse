@@ -15,7 +15,7 @@ function Row({ label, value }: { label: string; value: string }) {
 /** Parar algo en el servidor (server_stop y handoff_stop): qué es exactamente lo que se para. */
 export function StopDetails({ stop: s }: { stop: ServerStopInfo }) {
   return (
-    <dl role="group" aria-label="Qué se para" className="flex flex-col gap-1 text-[13px]">
+    <dl role="group" aria-label="Qué se para" className="flex flex-col gap-1 text-[0.8125rem]">
       <Row label="Herramienta" value={toolName(s.tool)} />
       <Row label="Conversación" value={s.title ? `«${sessionTitle(s.title)}»` : ""} />
       <Row label="Traspaso" value={s.handoff} />

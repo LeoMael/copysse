@@ -77,3 +77,12 @@ func writeEntry(h interface{ Write([]byte) (int, error) }, f domain.PayloadFile)
 	_, _ = h.Write(n[:])
 	_, _ = h.Write(f.Data)
 }
+
+// TreeSize son los bytes del contenido de un árbol.
+func TreeSize(files []domain.PayloadFile) int64 {
+	var n int64
+	for _, f := range files {
+		n += int64(len(f.Data))
+	}
+	return n
+}

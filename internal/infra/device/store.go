@@ -4,7 +4,6 @@
 package device
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,11 +11,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
 	"copysse/internal/ids"
+	"copysse/internal/infra/lockfile"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/sys"
 )
@@ -26,9 +27,6 @@ const (
 	lockName = "device.lock"
 	// maxFile es lo más grande que puede ser device.json.
 	maxFile = 64 << 10
-	// staleLock: un candado más viejo es de un proceso que murió.
-	staleLock = 10 * time.Second
-	lockWait  = 5 * time.Second
 )
 
 // Store es app.DeviceStore.
@@ -38,8 +36,11 @@ type Store struct {
 	// se usa uno hecho con el id.
 	Initial func() string
 	// Known son los nombres que constan como propios en el estado de este
-	// equipo (nil = ninguno): entran como alias la primera vez.
+	// equipo (nil = ninguno): entran como alias la primera vez, y al cambiar
+	// de nombre vale el de antes aunque sea de fábrica.
 	Known func() []string
+	// Host es el nombre de red de ahora (nil = os.Hostname).
+	Host func() (string, error)
 }
 
 var _ app.DeviceStore = Store{}
@@ -78,8 +79,11 @@ func (s Store) Device(ctx context.Context) (domain.Device, error) {
 	return read(p)
 }
 
-// fresh es la identidad de la primera vez. El nombre de red de ahora, con el
-// que se declaraban las versiones anteriores, entra también como alias.
+// fresh es la identidad de la primera vez. Uno de fábrica («fedora»,
+// «localhost») lo puede tener otro equipo: lleva detrás un trozo del id
+// («fedora-1a2b»). El nombre de red de ahora, con el que se declaraban las
+// versiones anteriores, entra también como alias, salvo que sea de fábrica.
+// Los que constan en el estado de aquí (Known) sí.
 func (s Store) fresh() domain.Device {
 	d := domain.Device{ID: ids.NewUUID(), CreatedAt: time.Now().UTC().Truncate(time.Second)}
 	initial := s.Initial
@@ -89,14 +93,25 @@ func (s Store) fresh() domain.Device {
 	if d.Name = domain.CleanDeviceName(initial()); domain.ValidDeviceName(d.Name) != nil {
 		d.Name = "equipo-" + d.ID[:4]
 	}
-	var old []string
-	if s.Known != nil {
-		old = s.Known()
+	if domain.GenericDeviceName(d.Name) {
+		d.Name = d.FromFactory(d.Name)
 	}
-	if h, err := os.Hostname(); err == nil {
+	old := s.known()
+	host := s.Host
+	if host == nil {
+		host = os.Hostname
+	}
+	if h, err := host(); err == nil && !domain.GenericDeviceName(h) {
 		old = append(old, h)
 	}
 	return d.WithAliases(old...)
+}
+
+func (s Store) known() []string {
+	if s.Known == nil {
+		return nil
+	}
+	return s.Known()
 }
 
 // read lee y valida p. Uno dañado es un error: nunca se pisa.
@@ -180,47 +195,23 @@ func (s Store) Rename(ctx context.Context, name string) (domain.Device, error) {
 	if err != nil {
 		return domain.Device{}, err
 	}
-	unlock, err := lock(ctx, filepath.Join(dir, lockName))
+	lock, err := lockfile.Acquire(ctx, filepath.Join(dir, lockName), lockfile.DefaultWait)
 	if err != nil {
-		return domain.Device{}, err
+		return domain.Device{}, fmt.Errorf("cambiar el nombre de este equipo: %w", err)
 	}
-	defer unlock()
+	defer lock.Release()
 	p := filepath.Join(dir, fileName)
 	d, err := read(p)
 	if err != nil {
 		return d, err
 	}
-	d = d.Renamed(name)
+	old := d.Name
+	if d = d.Renamed(name); slices.Contains(s.known(), old) {
+		d = d.WithAliases(old) // consta como de este equipo, aunque sea de fábrica
+	}
 	data, err := encode(d)
 	if err != nil {
 		return d, err
 	}
 	return d, secret.WriteFileAtomic(p, data)
-}
-
-// lock crea p (O_EXCL) con algo propio dentro. Uno viejo se da por abandonado.
-func lock(ctx context.Context, p string) (func(), error) {
-	mine := []byte(ids.NewUUID())
-	for start := time.Now(); ; time.Sleep(25 * time.Millisecond) {
-		err := secret.WriteNew(p, mine)
-		if err == nil {
-			return func() { unlock(p, mine) }, nil
-		}
-		if !errors.Is(err, fs.ErrExist) {
-			return nil, err
-		}
-		if fi, serr := os.Lstat(p); serr == nil && time.Since(fi.ModTime()) > staleLock {
-			_ = os.Remove(p)
-			continue
-		}
-		if ctx.Err() != nil || time.Since(start) > lockWait {
-			return nil, errors.Join(ctx.Err(), errors.New("otro copysse está cambiando el nombre de este equipo"))
-		}
-	}
-}
-
-func unlock(p string, mine []byte) {
-	if data, err := os.ReadFile(p); err == nil && bytes.Equal(data, mine) {
-		_ = os.Remove(p)
-	}
 }

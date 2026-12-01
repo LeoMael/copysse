@@ -12,7 +12,7 @@ const ExtSharedLabel = "compartido por todas las cuentas"
 
 // ExtSharedNote explica el alcance «equipo» de las extensiones: se muestra
 // siempre que haya alguna.
-const ExtSharedNote = "(equipo = " + ExtSharedLabel + " de la herramienta; no es de una cuenta)"
+const ExtSharedNote = "(equipo = " + ExtSharedLabel + " de la herramienta; en Antigravity, solo por la principal)"
 
 // extKindOrder es el orden de los grupos de un inventario.
 var extKindOrder = []domain.ExtKind{domain.ExtSkill, domain.ExtCommand, domain.ExtAgent, domain.ExtRule,
@@ -74,6 +74,16 @@ func ExtScopeLabel(e domain.Extension) string {
 	return san(string(e.Scope))
 }
 
+// ExtStatusLabel es el estado de una extensión frente al servidor: el de una
+// conversación (StatusLabel), menos cuando se separaron. De una extensión no se
+// guarda ninguna copia aparte.
+func ExtStatusLabel(s app.SyncStatus) string {
+	if s == app.SyncDiverged {
+		return "Distinta aquí y en el servidor: no se toca salvo que la reemplaces"
+	}
+	return StatusLabel(s)
+}
+
 // ExtTransferLabel dice si una extensión se puede copiar y cómo.
 func ExtTransferLabel(m domain.TransferMode) string {
 	switch m {
@@ -90,6 +100,9 @@ func ExtTransferLabel(m domain.TransferMode) string {
 // extFlags son las marcas de una extensión (ejecuta código, secretos).
 func extFlags(e domain.Extension) string {
 	var fs []string
+	if e.Plugin {
+		fs = append(fs, "es también un plugin")
+	}
 	if e.RunsCode {
 		fs = append(fs, "ejecuta código")
 	}

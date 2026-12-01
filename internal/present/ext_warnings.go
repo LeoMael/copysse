@@ -19,6 +19,7 @@ var extWarningLabel = map[string]string{
 	domain.WarnLossy:        "Se pierde al traducir",
 	domain.WarnSecrets:      "Secretos",
 	domain.WarnRunsCode:     "Ejecuta código",
+	domain.WarnExtPlugin:    "Plugin",
 	domain.WarnInfoOnly:     "Solo se muestra",
 	domain.WarnMachineScope: "Compartido por todas las cuentas",
 }
@@ -40,7 +41,7 @@ func ExtWarnings(ws []domain.Warning) Lines {
 			msg = extWarningText[w.Code]
 		}
 		k := KindWarn
-		if w.Code == domain.WarnSecrets || w.Code == domain.WarnRunsCode {
+		if w.Code == domain.WarnSecrets || w.Code == domain.WarnRunsCode || w.Code == domain.WarnExtPlugin {
 			k = KindDanger
 		}
 		out = append(out, Line{Kind: k, Text: label + ": " + san(msg)})

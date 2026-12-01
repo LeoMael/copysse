@@ -3,7 +3,7 @@
 import type { ExtDetail, ExtItem, ExtPullReq, ExtPushReq, ExtRemoteRemoveReq, RemoteExt, RemoteExtList } from "../extTypes";
 import type { Line } from "../types";
 import { formatSize } from "../../lib/format";
-import { detailOf, extCount, pickExts } from "./extOps";
+import { detailOf, extCount, homeOf, pickExts, pluginAsk } from "./extOps";
 import type { Step } from "./runner";
 import { STATUS_LABEL } from "./serverData";
 import type { MockState } from "./state";
@@ -25,7 +25,7 @@ function findRemote(st: MockState, ref: string): RemoteExt {
 
 /** Como si fuera una de aquí, sin cuenta. */
 const itemOf = (x: RemoteExt): ExtItem => ({ tool: x.tool, account: "", scope: "account", kind: x.kind, name: x.name, origin: "user", project: "", key: `${x.kind}:${x.name}`,
-  version: "", description: x.description, path: "", size: x.bytes, hash: x.ref, runsCode: x.runsCode, hasSecrets: x.withSecrets, copyable: false, removable: false,
+  version: "", description: x.description, path: "", size: x.bytes, hash: x.ref, runsCode: x.runsCode, plugin: x.plugin, hasSecrets: x.withSecrets, copyable: false, removable: false,
   favorite: x.favorite, warnings: [] });
 
 export function remoteShow(st: MockState, server: string, ref: string, file: string): ExtDetail {
@@ -40,7 +40,7 @@ function pushed(st: MockState, items: ExtItem[]): void {
     const key = `${x.tool}:${x.kind}:${x.name}`;
     const old = st.manage.remoteExts.find((e) => e.key === key);
     const next: RemoteExt = { tool: x.tool, kind: x.kind, name: x.name, key, ref: `${key}@${rev}`, description: x.description, status: "up_to_date", statusLabel: STATUS_LABEL.up_to_date,
-      note: "", account: x.account, scope: x.scope, bytes: x.size, files: 3, runsCode: x.runsCode, withSecrets: x.hasSecrets, rev, versions: (old?.versions ?? 0) + 1,
+      note: "", account: x.account, scope: x.scope, bytes: x.size, files: 3, runsCode: x.runsCode, plugin: x.plugin, withSecrets: x.hasSecrets, rev, versions: (old?.versions ?? 0) + 1,
       size: Math.round(x.size / 3), storedSize: Math.round(x.size / 3) + (old?.storedSize ?? 0), author: old?.author ?? ME, by: ME, pushedAt: new Date().toISOString(), favorite: false };
     st.manage.remoteExts = [next, ...st.manage.remoteExts.filter((e) => e.key !== key)];
   }
@@ -69,7 +69,7 @@ export function extPushSteps(st: MockState, req: ExtPushReq): Step[] {
 function installed(st: MockState, items: RemoteExt[], req: ExtPullReq): void {
   for (const x of items) {
     const tool = req.toTool || x.tool;
-    const account = tool === "agy" ? "" : req.toAccount || st.resolveAccount(tool, "");
+    const account = homeOf(st, tool, req.toAccount);
     const scope = account ? "account" : "machine";
     st.manage.exts = st.manage.exts.filter((e) => !(e.tool === tool && e.account === account && e.key === `${x.kind}:${x.name}`));
     st.manage.exts.push({ ...itemOf(x), tool, account, scope, copyable: true, removable: true, path: `/home/mael/.${tool}/skills/${x.name}` });
@@ -81,14 +81,14 @@ export function extPullSteps(st: MockState, req: ExtPullReq): Step[] {
   const srv = st.server(req.server);
   if (!req.refs.length && !req.fav && !req.all) throw { message: "elige qué extensiones traer" };
   const chosen = req.refs.length ? req.refs.map((r) => findRemote(st, r)) : st.manage.remoteExts.filter((x) => req.all || st.manage.isFavorite(`${x.kind}:${x.name}`));
-  const go = chosen.filter((x) => PULLABLE.includes(x.status) || (x.status === "diverged" && req.replace));
+  const go = chosen.filter((x) => (PULLABLE.includes(x.status) || (x.status === "diverged" && req.replace)) && (!x.plugin || req.allowPlugin));
   const review: Step = { kind: "review", lines: [info(`Instalar de tu espacio de ${srv.name}:`), ...go.map((x) => info(`  + ${x.key}  ${formatSize(x.bytes)}`)),
     ...chosen.filter((x) => x.status === "diverged" && !req.replace).map((x): Line => ({ kind: "warn", text: `! ${x.key} es distinta en este equipo: no se toca` }))] };
   if (go.length === 0) return [review, { kind: "done", lines: [info("0 instaladas.")] }];
   const code = go.filter((x) => x.runsCode);
-  return [review,
-    ...(code.length ? [{ kind: "confirm", id: "runs_code", danger: false, code: code.map((x) => ({ key: x.key, detail: "scripts/deploy.sh (ejecutable)" })),
-      question: info(`${extCount(code.length)} ejecuta código cuando se usa (arriba se ve qué). ¿Instalarla?`) } as Step] : []),
+  return [review, ...pluginAsk(go),
+    ...(code.length ? [{ kind: "confirm", id: "runs_code", danger: true, code: code.map((x) => ({ key: x.key, detail: "scripts/deploy.sh (ejecutable)" })),
+      question: { kind: "danger", text: `${extCount(code.length)} ejecuta código cuando se usa (arriba se ve qué). ¿Instalarla?` } } as Step] : []),
     { kind: "confirm", id: "ext_pull", danger: false, question: info(`¿Instalar ${extCount(go.length)} de tu espacio de ${srv.name}?`) },
     { kind: "install" }, { kind: "effect", run: () => installed(st, go, req) }, { kind: "done", lines: go.map((x) => ({ kind: "ok", text: `✓ Instalada ${x.key}` })) }];
 }

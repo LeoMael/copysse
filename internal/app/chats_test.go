@@ -60,16 +60,7 @@ func newChatWorld(t *testing.T) *chatWorld {
 	}
 	w := &chatWorld{t: t, dir: dir, now: time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC), sync: map[string]domain.SyncState{},
 		store: trash.Store{Dir: filepath.Join(dir, "cfg", "trash")}}
-	reg, err := tools.New(claude.New(claude.Options{Bin: "claude"}), &codex.Tool{Bin: "codex", UserHome: dir}, agy.New())
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.chats, err = app.NewChats(app.ChatsDeps{Tools: reg, Accounts: w, Procs: w, Records: recordList{w}, Here: hereList{w}, Servers: serverList{},
-		Keys: keyList{w: w}, State: stateList{w: w},
-		Trash: w.store, Rand: func() string { w.ids++; return fmt.Sprintf("%08x", w.ids) }, Clock: func() time.Time { return w.now }})
-	if err != nil {
-		t.Fatal(err)
-	}
+	w.chats = w.build(w.store)
 	w.claude("default", wA, wProj, 100*24*time.Hour)
 	w.claude("default", wB, wProj, 24*time.Hour)
 	w.claude("default", wC, "/otro", 200*24*time.Hour)
@@ -79,6 +70,31 @@ func newChatWorld(t *testing.T) *chatWorld {
 		fmt.Sprintf(`{"timestamp":"2026-11-07T12:00:00Z","type":"session_meta","payload":{"id":%q,"cwd":%q,"timestamp":"2026-11-07T12:00:00Z"}}`+"\n", wCx, wProj))
 	w.write("agy/antigravity-cli/conversations/"+wAgy+".db", "SQLite")
 	return w
+}
+
+func (w *chatWorld) build(store trash.Store) *app.Chats {
+	w.t.Helper()
+	reg, err := tools.New(claude.New(claude.Options{Bin: "claude"}), &codex.Tool{Bin: "codex", UserHome: w.dir}, agy.New())
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return w.buildWith(reg, store)
+}
+
+func (w *chatWorld) buildWith(reg app.ToolSource, store trash.Store) *app.Chats {
+	w.t.Helper()
+	chats, err := app.NewChats(app.ChatsDeps{Tools: reg, Accounts: w, Procs: w, Records: recordList{w}, Here: hereList{w}, Servers: serverList{},
+		Keys: keyList{w: w}, State: stateList{w: w},
+		Trash: store, Rand: func() string { w.ids++; return fmt.Sprintf("%08x", w.ids) }, Clock: func() time.Time { return w.now }})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return chats
+}
+
+// busyStore es lo mismo sin esperar el candado.
+func (w *chatWorld) busyStore() *app.Chats {
+	return w.build(trash.Store{Dir: w.store.Dir, Wait: time.Millisecond})
 }
 
 func (w *chatWorld) path(rel string) string { return filepath.Join(w.dir, filepath.FromSlash(rel)) }
@@ -198,6 +214,22 @@ func (w *chatWorld) rm(g app.Confirmer, ids ...string) (*app.TrashResult, error)
 		req.Refs = append(req.Refs, app.ChatRef{ID: id})
 	}
 	return w.chats.Remove(context.Background(), req, g)
+}
+
+// stamps pone a los manifiestos de la papelera la fecha de su entrada (el
+// reloj de la prueba no es el del disco).
+func (w *chatWorld) stamps() {
+	list, _, err := w.store.List(context.Background())
+	for _, e := range list {
+		err = errors.Join(err, os.Chtimes(filepath.Join(w.store.Dir, e.ID, "manifest.json"), e.At, e.At))
+	}
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *chatWorld) restore(ref string) (*app.TrashRestored, error) {
+	return w.chats.Restore(context.Background(), app.RestoreRequest{Ref: ref})
 }
 
 func rowIDs(rows []app.ChatRow) string {
@@ -339,18 +371,18 @@ func TestChatsRemoveAndRestore(t *testing.T) {
 		t.Fatalf("%+v %v", l, err)
 	}
 	for _, bad := range []string{"", "t-", "nada-de-nada", "t-20261130"} {
-		if _, err := w.chats.Restore(ctx, bad); !errors.Is(err, app.ErrUsage) {
+		if _, err := w.restore(bad); !errors.Is(err, app.ErrUsage) {
 			t.Errorf("restore %q: %v", bad, err)
 		}
 	}
 	w.claude("default", wB, wProj, time.Hour)
-	if _, err := w.chats.Restore(ctx, wB); !errors.Is(err, app.ErrTrashConflict) {
+	if _, err := w.restore(wB); !errors.Is(err, app.ErrTrashConflict) {
 		t.Errorf("no se pisa: %v", err)
 	}
-	if r, err := w.chats.Restore(ctx, wA[:8]); err != nil || r.Account.Name != "default" || !w.exists(log) {
+	if r, err := w.restore(wA[:8]); err != nil || r.Account.Name != "default" || !w.exists(log) {
 		t.Errorf("%+v %v", r, err)
 	}
-	if r, err := w.chats.Restore(ctx, res.Moved[2].ID); err != nil || r.Entry.Chat != wCx {
+	if r, err := w.restore(res.Moved[2].ID); err != nil || r.Entry.Chat != wCx {
 		t.Errorf("%+v %v", r, err)
 	}
 }
@@ -465,20 +497,35 @@ func TestChatsTrashExpiryAndEmpty(t *testing.T) {
 	if _, err := w.rm(gate(true), wA); err != nil {
 		t.Fatal(err)
 	}
+	w.stamps()
 	w.now = w.now.Add(domain.TrashTTL - time.Hour)
-	res, err := w.rm(gate(true), wB)
-	if err != nil || res.Expired != 0 {
+	if res, err := w.rm(gate(true), wB); err != nil || res.Expired != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}
+	w.stamps()
 	w.now = w.now.Add(2 * time.Hour)
-	// Otras órdenes no borran lo caducado; las de la papelera, sí.
-	if _, err := w.chats.List(ctx, app.ChatListRequest{All: true}); err != nil {
-		t.Fatal(err)
+	// Mirar no borra lo caducado, por muchas veces que se mire.
+	for range 3 {
+		if l, err := w.chats.Trash(ctx); err != nil || l.Expired != 1 || len(l.Entries) != 2 {
+			t.Fatalf("%+v %v", l, err)
+		}
 	}
-	if l, _, _ := w.store.List(ctx); len(l) != 2 {
-		t.Fatalf("list borró lo caducado: %+v", l)
+	// El primer rm la ve caducada; el de un día después la borra.
+	if res, err := w.rm(gate(true), wC); err != nil || res.Expired != 0 {
+		t.Fatalf("%+v %v", res, err)
 	}
-	if l, err := w.chats.Trash(ctx); err != nil || l.Expired != 1 || len(l.Entries) != 1 || l.Entries[0].Chat != wB {
+	w.stamps()
+	w.now = w.now.Add(domain.TrashGrace)
+	if res, err := w.rm(gate(true), wCx); err != nil || res.Expired != 1 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	w.stamps()
+	for _, id := range []string{wC, wCx} {
+		if _, err := w.restore(id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if l, err := w.chats.Trash(ctx); err != nil || len(l.Entries) != 1 || l.Entries[0].Chat != wB {
 		t.Fatalf("%+v %v", l, err)
 	}
 	var nc *app.NeedsConfirmation
@@ -486,7 +533,7 @@ func TestChatsTrashExpiryAndEmpty(t *testing.T) {
 		t.Fatalf("-y no basta: %v", err)
 	}
 	ok := gate(false, domain.ConfirmTrashEmpty)
-	if r, err := w.chats.EmptyTrash(ctx, app.EmptyTrashRequest{OlderThan: 24 * time.Hour}, ok); err != nil || len(r.Deleted) != 0 {
+	if r, err := w.chats.EmptyTrash(ctx, app.EmptyTrashRequest{OlderThan: 48 * time.Hour}, ok); err != nil || len(r.Deleted) != 0 {
 		t.Errorf("reciente: %+v %v", r, err)
 	}
 	if r, err := w.chats.EmptyTrash(ctx, app.EmptyTrashRequest{DryRun: true}, gate(false)); err != nil || len(r.Preview.Entries) != 1 || len(r.Deleted) != 0 {
@@ -503,7 +550,7 @@ func TestChatsTrashExpiryAndEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.now = w.now.Add(2 * domain.TrashTTL)
-	if r, err := w.chats.Restore(ctx, wC); err != nil || r.Entry.Chat != wC || !w.exists(w.log("default", wC, "/otro")) {
+	if r, err := w.restore(wC); err != nil || r.Entry.Chat != wC || !w.exists(w.log("default", wC, "/otro")) {
 		t.Errorf("%+v %v", r, err)
 	}
 }

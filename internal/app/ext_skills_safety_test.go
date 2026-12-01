@@ -149,7 +149,7 @@ func TestExtWrongContent(t *testing.T) {
 		o := x.Exts["claude:skill:otra"].Revs[0]
 		put(x, func(e *domain.HubExt) { e.Revs[0].Object, e.Revs[0].Size = o.Object, o.Size })
 	}))
-	_, err := b.graph().Skills.Pull(context.Background(), app.ExtPullRequest{Refs: []string{"skill:revisar"}}, gate(true))
+	_, err := b.graph().Skills.Pull(context.Background(), app.ExtPullRequest{Refs: []string{"skill:revisar"}}, gate(true, domain.ConfirmRunsCode))
 	if !errors.Is(err, app.ErrIntegrity) || b.skillText("revisar") != "" {
 		t.Fatalf("%v", err)
 	}
@@ -205,7 +205,7 @@ func TestExtPullRollback(t *testing.T) {
 	skills := filepath.Join(b.home, ".claude", "skills")
 	mustDo(t, os.Chmod(skills, 0o500))
 	t.Cleanup(func() { _ = os.Chmod(skills, 0o700) })
-	r, err := b.graph().Skills.Pull(context.Background(), app.ExtPullRequest{Refs: []string{"skill:bloqueada"}}, gate(true))
+	r, err := b.graph().Skills.Pull(context.Background(), app.ExtPullRequest{Refs: []string{"skill:bloqueada"}}, gate(true, domain.ConfirmRunsCode))
 	if err == nil || len(r.Installed) != 0 || b.skillText("bloqueada") != "" {
 		t.Fatalf("%+v %v", r, err)
 	}

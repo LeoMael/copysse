@@ -90,8 +90,7 @@ func (a *API) startTrash(run func(context.Context, app.Confirmer) (*app.TrashRes
 	})
 }
 
-// ChatsTrash es la papelera de conversaciones (al mirarla se borra lo
-// caducado).
+// ChatsTrash es la papelera de conversaciones. Mirarla no borra nada.
 func (a *API) ChatsTrash() (ChatTrash, error) {
 	l, err := a.d.Manage.Chats.Trash(a.base)
 	if err != nil {
@@ -103,7 +102,13 @@ func (a *API) ChatsTrash() (ChatTrash, error) {
 // StartTrashRestore devuelve a su sitio las conversaciones de esos ids de
 // papelera. No pregunta: nunca pisa nada. Si una falla, las anteriores ya
 // están restauradas y se dicen.
-func (a *API) StartTrashRestore(ids []string) (string, error) {
+func (a *API) StartTrashRestore(ids []string) (string, error) { return a.startRestore(ids, false) }
+
+// StartTrashRecover es StartTrashRestore para las que están incompletas o
+// chocan: devuelve lo que falta y lo que choca queda al lado, con otro nombre.
+func (a *API) StartTrashRecover(ids []string) (string, error) { return a.startRestore(ids, true) }
+
+func (a *API) startRestore(ids []string, partial bool) (string, error) {
 	if len(ids) == 0 {
 		return "", errors.New("elige al menos una conversación de la papelera")
 	}
@@ -114,7 +119,7 @@ func (a *API) StartTrashRestore(ids []string) (string, error) {
 			if err := ctx.Err(); err != nil {
 				return out, err
 			}
-			res, err := a.d.Manage.Chats.Restore(ctx, id)
+			res, err := a.d.Manage.Chats.Restore(ctx, app.RestoreRequest{Ref: id, Partial: partial})
 			if err != nil {
 				return out, err
 			}

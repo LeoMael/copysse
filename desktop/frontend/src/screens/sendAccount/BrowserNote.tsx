@@ -1,7 +1,7 @@
 /** Lo primero que se lee: el navegador se abre AQUÍ, una vez; el otro equipo no lo necesitará. */
 export function BrowserNote() {
   return (
-    <section className="flex flex-col gap-1 text-[13px]" aria-label="Dónde se abre el navegador">
+    <section className="flex flex-col gap-1 text-[0.8125rem]" aria-label="Dónde se abre el navegador">
       <p>
         Se abre el navegador <strong>en este equipo</strong>, una sola vez, para autorizar la llave (si ya tienes claude.ai
         abierto, es un clic en «Autorizar»). En el otro equipo no hará falta navegador: solo importarás el archivo.

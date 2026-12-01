@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"copysse/internal/app"
@@ -127,13 +128,13 @@ func (a *API) ExtShow(ref ExtRef, file string) (ExtDetail, error) {
 	return extDetailOf(d), nil
 }
 
-// ExtTrash es la papelera de extensiones (al mirarla se borra lo caducado).
+// ExtTrash es la papelera de extensiones (mirarla no borra nada).
 func (a *API) ExtTrash() (ExtTrash, error) {
-	ts, ws, err := a.d.Manage.Skills.TrashList(a.base)
+	l, err := a.d.Manage.Skills.TrashList(a.base)
 	if err != nil {
 		return ExtTrash{}, userError(err)
 	}
-	return extTrashOf(ts, ws), nil
+	return extTrashOf(l), nil
 }
 
 // ExtFavorites son las favoritas de este equipo.
@@ -186,6 +187,24 @@ func (a *API) ExtRemoteShow(server, ref, file string) (ExtDetail, error) {
 	return extDetailOf(d), nil
 }
 
+// ExtInspect enseña qué trae un archivo de extensiones y qué ejecuta, sin
+// instalar nada; index es la que se ve entera (0 = ninguna, salvo que solo
+// traiga una) y file, uno de sus archivos ("" = el principal).
+func (a *API) ExtInspect(path string, index int, file string) (ExtBundle, error) {
+	if path == "" {
+		return ExtBundle{}, errors.New("elige un archivo .copysse de extensiones")
+	}
+	req := app.ExtInspectRequest{Path: path, File: file}
+	if index > 0 {
+		req.Ref = strconv.Itoa(index)
+	}
+	b, err := a.d.Manage.Skills.Inspect(a.base, req)
+	if err != nil {
+		return ExtBundle{}, userError(err)
+	}
+	return extBundleOf(b), nil
+}
+
 // DefaultExtExportPath es el archivo que se propone al guardar extensiones.
 func (a *API) DefaultExtExportPath(tool string) (string, error) {
 	home, err := a.d.HomeDir()
@@ -198,7 +217,8 @@ func (a *API) DefaultExtExportPath(tool string) (string, error) {
 func extHub(server string) app.HubTarget { return app.HubTarget{Server: strings.TrimSpace(server)} }
 
 func extRef(r ExtRef) domain.ExtRef {
-	return domain.ExtRef{Kind: domain.ExtKind(r.Kind), Name: r.Name, Origin: domain.ExtOrigin(r.Origin), Project: r.Project}
+	return domain.ExtRef{Kind: domain.ExtKind(r.Kind), Name: r.Name, Origin: domain.ExtOrigin(r.Origin), Project: r.Project,
+		Scope: domain.ExtScope(r.Scope)}
 }
 
 func extPick(refs ...ExtRef) app.ExtPick {

@@ -29,13 +29,13 @@ describe("Servidor → Conversaciones: ver el chat guardado", () => {
     expect(show.mock.calls[0]![0].rev).toBeGreaterThan(0);
   });
 
-  it("si su herramienta no deja leerlo lo dice; y el error del servidor, si no se sabía", async () => {
+  it("si su herramienta no deja leerlo lo dice, también sin conversaciones en este equipo", async () => {
     const { user, unmount } = open();
     await user.click(await screen.findByRole("button", { name: "Ver «Prototipo de agente en el portátil»" }));
     expect(await screen.findByText("El chat de Antigravity no se puede leer aquí")).toBeInTheDocument();
     unmount();
     const second = open(createMockBridge({ delayMs: 0, noChats: true }));
     await second.user.click(await screen.findByRole("button", { name: "Ver «Prototipo de agente en el portátil»" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("leer el chat no está disponible para Antigravity CLI");
+    expect(await screen.findByText("El chat de Antigravity no se puede leer aquí")).toBeInTheDocument();
   });
 });

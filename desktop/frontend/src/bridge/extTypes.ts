@@ -35,6 +35,8 @@ export interface ExtItem extends ExtRef {
   /** Dos con el mismo hash son iguales ("" = no aplica). */
   hash: string;
   runsCode: boolean;
+  /** Es también un plugin o lleva uno dentro: puede ejecutar código al abrir una sesión, sin usarla. No se instala sin allowPlugin. */
+  plugin: boolean;
   /** Lleva o puede llevar secretos. */
   hasSecrets: boolean;
   /** Se puede copiar a otra cuenta y subir (StartExtCopy, StartExtPush). */
@@ -93,6 +95,8 @@ export interface ExtCopyReq {
   replace: boolean;
   /** Copia también los valores secretos (confirmación de peligro with_secrets). */
   withSecrets: boolean;
+  /** Instala también las que son plugins (confirmación de peligro ext_plugin). */
+  allowPlugin: boolean;
 }
 
 export interface ExtExportReq {
@@ -103,33 +107,7 @@ export interface ExtExportReq {
   out: string;
 }
 
-export interface ExtImportReq {
-  path: string;
-  /** "" = la herramienta del paquete. */
-  toTool: string;
-  toAccount: string;
-  replace: boolean;
-  /** Instala los valores secretos que traiga: hace falta la frase de paso del paquete. */
-  withSecrets: boolean;
-}
-
-/** Una extensión en la papelera (30 días). */
-export interface TrashedExt {
-  id: string;
-  tool: string;
-  /** "" si era del equipo. */
-  account: string;
-  scope: ExtScope;
-  kind: ExtKind;
-  name: string;
-  key: string;
-  description: string;
-  size: number;
-  path: string;
-  deletedAt: string;
-  expiresAt: string;
-}
-export interface ExtTrash { entries: TrashedExt[]; size: number; warnings: Line[] }
+export type { ExtTrash, TrashedExt } from "./extTrashTypes";
 
 /** Una favorita: por tipo y nombre, en cualquier cuenta y herramienta. */
 export interface ExtFavorite { kind: ExtKind; name: string; key: string }
@@ -155,6 +133,7 @@ export interface RemoteExt {
   bytes: number;
   files: number;
   runsCode: boolean;
+  plugin: boolean;
   withSecrets: boolean;
   /** La última versión, cuántas se guardan y lo que ocupan, cifradas. */
   rev: number;
@@ -191,10 +170,12 @@ export interface ExtPullReq {
   toAccount: string;
   /** Reemplaza, con respaldo, lo que aquí es distinto. */
   replace: boolean;
+  /** Instala también las que son plugins (confirmación de peligro ext_plugin). */
+  allowPlugin: boolean;
 }
 
 /** refs: RemoteExt.ref (con la versión que se vio). */
 export interface ExtRemoteRemoveReq { server: string; refs: string[] }
 
-/** Lo que ejecuta una extensión (acompaña a la confirmación runs_code). */
+/** Lo que ejecuta una extensión (acompaña a las confirmaciones runs_code y ext_plugin). */
 export interface ExtCode { key: string; detail: string }

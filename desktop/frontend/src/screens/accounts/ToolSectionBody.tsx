@@ -43,7 +43,7 @@ function NoAccounts({ name, onAdd }: { name: string; onAdd: () => void }) {
 /** Solo la principal: una línea que explica para qué sirve añadir otra (el botón está en la cabecera). */
 function OnlyMain({ name }: { name: string }) {
   return (
-    <p className="flex items-center gap-2 border-t border-dashed border-border bg-surface-muted/40 px-4 py-2.5 text-[13px] text-muted-foreground">
+    <p className="flex items-center gap-2 border-t border-dashed border-border bg-surface-muted/40 px-4 py-2.5 text-[0.8125rem] text-muted-foreground">
       <UserPlus className="size-4 shrink-0" aria-hidden="true" />
       Solo tienes la principal. Añade otra para usar dos cuentas de {name} en este equipo, cada una con su comando.
     </p>
@@ -52,7 +52,7 @@ function OnlyMain({ name }: { name: string }) {
 
 const ROWS = "@container divide-y divide-border";
 // Tarjetas de ancho mínimo fijo; las de una misma fila miden lo mismo (stretch).
-const CARDS = "grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-3 bg-surface-muted/40 p-4";
+const CARDS = "grid grid-cols-[repeat(auto-fill,minmax(17.5rem,1fr))] gap-3 bg-surface-muted/40 p-4";
 
 /** El cuerpo de una sección de Gestión → Cuentas: cargando, sin cuentas o la lista (con la pista si solo hay una). */
 export function ToolSectionBody({ name, count, loading, onAdd, children, view }: Props) {

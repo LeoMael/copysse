@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
+	"strings"
 
 	"copysse/internal/app"
 	"copysse/internal/infra/sys"
@@ -18,12 +20,16 @@ func (c *cli) cmdExtExport(ctx context.Context, args []string) error {
 	project := fs.String("project", "", "carpeta de un proyecto cuyas extensiones también se exportan")
 	req := app.ExtExportRequest{}
 	fs.StringVar(&req.Output, "o", "", "archivo de salida (por defecto extensiones-<herramienta>-<fecha>.copysse)")
-	fs.BoolVar(&req.WithSecrets, "with-secrets", false, "llevar también los valores secretos, cifrados con una frase de paso")
+	fs.BoolVar(&req.WithSecrets, "with-secrets", false, "llevar también los valores secretos (cifrados con una frase de paso) y las que llevan posibles secretos en sus archivos (sin cifrar)")
+	withFiles := fs.String("with-files", "", "llevar también estas, aunque sus archivos parezcan llevar secretos (sin cifrar): TIPO:NOMBRE, o TIPO:NOMBRE/ARCHIVO para dar por bueno solo uno; separadas por comas")
 	sel := addSelection(fs, true)
 	hf := addExtSecretJSON(fs)
 	pos, err := parse(fs, args)
 	if err == nil {
 		err = noPositional(pos, extExportCmd)
+	}
+	if err == nil {
+		req.WithFiles, err = parseWithFiles(*withFiles)
 	}
 	if err == nil {
 		req.From, err = parseEnd("--from", *from)
@@ -43,6 +49,18 @@ func (c *cli) cmdExtExport(ctx context.Context, args []string) error {
 	return c.extExport(ctx, hf, req)
 }
 
+// parseWithFiles separa --with-files.
+func parseWithFiles(v string) ([]string, error) {
+	if v == "" {
+		return nil, nil
+	}
+	refs := strings.Split(v, ",")
+	if _, err := parseExtRefs(refs); err != nil {
+		return nil, fmt.Errorf("--with-files: %w", err)
+	}
+	return refs, nil
+}
+
 // Nombres en --json.
 const (
 	extExportCmd = "ext export"
@@ -54,13 +72,13 @@ func (c *cli) extExport(ctx context.Context, hf *hubFlags, req app.ExtExportRequ
 	if err != nil {
 		return c.extFail(extExportCmd, hf, err)
 	}
-	conf := c.confirmer(hf.yes)
+	conf := c.confirmer(false)
 	res, err := x.svc.Export(ctx, req, extConfirmer(hf, conf))
 	switch {
 	case err != nil && hf.json:
 		return c.hubFail(extExportCmd, hf, extFailure(err, req.From))
 	case err != nil:
-		return c.extCanceled(conf, extFailure(err, req.From))
+		return c.extStopped(extExportCmd, hf, conf, extFailure(err, req.From))
 	case hf.json:
 		data, warns := jsonv1.ExtExport(res)
 		return jsonv1.Encode(c.out, jsonv1.Envelope{OK: true, Cmd: extExportCmd, Data: data, Warnings: warns})
@@ -124,7 +142,7 @@ func (c *cli) extImport(ctx context.Context, hf *hubFlags, req app.ExtImportRequ
 	if err != nil {
 		return c.extFail(extImportCmd, hf, err)
 	}
-	conf := c.confirmer(hf.yes)
+	conf := c.confirmer(false)
 	res, err := x.svc.Import(ctx, req, extConfirmer(hf, conf))
 	return c.finishInstall(ctx, extImportCmd, hf, conf, res, err, func(err error) error { return extImportFailure(err, req.Path) })
 }

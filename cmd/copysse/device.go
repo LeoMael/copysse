@@ -15,13 +15,14 @@ import (
 const deviceHelp = `copysse device — el nombre fijo de este equipo
 
 Es con el que se declara en lo que sube al servidor. Se guarda la primera vez (el nombre
-del equipo) con un id aleatorio, y no cambia aunque cambie la red.
+del equipo; si es uno de fábrica, como «fedora», con un trozo del id: «fedora-1a2b») con un
+id aleatorio, y no cambia aunque cambie la red.
 
 Uso:
   copysse device [--json]
   copysse device rename NOMBRE [--json]
-      El nombre de antes queda apuntado aquí como alias, para reconocer lo tuyo. Lo ya
-      subido no cambia. Con --share o en un grupo, los archivos de las conversaciones
+      El nombre de antes queda apuntado aquí como alias, para reconocer lo tuyo (uno de
+      fábrica, solo si consta en un grupo de este equipo). Lo ya subido no cambia. Con --share o en un grupo, los archivos de las conversaciones
       siguen sin llevarlo.
 `
 

@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"copysse/internal/domain"
@@ -73,30 +72,6 @@ func copyNew(src, dst string) (err error) {
 	}()
 	_, err = io.Copy(out, in)
 	return err
-}
-
-// List son los traspasos que hay en el servidor.
-func (s Space) List(hubDir string) ([]domain.HandoffHere, error) {
-	dir, err := s.statesIn(hubDir)
-	if err != nil || dir == "" {
-		return nil, err
-	}
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, err
-	}
-	var out []domain.HandoffHere
-	for _, e := range entries {
-		id, ok := strings.CutSuffix(e.Name(), ".json")
-		if !ok || domain.ValidHandoffID(id) != nil {
-			continue
-		}
-		if h, err := s.Load(hubDir, id); err == nil {
-			out = append(out, *h)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Spec.ID < out[j].Spec.ID })
-	return out, nil
 }
 
 // decodeStrict decodifica JSON sin campos desconocidos.

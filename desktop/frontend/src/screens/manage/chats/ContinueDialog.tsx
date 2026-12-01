@@ -30,7 +30,7 @@ export function ContinueDialog({ chat, onBack, onClose }: Props) {
     <Dialog open>
       <DialogContent title="Continuar la conversación" description={`«${sessionTitle(chat.title)}»`} onEscape={onClose}>
         {chat.handoff && <HandedOff chat={chat} onBack={onBack} />}
-        <p className="text-[13px] text-muted-foreground">Copia esta orden y pégala en una terminal de este equipo:</p>
+        <p className="text-[0.8125rem] text-muted-foreground">Copia esta orden y pégala en una terminal de este equipo:</p>
         <CommandBox command={chat.resume} label="Orden para continuar" />
         <DialogFooter><Button onClick={onClose} autoFocus data-autofocus>Cerrar</Button></DialogFooter>
       </DialogContent>

@@ -43,6 +43,12 @@ export interface RemoteHandoff {
   attachArgv: string[];
   /** No se pudo mirar ("" = se pudo). */
   error: string;
+  /** Solo los de este equipo: ya se trajo, pero el servidor se quedó como estaba. */
+  kept: boolean;
+  /** Solo los de este equipo: ya se trajo y falta limpiar el servidor. */
+  returned: boolean;
+  /** Su estado no se puede leer en el servidor: nada suyo se borra ni se para. */
+  unreadable: boolean;
 }
 
 /** Un proceso del agente en el servidor. ref lo nombra tal como se vio (para pararlo); "" = no se puede parar desde aquí. */
@@ -65,7 +71,7 @@ export interface RemoteChat {
   open: RemoteProc | null;
   /** El traspaso del que es ("" = de ninguno). */
   handoff: string;
-  /** Lo que se pasa a StartServerSessionStop y StartServerSessionRemove («herramienta:id»). */
+  /** Lo que se pasa a StartServerSessionStop y StartServerSessionRemove («herramienta:cuenta:id»: puede estar en dos cuentas). */
   ref: string;
 }
 
@@ -142,8 +148,11 @@ export interface ServerStopInfo {
   cwd: string;
 }
 
-/** La entrega de cuenta que se confirma (acompaña a no_delivery_passphrase y keep_no_passphrase). */
-export interface DeliveryInfo { server: string; tool: string; account: string; mode: "token" | "creds"; expiresAt: string; keep: boolean }
+/**
+ * La entrega de cuenta que se confirma (acompaña a no_delivery_passphrase, keep_no_passphrase y unverified_delivery). `from` y
+ * `createdAt` son lo que dice el registro: sin frase no se pueden comprobar.
+ */
+export interface DeliveryInfo { id: string; from: string; createdAt: string; server: string; tool: string; account: string; mode: "token" | "creds"; expiresAt: string; keep: boolean }
 
 /** El nombre fijo de este equipo y los que tuvo antes. */
 export interface DeviceInfo { name: string; aliases: string[]; createdAt: string }

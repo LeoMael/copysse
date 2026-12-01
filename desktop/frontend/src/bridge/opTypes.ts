@@ -18,13 +18,13 @@ export interface OpConfirmDetails {
   remove?: ChatRemoveInfo;
   /** trash_empty: lo que se borra para siempre. */
   trash?: TrashEmptyInfo;
-  /** runs_code: qué ejecuta cada una. */
+  /** runs_code y ext_plugin: qué ejecuta cada una. */
   code?: ExtCode[];
   /** with_secrets: qué secretos viajan (nombres o tipos, nunca valores). */
   secrets?: string[];
   /** server_stop y handoff_stop: lo que se va a parar. */
   stop?: ServerStopInfo;
-  /** no_delivery_passphrase y keep_no_passphrase: la entrega. */
+  /** no_delivery_passphrase, keep_no_passphrase y unverified_delivery: la entrega. */
   delivery?: DeliveryInfo;
 }
 /** kind: qué se pregunta (el id del motor: handoff_token, keep_auth, memory…). */

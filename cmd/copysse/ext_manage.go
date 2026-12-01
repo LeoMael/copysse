@@ -39,7 +39,7 @@ type pickFlags struct {
 
 func addPick(fs *flag.FlagSet) *pickFlags {
 	p := &pickFlags{tf: addTarget(fs, accountHelp)}
-	fs.StringVar(&p.scope, "scope", "", "account (de la cuenta) o machine (del equipo), si está en las dos")
+	fs.StringVar(&p.scope, "scope", "", scopeFlagHelp)
 	return p
 }
 
@@ -49,9 +49,8 @@ func (p *pickFlags) pick(refs []string) (app.ExtPick, error) {
 	if out.Target, err = p.tf.target(); err != nil {
 		return out, err
 	}
-	out.Scope = domain.ExtScope(p.scope)
-	if out.Scope != "" && out.Scope != domain.ScopeAccount && out.Scope != domain.ScopeMachine {
-		return out, fmt.Errorf("--scope %q: se espera account o machine", p.scope)
+	if out.Scope, err = parseScope(p.scope); err != nil {
+		return out, err
 	}
 	out.Refs, err = parseExtRefs(refs)
 	return out, err
@@ -146,17 +145,18 @@ func (c *cli) extTrashList(ctx context.Context, args []string) error {
 		return c.optionErr(name, args, err)
 	}
 	return c.hubRun(ctx, name, hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
-		ts, ws, err := e.skills.TrashList(ctx)
+		l, err := e.skills.TrashList(ctx)
 		if err != nil {
 			return nil, err
 		}
-		return &hubOutput{data: jsonv1.ExtTrashList(ts), warnings: jsonv1.Warnings(ws), lines: present.ExtTrashTable(ts, ws)}, nil
+		return &hubOutput{data: jsonv1.ExtTrashList(l), warnings: jsonv1.Warnings(l.Warnings), lines: present.ExtTrashTable(l)}, nil
 	})
 }
 
 func (c *cli) extTrashRestore(ctx context.Context, args []string) error {
 	const name = "ext trash restore"
 	fs := c.newFlags(name)
+	damaged := fs.Bool("damaged", false, "devolver también una que no está como se guardó, tal como esté")
 	hf := addJSON(fs)
 	ids, err := parse(fs, args)
 	if err == nil && len(ids) == 0 {
@@ -166,7 +166,7 @@ func (c *cli) extTrashRestore(ctx context.Context, args []string) error {
 		return c.optionErr(name, args, err)
 	}
 	return c.hubRun(ctx, name, hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
-		ts, err := e.skills.TrashRestore(ctx, ids)
+		ts, err := e.skills.TrashRestore(ctx, ids, *damaged)
 		if err != nil {
 			if !hf.json {
 				printLines(c.out, present.ExtRestoreResult(ts))

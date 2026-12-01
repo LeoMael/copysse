@@ -95,7 +95,7 @@ func readRollout(path string) (*rollout, error) {
 
 // scan recorre las primeras líneas hasta tener cabecera y primer mensaje.
 func (r *rollout) scan(f io.Reader) error {
-	br := bufio.NewReaderSize(f, 1<<20)
+	br := bufio.NewReaderSize(f, 64<<10)
 	var read int64
 	for n := 0; n < maxScanLines && read < maxScanBytes; n++ {
 		b, rerr := br.ReadBytes('\n')

@@ -104,6 +104,10 @@ func sessionFiles(dir string) ([]string, error) {
 	return out, nil
 }
 
+// maxReaders es cuántos registros se leen a la vez: cada uno puede tener en
+// memoria su línea más larga (varios MB), así que no tantos como procesadores.
+func maxReaders() int { return min(4, runtime.NumCPU()) }
+
 // scanAll lee varios .jsonl en paralelo. Un archivo que desaparece entre el
 // listado y la lectura se omite; uno que no se puede leer, con un aviso.
 func scanAll(paths []string) ([]*session, []domain.Warning) {
@@ -111,7 +115,7 @@ func scanAll(paths []string) ([]*session, []domain.Warning) {
 	errs := make([]error, len(paths))
 	jobs := make(chan int)
 	var wg sync.WaitGroup
-	for range min(runtime.NumCPU(), len(paths)) {
+	for range min(maxReaders(), len(paths)) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

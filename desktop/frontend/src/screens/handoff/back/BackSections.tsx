@@ -16,10 +16,10 @@ export function BackPlanSection({ s }: { s: HandoffBackState }) {
         marcamos en el archivo para que elijas. Los cambios quedan sin commit, para que los revises.
       </p>
       {e.kept && <p className="text-sm leading-6">Ya lo trajiste antes y el servidor se quedó como estaba: ahora se trae lo que haya cambiado allí desde entonces y se limpia.</p>}
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-[0.8125rem] text-muted-foreground">
         Si la memoria del proyecto trae algo nuevo del servidor, te lo preguntamos aparte: puede traer instrucciones que se cargarían en tus conversaciones.
       </p>
-      {e.lastActivity && <p className="text-[13px] text-muted-foreground">Última actividad del agente: {formatRelative(e.lastActivity)}.</p>}
+      {e.lastActivity && <p className="text-[0.8125rem] text-muted-foreground">Última actividad del agente: {formatRelative(e.lastActivity)}.</p>}
     </FlowSection>
   );
 }

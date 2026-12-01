@@ -22,7 +22,7 @@ export function StatusGrid({ status: s, busy, onUpdate }: { status: ServerStatus
   if (!s.copysse.state) return null;
   const label = updateLabel(s);
   return (
-    <section aria-label="Qué hay en el servidor" className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-3">
+    <section aria-label="Qué hay en el servidor" className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-3">
       <Tile tile={copysseTile(s)}>
         {label && <div className="pt-1"><Button size="sm" variant="primary" disabled={busy} onClick={onUpdate} aria-label={`${label} copysse en ${s.server}`}><Download aria-hidden="true" /> {label}</Button></div>}
       </Tile>

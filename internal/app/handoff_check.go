@@ -28,6 +28,8 @@ type handoffEnv struct {
 	// correcciones sin las que no se pasa el trabajo (auditedCopysse).
 	there   CopysseThere
 	audited bool
+	// installed: se subió el de este equipo al revisar.
+	installed bool
 	// willInstall: con --dry-run, copysse se subiría (o se actualizaría) al
 	// pasar el trabajo.
 	willInstall bool
@@ -44,21 +46,56 @@ func (h *Handoff) probe(ctx context.Context, pl *handoffPlan, req HandoffRequest
 	if err := h.ensureCopysse(ctx, pl, req, c, env); err != nil {
 		return nil, err
 	}
-	if pl.srv.Bin != "" || f.CopyssePath != "" {
-		env.remote, err = h.d.Link.Inspect(ctx, pl.srv, HandoffInspect{Bin: env.bin, Tool: pl.lc.tool.ID(),
-			Account: pl.account, Work: pl.work, Tmux: pl.tmux, Runtimes: pl.facts.Runtimes})
-		if err != nil {
-			return nil, err
-		}
-		env.there = CopysseThere{Path: env.bin, Version: cleanVersion(env.remote.Version), Here: cleanVersion(h.d.Version)}
-		env.there.State = compareCopysse(env.there.Version, env.there.Here)
-		if env.audited, err = h.auditedCopysse(ctx, pl.srv, env); err != nil {
-			return nil, err
-		}
+	if err := h.inspect(ctx, pl, env); err != nil {
+		return nil, err
+	}
+	if err := h.replaceLiar(ctx, pl, req, c, env); err != nil {
+		return nil, err
 	}
 	env.busy = env.remote != nil && (env.remote.Tmux || env.remote.WorkDir)
 	env.checks = h.checks(ctx, pl, env, req)
 	return env, nil
+}
+
+// inspect pregunta al copysse de allí, si está, y mira si lleva las
+// correcciones sin las que no se pasa el trabajo.
+func (h *Handoff) inspect(ctx context.Context, pl *handoffPlan, env *handoffEnv) (err error) {
+	if pl.srv.Bin == "" && env.facts.CopyssePath == "" {
+		return nil
+	}
+	env.remote, err = h.d.Link.Inspect(ctx, pl.srv, HandoffInspect{Bin: env.bin, Tool: pl.lc.tool.ID(),
+		Account: pl.account, Work: pl.work, Tmux: pl.tmux, Runtimes: pl.facts.Runtimes})
+	if err != nil {
+		return err
+	}
+	env.there = CopysseThere{Path: env.bin, Version: cleanVersion(env.remote.Version), Here: cleanVersion(h.d.Version)}
+	env.there.State = stateCopysse(env.there.Version, env.there.Here)
+	env.audited, err = h.auditedCopysse(ctx, pl.srv, env)
+	return err
+}
+
+// replaceLiar cambia, con --install-copysse y su propia confirmación, un
+// copysse que se declara igual o más nuevo, pero no lleva las correcciones.
+func (h *Handoff) replaceLiar(ctx context.Context, pl *handoffPlan, req HandoffRequest, c Confirmer, env *handoffEnv) error {
+	if env.remote == nil || env.audited || env.installed || env.willInstall || !req.InstallCopysse || pl.srv.Bin != "" {
+		return nil
+	}
+	if req.DryRun {
+		env.willInstall = true
+		return nil
+	}
+	bin, err := h.upload().Reinstall(ctx, pl.srv, env.facts, c)
+	if err != nil {
+		return err
+	}
+	h.uploaded(env, bin)
+	return h.inspect(ctx, pl, env)
+}
+
+// uploaded anota el copysse que se acaba de subir.
+func (h *Handoff) uploaded(env *handoffEnv, bin string) {
+	env.installed, env.bin, env.facts.CopyssePath = true, bin, bin
+	env.facts.Versions["copysse"] = h.d.Version
 }
 
 // ensureCopysse sube este copysse si falta, es más antiguo o no se sabe, y se
@@ -72,18 +109,17 @@ func (h *Handoff) ensureCopysse(ctx context.Context, pl *handoffPlan, req Handof
 		env.willInstall = true
 		return nil
 	}
-	bin, err := h.install(ctx, pl.srv, f, c)
+	bin, err := h.upload().Run(ctx, pl.srv, f, c)
 	if err != nil {
 		return err
 	}
-	env.bin, f.CopyssePath, f.Versions["copysse"] = bin, bin, h.d.Version
+	h.uploaded(env, bin)
 	return nil
 }
 
-// install sube este copysse al servidor (§12.5).
-func (h *Handoff) install(ctx context.Context, s domain.Server, f *ServerFacts, c Confirmer) (string, error) {
-	u := CopysseUpload{Link: h.d.Link, Self: h.d.Self, GOOS: h.d.GOOS, GOARCH: h.d.GOARCH, Version: h.d.Version}
-	return u.Run(ctx, s, f, c)
+// upload sube este copysse al servidor (§12.5).
+func (h *Handoff) upload() CopysseUpload {
+	return CopysseUpload{Link: h.d.Link, Self: h.d.Self, GOOS: h.d.GOOS, GOARCH: h.d.GOARCH, Version: h.d.Version}
 }
 
 // samePlatform compara runtime.GOOS/GOARCH con `uname -sm`.
@@ -129,7 +165,8 @@ func (h *Handoff) copysseCheck(env *handoffEnv) DoctorCheck {
 		return DoctorCheck{Level: CheckWarn, Kind: "copysse", Msg: "copysse no está en el servidor: se subirá al pasar el " +
 			"trabajo (--install-copysse)"}
 	case env.willInstall:
-		return DoctorCheck{Level: CheckWarn, Kind: "copysse", Msg: env.there.UpdateWarning() + ": se actualizará al pasar el " +
+		return DoctorCheck{Level: CheckWarn, Kind: "copysse", Msg: cmp.Or(env.there.UpdateWarning(), "al copysse del servidor ("+
+			cmp.Or(env.there.Version, "no dice su versión")+") le faltan correcciones de seguridad") + ": se actualizará al pasar el " +
 			"trabajo (--install-copysse)"}
 	case env.remote == nil:
 		return DoctorCheck{Level: CheckFail, Kind: "copysse", Msg: "copysse no está en el servidor",

@@ -6,7 +6,7 @@ export function TeamExplainer({ n, team }: { n: number; team: string }) {
   const user = teamUser(team || "grupo");
   return (
     <FlowSection n={n} title="Qué hará copysse" status="done" description="Antes de tocar nada verás la orden exacta y tendrás que confirmarla.">
-      <ul className="flex list-disc flex-col gap-1.5 pl-4 text-[13px] leading-5">
+      <ul className="flex list-disc flex-col gap-1.5 pl-4 text-[0.8125rem] leading-5">
         <li>Crea en el servidor el usuario <strong>{user}</strong>, <strong>sin contraseña y sin sudo</strong>. Cada miembro entra con su llave,
           que solo sirve para el almacén de este grupo: sin terminal, sin reenvíos.</li>
         <li>Añade la llave de este equipo como primer miembro. Al resto los añades después, con su llave pública.</li>

@@ -21,7 +21,7 @@ export function StepBadge({ n, status, small = false }: { n: number; status: Ste
   return (
     <span aria-hidden="true" data-step-status={status}
       className={cn("flex shrink-0 items-center justify-center rounded-full font-semibold tabular-nums",
-        small ? "size-5 text-[11px]" : "size-7 text-[13px]", STYLE[status])}>
+        small ? "size-5 text-[0.6875rem]" : "size-7 text-[0.8125rem]", STYLE[status])}>
       {status === "done" ? <Check className={small ? "size-3" : "size-3.5"} strokeWidth={3} /> : n}
     </span>
   );

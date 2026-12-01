@@ -31,6 +31,8 @@ func TestExtHubLines(t *testing.T) {
 		&app.ExtRemoteRemovePreview{Server: srv, Items: ls, Freed: 10, Warnings: ws},
 		&app.ExtRemovePreview{Account: acc, Items: []domain.Extension{row}, Warnings: ws},
 		&app.ExtTrashPreview{Items: trash, Size: 3},
+		&app.ExtTrashPreview{Broken: []domain.TrashBroken{{ID: "x-2", Path: "/p" + evil}}},
+		&app.EmptyTrashPreview{Broken: []domain.TrashBroken{{ID: "t-2", Path: "/p" + evil}}},
 		&app.ExtPushPreview{Server: srv}, &app.ExtPullPreview{Server: srv}, &app.ExtTrashPreview{},
 	}
 	for _, p := range previews {
@@ -50,8 +52,8 @@ func TestExtHubLines(t *testing.T) {
 		"list":    ExtRemoteTable(&app.HubExtList{Server: "vps", Exts: ls}),
 		"vacía":   ExtRemoteTable(&app.HubExtList{Server: "vps"}),
 		"borrada": ExtRemoveResult(&app.ExtRemoveResult{Removed: trash}),
-		"trash":   ExtTrashTable(trash, ws),
-		"sin":     ExtTrashTable(nil, nil),
+		"trash":   ExtTrashTable(&app.ExtTrashList{Items: trash, Warnings: ws}),
+		"sin":     ExtTrashTable(&app.ExtTrashList{}),
 		"vuelve":  ExtRestoreResult(trash),
 		"vaciada": ExtTrashEmptyResult(&app.ExtTrashEmptyResult{Deleted: trash}),
 		"fav":     ExtFavorites([]domain.ExtRef{{Kind: domain.ExtSkill, Name: "x" + evil}}),

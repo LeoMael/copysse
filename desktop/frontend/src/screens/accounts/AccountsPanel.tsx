@@ -5,6 +5,7 @@ import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import { useAllAccounts, useTools } from "../../hooks/queries";
 import { useStoredChoice } from "../../hooks/useStoredChoice";
+import { cn } from "../../lib/cn";
 import { usable } from "../../lib/tools";
 import type { ScreenProps } from "../types";
 import { AccountDialogs } from "./AccountDialogs";
@@ -14,6 +15,14 @@ import { ToolFilter } from "./ToolFilter";
 import { ToolSection } from "./ToolSection";
 import { useAccountActions } from "./useAccountOps";
 import { ACCOUNTS_VIEWS, ViewToggle } from "./ViewToggle";
+
+/** Una columna por herramienta si caben; sin huecos: las que sobran en la última fila se ensanchan. */
+function columns(n: number): string {
+  if (n < 2) return "";
+  if (n === 2) return "@min-[74rem]:grid-cols-2";
+  if (n === 3) return "@min-[74rem]:grid-cols-2 @min-[74rem]:*:last:col-span-full @min-[118rem]:grid-cols-3 @min-[118rem]:*:last:col-span-1";
+  return "@min-[74rem]:grid-cols-2 @min-[74rem]:*:last:odd:col-span-full";
+}
 
 /**
  * Gestión → Cuentas: todas las herramientas con soporte de cuentas a la vez, agrupadas por herramienta, con
@@ -56,10 +65,14 @@ export function AccountsPanel({ tool, onNavigate }: ScreenProps) {
             </div>
           </div>
           {adding && <AddAccountsPanel key={adding.seq} tools={accountTools} initialTool={adding.tool} accounts={accounts} onClose={() => setAdding(null)} />}
-          {visibleTools.map((t) => (
-            <ToolSection key={t.id} tool={t} accounts={accounts.filter((a) => a.tool === t.id)} loading={accQuery.loading}
-              onAdd={() => openAdd(t.id)} handlersFor={actions.handlersFor} view={view} />
-          ))}
+          <div className="@container">
+            <div className={cn("grid items-start gap-5", columns(visibleTools.length))}>
+              {visibleTools.map((t) => (
+                <ToolSection key={t.id} tool={t} accounts={accounts.filter((a) => a.tool === t.id)} loading={accQuery.loading}
+                  onAdd={() => openAdd(t.id)} handlersFor={actions.handlersFor} view={view} />
+              ))}
+            </div>
+          </div>
         </div>
       )}
       <AccountDialogs pending={actions.pending} close={actions.close} ops={actions.ops} />

@@ -87,6 +87,7 @@ func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *Push
 	if err := h.completePush(ctx, v, pv, items); err != nil {
 		return nil, err
 	}
+	pv.Warnings = append(pv.Warnings, h.deviceWarning()...)
 	res = &PushResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
 		Unchanged: pv.Unchanged, Behind: pv.Behind}
 	if req.DryRun || len(pv.Chats) == 0 {

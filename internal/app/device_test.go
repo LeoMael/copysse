@@ -56,6 +56,30 @@ func TestMemberDevice(t *testing.T) {
 	}
 }
 
+// F5: quien viene de una versión anterior con un nombre de fábrica no se repite
+// en su espacio personal; en un grupo, «fedora» lo puede tener otro.
+func TestMemberFactoryName(t *testing.T) {
+	dev := domain.Device{ID: "1a2b3c4d-0000-4000-8000-000000000000", Name: "fedora-1a2b"}
+	h := &Hub{d: HubDeps{Me: func() domain.Member { return domain.Member{Name: "mael", Device: dev.Name} }, Device: func() domain.Device { return dev }}}
+	team := &view{team: true, state: domain.SyncState{Team: &domain.TeamConsent{Member: domain.Member{Name: "mael", Device: "fedora-1a2b"}}}}
+	for _, c := range []struct {
+		v    *view
+		m    domain.Member
+		want bool
+	}{
+		{&view{}, domain.Member{Name: "mael", Device: "fedora"}, true},
+		{&view{}, domain.Member{Name: "ana", Device: "fedora"}, false},
+		{&view{}, domain.Member{Name: "mael", Device: "ubuntu"}, false},
+		{&view{}, domain.Member{Name: "mael"}, false},
+		{team, domain.Member{Name: "mael", Device: "fedora"}, false},
+		{team, domain.Member{Name: "mael", Device: "fedora-1a2b"}, true},
+	} {
+		if got := h.hasMember(c.v, &domain.HubIndex{Members: []domain.Member{c.m}}); got != c.want {
+			t.Errorf("grupo %v, %+v: %v", c.v.team, c.m, got)
+		}
+	}
+}
+
 type memDevices struct{ d domain.Device }
 
 func (m *memDevices) Device(context.Context) (domain.Device, error) { return m.d, nil }

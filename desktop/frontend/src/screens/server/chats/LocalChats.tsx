@@ -23,7 +23,7 @@ export function LocalChats({ list, chats, onStored, toolName, onPush, busy, push
   if (list.loading) return <ChatsSkeleton />;
   if (chats.length === 0) return <HubEmpty tab="local" otherCount={(list.data?.chats.length ?? 0)} onOther={onStored} />;
   return (
-    <Card>
+    <Card className="relative fill:min-h-24 fill:overflow-y-auto">
       <ul aria-label="Solo aquí" className="divide-y divide-border">
         {chats.map((c) => <LocalChatRow key={`${c.tool}/${c.id}`} chat={c} toolName={toolName} onPush={() => onPush(c)} disabled={busy || pushDisabled} />)}
       </ul>

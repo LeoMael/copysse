@@ -15,8 +15,8 @@ export function ServerCard({ server, onRemove, busy }: { server: Server; onRemov
           <ServerIcon aria-hidden="true" />
         </span>
         <div className="flex min-w-0 flex-1 basis-56 flex-col gap-0.5">
-          <h2 className="flex items-center gap-2 text-[15px] font-semibold leading-6">{server.name}{server.default && <Badge tone="accent">Por defecto</Badge>}</h2>
-          <p className="text-[13px] text-muted-foreground">
+          <h2 className="flex items-center gap-2 text-[0.9375rem] font-semibold leading-6">{server.name}{server.default && <Badge tone="accent">Por defecto</Badge>}</h2>
+          <p className="text-[0.8125rem] text-muted-foreground">
             copysse entra como <code className="rounded bg-surface-muted px-1 py-0.5">{server.target}</code>, con la llave de este equipo.
           </p>
         </div>
@@ -25,7 +25,7 @@ export function ServerCard({ server, onRemove, busy }: { server: Server; onRemov
         </Button>
       </div>
       <Disclosure label="Detalles">
-        <dl className="grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-[auto_1fr]">
+        <dl className="grid gap-x-6 gap-y-1 text-[0.8125rem] sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">Almacén en el servidor</dt><dd><code>{server.hubDir}</code></dd>
           <dt className="text-muted-foreground">Espacios conectados aquí</dt><dd>{listText(server.spaces, "y") || "Ninguno"}</dd>
         </dl>

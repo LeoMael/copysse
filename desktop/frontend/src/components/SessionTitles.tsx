@@ -13,7 +13,7 @@ export function SessionTitles({ sessions, shown, label }: Props) {
   return (
     <ul aria-label={label} className="flex flex-col divide-y divide-border rounded-md border border-border">
       {sessions.slice(0, shown).map((s) => (
-        <li key={s.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
+        <li key={s.id} className="flex items-center justify-between gap-3 px-3 py-2 text-[0.8125rem]">
           <span className="truncate">{sessionTitle(s.title)}</span>
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{formatSize(s.size)}</span>
         </li>

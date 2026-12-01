@@ -29,10 +29,17 @@ func TestHubBadOptionsJSON(t *testing.T) {
 		"server session": {"server", "session", "nada"}, "server account": {"server", "account", "nada"}, "device": {"device", "nada"},
 		"server sessions": {"server", "sessions", "sobra"}, "server session stop": {"server", "session", "stop"},
 		"server account rm": {"server", "account", "rm", "a", "b"}, "device rename": {"device", "rename", "a@b"},
-		"push": {"push", "--no-delivery-passphrase"}} {
+		"push": {"push", "--no-delivery-passphrase"}, "pull": {"pull", "--no-delivery-passphrase"}} {
 		code, obj, out := jsonRun(t, "", append(args, "--json")...)
 		if e, _ := obj["error"].(map[string]any); code != 2 || obj["cmd"] != cmd || e["code"] != "usage" {
 			t.Errorf("%v: %d %s", args, code, out)
+		}
+	}
+	// M1: una frase que se iba a ignorar en silencio.
+	for _, cmd := range []string{"push", "pull"} {
+		code, obj, out := jsonRun(t, "frase\n", cmd, "--account", "--no-delivery-passphrase", "--passphrase-stdin", "--json")
+		if e, _ := obj["error"].(map[string]any); code != 2 || e["code"] != "usage" || !strings.Contains(out, "no van juntos") {
+			t.Errorf("%s: frase y sin frase a la vez: %d %s", cmd, code, out)
 		}
 	}
 }

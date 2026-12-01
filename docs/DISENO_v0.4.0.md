@@ -1,6 +1,6 @@
 # Diseño v0.4.0 y v0.5.0: ver, gestionar, llevar y traer en un solo sitio
 
-Estado: **aprobado por el usuario el 2026-11-30**, con la frase de las cuentas encendida por defecto. Maqueta: [diseno-v0.4.0.html](diseno-v0.4.0.html).
+Estado: **aprobado por el usuario el 2026-11-30**, con la frase de las cuentas encendida por defecto. La 0.4.0 está hecha (2026-12-01); lo que cambió respecto al diseño, en [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md) y [SERVIDOR.md](SERVIDOR.md) §19. Maqueta: [diseno-v0.4.0.html](diseno-v0.4.0.html).
 
 ## 1. Lo que pidió el usuario
 

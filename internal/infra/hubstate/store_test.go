@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
+	"sync"
 	"testing"
 
 	"copysse/internal/app"
@@ -112,5 +114,31 @@ func TestOwnDevices(t *testing.T) {
 	}
 	if got := s.OwnDevices(); len(got) != 2 {
 		t.Fatalf("%v", got)
+	}
+}
+
+// Dos copysse a la vez: abrir un espacio en uno no pisa la base que el otro
+// acaba de anotar.
+func TestUpdate(t *testing.T) {
+	ctx := context.Background()
+	s := Store{Dir: t.TempDir()}
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Go(func() {
+			if err := s.Update(ctx, "vps", "personal", func(st *domain.SyncState) {
+				st.Chats[strconv.Itoa(i)] = &domain.SyncBase{Rev: i}
+				st.MaxRev = max(st.MaxRev, i)
+			}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	st, err := s.Load(ctx, "vps", "personal")
+	if err != nil || len(st.Chats) != 16 || st.MaxRev != 15 {
+		t.Fatalf("%d %+v %v", len(st.Chats), st, err)
+	}
+	if err := s.Update(ctx, "../x", "personal", func(*domain.SyncState) {}); err == nil {
+		t.Error("servidor no válido")
 	}
 }

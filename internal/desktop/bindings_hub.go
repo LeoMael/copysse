@@ -103,16 +103,16 @@ func (a *API) StartAccountPush(req AccountPushReq, deliveryPassphrase string) (s
 }
 
 // StartAccountPull instala una entrega de cuenta con su frase de entrega.
-// Una frase incorrecta no revela nada y la entrega vuelve a su sitio.
+// Una frase incorrecta no revela nada y la entrega vuelve a su sitio. Con
+// req.NoPassphrase, una entrega sin frase, que se nombra por su id: pide además
+// la confirmación de peligro unverified_delivery. Si la entrega no es lo que
+// dice req, es un error y no se instala.
 func (a *API) StartAccountPull(req AccountPullReq, deliveryPassphrase string) (string, error) {
-	if deliveryPassphrase == "" && !req.NoPassphrase {
-		return "", errors.New("escribe la frase de entrega")
-	}
-	if err := checkPhraseLine(deliveryPassphrase); err != nil {
+	if err := checkPullPhrase(req.NoPassphrase, deliveryPassphrase); err != nil {
 		return "", err
 	}
 	r := app.AccountPullRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account),
-		Delivery: req.Delivery}
+		Delivery: req.Delivery, NoPassphrase: req.NoPassphrase}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		_, hub, err := a.hubWith(c, &opPhrases{delivery: deliveryPassphrase})
 		if err != nil {
@@ -140,6 +140,17 @@ func checkDeliveryPhrase(none bool, phrase string) error {
 		return errors.New("hay una frase de entrega escrita y se pidió sin frase: elige una de las dos cosas")
 	}
 	return nil
+}
+
+// checkPullPhrase: la frase de la entrega, o ninguna si se pidió sin ella.
+func checkPullPhrase(none bool, phrase string) error {
+	switch {
+	case none && phrase != "":
+		return errors.New("hay una frase de entrega escrita y se pidió una entrega sin frase: elige una de las dos cosas")
+	case !none && phrase == "":
+		return errors.New("escribe la frase de entrega")
+	}
+	return checkPhraseLine(phrase)
 }
 
 func pullRequest(req PullReq) app.PullRequest {

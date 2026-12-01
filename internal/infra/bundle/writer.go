@@ -2,13 +2,13 @@ package bundle
 
 import (
 	"archive/tar"
-	"bytes"
 	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -45,6 +45,41 @@ func createWriter(dst string) (*tarWriter, error) {
 // addBytes añade un archivo con el contenido dado bajo la ruta interna name
 // (siempre con '/').
 func (w *tarWriter) addBytes(name string, data []byte, mode fs.FileMode) error {
+	if err := w.reserve(name); err != nil {
+		return err
+	}
+	if err := w.writeEntry(name, data, mode.Perm()); err != nil {
+		return err
+	}
+	sum := sha256.Sum256(data)
+	w.record(name, int64(len(data)), sum[:], mode)
+	return nil
+}
+
+// addStream es addBytes con size bytes de r, sin tenerlos todos en memoria
+// (un registro puede ocupar cientos de MB).
+func (w *tarWriter) addStream(name string, r io.Reader, size int64, mode fs.FileMode) error {
+	if err := w.reserve(name); err != nil {
+		return err
+	}
+	if err := w.writeHeader(name, size, mode.Perm()); err != nil {
+		return err
+	}
+	h := sha256.New()
+	if _, err := io.CopyN(io.MultiWriter(w.tw, h), r, size); err != nil {
+		return fmt.Errorf("escribir %s en el paquete: %w", name, err)
+	}
+	w.record(name, size, h.Sum(nil), mode)
+	return nil
+}
+
+// record anota un archivo ya escrito para el manifiesto.
+func (w *tarWriter) record(name string, size int64, sum []byte, mode fs.FileMode) {
+	w.files = append(w.files, diskFile{Path: name, Size: size, SHA256: hex.EncodeToString(sum), Mode: uint32(mode.Perm())})
+}
+
+// reserve comprueba la ruta interna name y que no se repita.
+func (w *tarWriter) reserve(name string) error {
 	if err := checkName(name); err != nil {
 		return err
 	}
@@ -57,22 +92,22 @@ func (w *tarWriter) addBytes(name string, data []byte, mode fs.FileMode) error {
 		return fmt.Errorf("ruta duplicada en el paquete: %s", name)
 	}
 	w.seen[name] = true
-	if err := w.writeEntry(name, data, mode.Perm()); err != nil {
-		return err
-	}
-	sum := sha256.Sum256(data)
-	w.files = append(w.files, diskFile{Path: name, Size: int64(len(data)),
-		SHA256: hex.EncodeToString(sum[:]), Mode: uint32(mode.Perm())})
 	return nil
 }
 
 func (w *tarWriter) writeEntry(name string, data []byte, perm fs.FileMode) error {
-	hdr := &tar.Header{Name: name, Mode: int64(perm), Size: int64(len(data)),
-		ModTime: time.Now(), Typeflag: tar.TypeReg}
-	if err := w.tw.WriteHeader(hdr); err != nil {
-		return fmt.Errorf("escribir %s en el paquete: %w", name, err)
+	if err := w.writeHeader(name, int64(len(data)), perm); err != nil {
+		return err
 	}
 	if _, err := w.tw.Write(data); err != nil {
+		return fmt.Errorf("escribir %s en el paquete: %w", name, err)
+	}
+	return nil
+}
+
+func (w *tarWriter) writeHeader(name string, size int64, perm fs.FileMode) error {
+	hdr := &tar.Header{Name: name, Mode: int64(perm), Size: size, ModTime: time.Now(), Typeflag: tar.TypeReg}
+	if err := w.tw.WriteHeader(hdr); err != nil {
 		return fmt.Errorf("escribir %s en el paquete: %w", name, err)
 	}
 	return nil
@@ -82,30 +117,30 @@ func (w *tarWriter) writeEntry(name string, data []byte, perm fs.FileMode) error
 // estar abierta) descarta una última línea a medio escribir; filter, si no
 // es nil, transforma cada línea (app.ExportEntry.Filter).
 func (w *tarWriter) addFile(name, src string, cut bool, filter func([]byte) []byte) error {
-	fi, err := os.Stat(src)
+	f, err := os.Open(src)
 	if err != nil {
 		return err
 	}
-	data, err := os.ReadFile(src)
+	defer f.Close()
+	fi, err := f.Stat()
 	if err != nil {
 		return err
 	}
+	size := fi.Size()
 	if cut {
-		data = cutPartialLine(data)
+		if size, err = wholeLines(f, size); err != nil {
+			return err
+		}
+	}
+	body := io.NewSectionReader(f, 0, size)
+	if filter == nil {
+		return w.addStream(name, body, size, fi.Mode())
+	}
+	data, err := io.ReadAll(body)
+	if err != nil {
+		return err
 	}
 	return w.addBytes(name, filterLines(data, filter), fi.Mode())
-}
-
-// cutPartialLine trata data como JSONL: el tramo tras el último '\n' (o todo
-// el archivo si no tiene ninguno) se conserva solo si es JSON válido. Así se
-// descarta una línea a medio escribir de una sesión abierta, pero no una
-// última línea completa a la que solo le falta el salto final.
-func cutPartialLine(data []byte) []byte {
-	i := bytes.LastIndexByte(data, '\n')
-	if json.Valid(data[i+1:]) {
-		return data
-	}
-	return data[:i+1]
 }
 
 // addTree añade recursivamente la carpeta src bajo el prefijo interno y

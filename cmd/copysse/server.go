@@ -156,7 +156,7 @@ func (c *cli) cmdServerRemove(ctx context.Context, args []string) error {
 
 func (c *cli) cmdServerCheck(ctx context.Context, args []string) error {
 	fs := c.newFlags("server check")
-	install := fs.Bool("install-copysse", false, "subir este copysse al servidor si falta o es más antiguo (guarda copia del que haya)")
+	install := fs.Bool("install-copysse", false, "subir este copysse al servidor si falta, es más antiguo o no se puede saber (guarda copia del que haya)")
 	hf := addHubFlags(fs, false)
 	pos, err := parse(fs, args)
 	if err != nil {

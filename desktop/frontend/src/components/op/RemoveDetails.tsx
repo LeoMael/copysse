@@ -13,7 +13,7 @@ function Titles({ titles }: { titles: string[] }) {
 export function RemoveDetails({ info }: { info: ChatRemoveInfo }) {
   const { onlyCopy, newer } = info;
   return (
-    <div role="group" aria-label="Qué se borra" className="flex flex-col gap-3 text-[13px]">
+    <div role="group" aria-label="Qué se borra" className="flex flex-col gap-3 text-[0.8125rem]">
       {onlyCopy.length > 0 && (
         <Callout tone="danger" role="alert" title={onlyCopy.length === 1 ? "Puede ser la única copia" : "Pueden ser las únicas copias"}>
           <Titles titles={onlyCopy} />

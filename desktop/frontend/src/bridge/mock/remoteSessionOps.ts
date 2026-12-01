@@ -25,14 +25,15 @@ export function copysseThere(st: MockState): CopysseThere {
 
 function ofEntry(h: HandoffEntry): RemoteHandoff {
   return { id: h.id, tool: h.tool, chat: h.chat, account: "default", work: h.project, project: h.project, title: h.title, state: h.state === "running" ? "running" : h.state === "stopped" ? "stopped" : "missing",
-    changes: h.changes, startedAt: h.startedAt, lastActivity: h.lastActivity, here: true, from: "mael@fedora-pc", attach: h.attach, attachArgv: h.attachArgv, error: h.error };
+    changes: h.changes, startedAt: h.startedAt, lastActivity: h.lastActivity, here: true, from: "mael@fedora-pc", attach: h.attach, attachArgv: h.attachArgv, error: h.error,
+    kept: h.kept, returned: h.returned, unreadable: false };
 }
 
 /** El que pasó otro equipo: se ve y se para, pero solo se trae desde él. */
 function otherHandoff(): RemoteHandoff {
   return { id: OTHER_ID, tool: "claude", chat: "6a7b8c9d-0000-4000-8000-00000000cc01", account: "default", work: "tienda", project: "", title: "", state: "running", changes: 3,
     startedAt: new Date(Date.now() - 5 * 3_600_000).toISOString(), lastActivity: new Date(Date.now() - 60_000).toISOString(), here: false, from: "mael@otro-portatil",
-    ...attachFor("copysse-claude-tienda-77aa01"), error: "" };
+    ...attachFor("copysse-claude-tienda-77aa01"), error: "", kept: false, returned: false, unreadable: false };
 }
 
 function handoffsOf(st: MockState, server: string): RemoteHandoff[] {

@@ -111,9 +111,7 @@ func TestTmuxKillLastLeavesNoSocket(t *testing.T) {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("sin tmux")
 	}
-	dir, err := os.MkdirTemp("", "cpt")
-	mustDo(t, err)
-	defer os.RemoveAll(dir)
+	dir := socketDir(t)
 	t.Setenv("TMUX_TMPDIR", dir)
 	ctx, tm := context.Background(), Tmux{}
 	for _, n := range []string{"copysse-prueba-aaaaaa", "copysse-prueba-bbbbbb"} {

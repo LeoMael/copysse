@@ -48,11 +48,11 @@ Cada una se arranca con `Start*` y devuelve un `opId: string`. El backend emite 
 | Evento | Payload |
 |---|---|
 | `op:review` | `{ opId, lines: Line[] }`: el plan completo (present.Preview), antes de la primera pregunta |
-| `op:confirm` | `{ opId, confirmId, kind, question: Line, danger: boolean, memory?, remove? }`: `kind` es el id de la confirmación del motor; `memory`, solo en la de la vuelta de un traspaso (fase 3); `remove`, solo en `server_chat_rm` (lo que hay en tu servidor) |
+| `op:confirm` | `{ opId, confirmId, kind, question: Line, danger: boolean, …detalles }`: `kind` es el id de la confirmación del motor; según cuál, lleva `memory` (fase 3), `remove`, `trash`, `code`, `secrets`, `stop` o `delivery` (ampliación de la v0.4.0) |
 | `op:done` | `{ opId, lines: Line[], resume: string[] }` |
 | `op:error` | `{ opId, lines: Line[] }`: también los fallos parciales, con la carpeta de respaldo |
 
-El frontend responde con `Answer(opId, confirmId, yes: boolean)` y puede cancelar con `Cancel(opId)`. En la fase de instalación la cancelación se ignora.
+El frontend responde con `Answer(opId, confirmId, yes: boolean)` y puede cancelar con `Cancel(opId)`. En la fase de instalación la cancelación se ignora. Una pregunta (`op:confirm`, `op:choose`, `op:input`) sin respuesta en 30 minutos termina la operación con `op:error`; si la ventana se vuelve a cargar, se cancelan todas las que haya en curso. El frontend cancela la operación de una pantalla que se va.
 
 | Arranque | Notas |
 |---|---|
@@ -223,7 +223,7 @@ Reglas:
 - **ssh sin preguntas.** La app de escritorio construye el grafo con `compose.Options.Batch`: el ssh del servidor propio va con `BatchMode=yes` y nunca pregunta (no hay terminal). Una huella que no está en `known_hosts` es un error que dice cómo aceptarla en una terminal; copysse nunca la acepta.
 - **Textos.** Los resultados y planes salen de `present` (`ServerSetupResult`, `ServerChecks`, `PushResult`, `PullResult`, `AccountPushResult`…). Los que aún nombran órdenes de la CLI (p. ej. «copysse pull --account») van en «Detalles», plegados; la pantalla de éxito da los pasos con nombres de pantallas.
 - **`Caps.hub`.** La herramienta puede llevar conversaciones al servidor (`domain.Capabilities.Hub`: Claude Code, Codex y, desde la fase 2, Antigravity como experimental). «Conversaciones en tu servidor» elige la cuenta con `useAccountChoice("hub")` y no ofrece las demás.
-- **Sin aviso `server_sudo`.** Si el usuario del servidor sigue pudiendo hacerse root después de la preparación, ahora es un error (`unsafe_user`, código 34 del script) y el servidor no se registra. La app se cierra limpia con SIGTERM o SIGHUP, y al arrancar barre los temporales `copysse-hub-*` abandonados.
+- **Sin aviso `server_sudo`.** Si el usuario del servidor sigue pudiendo hacerse root después de la preparación, ahora es un error (`unsafe_user`, código 34 del script) y el servidor no se registra. La app se cierra limpia con SIGTERM o SIGHUP, y al arrancar barre los temporales abandonados que creó copysse (ARQUITECTURA.md, `infra/scratch`). Al cerrar espera a las operaciones un minuto como mucho.
 
 ## Ampliación: servidor propio, fase 2 (2026-11-26, docs/SERVIDOR.md §3, §4, §8 y §14)
 
@@ -301,7 +301,7 @@ interface HandoffMemory  { dir: string; lines: number /* se cuentan, no se ense�
 | `StartInstallCopysse(server)` | `server check --install-copysse`: sube el copysse que va junto a la app (`Options.CLIBeside`) con la confirmación normal `install_copysse`; si ya está al día, no sube nada. Sin la CLI al lado, el error del motor lo dice |
 
 Reglas:
-- **Pistas de la app.** Las comprobaciones del motor llevan la pista de la CLI aparte (`DoctorCheck.CLIHint`; la terminal enseña `Detail` + `CLIHint`, `TerminalDetail`), y el puente solo manda `Detail`. Si había pista, cambia la explicación por lo que hay que pulsar (`copysse`, `ignored`, `busy` y `account`, por su `Kind`) y quita de los títulos las notas « (--opción…)» (`present.WithoutCLIFlags`). Los errores del motor que nombran la CLI (`findRecord`, la llave sin guardar, la foto, los archivos extra, `--bin`) son `app.HintError`: la app enseña `Base` y sus pasos (`StepHandoffs` → «Inicio → En el servidor», `StepHandoffLogin` → «Iniciaré sesión yo allí»; `present.ErrorText`). La que falta copysse lleva `fixId: "install-copysse"` y `fixLabel: "Subir copysse"`. Los planes y el resultado usan `present.HandoffPreviewWith`, `HandoffBackPreviewWith` y `HandoffResultWith` con `NoCLIHints`. Los errores `busy` al pasar y «el agente sigue trabajando» al volver sin `stop` (`ErrHubLocked`) llegan con la pista de la app; el original sigue envuelto.
+- **Pistas de la app.** Las comprobaciones del motor llevan la pista de la CLI aparte (`DoctorCheck.CLIHint`; la terminal enseña `Detail` + `CLIHint`, `TerminalDetail`), y el puente solo manda `Detail`. Si había pista, cambia la explicación por lo que hay que pulsar (`copysse`, `ignored`, `busy` y `account`, por su `Kind`) y quita de los títulos las notas « (--opción…)» (`present.WithoutCLIFlags`). Los errores del motor que nombran la CLI (`findRecord`, la llave sin guardar, la foto, los archivos extra, `--bin`) son `app.HintError`: la app enseña `Base` y sus pasos (`StepHandoffs` → «Servidor → Sesiones», `StepHandoffLogin` → «Iniciaré sesión yo allí»; `present.ErrorText`). La que falta copysse lleva `fixId: "install-copysse"` y `fixLabel: "Subir copysse"`. Los planes y el resultado usan `present.HandoffPreviewWith`, `HandoffBackPreviewWith` y `HandoffResultWith` con `NoCLIHints`. Los errores `busy` al pasar y «el agente sigue trabajando» al volver sin `stop` (`ErrHubLocked`) llegan con la pista de la app; el original sigue envuelto.
 - **`ignored`** es `HandoffPreview.Ignored` del motor (y, con un fallo, `CheckFailed.Ignored`): lo que no viaja, sin los `files`. El asistente dice cuántos y los lista plegados en «Archivos extra», y el resumen lateral, cuántos.
 - **`busy`** mira todos los fallos (`CheckFailed.Busy`). Si además falta algo en el servidor, el error dice las dos cosas (código 6 en la CLI).
 - **`op:confirm.kind`** es el id de la confirmación del motor, para que la pantalla explique las de peligro del traspaso (`handoff_token`, `keep_auth`, `memory`) y la de borrar del servidor (`server_chat_rm`). El texto de todas las preguntas llega sin las notas « (--opción…)» ni « (copysse …)» (`present.WithoutCLIFlags`); `memory` sale de la vista previa de la vuelta, que el motor rellena justo antes de preguntar.
@@ -356,7 +356,34 @@ interface OpConfirmPayload { /* … */ remove?: ChatRemoveInfo }
 Reglas:
 - **`remove`** sale de la última vista previa enseñada. `onlyCopy` son los títulos de las que no están en este equipo; `newer`, los de las que tienen allí partes que aquí faltan. Las que no se pudieron comparar no van en ninguna: las cuenta el aviso `not_compared` de `op:review`.
 - **Sin `@rev`:** la vista previa y el borrado van en la misma operación, que ya ata lo enseñado. `ids` con versión vale, pero la app no lo usa.
-- **Límite:** el puente no dice qué conversaciones de un grupo son tuyas, así que el frontend ofrece borrar también las de otras personas, y el motor lo rechaza.
+- **Qué se puede borrar (v0.4.0):** `StoredChat.canRemove` y `keepNote`; el frontend no ofrece borrar lo que el motor rechazaría.
 - **Sin pistas de la CLI:** los errores de cada bloque pasan por `userMessage` y, en los grupos, por `teamHubError`. La nota de una que no se pudo comparar (`unknown`) no se manda: basta su estado.
 - **`localAccount`** es la cuenta a la que se trae (`StartPull`); si está vacía, la principal.
-- Los pasos nuevos de `HintError` (`StepServers`, `StepTeams` y `StepPickChat`) se enseñan como «Ve a Mi servidor», «Ve a Grupo» y «elige otra conversación». El error de una cuenta ajena propone otro usuario o «Usar un usuario que ya tengo», sin la orden de adoptarla. Los 14 errores que aún nombran la CLI están en SERVIDOR.md §18.6; los dos de `team.go` los reescribe el puente (`teamError`).
+- Los pasos nuevos de `HintError` (`StepServers`, `StepTeams` y `StepPickChat`) se enseñan como «Servidor», «Servidor → Grupos» y «elige otra conversación» (nombres del menú de la v0.4.0, en `present/hints.go`). El error de una cuenta ajena propone otro usuario o «Usar un usuario que ya tengo», sin la orden de adoptarla. Los 14 errores que aún nombran la CLI están en SERVIDOR.md §18.6; los dos de `team.go` los reescribe el puente (`teamError`).
+
+## Ampliación: gestión, skills, sesiones del servidor y equipo (v0.4.0, 2026-12-01)
+
+Sobre `compose.Graph.Chats`, `Extensions`, `Skills`, `ServerSessions`, `Content`, `Hub` y `Devices`. Los tipos completos están en `desktop/frontend/src/bridge/{chatTypes,extTypes,extTrashTypes,extBundleTypes,sessionTypes,contentTypes,opTypes}.ts` y, con los mismos nombres, en `internal/desktop/dto_{chats,ext,sessions,content}.go`; las firmas, en `manageApi.ts`. Todo tiene su orden en la CLI (`session`, `ext`, `server sessions|session|account|chat show`, `device`). Qué hace cada cosa: [API_v0.4.0.md](API_v0.4.0.md).
+
+| Método | Devuelve / Notas |
+|---|---|
+| `ChatsList(req)`, `ChatInfo(ref)`, `ChatShow(ref, from, limit)` | Las conversaciones de este equipo (sin conectarse), los datos exactos de una y una página de su chat (200 mensajes; 1000 como mucho; `from` negativo, los últimos). Texto plano saneado: se pinta como texto, nunca como HTML. `LocalChat.state`: `open`, `handed_off` o `idle`; `resume` viene vacía si está abierta |
+| `StartChatsRemove(refs)`, `StartChatsPrune(req)` | A la papelera: `op:confirm` normal `session_rm`. `Remove`, todas o ninguna; `Prune` exige `olderThanDays` y deja con su motivo las que no puede |
+| `ChatsTrash()`, `StartTrashRestore(ids)`, `StartTrashRecover(ids)`, `StartTrashEmpty(días)` | La papelera. `TrashedChat.problem` ≠ "" (incompleta o en conflicto): se usa `Recover`. `broken`: cuántas no se pueden leer (las borra `Empty`). `Empty` es de peligro (`trash_empty`, con `trash`) |
+| `ExtList`, `ExtMatrix`, `ExtShow`, `ExtInspect(path, index, file)`, `ExtTrash`, `ExtFavorites`, `ExtFavoriteSet`, `ExtRemoteList`, `ExtRemoteShow`, `DefaultExtExportPath` | Lecturas. `ExtItem` vale como `ExtRef` (lleva su `scope`). `ExtInspect` dice qué trae un archivo y qué ejecuta, sin instalar nada. En el servidor se pasa siempre `RemoteExt.ref` (con `@N`) |
+| `StartExtCopy`, `StartExtExport(req, frase)`, `StartExtImport(req, frase)`, `StartExtPush`, `StartExtPull` | Normales `apply`, `create`, `ext_push`, `ext_pull`; **de peligro** `runs_code` (con `code`), `ext_plugin` (con `code`; solo si la petición lleva `allowPlugin`) y `with_secrets` (con `secrets`: nombres o tipos, nunca valores). La frase, solo en archivos con `withSecrets` |
+| `StartExtRemove(refs)`, `StartExtTrashRestore(ids)`, `StartExtTrashRecover(ids)` (las dañadas, `problem`), `StartExtTrashEmpty(días)`, `StartExtRemoteRemove(req)` | `ext_rm` normal, una por cuenta; `trash_empty` y `server_ext_rm` (con `remove`) de peligro |
+| `ServerSessions(server, all)`, `ServerSessionAttach(server, id)` | Lo que hay abierto allí. `missing`: `""`, `no_copysse` u `old_copysse`. Lo que no se pudo mirar lleva su error (`handoffsError`, `sessionsError`) |
+| `StartServerSessionStop(server, id)`, `StartServerSessionRemove(server, ref)` | `id` = `RemoteHandoff.id`, `RemoteChat.ref` o `RemoteProc.ref`. `handoff_stop` normal; `server_stop` **de peligro**, con `stop`. `server_session_rm`, normal |
+| `ServerStatus(server)`, `StartCopysseUpdate(server)` | El estado con una conexión. «Instalar / Actualizar» mira `copysse.needsUpdate`, no los fallos. `install_copysse` normal; `reinstall_copysse` **de peligro** |
+| `ServerChatShow(req)` | Una página de una conversación guardada. Se baja entera en cada página: pedirlas grandes |
+| `StartDeliveryRemove(server, id)` | `server_account_rm`, normal |
+| `DeviceShow()`, `StartDeviceRename(name)` | El nombre fijo de este equipo. No pregunta nada |
+
+**Cambios en lo anterior:**
+- `AccountPushReq.noPassphrase?` (por defecto `false`: con frase). Con `true` la frase va `""`; si llega escrita, se rechaza. Además de `account_share`, pregunta `no_delivery_passphrase` y, con `keep`, `keep_no_passphrase`, las dos de peligro y con `delivery`.
+- `AccountPullReq.noPassphrase?` y `Delivery.noPassphrase?`. Con `true`, `delivery` no puede ir vacío y la frase va `""`; un desacuerdo con lo que es la entrega es un error, en los dos sentidos. Pregunta `unverified_delivery` (de peligro, con `delivery`: `from` y `createdAt` son lo que dice el registro). El frontend nunca elige solo una entrega sin frase.
+- `ServerContent` gana `accounts` y `skills`; `StoredChat`, `canRead`, `canRemove` y `keepNote`; `DetectFile` puede devolver `"extensions"`.
+- `RemoteHandoff` lleva `kept`, `returned` y `unreadable`.
+- **Operaciones:** una pregunta sin respuesta termina a los 30 minutos; recargar la ventana cancela todas; salir de una pantalla cancela la suya; al cerrar no empieza ninguna y se espera a las lecturas. Un pánico es un `op:error` sin su texto.
+- **SIGHUP y SIGTERM** cierran la app limpia (dicen qué señal fue; con `nohup`, SIGHUP no). Un stderr roto ya no la mata.

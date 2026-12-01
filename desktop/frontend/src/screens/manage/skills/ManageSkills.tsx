@@ -37,8 +37,8 @@ export function ManageSkills({ tool, onNavigate }: ScreenProps) {
   const tools = [...new Set((items ?? []).map((x) => x.tool))].map((id) => ({ id, name: places.tool(id) }));
   const trashed = trash.data?.entries.length ?? 0;
   return (
-    <div className="flex flex-col gap-4">
-      <PanelBar text="Skills, comandos, agentes y reglas de todas tus cuentas, y sus MCP y plugins.">
+    <div className="flex flex-col gap-4 fill:min-h-0 fill:flex-1">
+      <PanelBar text="Skills, comandos, agentes y reglas de todas tus cuentas. Los MCP y los plugins todavía no se ven aquí.">
         <Segmented label="Cómo verlas">
           <Segment active={view === "list"} onClick={() => setView("list")}><List aria-hidden="true" /> Lista</Segment>
           <Segment active={view === "matrix"} onClick={() => setView("matrix")}><Table2 aria-hidden="true" /> Comparar cuentas</Segment>

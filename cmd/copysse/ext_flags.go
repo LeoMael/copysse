@@ -12,8 +12,8 @@ import (
 )
 
 // cliExtKinds son los tipos de extensión que la CLI lleva de una cuenta a
-// otra, en el orden de la ayuda (los demás, como MCP o plugins, llegan con
-// sus adaptadores).
+// otra, en el orden de la ayuda (los demás, como MCP o plugins, no los
+// lista todavía ningún adaptador).
 var cliExtKinds = []domain.ExtKind{domain.ExtSkill, domain.ExtCommand, domain.ExtAgent, domain.ExtRule}
 
 const (
@@ -106,6 +106,7 @@ type selFlags struct {
 	kinds string
 	names string
 	all   bool
+	scope string
 }
 
 // addSelection declara --kind y --name (y --all si withAll).
@@ -115,6 +116,7 @@ func addSelection(fs *flag.FlagSet, withAll bool) *selFlags {
 	fs.StringVar(&s.names, "name", "", nameFlagHelp)
 	if withAll {
 		fs.BoolVar(&s.all, "all", false, "todas las extensiones de "+extKindList())
+		fs.StringVar(&s.scope, "scope", "", scopeFlagHelp)
 	}
 	return s
 }
@@ -122,6 +124,25 @@ func addSelection(fs *flag.FlagSet, withAll bool) *selFlags {
 // selection arma la selección de la app. Sin ninguna opción devuelve
 // errNeedSelection si required y la selección vacía si no.
 func (s *selFlags) selection(required bool) (app.ExtSelection, error) {
+	out, err := s.pick(required)
+	if err == nil {
+		out.Scope, err = parseScope(s.scope)
+	}
+	return out, err
+}
+
+// scopeFlagHelp es --scope; parseScope lo valida.
+const scopeFlagHelp = "account (de la cuenta) o machine (del equipo): la misma puede estar en las dos"
+
+func parseScope(s string) (domain.ExtScope, error) {
+	sc := domain.ExtScope(s)
+	if sc != "" && sc != domain.ScopeAccount && sc != domain.ScopeMachine {
+		return "", fmt.Errorf("--scope %q: se espera account o machine", s)
+	}
+	return sc, nil
+}
+
+func (s *selFlags) pick(required bool) (app.ExtSelection, error) {
 	kinds, err := parseKinds(s.kinds)
 	if err != nil {
 		return app.ExtSelection{}, err
@@ -187,13 +208,19 @@ type installFlags struct {
 	withSecrets    bool
 	dryRun         bool
 	codexAgentsDir bool
+	allowPlugin    bool
 }
 
-// addInstall declara --replace, --with-secrets, --dry-run y --codex-agents-dir.
+// allowPluginHelp es --allow-plugin.
+const allowPluginHelp = "instalar también las skills que son plugins: pueden ejecutar código al abrir una sesión (peligro: --accept ext_plugin)"
+
+// addInstall declara --replace, --with-secrets, --allow-plugin, --dry-run y
+// --codex-agents-dir.
 func addInstall(fs *flag.FlagSet) *installFlags {
 	f := &installFlags{}
 	fs.BoolVar(&f.replace, "replace", false, "reemplazar lo que ya existe con distinto contenido (con respaldo); por defecto se conserva")
 	fs.BoolVar(&f.withSecrets, "with-secrets", false, "llevar también los valores secretos (en un paquete van cifrados con una frase de paso)")
+	fs.BoolVar(&f.allowPlugin, "allow-plugin", false, allowPluginHelp)
 	fs.BoolVar(&f.dryRun, "dry-run", false, "mostrar lo que se haría sin escribir nada")
 	fs.BoolVar(&f.codexAgentsDir, "codex-agents-dir", false, "las skills de Codex van a ~/.agents/skills, compartido por todas sus cuentas")
 	return f
@@ -201,7 +228,7 @@ func addInstall(fs *flag.FlagSet) *installFlags {
 
 // request es la petición de instalación de la app.
 func (f *installFlags) request() app.ExtInstallRequest {
-	req := app.ExtInstallRequest{Replace: f.replace, WithSecrets: f.withSecrets}
+	req := app.ExtInstallRequest{Replace: f.replace, WithSecrets: f.withSecrets, AllowPlugin: f.allowPlugin}
 	if f.codexAgentsDir {
 		req.Options = map[string]bool{app.OptCodexAgentsDir: true}
 	}

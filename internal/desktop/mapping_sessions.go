@@ -41,10 +41,11 @@ func sessionsOf(r *app.ServerSessionsResult) ServerSessions {
 func remoteHandoffOf(h app.RemoteHandoff) RemoteHandoff {
 	out := RemoteHandoff{ID: san(h.ID), Tool: string(h.Tool), Chat: san(h.Chat), Account: san(h.Account), Work: san(h.Work),
 		State: h.Live.State, Changes: h.Live.Changes, StartedAt: rfc3339(h.Started), LastActivity: rfc3339(h.Live.LastActivity),
-		Here: h.Here(), From: san(h.From), Error: san(h.Err)}
+		Here: h.Here(), From: san(h.From), Error: san(h.Err), Unreadable: h.Unreadable}
 	out.Attach, out.AttachArgv = attachOf(h.Attach)
 	if h.Record != nil {
 		out.Project, out.Title = san(h.Record.Project), san(h.Record.Title)
+		out.Kept, out.Returned = h.Record.Kept, h.Record.Returned
 	}
 	return out
 }
@@ -64,7 +65,7 @@ func remoteChatOf(c app.RemoteChat) RemoteChat {
 	return RemoteChat{Tool: string(c.Tool), Account: san(c.Account), ID: san(c.ID), Title: san(c.Title), Project: san(c.Project),
 		Cwd: san(c.Cwd), LastUsed: rfc3339(c.LastUsed), Created: rfc3339(c.Created), Size: c.Size, Messages: c.Messages,
 		State: cmp.Or(c.State, domain.ChatIdle), Open: remoteProcOf(c.Open), Handoff: san(c.Handoff),
-		Ref: san(domain.ChatKey(c.Tool, c.ID))}
+		Ref: san(c.Ref())}
 }
 
 // statusOf es el estado de una revisión que terminó o que falló.

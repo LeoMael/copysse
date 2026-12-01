@@ -15,21 +15,25 @@ export function RemoteExtInfo({ ext: x }: { ext: RemoteExt }) {
   return (
     <>
       <ToolIcon tool={x.tool} size="sm" />
-      <span className="flex min-w-60 flex-1 flex-col gap-0.5">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="text-sm font-medium break-all">{x.name}</span>
-          <ExtBadges kind={x.kind} runsCode={x.runsCode} secrets={x.withSecrets} />
+      <span className="flex min-w-48 flex-1 flex-col gap-0.5 @min-[76rem]/list:grid @min-[76rem]/list:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] @min-[76rem]/list:gap-x-6">
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="text-sm font-medium break-all">{x.name}</span>
+            <ExtBadges kind={x.kind} runsCode={x.runsCode} plugin={x.plugin} secrets={x.withSecrets} />
+          </span>
+          {x.description && <span className="line-clamp-2 max-w-[90ch] text-[0.8125rem] text-muted-foreground">{x.description}</span>}
         </span>
-        {x.description && <span className="line-clamp-2 text-[13px] text-muted-foreground">{x.description}</span>}
-        <span className="text-xs text-muted-foreground">
-          {[tool(x.tool), formatSize(x.bytes), versionsText(x), `${formatSize(x.storedSize)} allí`, here].filter(Boolean).join(" · ")}
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-xs text-muted-foreground">
+            {[tool(x.tool), formatSize(x.bytes), versionsText(x), `${formatSize(x.storedSize)} allí`, here].filter(Boolean).join(" · ")}
+          </span>
+          <span className="text-xs text-muted-foreground">
+            Subida {formatRelative(x.pushedAt)} (<time dateTime={x.pushedAt}>{formatDate(x.pushedAt)}</time>) por {memberText(x.by)}
+          </span>
+          {x.note && <span className="text-xs text-muted-foreground">No se pudo comparar: {x.note}</span>}
         </span>
-        <span className="text-xs text-muted-foreground">
-          Subida {formatRelative(x.pushedAt)} (<time dateTime={x.pushedAt}>{formatDate(x.pushedAt)}</time>) por {memberText(x.by)}
-        </span>
-        {x.note && <span className="text-xs text-muted-foreground">No se pudo comparar: {x.note}</span>}
       </span>
-      <Badge tone={statusTone(x.status)}>{remoteStatusText(x)}</Badge>
+      <span className="flex min-w-0 @min-[76rem]/list:w-40"><Badge tone={statusTone(x.status)}>{remoteStatusText(x)}</Badge></span>
     </>
   );
 }

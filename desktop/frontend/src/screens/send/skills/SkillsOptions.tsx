@@ -7,7 +7,7 @@ import { baseName } from "../../../lib/format";
 import type { SendSkillsState } from "./useSendSkills";
 
 const SERVER_HINT = "Sin marcar, las que llevan posibles secretos no se suben. Van cifradas con la llave de tu espacio.";
-const FILE_HINT = "Sin marcar, el archivo no lleva los valores secretos de los servidores MCP. Lo escrito dentro de una skill va tal cual: míralo antes.";
+const FILE_HINT = "Sin marcar, las que llevan posibles secretos en sus archivos no se guardan. Marcado, van sin cifrar: míralas antes.";
 
 /** Lo que se decide según el destino: dónde se guarda el archivo o qué se sube, y los secretos (apagados). */
 export function SkillsOptions({ n, s, file }: { n: number; s: SendSkillsState; file: boolean }) {

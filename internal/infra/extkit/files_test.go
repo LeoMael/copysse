@@ -18,7 +18,7 @@ func TestRunsCode(t *testing.T) {
 		{"carpeta scripts", []domain.PayloadFile{pf("scripts/leeme.txt", "x", 0o644)}, true},
 		{"bit de ejecución", []domain.PayloadFile{pf("bin/tool", "x", 0o755)}, true},
 		{"extensión de script", []domain.PayloadFile{pf("util/run.PY", "x", 0o644)}, true},
-		{"scripts anidado no cuenta", []domain.PayloadFile{pf("docs/scripts/a.txt", "x", 0o644)}, false},
+		{"scripts anidado", []domain.PayloadFile{pf("docs/scripts/a.txt", "x", 0o644)}, true},
 		{"sin archivos", nil, false},
 	}
 	for _, c := range cases {

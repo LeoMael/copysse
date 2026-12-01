@@ -16,7 +16,7 @@ export function Segment({ active, className, ...props }: Omit<ComponentProps<"bu
   return (
     <button type="button" aria-pressed={active}
       className={cn(
-        "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors [&_svg]:size-3.5",
+        "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[0.8125rem] font-medium transition-colors [&_svg]:size-3.5",
         active ? "bg-surface text-foreground shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
         className,
       )} {...props} />

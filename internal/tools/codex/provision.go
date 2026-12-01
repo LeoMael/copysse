@@ -12,6 +12,7 @@ import (
 	"copysse/internal/app"
 	"copysse/internal/domain"
 	"copysse/internal/fsplan"
+	"copysse/internal/infra/extfs"
 	"copysse/internal/infra/text"
 )
 
@@ -74,6 +75,9 @@ func (t *Tool) PlanProvision(_ context.Context, from, to domain.Account, items [
 		}
 		plan.Items = append(plan.Items, key)
 		plan.Install.Ops = append(plan.Install.Ops, provisionOp(src, filepath.Join(to.Home, it.Path), it.Dir))
+	}
+	if containsKey(plan.Items, "skills") {
+		plan.Warnings = append(plan.Warnings, extfs.PluginWarnings(filepath.Join(from.Home, "skills"), ".system")...)
 	}
 	if containsKey(plan.Items, "config") {
 		plan.Warnings = append(plan.Warnings, warning(domain.WarnSensitive,

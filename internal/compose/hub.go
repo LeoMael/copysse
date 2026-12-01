@@ -13,6 +13,7 @@ import (
 	"copysse/internal/infra/hub"
 	"copysse/internal/infra/hubstate"
 	"copysse/internal/infra/remote"
+	"copysse/internal/infra/scratch"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/secretscan"
 	"copysse/internal/infra/serverrepo"
@@ -22,7 +23,8 @@ import (
 // wireHub construye Servers y Hub (docs/SERVIDOR.md §6): el ssh del sistema
 // sin pty, con BatchMode en --json y multiplexado fuera de Windows.
 func (g *Graph) wireHub(in *infra, o Options) (err error) {
-	ssh := remote.SSH{Batch: o.Batch, NoPTY: true, ControlDir: controlDir()}
+	g.ssh = remote.SSH{Batch: o.Batch, NoPTY: true, ControlDir: controlDir(), Masters: &remote.Masters{}}
+	ssh := g.ssh
 	client := hub.Client{SSH: ssh, LockWait: hubLockWait()}
 	store := hubstate.Store{}
 	space := secret.Space{}
@@ -30,7 +32,7 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	repo := serverrepo.Repo{}
 	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store, Me: me, Version: o.Version,
 		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}, TeamKeys: client,
-		Upload: &app.CopysseUpload{Link: handoff.Link{SSH: ssh}, Self: uploadBinary(o), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
+		Upload: &app.CopysseUpload{Link: handoff.Link{SSH: ssh}, Audit: handoff.Link{SSH: ssh}, Self: uploadBinary(o), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 			Version: o.Version}}
 	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
 		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space}, Logs: hubstate.Logs{},
@@ -52,7 +54,7 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 // una sola operación: ExtensionsWith).
 func (g *Graph) SkillsWith(e *app.Extensions) (*app.Skills, error) {
 	return app.NewSkills(app.SkillsDeps{Ext: e, Hub: g.Hub, Admin: g.serversDeps.Admin, Trash: extstore.Trash{},
-		Favorites: extstore.Favorites{}, Secrets: secretscan.Scanner{}, Bundles: g.bundlesAt})
+		Favorites: extstore.Favorites{}, Secrets: secretscan.Scanner{SkipExamples: true}, Bundles: g.bundlesAt})
 }
 
 // TeamWith es un Team igual que g.Team pero con otras frases de paso (como
@@ -122,24 +124,30 @@ func controlDir() string {
 // servidor (en claro mientras se cifran o se instalan).
 const hubScratchPrefix = "copysse-hub-"
 
-// staleScratch: una carpeta temporal del servidor sin cambios en este tiempo
-// es de un copysse que ya no sigue.
-const staleScratch = time.Hour
+// staleScratch y staleHub: una carpeta temporal sin candado (un disco sin
+// candados) o, solo las copysse-hub-, sin la marca de copysse (de una versión
+// anterior, que ya las barría así) y sin cambios en este tiempo es de un
+// copysse que ya no sigue.
+const (
+	staleScratch = 24 * time.Hour
+	staleHub     = time.Hour
+)
 
-// SweepHubScratch borra las carpetas temporales del servidor que dejó un
-// copysse que no pudo borrarlas (SIGKILL, un corte): las de este usuario en
-// la carpeta temporal, sin cambios en más de una hora y sin seguir enlaces.
-// La llaman la CLI y la app de escritorio al arrancar.
-func SweepHubScratch() { sys.SweepStale(os.TempDir(), hubScratchPrefix, staleScratch, time.Now()) }
+// SweepScratch borra las carpetas temporales (del servidor, de importar, de
+// extensiones…) que dejó un copysse que no pudo borrarlas (SIGKILL, un
+// corte): las de este usuario en la carpeta temporal que creó copysse
+// (infra/scratch) y cuyo proceso ya no existe, sin seguir enlaces. La llaman
+// la CLI y la app de escritorio al arrancar.
+func SweepScratch() {
+	rule := func(prefix string, unmarked time.Duration) scratch.Rule {
+		return scratch.Rule{Prefix: prefix, MaxAge: staleScratch, Unmarked: unmarked, Mine: sys.OwnedByMe}
+	}
+	scratch.Sweep(os.TempDir(), time.Now(), rule(hubScratchPrefix, staleHub), rule("copysse-import-", 0),
+		rule("copysse-ext-import-", 0), rule("copysse-ext-", 0), rule("copysse-ignorados-", 0))
+}
 
 // hubScratch crea carpetas temporales privadas (0700) para los paquetes del
 // servidor en este equipo.
 func hubScratch(dir string) app.ScratchDir {
-	return func() (string, func() error, error) {
-		d, err := os.MkdirTemp(dir, hubScratchPrefix)
-		if err != nil {
-			return "", nil, err
-		}
-		return d, func() error { return os.RemoveAll(d) }, nil
-	}
+	return func() (string, func() error, error) { return scratch.New(dir, hubScratchPrefix) }
 }

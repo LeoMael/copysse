@@ -26,8 +26,8 @@ export function DropZone({ drop, prompt, hint, ext, big = false }: Props) {
         <FileUp aria-hidden="true" />
       </span>
       <div className={cn("flex min-w-0 flex-1 flex-col gap-0.5", big ? "items-center" : "basis-52")}>
-        <p className={cn("font-medium", big ? "text-[15px]" : "text-sm")}>{drop.over ? "Suéltalo aquí" : prompt}</p>
-        {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
+        <p className={cn("font-medium", big ? "text-[0.9375rem]" : "text-sm")}>{drop.over ? "Suéltalo aquí" : prompt}</p>
+        {hint && <p className="text-[0.8125rem] text-muted-foreground">{hint}</p>}
         {ext && <p className="mt-1 font-mono text-xs text-muted-foreground">Archivo {ext}</p>}
       </div>
       <Button variant={big ? "primary" : "secondary"} size={big ? "md" : "sm"} onClick={drop.pick}>Elegir archivo…</Button>

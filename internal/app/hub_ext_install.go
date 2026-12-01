@@ -9,6 +9,7 @@ import (
 
 	"copysse/internal/domain"
 	"copysse/internal/fsplan"
+	"copysse/internal/infra/extkit"
 )
 
 // fetchExts baja y abre las extensiones en una carpeta temporal, que se borra
@@ -44,6 +45,7 @@ func (s *Skills) fetchExts(ctx context.Context, v *extView, items []extPullItem,
 		}
 		items[i].line.Code = s.codeHints(items[i].payload.Files)
 		items[i].line.RunsCode = items[i].payload.Ext.RunsCode || len(items[i].line.Code) > 0
+		items[i].line.Plugin = extkit.IsPlugin(items[i].payload.Files)
 	}
 	return items, nil
 }
@@ -128,7 +130,7 @@ func (s *Skills) planPull(ctx context.Context, items []extPullItem, req ExtPullR
 		if err != nil {
 			return nil, err
 		}
-		plan, err := planInstall(ctx, w, dst, ps, ExtInstallRequest{Replace: req.Replace})
+		plan, err := planInstall(ctx, w, dst, ps, ExtInstallRequest{Replace: req.Replace, AllowPlugin: req.AllowPlugin})
 		if err != nil {
 			return nil, err
 		}
@@ -170,6 +172,15 @@ func (p *extPullPlan) addGroup(group []extPullItem, plan *ExtInstallPlan, pv *Ex
 			p.asks = append(p.asks, q)
 		}
 	}
+}
+
+// pluginLines es lo que ejecutarían solas las que se instalan.
+func (s *Skills) pluginLines(items []extPullItem) []ExtCodeLine {
+	ps := make([]domain.ExtPayload, 0, len(items))
+	for _, it := range items {
+		ps = append(ps, it.payload)
+	}
+	return s.d.Ext.pluginLines(ps)
 }
 
 // pullTargets son los destinos, en orden y sin repetir.

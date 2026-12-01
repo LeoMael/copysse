@@ -37,6 +37,11 @@ export interface StoredChat {
   note: string;
   /** La cuenta de este equipo donde está ("" = no está aquí). */
   localAccount: string;
+  /** Su herramienta sabe enseñar los mensajes (ServerChatShow). */
+  canRead: boolean;
+  /** Se puede borrar del servidor desde este equipo; si no, keepNote dice por qué. */
+  canRemove: boolean;
+  keepNote: string;
 }
 
 /** Lo guardado en tu espacio personal o en un grupo. Con error, no se pudo leer. */

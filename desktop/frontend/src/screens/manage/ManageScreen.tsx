@@ -15,9 +15,9 @@ export function ManageScreen(props: ScreenProps) {
     { id: "accounts", label: "Cuentas", icon: Users, content: <AccountsPanel {...props} /> },
   ];
   return (
-    <Page size="full">
+    <Page size="full" fill>
       <PageHeader title="Gestión" description="Lo que hay en este equipo: verlo, continuarlo, enviarlo y borrarlo." />
-      <Tabs label="Qué ver de este equipo" items={items} initial={props.tab} />
+      <Tabs label="Qué ver de este equipo" items={items} initial={props.tab} fill />
     </Page>
   );
 }

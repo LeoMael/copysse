@@ -9,6 +9,7 @@ import { matchesExt, NO_FILTER } from "../../../components/ext/extView";
 import { OpDialog } from "../../../components/op/OpDialog";
 import { PanelBar } from "../../../components/shell/PanelBar";
 import { ReloadButton } from "../../../components/shell/ReloadButton";
+import { SplitView } from "../../../components/shell/SplitView";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Skeleton } from "../../../components/ui/skeleton";
@@ -32,7 +33,7 @@ const TITLE: Record<Doing, string> = { pull: "Bajar del servidor", remove: "Borr
 function useStoredOps(server: string) {
   const op = useOperation();
   const [doing, setDoing] = useState<Doing>("pull");
-  const pull = (x: RemoteExt, to: { toTool: string; toAccount: string; replace: boolean }) => {
+  const pull = (x: RemoteExt, to: { toTool: string; toAccount: string; replace: boolean; allowPlugin: boolean }) => {
     setDoing("pull");
     void op.run((b) => b.StartExtPull({ server, refs: [x.ref], fav: false, all: false, ...to }));
   };
@@ -53,12 +54,14 @@ function Stored({ server, exts }: { server: string; exts: RemoteExt[] }) {
     <>
       <ExtFilters filter={filter} patch={(p) => setFilter((f) => ({ ...f, ...p }))} kinds={uniq<ExtKind>(exts.map((x) => x.kind))}
         tools={uniq(exts.map((x) => x.tool)).map((id) => ({ id, name: toolName(id) }))} />
-      {shown.length === 0 ? <EmptyState icon={<SearchX />} title="Ninguna coincide." action={<Button onClick={() => setFilter(NO_FILTER)}>Ver todas</Button>} /> : (
-        <Card><ul aria-label="Skills guardadas" className="divide-y divide-border">
-          {shown.map((x) => <StoredSkillRow key={x.key} ext={x} busy={op.state.phase !== "idle"} onView={() => setViewing(x)} onPull={() => setPulling(x)} onRemove={() => remove(x)} />)}
-        </ul></Card>
-      )}
-      {viewing && <RemoteExtViewer server={server} ext={viewing} onClose={() => setViewing(null)} />}
+      <SplitView empty="Pulsa «Ver» en una skill para leerla aquí.">
+        {shown.length === 0 ? <EmptyState icon={<SearchX />} title="Ninguna coincide." action={<Button onClick={() => setFilter(NO_FILTER)}>Ver todas</Button>} /> : (
+          <Card className="relative fill:min-h-24 fill:overflow-y-auto"><ul aria-label="Skills guardadas" className="divide-y divide-border">
+            {shown.map((x) => <StoredSkillRow key={x.key} ext={x} busy={op.state.phase !== "idle"} onView={() => setViewing(x)} onPull={() => setPulling(x)} onRemove={() => remove(x)} />)}
+          </ul></Card>
+        )}
+        {viewing && <RemoteExtViewer key={viewing.key} server={server} ext={viewing} onClose={() => setViewing(null)} />}
+      </SplitView>
       {pulling && <PullDialog ext={pulling} onClose={() => setPulling(null)} onPull={(to) => { setPulling(null); pull(pulling, to); }} />}
       <OpDialog title={TITLE[doing]} op={op} errorHint={doing === "remove" ? REMOVE_HINT : undefined} />
     </>
@@ -71,7 +74,7 @@ function ServerSkillsList({ server, onNavigate }: { server: string; onNavigate: 
   const exts = list.data?.exts;
   const text = exts?.length ? `${countText(exts.length, "skill", "skills")} · ${formatSize(list.data!.size)} en tu espacio personal, cifradas.` : "Tu espacio personal, cifrado.";
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 fill:min-h-0 fill:flex-1">
       <PanelBar text={text}><ReloadButton query={list} label="Volver a mirar" />{push}</PanelBar>
       <ErrorNote message={list.error} todo="comprueba en Estado que el servidor responde y pulsa «Volver a mirar»." />
       {list.loading && <div role="status" aria-label="Mirando el servidor…"><Skeleton className="h-40" /></div>}

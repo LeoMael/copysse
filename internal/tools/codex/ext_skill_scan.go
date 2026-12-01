@@ -104,7 +104,7 @@ func (r skillRoot) loadSkill(h skillHead) (loadedExt, error) {
 		Tool: domain.ToolCodex, Account: r.account, Kind: domain.ExtSkill, Name: h.name,
 		Key: domain.ExtKey(domain.ExtSkill, h.name), Origin: r.origin, Scope: r.scope, Project: r.project,
 		Hash: extkit.HashTree(files), Size: extkit.TreeSize(files), Description: h.desc, Path: h.dir,
-		Transfer: domain.TransferFiles, RunsCode: extkit.RunsCode(files),
+		Transfer: domain.TransferFiles, RunsCode: extkit.RunsCode(files), Plugin: extkit.IsPlugin(files),
 	}
 	if r.scope == domain.ScopeMachine {
 		ext.Warnings = append(ext.Warnings, warning(domain.WarnShared,

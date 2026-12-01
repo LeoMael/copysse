@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -228,6 +229,16 @@ func testKill(t *testing.T, w *world, a, b *machine) {
 		_ = cmd.Process.Kill()
 		_ = cmd.Wait()
 		expect(t, b.run("", "pull", "--list", "--json"), 0, "HEAD coherente tras matar la subida")
+		w.noTemp("lo que deja un SIGKILL lo barre la orden siguiente")
+	}
+	for i, sig := range []os.Signal{syscall.SIGTERM, syscall.SIGHUP, syscall.SIGINT, syscall.SIGQUIT} {
+		cmd := exec.Command(w.bin, "push", "-y", "--json")
+		cmd.Dir, cmd.Env = a.dir(), a.env()
+		must(t, cmd.Start())
+		time.Sleep(time.Duration(50+100*i) * time.Millisecond)
+		_ = cmd.Process.Signal(sig)
+		_ = cmd.Wait()
+		w.noTemp(sig.String())
 	}
 	w.exec("rm -rf " + hubDir + "/spaces/personal/lock")
 	expect(t, a.run("", "push", "-y", "--json"), 0, "push tras los cortes")

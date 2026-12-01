@@ -165,15 +165,16 @@ func checkTrash(t testing.TB, cat app.ChatCatalog, owner app.ChatOwner, acc doma
 		t.Fatal(err)
 	}
 	store := trash.Store{Dir: t.TempDir()}
-	e, err := store.Put(ctx, app.TrashPut{Files: files[0], Check: func(context.Context) error { return nil },
+	es, err := store.Put(ctx, app.TrashPut{Files: files[0], Check: func(context.Context) error { return nil },
 		Entry: domain.TrashEntry{ID: "t-20261130-000000-00000001", Tool: acc.Tool, Account: acc.Name, Base: acc.Home, Chat: c.ID}})
 	if err != nil {
 		t.Fatalf("a la papelera: %v", err)
 	}
+	checkOwnsPath(t, owner, es[0])
 	if found, _ := cat.FindChats(ctx, acc, c.ID); len(found) != 0 {
 		t.Errorf("la conversación sigue en la cuenta: %+v", found)
 	}
-	if _, err := store.Restore(ctx, e.ID, acc.Home); err != nil {
+	if _, err := store.Restore(ctx, es[0].ID, acc.Home, false); err != nil {
 		t.Fatalf("restaurar: %v", err)
 	}
 	found, err := cat.FindChats(ctx, acc, c.ID)
@@ -182,5 +183,26 @@ func checkTrash(t testing.TB, cat app.ChatCatalog, owner app.ChatOwner, acc doma
 	}
 	if now, err := os.ReadFile(c.Log); err != nil || string(now) != string(log) {
 		t.Errorf("el registro cambió: %v", err)
+	}
+}
+
+// checkOwnsPath: la herramienta reconoce todo lo que se movió, y nada más.
+func checkOwnsPath(t testing.TB, owner app.ChatOwner, e domain.TrashEntry) {
+	t.Helper()
+	for _, f := range e.Files {
+		if !owner.OwnsPath(f.Path, false) || owner.OwnsPath(f.Path, true) {
+			t.Errorf("OwnsPath(%q) no reconoce lo que da ChatFiles", f.Path)
+		}
+	}
+	for _, l := range e.Lines {
+		if !owner.OwnsPath(l.Path, true) {
+			t.Errorf("OwnsPath(%q) no reconoce un registro compartido", l.Path)
+		}
+	}
+	for _, bad := range []string{"", ".", "..", "settings.json", "config.toml", "auth.json", "projects", "sessions", "../x", "projects/../settings.json",
+		"projects/p/memory", "hooks/x.sh", "skills/x"} {
+		if owner.OwnsPath(bad, false) || owner.OwnsPath(bad, true) {
+			t.Errorf("OwnsPath(%q) = true", bad)
+		}
 	}
 }

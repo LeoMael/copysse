@@ -34,26 +34,48 @@ func (Processes) Processes(ctx context.Context, match func(domain.Process) bool)
 // interpreters ejecutan un programa que va en su primer argumento.
 var interpreters = map[string]bool{"node": true, "nodejs": true, "bun": true, "deno": true}
 
-// RunsCommand dice si p es la orden name (p. ej. «claude»): por su nombre o
-// como un script de node cuya ruta lo lleva o contiene pkg.
+// RunsCommand dice si p es la orden name (p. ej. «claude»): por su nombre,
+// por su ejecutable o como un script de node cuya ruta lo lleva o contiene
+// pkg. Ante la duda (una orden partida por espacios), lo es.
 func RunsCommand(p domain.Process, name, pkg string) bool {
 	if len(p.Argv) == 0 {
 		return false
 	}
 	first := commandName(p.Argv[0])
-	if first == name {
+	if first == name || commandName(p.Exe) == name {
 		return true
 	}
-	if !interpreters[first] {
+	if !interpreters[first] && !interpreters[commandName(p.Exe)] {
 		return false
 	}
-	for _, a := range p.Argv[1:] {
+	for i, a := range p.Argv[1:] {
 		if strings.HasPrefix(a, "-") {
 			continue
 		}
-		return commandName(a) == name || strings.Contains(strings.ReplaceAll(a, `\`, "/"), pkg)
+		for _, script := range scripts(p, i+1) {
+			if commandName(script) == name || strings.Contains(strings.ReplaceAll(script, `\`, "/"), pkg) {
+				return true
+			}
+		}
+		return false
 	}
 	return false
+}
+
+// scripts es el argumento i, y si la orden está partida por espacios, también
+// junto con las palabras siguientes que pueden ser de la misma ruta.
+func scripts(p domain.Process, i int) []string {
+	out := []string{p.Argv[i]}
+	if !p.Split || !strings.HasPrefix(p.Argv[i], "/") {
+		return out
+	}
+	for _, next := range p.Argv[i+1:] {
+		if strings.HasPrefix(next, "-") || strings.HasPrefix(next, "/") {
+			break
+		}
+		out = append(out, out[len(out)-1]+" "+next)
+	}
+	return out
 }
 
 // commandName es el nombre de una orden, sin carpeta ni extensión.

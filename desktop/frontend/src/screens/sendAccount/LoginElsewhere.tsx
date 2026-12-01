@@ -6,7 +6,7 @@ import { elsewhereSteps } from "./sendSteps";
 export function LoginElsewhere({ n, toolName }: { n: number; toolName: string }) {
   const steps = elsewhereSteps("login", "file", toolName);
   return (
-    <FlowSection n={n} title="En el otro equipo" status="active" description="Es una sesión independiente: este equipo sigue conectado.">
+    <FlowSection wide n={n} title="En el otro equipo" status="active" description="Es una sesión independiente: este equipo sigue conectado.">
       <NextSteps title="Pasos" steps={steps} />
     </FlowSection>
   );

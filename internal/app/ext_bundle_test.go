@@ -90,7 +90,7 @@ func TestExportWithSecretsSealsThem(t *testing.T) {
 	if got := e.Conf.AskedIDs(); len(got) != 2 || got[0] != domain.ConfirmWithSecrets || got[1] != domain.ConfirmCreate {
 		t.Errorf("preguntas = %v", got)
 	}
-	if len(res.Preview.Code) != 1 || strings.Contains(res.Preview.Code[0].Detail, dbSecret.Value) {
+	if len(res.Preview.Code) != 2 || strings.Contains(fmt.Sprint(res.Preview.Code), dbSecret.Value) {
 		t.Errorf("la línea de código no debe llevar secretos: %+v", res.Preview.Code)
 	}
 }

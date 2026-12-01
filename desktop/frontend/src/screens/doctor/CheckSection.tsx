@@ -18,8 +18,8 @@ export function CheckSection({ title, hint, checks, nameOf, onFix, busy }: Props
   return (
     <section className="flex flex-col gap-2" aria-label={title}>
       <div className="flex flex-wrap items-baseline gap-x-2">
-        <h2 className="text-[13px] font-semibold">{title}</h2>
-        {hint && <p className="text-[13px] text-muted-foreground">{hint}</p>}
+        <h2 className="text-[0.8125rem] font-semibold">{title}</h2>
+        {hint && <p className="text-[0.8125rem] text-muted-foreground">{hint}</p>}
       </div>
       <ul className="divide-y divide-border rounded-lg border border-border bg-surface shadow-xs">
         {checks.map((c) => <CheckItem key={c.id} check={c} toolName={nameOf?.(c.tool)} onFix={onFix} busy={busy} />)}

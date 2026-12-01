@@ -44,16 +44,19 @@ func (g *chatGuard) removable(r ChatRow, ids ...string) error {
 	if _, err := g.c.owner(r.Chat.Tool); err != nil {
 		return err
 	}
-	if h, ok := g.hands[domain.ChatKey(r.Chat.Tool, r.Chat.ID)]; ok {
-		return g.handedOff(r, h)
+	all := append([]string{r.Chat.ID}, ids...)
+	for _, id := range all {
+		if h, ok := g.hands[domain.ChatKey(r.Chat.Tool, id)]; ok {
+			return g.handedOff(r, id, h)
+		}
 	}
-	for _, id := range append(ids, r.Chat.ID) {
+	for _, id := range all {
 		if _, ok := g.open.open[chatKey{r.Chat.Tool, r.Account.Name, id}]; ok {
 			return fmt.Errorf("%w (%s): ciérrala y vuelve a intentarlo", ErrChatOpen, shortID(r.Chat.ID))
 		}
 	}
 	for _, p := range g.open.unknown {
-		if p.Tool == r.Chat.Tool && (p.Cwd == "" || p.Cwd == r.Chat.Cwd) {
+		if p.Tool == r.Chat.Tool && mayHold(p.Process, r.Chat.Cwd) {
 			return fmt.Errorf("%w o puede estarlo (%s): hay un %s abierto (pid %d) y no se sabe con qué conversación; ciérralo "+
 				"y vuelve a intentarlo", ErrChatOpen, shortID(r.Chat.ID), toolName(g.c.d.Tools, p.Tool), p.PID)
 		}
@@ -61,12 +64,22 @@ func (g *chatGuard) removable(r ChatRow, ids ...string) error {
 	return nil
 }
 
-func (g *chatGuard) handedOff(r ChatRow, h ChatHandoff) error {
+// mayHold dice si un agente del que no se sabe la conversación puede tener
+// abierta una de la carpeta cwd: si trabaja allí, o si no se pudo saber dónde
+// trabaja o qué archivos tiene abiertos.
+func mayHold(p domain.Process, cwd string) bool {
+	return p.Cwd == "" || !p.FilesKnown || p.Cwd == cwd
+}
+
+func (g *chatGuard) handedOff(r ChatRow, id string, h ChatHandoff) error {
 	where := "llegó a este equipo con un traspaso"
 	if h.Server != "" {
 		where = "tiene un traspaso en " + text.Sanitize(h.Server)
 	}
 	base := fmt.Sprintf("la conversación %s %s: no se borra hasta cerrarlo", shortID(r.Chat.ID), where)
+	if id != r.Chat.ID {
+		base = fmt.Sprintf("un subagente (%s) de la conversación %s %s: no se borra hasta cerrarlo", shortID(id), shortID(r.Chat.ID), where)
+	}
 	cli := ""
 	if h.Server != "" {
 		cli = fmt.Sprintf(" (tráela con «copysse handoff back --id %s»)", h.ID)

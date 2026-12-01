@@ -24,6 +24,7 @@ func TestExtContractDetectsDefects(t *testing.T) {
 		{"list-info-default", checkExtCatalog},
 		{"read-writes", checkExtReader},
 		{"read-ephemeral", checkExtReader},
+		{"read-scope", checkExtReader},
 		{"read-missing-ok", checkExtReader},
 		{"list-hash", checkExtReader},
 		{"plan-writes", checkExtWriter},

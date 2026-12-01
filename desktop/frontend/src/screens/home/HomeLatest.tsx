@@ -1,4 +1,5 @@
-import { ArrowUpFromLine, MessagesSquare, MonitorUp } from "lucide-react";
+import { ArrowUpFromLine, Copy, MessagesSquare, MonitorUp } from "lucide-react";
+import { useState } from "react";
 import type { LocalChat } from "../../bridge/chatTypes";
 import { CopyButton } from "../../components/CopyButton";
 import { EmptyState } from "../../components/EmptyState";
@@ -15,23 +16,35 @@ import { defaultServer, useServers } from "../../hooks/serverQueries";
 import { formatRelative, sessionTitle } from "../../lib/format";
 import { toolNameIn, usable } from "../../lib/tools";
 import { chatStatus } from "../manage/chats/chatStatus";
+import { ContinueDialog } from "../manage/chats/ContinueDialog";
+import { goTo } from "../manage/chats/goTo";
 import { NEW_HANDOFF, type Navigate } from "../types";
 
-const SHOWN = 3;
+/** Cuántas: las que pasan de tres, solo si Inicio va en tres columnas (hay alto de sobra). */
+const SHOWN = 6;
 
 interface RowProps {
   chat: LocalChat;
   toolName: string;
   onSend: () => void;
+  /** Está traspasada: antes de dar la orden para continuarla hay que avisar. */
+  onContinue: () => void;
   /** Pasarla al servidor; null = no se puede (sin servidor, abierta o su herramienta no sabe). */
   onHandoff: (() => void) | null;
 }
 
-function Row({ chat: c, toolName, onSend, onHandoff }: RowProps) {
+/** La orden para continuarla. De una traspasada no se copia sin más: antes, el aviso de que las dos partes se separan. */
+function ResumeButton({ chat: c, title, onContinue }: { chat: LocalChat; title: string; onContinue: () => void }) {
+  if (!c.resume) return null;
+  if (c.state !== "handed_off") return <CopyButton text={c.resume} label="Copiar comando" />;
+  return <Button size="sm" onClick={onContinue} aria-label={`Continuar «${title}»`}><Copy aria-hidden="true" /> Copiar comando…</Button>;
+}
+
+function Row({ chat: c, toolName, onSend, onContinue, onHandoff }: RowProps) {
   const title = sessionTitle(c.title);
   const status = chatStatus(c);
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 @max-[92rem]/page:nth-[n+4]:hidden">
       <ToolIcon tool={c.tool} name={toolName} size="sm" />
       <span className="flex min-w-48 flex-1 flex-col">
         <span className="truncate text-sm font-medium" title={title}>{title}</span>
@@ -39,7 +52,7 @@ function Row({ chat: c, toolName, onSend, onHandoff }: RowProps) {
       </span>
       <Badge tone={status.tone}>{status.label}</Badge>
       <span className="flex flex-wrap gap-1.5">
-        {c.resume && <CopyButton text={c.resume} label="Copiar comando" />}
+        <ResumeButton chat={c} title={title} onContinue={onContinue} />
         <Button size="sm" onClick={onSend} aria-label={`Enviar «${title}»`}><ArrowUpFromLine aria-hidden="true" /> Enviar</Button>
         {onHandoff && <Button size="sm" variant="ghost" onClick={onHandoff} aria-label={`Pasar «${title}» al servidor`}><MonitorUp aria-hidden="true" /> Pasar al servidor</Button>}
       </span>
@@ -52,6 +65,7 @@ export function HomeLatest({ onNavigate }: { onNavigate: Navigate }) {
   const chats = useChats();
   const tools = useTools().data;
   const server = defaultServer(useServers().data);
+  const [asking, setAsking] = useState<LocalChat | null>(null);
   const list = (chats.data?.chats ?? []).filter((c) => !c.archived).slice(0, SHOWN);
   const canHandoff = (c: LocalChat) => server && c.state === "idle" && tools?.some((t) => t.id === c.tool && usable(t, "handoff"));
   return (
@@ -68,10 +82,12 @@ export function HomeLatest({ onNavigate }: { onNavigate: Navigate }) {
             const from = { tool: c.tool, account: c.account, chats: [c.id] };
             return <Row key={`${c.tool}/${c.account}/${c.id}`} chat={c} toolName={toolNameIn(tools, c.tool)}
               onSend={() => onNavigate({ screen: "send", what: "chats", ...from })}
+              onContinue={() => setAsking(c)}
               onHandoff={canHandoff(c) ? () => onNavigate({ screen: "server", tab: "sessions", handoff: NEW_HANDOFF, ...from }) : null} />;
           })}
         </ul></Card>
       )}
+      {asking && <ContinueDialog chat={asking} onBack={() => onNavigate(goTo("back", asking))} onClose={() => setAsking(null)} />}
     </section>
   );
 }

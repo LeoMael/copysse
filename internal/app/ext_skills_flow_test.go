@@ -62,7 +62,7 @@ func (m *flowMachine) extPush(t *testing.T, req app.ExtPushRequest, accept ...st
 
 func (m *flowMachine) extPull(t *testing.T, req app.ExtPullRequest) *app.ExtPullResult {
 	t.Helper()
-	res, err := m.graph().Skills.Pull(context.Background(), req, gate(true))
+	res, err := m.graph().Skills.Pull(context.Background(), req, gate(true, domain.ConfirmRunsCode))
 	if err != nil {
 		t.Fatalf("ext pull: %v", err)
 	}
@@ -141,8 +141,13 @@ func TestExtPushPull(t *testing.T) {
 		t.Fatalf("B ve: %+v", l)
 	}
 	_, err := b.graph().Skills.Pull(ctx, app.ExtPullRequest{All: true}, gate(false))
-	if !errors.As(err, &nc) || len(nc.Missing) != 2 || nc.Missing[0].ID != domain.ConfirmRunsCode || nc.Missing[0].Danger {
-		t.Fatalf("ejecutar código es una confirmación normal: %v", err)
+	if !errors.As(err, &nc) || len(nc.Missing) != 2 || nc.Missing[0].ID != domain.ConfirmRunsCode || !nc.Missing[0].Danger {
+		t.Fatalf("ejecutar código es una confirmación de peligro: %v", err)
+	}
+	// Ni -y la acepta.
+	if _, err := b.graph().Skills.Pull(ctx, app.ExtPullRequest{All: true}, gate(true)); !errors.As(err, &nc) || len(nc.Missing) != 1 ||
+		nc.Missing[0].ID != domain.ConfirmRunsCode || b.skillText("revisar") != "" {
+		t.Fatalf("-y aceptó ejecutar código: %v", err)
 	}
 	if code := nc.Preview.(*app.ExtPullPreview).Items[0].Code; len(code) != 1 || code[0] != "script scripts/check.sh" {
 		t.Fatalf("qué ejecuta: %v", code)
@@ -469,7 +474,8 @@ func TestExtCopyImportListCode(t *testing.T) {
 	_, err := g.Extensions.Transfer(ctx, app.ExtTransferRequest{From: claudeMain, To: codex, Select: skillRefs("permisos")}, gate(true))
 	check("copy", err)
 	out := filepath.Join(m.home, "p.copysse")
-	if _, err := g.Extensions.Export(ctx, app.ExtExportRequest{From: claudeMain, Select: skillRefs("permisos"), Output: out}, gate(true)); err != nil {
+	if _, err := g.Extensions.Export(ctx, app.ExtExportRequest{From: claudeMain, Select: skillRefs("permisos"), Output: out, WithSecrets: true},
+		gate(true, domain.ConfirmWithSecrets)); err != nil {
 		t.Fatal(err)
 	}
 	_, err = g.Extensions.Import(ctx, app.ExtImportRequest{Path: out, To: codex}, gate(true))

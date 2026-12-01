@@ -23,16 +23,20 @@ func (e *Extensions) Export(ctx context.Context, req ExtExportRequest, c Confirm
 	if err != nil {
 		return nil, err
 	}
+	plain, omitted, err := e.dropSecretFiles(ctx, src, req)
+	if err != nil {
+		return nil, err
+	}
 	names := secretNamesByIndex(src.payloads)
 	all, values := prepareSecrets(src.payloads, req.WithSecrets)
 	pv := e.exportPreview(src, req, all, values)
+	pv.PlainSecrets, pv.WithSecrets, pv.Omitted = plain, values || len(plain) > 0, omitted
 	if err := e.checkExtOutput(ctx, pv); err != nil {
 		return nil, err
 	}
 	asks := []domain.Confirmation{{ID: domain.ConfirmCreate, Text: fmt.Sprintf("¿Crear %s?", pv.Output)}}
-	if values {
-		asks = append([]domain.Confirmation{{ID: domain.ConfirmWithSecrets, Danger: true,
-			Text: "El paquete llevará valores secretos (cifrados con una frase de paso). ¿Continuar?"}}, asks...)
+	if ask, ok := exportSecretsAsk(values, plain); ok {
+		asks = append([]domain.Confirmation{ask}, asks...)
 	}
 	pv.Confirmations = asks
 	if err := gateAsk(ctx, c, pv, asks...); err != nil {
@@ -46,13 +50,13 @@ func (e *Extensions) exportPreview(src *extSource, req ExtExportRequest, names [
 	if out == "" {
 		out = DefaultExtBundleName(src.acc.Tool, e.now())
 	}
-	ws := append(append([]domain.Warning(nil), src.warnings...), secretWarning(names, values, true)...)
+	ws := append(append(pluginWarnings(src.items), src.warnings...), secretWarning(names, values, true)...)
 	if req.WithSecrets && !values {
 		ws = append(ws, domain.Warning{Code: domain.WarnNotIncluded,
-			Text: "pediste --with-secrets, pero estas extensiones no llevan secretos: el paquete no se cifra"})
+			Text: "pediste --with-secrets, pero estas extensiones no llevan valores que cifrar: el paquete no se cifra"})
 	}
 	return &ExtPreview{Action: ExtActionExport, From: &ExtEnd{Tool: src.acc.Tool, Account: src.acc}, Items: src.items,
-		Warnings: ws, Code: codeLines(src.payloads), SecretNames: names, WithSecrets: values, Encrypted: values, Output: out}
+		Warnings: ws, Code: e.hintLines(src.payloads), SecretNames: names, WithSecrets: values, Encrypted: values, Output: out}
 }
 
 // checkExtOutput comprueba que la salida no exista: el paquete nunca pisa

@@ -130,7 +130,7 @@ describe("Guardadas allí: traer, ver versiones y borrar", () => {
     expect(list.chats.find((c) => c.title === "Arreglar tests de pagos")?.status).toBe("local_only");
   });
 
-  it("lo que no se deja borrar (traspasada, o de otra persona del grupo) dice por qué, sin órdenes de la terminal", async () => {
+  it("la traspasada dice por qué no se borra, sin órdenes de la terminal; en un grupo no se ofrece borrar lo que no es de este equipo", async () => {
     const { user } = open();
     await user.click(within(await own()).getByRole("button", { name: "Borrar del servidor «Refactor del router»" }));
     const dialog = await screen.findByRole("dialog", { name: "Borrar del servidor" });
@@ -138,7 +138,8 @@ describe("Guardadas allí: traer, ver versiones y borrar", () => {
     expect(within(dialog).getByText(/Lo de este equipo no se tocó/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     await toGroup(user);
-    await user.click(await screen.findByRole("button", { name: "Borrar del servidor «Diseñar la API de pagos»" }));
-    expect(await screen.findByText(/no es solo tuya/)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Ver «Diseñar la API de pagos»" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Borrar del servidor «Diseñar la API de pagos»" })).toBeNull();
+    expect(screen.getAllByText(/no es de este equipo: no se puede borrar desde aquí/).length).toBeGreaterThan(0);
   });
 });

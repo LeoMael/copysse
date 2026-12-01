@@ -14,6 +14,8 @@ export interface ChatOps {
   remove: (chats: LocalChat[]) => void;
   prune: (req: ChatListReq) => void;
   restore: (ids: string[]) => void;
+  /** Restaurar lo que se pueda de las que están incompletas o chocan. */
+  recover: (ids: string[]) => void;
   empty: () => void;
 }
 
@@ -27,6 +29,7 @@ export function useChatOps(): ChatOps {
     remove: (chats) => run("remove", (b) => b.StartChatsRemove(chats.map(({ tool, account, id }) => ({ tool, account, id })))),
     prune: (req) => run("prune", (b) => b.StartChatsPrune(req)),
     restore: (ids) => run("restore", (b) => b.StartTrashRestore(ids)),
+    recover: (ids) => run("restore", (b) => b.StartTrashRecover(ids)),
     empty: () => run("empty", (b) => b.StartTrashEmpty(0)),
   };
 }

@@ -74,7 +74,7 @@ describe("El menú, las pestañas y la barra superior", () => {
 
   it("pasar el trabajo es una acción de Servidor (no del menú) y se vuelve con su enlace", async () => {
     const { user } = renderWithBridge(<App />);
-    await user.click(await screen.findByRole("button", { name: /^Pasar «.*» al servidor$/ }));
+    await user.click((await screen.findAllByRole("button", { name: /^Pasar «.*» al servidor$/ }))[0]!);
     expect(await title("Pasar el trabajo al servidor")).toBeInTheDocument();
     expect(nav().getByRole("button", { name: "Servidor" })).toHaveAttribute("aria-current", "page");
     await user.click(screen.getByRole("button", { name: "Servidor · Sesiones" }));

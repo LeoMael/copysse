@@ -59,6 +59,8 @@ func newWorld(t *testing.T) *world {
 	w := &world{t: t, root: root, machine: map[string]*machine{}, sshLog: filepath.Join(root, "ssh.log")}
 	w.binDir = filepath.Join(root, "bin")
 	must(t, os.MkdirAll(w.binDir, 0o700))
+	must(t, os.MkdirAll(w.tmp(), 0o700))
+	t.Cleanup(func() { w.noTemp("al terminar") })
 	w.build()
 	w.admin = w.keygen("admin")
 	w.start()
@@ -248,7 +250,20 @@ func (m *machine) run(stdin string, args ...string) result {
 func (m *machine) env() []string {
 	return []string{"HOME=" + m.home, "XDG_CONFIG_HOME=" + filepath.Join(m.home, ".config"),
 		"XDG_STATE_HOME=" + filepath.Join(m.home, ".state"), "XDG_RUNTIME_DIR=" + filepath.Join(m.home, "r"),
-		"PATH=" + m.w.binDir + ":/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1"}
+		"TMPDIR=" + m.w.tmp(), "PATH=" + m.w.binDir + ":/usr/bin:/bin", "LANG=C.UTF-8", "GIT_CONFIG_NOSYSTEM=1"}
+}
+
+// tmp es la carpeta temporal de todos los equipos.
+func (w *world) tmp() string { return filepath.Join(w.root, "tmp") }
+
+// noTemp falla si copysse dejó algo en la carpeta temporal.
+func (w *world) noTemp(what string) {
+	w.t.Helper()
+	ents, err := os.ReadDir(w.tmp())
+	must(w.t, err)
+	for _, e := range ents {
+		w.t.Errorf("%s: quedó %s en la carpeta temporal", what, e.Name())
+	}
 }
 
 // dir es la carpeta del proyecto de este equipo.

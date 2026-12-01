@@ -11,7 +11,7 @@ export function Input({ className, ...props }: ComponentProps<"input">) {
 }
 
 export function Label({ className, ...props }: ComponentProps<"label">) {
-  return <label className={cn("text-[13px] font-medium leading-5 text-foreground", className)} {...props} />;
+  return <label className={cn("text-[0.8125rem] font-medium leading-5 text-foreground", className)} {...props} />;
 }
 
 export function Hint({ className, ...props }: ComponentProps<"p">) {

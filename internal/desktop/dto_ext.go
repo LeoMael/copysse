@@ -25,6 +25,7 @@ type ExtItem struct {
 	Size        int64  `json:"size"`
 	Hash        string `json:"hash"`
 	RunsCode    bool   `json:"runsCode"`
+	Plugin      bool   `json:"plugin"` // ejecuta código al abrir una sesión, sin usarla
 	HasSecrets  bool   `json:"hasSecrets"`
 	Copyable    bool   `json:"copyable"`  // se puede copiar y subir
 	Removable   bool   `json:"removable"` // se puede borrar: solo lo tuyo
@@ -110,6 +111,7 @@ type ExtCopyReq struct {
 	ToAccount   string   `json:"toAccount"` // "" = la principal
 	Replace     bool     `json:"replace"`
 	WithSecrets bool     `json:"withSecrets"`
+	AllowPlugin bool     `json:"allowPlugin"` // también las que son plugins (ext_plugin, de peligro)
 }
 
 // ExtExportReq es la petición de StartExtExport.
@@ -126,6 +128,7 @@ type ExtImportReq struct {
 	ToAccount   string `json:"toAccount"`
 	Replace     bool   `json:"replace"`
 	WithSecrets bool   `json:"withSecrets"`
+	AllowPlugin bool   `json:"allowPlugin"`
 }
 
 // TrashedExt es una extensión en la papelera.
@@ -142,12 +145,16 @@ type TrashedExt struct {
 	Path        string `json:"path"`
 	DeletedAt   string `json:"deletedAt"`
 	ExpiresAt   string `json:"expiresAt"`
+	// Problem dice que no está como se guardó ("" = sí lo está): se devuelve
+	// con StartExtTrashRecover y no caduca sola.
+	Problem string `json:"problem"`
 }
 
 // ExtTrash es la papelera de extensiones.
 type ExtTrash struct {
 	Entries  []TrashedExt `json:"entries"`
 	Size     int64        `json:"size"`
+	Broken   int          `json:"broken"` // las que no se pueden leer: solo se borran al vaciar
 	Warnings []Line       `json:"warnings"`
 }
 
@@ -174,6 +181,7 @@ type RemoteExt struct {
 	Bytes       int64  `json:"bytes"`
 	Files       int    `json:"files"`
 	RunsCode    bool   `json:"runsCode"`
+	Plugin      bool   `json:"plugin"`
 	WithSecrets bool   `json:"withSecrets"`
 	Rev         int    `json:"rev"`
 	Versions    int    `json:"versions"`
@@ -205,13 +213,14 @@ type ExtPushReq struct {
 
 // ExtPullReq es la petición de StartExtPull.
 type ExtPullReq struct {
-	Server    string   `json:"server"`
-	Refs      []string `json:"refs"` // RemoteExt.Ref
-	Fav       bool     `json:"fav"`
-	All       bool     `json:"all"`
-	ToTool    string   `json:"toTool"`    // "" = la de cada una
-	ToAccount string   `json:"toAccount"` // "" = la principal
-	Replace   bool     `json:"replace"`
+	Server      string   `json:"server"`
+	Refs        []string `json:"refs"` // RemoteExt.Ref
+	Fav         bool     `json:"fav"`
+	All         bool     `json:"all"`
+	ToTool      string   `json:"toTool"`    // "" = la de cada una
+	ToAccount   string   `json:"toAccount"` // "" = la principal
+	Replace     bool     `json:"replace"`
+	AllowPlugin bool     `json:"allowPlugin"`
 }
 
 // ExtRemoteRemoveReq es la petición de StartExtRemoteRemove.
@@ -220,7 +229,34 @@ type ExtRemoteRemoveReq struct {
 	Refs   []string `json:"refs"` // RemoteExt.Ref
 }
 
-// ExtCode es lo que ejecuta una extensión (confirmación runs_code).
+// ExtBundleItem es una extensión de un archivo.
+type ExtBundleItem struct {
+	Index       int      `json:"index"` // su número, desde 1 (ExtInspect)
+	Kind        string   `json:"kind"`
+	Name        string   `json:"name"`
+	Key         string   `json:"key"`
+	Description string   `json:"description"`
+	Size        int64    `json:"size"`
+	Files       int      `json:"files"`
+	RunsCode    bool     `json:"runsCode"`
+	Plugin      bool     `json:"plugin"`
+	Code        []string `json:"code"`        // qué ejecuta
+	SecretNames []string `json:"secretNames"` // solo nombres
+}
+
+// ExtBundle es lo que trae un archivo de extensiones.
+type ExtBundle struct {
+	Path      string          `json:"path"`
+	Tool      string          `json:"tool"`
+	Host      string          `json:"host"`
+	CreatedAt string          `json:"createdAt"`
+	Encrypted bool            `json:"encrypted"` // trae valores secretos, cifrados
+	Items     []ExtBundleItem `json:"items"`
+	Detail    *ExtDetail      `json:"detail"` // la elegida
+	Warnings  []Line          `json:"warnings"`
+}
+
+// ExtCode es lo que ejecuta una extensión (confirmaciones runs_code y ext_plugin).
 type ExtCode struct {
 	Key    string `json:"key"`
 	Detail string `json:"detail"`

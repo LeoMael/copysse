@@ -97,6 +97,9 @@ func (f *extFake) ReadExtensions(_ context.Context, acc domain.Account, refs []d
 	}
 	var out []domain.ExtPayload
 	for _, r := range refs {
+		if r.Scope != "" && r.Scope != domain.ScopeAccount && f.broken != "read-scope" {
+			return nil, nil, fmt.Errorf("%s no es de alcance %s", r.Name, r.Scope)
+		}
 		files, _, err := extfs.ReadTree(filepath.Join(f.skillsDir(acc), r.Name), extfs.Limits{})
 		if err != nil {
 			if f.broken == "read-missing-ok" {

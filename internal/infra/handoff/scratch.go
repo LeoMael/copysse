@@ -4,23 +4,25 @@ import (
 	"os"
 	"sync"
 	"time"
+
+	"copysse/internal/infra/scratch"
 )
 
 // touchEvery es cada cuánto se toca una carpeta temporal en uso: mucho
 // menos que la hora tras la que Sweep barre las que nadie toca.
 const touchEvery = 5 * time.Minute
 
-// Scratch es una carpeta privada para lo que llega, dentro del almacén.
-// Mientras no se llame a la función de borrarla, se toca cada poco: así
-// el Sweep de otra orden no la barre aunque un pack o un accept lento
-// lleve más de una hora (auditoría B-4); la de una orden muerta deja de
-// tocarse y se barre.
+// Scratch es una carpeta privada para lo que llega, dentro del almacén, con
+// el candado de infra/scratch: mientras esta orden sigue, el Sweep de otra
+// no la barre (auditoría B-4); la de una orden muerta se barre enseguida.
+// Además se toca cada poco, para el Sweep de una versión anterior (que solo
+// mira la antigüedad).
 func (s Space) Scratch(hubDir, id string) (string, func(), error) {
 	dir, err := s.states(hubDir)
 	if err != nil {
 		return "", nil, err
 	}
-	tmp, err := os.MkdirTemp(dir, "in-"+id+"-")
+	tmp, clean, err := scratch.New(dir, "in-"+id+"-")
 	if err != nil {
 		return "", nil, err
 	}
@@ -28,8 +30,8 @@ func (s Space) Scratch(hubDir, id string) (string, func(), error) {
 	if every <= 0 {
 		every = touchEvery
 	}
-	stop := keepFresh(tmp, every)
-	return tmp, func() { stop(); _ = os.RemoveAll(tmp) }, nil
+	stop := keepFresh(scratch.Outer(tmp), every)
+	return tmp, func() { stop(); _ = clean() }, nil
 }
 
 // keepFresh toca dir cada every hasta que se llame a la función que

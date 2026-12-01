@@ -16,6 +16,9 @@ type ExtSelection struct {
 	// Project es la carpeta de un proyecto cuyas extensiones también se
 	// consideran (solo se exportan: no se pasan entre cuentas).
 	Project string
+	// Scope, si no es "", las limita a ese alcance: la misma puede estar en la
+	// cuenta y en el equipo.
+	Scope domain.ExtScope
 }
 
 // ExtCellState es el estado de una extensión en una columna de la matriz.
@@ -77,10 +80,15 @@ type ExtTransferRequest struct {
 type ExtExportRequest struct {
 	From   Target
 	Select ExtSelection
-	// WithSecrets lleva los valores secretos (cifrados con SecretVault). Sin
-	// él, los secretos no entran y quedan como ${NOMBRE}.
+	// WithSecrets lleva los valores secretos (cifrados con SecretVault) y las
+	// que llevan posibles secretos dentro de sus archivos (sin cifrar). Sin
+	// él, los valores quedan como ${NOMBRE} y esas extensiones no van.
 	WithSecrets bool
-	Output      string // "" = DefaultExtBundleName
+	// WithFiles lleva además estas que llevan posibles secretos en sus archivos
+	// (sin cifrar), sin abrir los valores secretos: TIPO:NOMBRE o, si solo se da
+	// por bueno un archivo suyo, TIPO:NOMBRE/RUTA.
+	WithFiles []string
+	Output    string // "" = DefaultExtBundleName
 }
 
 // ExtImportRequest pide instalar las extensiones de un paquete. To.Tool
@@ -115,6 +123,7 @@ type ExtEnd struct {
 type ExtCodeLine struct {
 	Key    string
 	Detail string
+	loads  bool // de un plugin que Claude Code carga solo
 }
 
 // ExtPreview es lo que se va a hacer con las extensiones, listo para
@@ -135,8 +144,17 @@ type ExtPreview struct {
 	Confirmations []domain.Confirmation
 	// Code es lo que ejecutarán las extensiones que lo hacen.
 	Code []ExtCodeLine
+	// Plugins es lo que las que son plugins ejecutarán solas, al abrir la
+	// siguiente sesión (está también en Code).
+	Plugins []ExtCodeLine
 	// SecretNames son las variables con secreto (solo nombres).
 	SecretNames []string
+	// PlainSecrets, al exportar: las que llevan posibles secretos en sus
+	// archivos, que irán sin cifrar (tipo y recuento, nunca el valor).
+	PlainSecrets []string
+	// Omitted, al exportar: las elegidas que no van por llevar posibles
+	// secretos en sus archivos (el paquete no está completo).
+	Omitted []string
 	// WithSecrets: los valores secretos viajan o se instalan.
 	WithSecrets bool
 	// Encrypted: el paquete lleva los valores secretos cifrados.

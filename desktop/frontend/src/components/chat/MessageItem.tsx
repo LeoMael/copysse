@@ -14,7 +14,7 @@ export function SaidMessage({ message: m, agent }: { message: ChatMessage; agent
   const mine = m.role === "user";
   return (
     <li data-role={m.role} className={cn("flex flex-col gap-1 rounded-lg border px-4 py-3",
-      mine ? "ml-auto w-fit max-w-[88%] border-primary/20 bg-primary-soft/60" : "mr-[4%] border-border bg-surface")}>
+      mine ? "ml-auto w-fit max-w-[min(88%,48rem)] border-primary/20 bg-primary-soft/60" : "mr-[4%] max-w-[56rem] border-border bg-surface")}>
       <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
         <span className={cn("font-semibold", mine ? "text-primary-soft-foreground" : "text-foreground")}>{mine ? "Tú" : agent}</span>
         {m.at && <time dateTime={m.at} className="text-muted-foreground">{formatDate(m.at)}</time>}

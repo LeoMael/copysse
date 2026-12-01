@@ -30,7 +30,7 @@ export function CheckItem({ check: c, toolName, onFix, busy }: Props) {
       </span>
       <div className="flex min-w-0 flex-1 basis-52 flex-col gap-0.5 pt-0.5">
         <p className="text-sm font-medium leading-5">{c.title}</p>
-        {c.detail && <p className="text-[13px] leading-5 text-muted-foreground">{c.detail}</p>}
+        {c.detail && <p className="text-[0.8125rem] leading-5 text-muted-foreground">{c.detail}</p>}
         {toolName && <CheckPlace tool={c.tool} name={toolName} account={c.account} />}
       </div>
       {c.fixId && (

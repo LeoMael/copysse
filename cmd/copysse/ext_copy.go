@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"copysse/internal/app"
+	"copysse/internal/infra/sys"
 	"copysse/internal/present"
 	"copysse/internal/present/jsonv1"
 )
@@ -39,7 +41,7 @@ func (c *cli) cmdExtCopy(ctx context.Context, args []string) error {
 	if err != nil {
 		return c.extFail(extCopyCmd, hf, err)
 	}
-	conf := c.confirmer(hf.yes)
+	conf := c.confirmer(false)
 	res, err := x.svc.Transfer(ctx, req, extConfirmer(hf, conf))
 	return c.finishInstall(ctx, extCopyCmd, hf, conf, res, err, func(err error) error { return extFailure(err, req.From) })
 }
@@ -47,18 +49,24 @@ func (c *cli) cmdExtCopy(ctx context.Context, args []string) error {
 // extCopyCmd es el nombre de ext copy en --json.
 const extCopyCmd = "ext copy"
 
-// extConfirmer es a quién pregunta una orden de ext: la terminal (con -y,
-// nadie) o, con --json, las reglas de las órdenes del servidor (código 3).
+// extConfirmer son las reglas de las órdenes del servidor (código 3): -y solo
+// acepta las confirmaciones normales. Las de peligro van con --accept o se
+// contestan en una terminal de verdad; nunca las contesta una tubería.
 func extConfirmer(hf *hubFlags, conf *cliConfirmer) app.Confirmer {
 	if hf.json {
 		return app.NewConfirmGate(hf.yes, hf.accepts(), nil)
 	}
-	return conf
+	g := app.NewConfirmGate(hf.yes, hf.accepts(), conf)
+	if sys.IsTerminal(conf.input()) {
+		g.AskDanger()
+	}
+	return g
 }
 
-// extFail es un fallo de una orden de ext: con --json, un sobre de error.
+// extFail es un fallo de una orden de ext: con --json, un sobre de error; un uso
+// incorrecto, con su código.
 func (c *cli) extFail(name string, hf *hubFlags, err error) error {
-	if hf.json {
+	if hf.json || errors.Is(err, app.ErrUsage) {
 		return c.hubFail(name, hf, err)
 	}
 	return err
@@ -75,7 +83,7 @@ func (c *cli) finishInstall(ctx context.Context, name string, hf *hubFlags, conf
 		printLines(c.out, present.ExtInstallResult(res, err))
 		return fmt.Errorf("la instalación no terminó: %w", err)
 	case err != nil:
-		return c.extCanceled(conf, hint(err))
+		return c.extStopped(name, hf, conf, hint(err))
 	case hf.json:
 		data, warns := jsonv1.ExtInstall(res)
 		return jsonv1.Encode(c.out, jsonv1.Envelope{OK: true, Cmd: name, Data: data, Warnings: warns})

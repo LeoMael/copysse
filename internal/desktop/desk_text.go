@@ -15,18 +15,19 @@ import (
 var deskPhrases = strings.NewReplacer(
 	"(usa --replace para reemplazarla)", "(marca «Reemplazar» para cambiarla)",
 	" (--replace no lo cambia)", "",
+	" (elígela con --scope machine)", "",
 	"NO se borra al instalarla (--keep)", "NO se borra al instalarla",
 	"sigue en el servidor (--keep) hasta", "sigue en el servidor hasta",
 	"pediste --with-secrets, pero", "pediste llevar los secretos, pero",
 	"al importar usa --with-secrets y la misma frase de paso", "al traerlas marca «Con los secretos» y escribe la misma frase de paso",
+	"Si no son secretos, inclúyelas", "Si no son secretos, repítelo marcando «Con los secretos»",
 	"(o exporta con --with-secrets)", "(o guárdalas marcando «Con los secretos»)",
 	"En el otro equipo: copysse ext import ", "En el otro equipo, ábrelo en Traer: ",
 	"Se instala con: copysse ext import", "Elige abajo en qué cuenta se instala.",
 	"Se guarda 30 días: copysse ext trash restore ID la devuelve a su sitio.", "Se guarda 30 días en la papelera.",
 	"En el otro equipo: copysse pull --account (te pedirá la misma frase de entrega).",
 	"En el otro equipo, instálala en Traer: te pedirá la misma frase de entrega.",
-	"En el otro equipo: copysse pull --account (sin frase; necesita copysse v0.4.0 o posterior).",
-	"En el otro equipo, instálala en Traer: sin frase; necesita copysse v0.4.0 o posterior.",
+	"En el otro equipo, instálala sin frase con copysse v0.4.0", "En el otro equipo, instálala en Traer, sin frase, con copysse v0.4.0",
 )
 
 // deskLines son ls sin órdenes ni opciones de la CLI.

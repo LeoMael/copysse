@@ -233,8 +233,8 @@ func TestExtWriteLossyFromOtherTools(t *testing.T) {
 	if !exists(filepath.Join(b.Home, "skills", "de-codex", "agents", "openai.yaml")) || !exists(filepath.Join(b.Home, "commands", "prompt.md")) {
 		t.Error("lo que Claude no usa se conserva en los archivos")
 	}
-	if len(plan.Confirmations) != 0 {
-		t.Errorf("no ejecutan código: %+v", plan.Confirmations)
+	if len(plan.Confirmations) != 1 || plan.Confirmations[0].ID != domain.ConfirmRunsCode {
+		t.Errorf("se da permisos (allowed-tools): %+v", plan.Confirmations)
 	}
 }
 

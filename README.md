@@ -1,6 +1,6 @@
 # copysse
 
-copysse lleva **conversaciones, inicios de sesión, cuentas y extensiones** de agentes de programación (Claude Code, Codex, Antigravity CLI y OpenCode) de un equipo a otro. Tiene una CLI (`copysse`) y una app de escritorio (`copysse-desktop`). Todo lo que hace la app está también en la CLI; las extensiones, por ahora, solo en la CLI.
+copysse lleva **conversaciones, inicios de sesión, cuentas y extensiones** de agentes de programación (Claude Code, Codex, Antigravity CLI y OpenCode) de un equipo a otro. Tiene una CLI (`copysse`) y una app de escritorio (`copysse-desktop`). Todo lo que hace la app está también en la CLI.
 
 - **Sin nube propia.** Va por un archivo, por SSH directo o, si quieres, por **tu propio servidor SSH**.
 - **Varias cuentas a la vez.** La cuenta 2 de Claude Code se abre con `claude2`, la de Codex con `codex2`…
@@ -39,6 +39,23 @@ copysse session export --latest -o charla.copysse     # aquí, en la carpeta del
 copysse session import charla.copysse --cwd ~/web     # en el otro equipo
 ```
 
+**Ver y limpiar tus conversaciones**
+
+```sh
+copysse session list --all --sort size                # todas, con su estado y lo que ocupan
+copysse session show ID                               # leer el chat
+copysse session prune --older-than 90d --all          # a la papelera las que no usas (30 días)
+copysse session trash list
+```
+
+**Tus skills**
+
+```sh
+copysse ext list                                      # skills, comandos, agentes y reglas de una cuenta
+copysse ext copy --from claude --to codex --name skill:revisar
+copysse ext inspect skills.copysse                    # qué trae un archivo y qué ejecuta, sin instalar
+```
+
 Si el archivo es para otra persona, añade `--share`: tapa lo que reconoce de tus instrucciones, la memoria y los datos de tu cuenta, y cuenta los posibles secretos (no los tapa). Lo que escribiste, la salida de los comandos y las rutas viajan tal cual.
 
 **Llevar tu cuenta** (cifrada con una frase de paso)
@@ -63,22 +80,25 @@ copysse server add vps usuario@servidor               # un usuario que ya tienes
 copysse push                                          # sube los chats de este proyecto, cifrados
 copysse pull                                          # los baja en otro equipo
 copysse server show                                   # lo que hay en el servidor
+copysse server sessions                               # lo que hay abierto allí
+copysse ext push --fav                                # tus skills favoritas, cifradas (ext pull en otro equipo)
 copysse handoff vps --install-copysse                 # el agente sigue en el servidor…
 copysse handoff back                                  # …y lo traes de vuelta
 ```
 
-Todo está en la [guía del servidor](docs/GUIA_SERVIDOR.md). La ayuda completa sale con `copysse help`, `copysse session help`, `copysse account help`, `copysse server help`, `copysse team help`, `copysse handoff help`, `copysse auth help` y `copysse ext help`.
+Todo está en la [guía del servidor](docs/GUIA_SERVIDOR.md). La ayuda completa sale con `copysse help`, `copysse session help`, `copysse device help`, `copysse account help`, `copysse server help`, `copysse team help`, `copysse handoff help`, `copysse auth help` y `copysse ext help`.
 
 ## Documentación
 
 | Documento | Para qué |
 |---|---|
-| [GUIA_SERVIDOR.md](docs/GUIA_SERVIDOR.md) | Usar tu servidor: chats, grupos y pasar el trabajo |
-| [NOTAS_v0.3.1.md](docs/NOTAS_v0.3.1.md) | Qué cambia en la 0.3.1 |
+| [GUIA_SERVIDOR.md](docs/GUIA_SERVIDOR.md) | Usar tu servidor: chats, grupos, skills, cuentas y pasar el trabajo |
+| [NOTAS_v0.4.0.md](docs/NOTAS_v0.4.0.md) | Qué cambia en la 0.4.0 (la anterior: [0.3.1](docs/NOTAS_v0.3.1.md)) |
 | [diagrama-arquitectura.html](docs/diagrama-arquitectura.html) | Diagrama interactivo (ábrelo en el navegador) |
-| [EXTENSIONES.md](docs/EXTENSIONES.md) | Pasar skills, commands, agents y reglas |
+| [EXTENSIONES.md](docs/EXTENSIONES.md) | Ver, pasar, borrar y llevar al servidor skills, commands, agents y reglas |
+| [API_v0.4.0.md](docs/API_v0.4.0.md) | API y JSON de lo nuevo |
 | [ARQUITECTURA.md](docs/ARQUITECTURA.md), [SERVIDOR.md](docs/SERVIDOR.md), [UX_DESKTOP.md](docs/UX_DESKTOP.md), [DESKTOP_BRIDGE.md](docs/DESKTOP_BRIDGE.md) | Diseño (normativos) |
-| [AUDITORIA_v0.3.0.md](docs/AUDITORIA_v0.3.0.md) | La revisión de seguridad de la 0.3.0 |
+| [AUDITORIA_v0.4.0.md](docs/AUDITORIA_v0.4.0.md) | La revisión de seguridad de la 0.4.0 (la anterior: [0.3.0](docs/AUDITORIA_v0.3.0.md)) |
 | [EMPAQUETADO.md](docs/EMPAQUETADO.md) | Cómo se generan los instalables |
 | [HOJA_DE_RUTA.md](docs/HOJA_DE_RUTA.md) | Estado y lo que viene |
 

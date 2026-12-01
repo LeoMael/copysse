@@ -189,7 +189,7 @@ func (b *planBuilder) record(p domain.ExtPayload, it app.ExtInstallItem, tr tran
 	}
 	b.plan.Warnings = append(b.plan.Warnings, tr.warns...)
 	label := fmt.Sprintf("%s %q", kindLabel(it.Kind), it.Name)
-	if p.Ext.RunsCode || (p.Ext.Kind == domain.ExtSkill && extkit.RunsCode(p.Files)) {
+	if p.Ext.RunsCode || extkit.RunsCode(p.Files) {
 		b.runs = append(b.runs, label)
 		b.plan.Warnings = append(b.plan.Warnings, domain.Warning{Code: domain.WarnRunsCode,
 			Text: label + " trae scripts que se ejecutarán cuando la uses"})

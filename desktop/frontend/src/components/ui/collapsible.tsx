@@ -16,7 +16,7 @@ interface Props {
 export function Disclosure({ label, children, defaultOpen, open, onOpenChange, className }: Props) {
   return (
     <Co.Root defaultOpen={defaultOpen} open={open} onOpenChange={onOpenChange} className={cn("flex flex-col", className)}>
-      <Co.Trigger className="group inline-flex w-fit items-center gap-1.5 rounded-md py-1 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+      <Co.Trigger className="group inline-flex w-fit items-center gap-1.5 rounded-md py-1 text-[0.8125rem] font-medium text-muted-foreground hover:text-foreground">
         <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" aria-hidden="true" />
         {label}
       </Co.Trigger>

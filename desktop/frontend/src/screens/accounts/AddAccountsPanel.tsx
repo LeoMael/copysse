@@ -55,7 +55,7 @@ export function AddAccountsPanel({ tools, initialTool, accounts, onClose }: Prop
         {tools.length > 1 && <AddToolPicker tools={tools} value={toolId} onChange={(id) => { setTool(id); setName(""); }} />}
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-md bg-surface-muted/60 px-3 py-2.5">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <p className="text-[13px] font-medium">¿Cuántas cuentas nuevas de {nameOf(toolId, current?.name)}?</p>
+            <p className="text-[0.8125rem] font-medium">¿Cuántas cuentas nuevas de {nameOf(toolId, current?.name)}?</p>
             <ul className="flex flex-wrap gap-1.5" aria-label="Nombres de las cuentas nuevas">
               {preview.map((p) => <li key={p.name}><Badge tone="accent" className="font-mono">{p.command}</Badge></li>)}
             </ul>

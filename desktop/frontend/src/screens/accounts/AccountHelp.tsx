@@ -5,7 +5,7 @@ import type { AccountItem } from "./useAccountItem";
 export function AccountHelp({ help, className }: { help: AccountItem["help"]; className?: string }) {
   if (!help) return null;
   return (
-    <p id={help.id} hidden={!help.open} className={cn("rounded-md bg-surface-muted px-3 py-2 text-[13px] leading-5 text-muted-foreground", className)}>
+    <p id={help.id} hidden={!help.open} className={cn("rounded-md bg-surface-muted px-3 py-2 text-[0.8125rem] leading-5 text-muted-foreground", className)}>
       {help.text}
     </p>
   );

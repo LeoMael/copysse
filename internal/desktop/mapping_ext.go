@@ -14,7 +14,7 @@ type favorites map[string]bool
 func extItemOf(x domain.Extension, fav favorites) ExtItem {
 	out := ExtItem{ExtRef: ExtRef{Tool: string(x.Tool), Account: san(x.Account), Scope: string(x.Scope), Kind: string(x.Kind),
 		Name: san(x.Name), Origin: string(x.Origin), Project: san(x.Project)}, Key: san(x.Key), Version: san(x.Version),
-		Description: san(x.Description), Path: san(x.Path), Size: x.Size, Hash: x.Hash, RunsCode: x.RunsCode,
+		Description: san(x.Description), Path: san(x.Path), Size: x.Size, Hash: x.Hash, RunsCode: x.RunsCode, Plugin: x.Plugin,
 		HasSecrets: x.HasSecrets, Copyable: app.ExtCopyable(x), Removable: app.ExtRemovable(x), Favorite: fav[x.Key],
 		Warnings: lines(present.ExtWarnings(x.Warnings))}
 	if x.Scope == domain.ScopeMachine {
@@ -68,16 +68,35 @@ func extDetailOf(d *app.ExtDetail) ExtDetail {
 	if d.Remote != nil {
 		r := remoteExtOf(*d.Remote, favorites{d.Ext.Key: d.Favorite})
 		out.Remote = &r
+	}
+	if d.Remote != nil || d.InBundle {
 		// No está en ninguna cuenta de aquí: ni se copia ni se borra.
 		out.Item.Copyable, out.Item.Removable, out.Item.Scope = false, false, string(domain.ScopeAccount)
 	}
 	return out
 }
 
+func extBundleOf(b *app.ExtBundle) ExtBundle {
+	out := ExtBundle{Path: san(b.Path), Tool: san(string(b.Manifest.Tool)), Host: san(b.Manifest.Source.Hostname),
+		CreatedAt: rfc3339(b.Manifest.CreatedAt), Encrypted: b.Encrypted, Items: make([]ExtBundleItem, 0, len(b.Items)),
+		Warnings: lines(present.ExtWarnings(b.Warnings))}
+	for _, it := range b.Items {
+		x := it.Ext
+		out.Items = append(out.Items, ExtBundleItem{Index: it.Index, Kind: string(x.Kind), Name: san(x.Name), Key: san(x.Key),
+			Description: san(x.Description), Size: x.Size, Files: it.Files, RunsCode: x.RunsCode, Plugin: x.Plugin,
+			Code: sanList(it.Code), SecretNames: sanList(it.SecretNames)})
+	}
+	if b.Detail != nil {
+		d := extDetailOf(b.Detail)
+		out.Detail = &d
+	}
+	return out
+}
+
 func remoteExtOf(l app.HubExtLine, fav favorites) RemoteExt {
 	out := RemoteExt{Tool: string(l.Tool), Kind: string(l.Kind), Name: san(l.Name), Key: san(l.Key()), Ref: san(l.Ref()),
-		Description: san(l.Description), Status: string(l.Status), StatusLabel: present.StatusLabel(l.Status), Account: san(l.Account),
-		Scope: string(l.Scope), Bytes: l.Bytes, Files: l.Files, RunsCode: l.RunsCode, WithSecrets: l.WithSecrets, Rev: l.Rev,
+		Description: san(l.Description), Status: string(l.Status), StatusLabel: present.ExtStatusLabel(l.Status), Account: san(l.Account),
+		Scope: string(l.Scope), Bytes: l.Bytes, Files: l.Files, RunsCode: l.RunsCode, Plugin: l.Plugin, WithSecrets: l.WithSecrets, Rev: l.Rev,
 		Versions: l.Versions, Size: l.Size, StoredSize: l.StoredSize, Author: san(l.Author.Label()), By: san(l.By.Label()),
 		PushedAt: rfc3339(l.PushedAt), Favorite: fav[domain.ExtKey(l.Kind, l.Name)]}
 	if l.Status != app.SyncUnknown { // la de una que no se pudo comparar es el error del motor
@@ -94,13 +113,13 @@ func remoteExtsOf(ls []app.HubExtLine, fav favorites) []RemoteExt {
 	return out
 }
 
-func extTrashOf(ts []domain.ExtTrashed, ws []domain.Warning) ExtTrash {
-	out := ExtTrash{Entries: make([]TrashedExt, 0, len(ts)), Warnings: lines(present.Warnings(ws))}
-	for _, t := range ts {
+func extTrashOf(l *app.ExtTrashList) ExtTrash {
+	out := ExtTrash{Entries: make([]TrashedExt, 0, len(l.Items)), Broken: len(l.Broken), Warnings: lines(present.Warnings(l.Warnings))}
+	for _, t := range l.Items {
 		out.Size += t.Size
 		out.Entries = append(out.Entries, TrashedExt{ID: san(t.ID), Tool: string(t.Tool), Account: san(t.Account), Scope: string(t.Scope),
 			Kind: string(t.Kind), Name: san(t.Name), Key: san(t.Key()), Description: san(t.Description), Size: t.Size, Path: san(t.Path),
-			DeletedAt: rfc3339(t.DeletedAt), ExpiresAt: rfc3339(t.Expires())})
+			DeletedAt: rfc3339(t.DeletedAt), ExpiresAt: rfc3339(t.Expires()), Problem: present.ExtTrashProblem(t)})
 	}
 	return out
 }

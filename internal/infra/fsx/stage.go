@@ -11,15 +11,17 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"copysse/internal/fsplan"
+	"copysse/internal/infra/scratch"
 )
 
 // stager prepara las salidas en carpetas temporales junto a cada destino.
 type stager struct {
 	dry  bool
 	dirs map[string]string // carpeta existente → carpeta temporal en ella
-	all  []string
+	all  []func() error    // borran las carpetas temporales
 	n    int
 }
 
@@ -27,10 +29,17 @@ func newStager(dry bool) *stager { return &stager{dry: dry, dirs: map[string]str
 
 // cleanup borra las carpetas temporales (lo ya instalado salió de ellas).
 func (s *stager) cleanup() {
-	for _, d := range s.all {
-		_ = os.RemoveAll(d)
+	for _, done := range s.all {
+		_ = done()
 	}
 }
+
+const stagePrefix = ".copysse-stage-"
+
+// staleStages son las carpetas que dejó junto al destino una instalación que
+// murió a medias (SIGKILL, un corte): se borran al preparar otra ahí. Las de
+// una versión anterior, sin marca, no.
+var staleStages = scratch.Rule{Prefix: stagePrefix, MaxAge: 24 * time.Hour}
 
 // newPath reserva una ruta temporal en el mismo sistema de archivos que dst:
 // dentro de su antepasado más cercano que exista, sin crear nada visible en
@@ -39,12 +48,13 @@ func (s *stager) newPath(dst string) (string, error) {
 	anc := existingAncestor(filepath.Dir(dst))
 	sd, ok := s.dirs[anc]
 	if !ok {
-		d, err := os.MkdirTemp(anc, ".copysse-stage-")
+		scratch.Sweep(anc, time.Now(), staleStages)
+		d, done, err := scratch.New(anc, stagePrefix)
 		if err != nil {
 			return "", fmt.Errorf("no pude preparar una carpeta temporal en %s: %w", anc, err)
 		}
 		s.dirs[anc], sd = d, d
-		s.all = append(s.all, d)
+		s.all = append(s.all, done)
 	}
 	s.n++
 	return filepath.Join(sd, strconv.Itoa(s.n)), nil

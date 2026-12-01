@@ -2,6 +2,7 @@ package present
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"copysse/internal/app"
@@ -103,6 +104,9 @@ func extActionLine(it app.ExtInstallItem) Line {
 	case app.ExtKeep:
 		return Line{KindWarn, "  ! " + key + ": " + keepText(it)}
 	case app.ExtUnsupported:
+		if it.Cause == app.ExtCausePlugin {
+			return Line{KindDanger, "  x " + key + ": no se instala" + why}
+		}
 		return Line{KindWarn, "  x " + key + ": el destino no la admite, no se instala" + why}
 	}
 	return Line{KindInfo, "  ? " + key + " (" + san(string(it.Action)) + ")" + why}
@@ -186,10 +190,20 @@ func extHasShared(pv *app.ExtPreview) bool {
 // El aviso de que no se escribe nada lo da el resultado, no el plan.
 func extTail(pv *app.ExtPreview, o PlanOptions) Lines {
 	out := extPassphraseNote(pv)
+	if !o.NoCLIHints && extHasPlugin(pv) {
+		out = out.add(KindInfo, allowPluginHint)
+	}
 	if pv.DryRun && !o.AssumeYes && len(pv.Confirmations) > 0 && extWrites(pv) {
 		out = out.add(KindInfo, "Al hacerlo de verdad se te pedirá confirmar antes de escribir.")
 	}
 	return out
+}
+
+// extHasPlugin dice si algo no se instala por ser un plugin.
+func extHasPlugin(pv *app.ExtPreview) bool {
+	return pv.Plan != nil && slices.ContainsFunc(pv.Plan.Summary.Items, func(it app.ExtInstallItem) bool {
+		return it.Cause == app.ExtCausePlugin
+	})
 }
 
 // extWrites dice si el plan escribe algo; sin operaciones no se pregunta nada.
@@ -200,6 +214,20 @@ func extWrites(pv *app.ExtPreview) bool {
 // extPassphraseNote avisa de la frase de paso, que se pide después de
 // confirmar (y nunca en --dry-run).
 func extPassphraseNote(pv *app.ExtPreview) Lines {
+	if len(pv.PlainSecrets) > 0 {
+		out := Lines(nil).add(KindDanger, "Llevan posibles secretos en sus archivos, que van SIN cifrar:")
+		for _, s := range pv.PlainSecrets {
+			out = out.add(KindDanger, "  "+san(s))
+		}
+		if !pv.Encrypted {
+			return out
+		}
+		return append(out, extPassphrase(pv)...)
+	}
+	return extPassphrase(pv)
+}
+
+func extPassphrase(pv *app.ExtPreview) Lines {
 	if !pv.Encrypted || !pv.WithSecrets {
 		return nil
 	}

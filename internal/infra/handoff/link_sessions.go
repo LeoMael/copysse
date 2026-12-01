@@ -33,14 +33,14 @@ func (l Link) There(ctx context.Context, s domain.Server, bin string) (*domain.R
 	if err := l.call(ctx, s, argv(s, bin, "list"), nil, &got); err != nil {
 		return nil, oldRemote(err)
 	}
-	out := &domain.RemoteThere{}
-	for _, h := range got.Handoffs {
-		if h.Validate() == nil && len(out.Handoffs) < maxThere {
+	out := &domain.RemoteThere{Truncated: got.Truncated || len(got.Handoffs) > maxThere || len(got.Agents) > maxThere}
+	for _, h := range got.Handoffs[:min(len(got.Handoffs), maxThere)] {
+		if h.Validate() == nil {
 			out.Handoffs = append(out.Handoffs, cleanThere(h))
 		}
 	}
-	for _, p := range got.Agents {
-		if p.Tool.Valid() && domain.ValidPID(p.PID) && len(out.Agents) < maxThere {
+	for _, p := range got.Agents[:min(len(got.Agents), maxThere)] {
+		if p.Tool.Valid() && domain.ValidPID(p.PID) {
 			p.Cwd, p.Started = clean(p.Cwd), p.Started.UTC()
 			out.Agents = append(out.Agents, p)
 		}
@@ -49,6 +49,7 @@ func (l Link) There(ctx context.Context, s domain.Server, bin string) (*domain.R
 }
 
 func cleanThere(h domain.HandoffThere) domain.HandoffThere {
+	h = h.Known()
 	h.Chat, h.Account, h.Cwd, h.From, h.LiveErr = clean(h.Chat), clean(h.Account), clean(h.Cwd), clean(h.From), clean(h.LiveErr)
 	h.Live.ID = h.ID
 	switch h.Live.State {

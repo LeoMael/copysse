@@ -39,7 +39,7 @@ export function BackConflicts({ back, result, onNavigate }: { back: HandoffRetur
         <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning-foreground"><TriangleAlert className="size-5" aria-hidden="true" /></span>
         <div className="flex flex-col gap-0.5">
           <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold leading-7 outline-none">El trabajo ya está aquí, con {countText(n, "archivo", "archivos")} que revisar</h2>
-          <p className="text-[13px] text-muted-foreground">
+          <p className="text-[0.8125rem] text-muted-foreground">
             Mientras el agente trabajaba en {back.server}, tú también cambiaste {n === 1 ? "ese archivo" : "esos archivos"} aquí. copysse no elige por
             ti: {back.snapshot === "rsync" ? "deja tu versión y, al lado, la del servidor" : "deja los dos cambios en el archivo, con marcas"}. Lo demás
             ({countText(back.applied, "archivo", "archivos")}) ya está aquí, sin commit.
@@ -47,13 +47,13 @@ export function BackConflicts({ back, result, onNavigate }: { back: HandoffRetur
         </div>
       </div>
       <Callout tone="warn" title={`${n === 1 ? "Archivo" : "Archivos"} con conflicto, en ${back.root}`}>
-        <ul className="flex flex-col gap-1">{back.conflicts.map((c) => <li key={c}><code className="text-[12.5px]">{c}</code></li>)}</ul>
+        <ul className="flex flex-col gap-1">{back.conflicts.map((c) => <li key={c}><code className="text-[0.78125rem]">{c}</code></li>)}</ul>
         <div><CopyButton text={back.root} label="Copiar la carpeta del proyecto" /></div>
       </Callout>
       <BackNotes back={back} />
       <NextSteps title="Cómo seguir" steps={steps(back)} />
       <Disclosure label="Nada se ha perdido: dónde está cada versión">
-        <div className="flex flex-col gap-2 text-[13px]">
+        <div className="flex flex-col gap-2 text-[0.8125rem]">
           {back.backup && <><p>Lo que tenías aquí justo antes de volver:</p><CommandBox command={back.backup} label="Respaldo de antes de volver" /></>}
           {back.branch && <><p>La historia del servidor, con los commits del agente, en la rama:</p><CommandBox command={back.branch} label="Rama con lo del servidor" /></>}
           {result.length > 0 && <LineList lines={result} />}

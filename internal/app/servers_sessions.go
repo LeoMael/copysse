@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
+	"time"
 
 	"copysse/internal/domain"
 )
@@ -123,14 +125,15 @@ func (x *ServerSessions) list(ctx context.Context, p *place, all bool) (*ServerS
 		res.Handoffs = onlyRecords(recs)
 		return res, nil
 	}
-	var agents []domain.RemoteProc
-	res.Handoffs, agents, res.HandoffsErr = x.handoffs(ctx, p, recs)
+	var there domain.RemoteThere
+	res.Handoffs, there, res.HandoffsErr = x.handoffs(ctx, p, recs)
+	res.Truncated = there.Truncated
 	open, err := x.d.Remote.Sessions(ctx, p.srv, p.bin, all)
 	if err != nil {
 		res.SessionsErr = err
 	} else {
-		fillStarts(open, agents)
-		res.Truncated = open.Truncated
+		confirmProcs(open, there)
+		res.Truncated = res.Truncated || open.Truncated
 		res.Sessions, res.Processes = splitOpen(open, res.Handoffs)
 	}
 	for _, e := range []error{res.HandoffsErr, res.SessionsErr} {
@@ -156,44 +159,59 @@ func (x *ServerSessions) records(ctx context.Context, srv domain.Server) (map[st
 	return out, nil
 }
 
-// handoffs son los del servidor, con los agentes abiertos. Con un copysse que
-// no los sabe listar, solo los de este equipo (por su id) y el error.
-func (x *ServerSessions) handoffs(ctx context.Context, p *place, recs map[string]domain.HandoffRecord) ([]RemoteHandoff, []domain.RemoteProc, error) {
+// handoffs son los del servidor, y lo que dijo con los agentes abiertos. Con un
+// copysse que no los sabe listar, solo los de este equipo (por su id) y el
+// error. Si no caben todos, los de este equipo que falten se preguntan aparte.
+func (x *ServerSessions) handoffs(ctx context.Context, p *place, recs map[string]domain.HandoffRecord) ([]RemoteHandoff, domain.RemoteThere, error) {
 	there, err := x.d.Remote.There(ctx, p.srv, p.bin)
 	if errors.Is(err, ErrRemoteOld) {
-		return x.known(ctx, p, recs), nil, err
+		return x.known(ctx, p, recs), domain.RemoteThere{}, err
 	}
 	if err != nil {
-		return onlyRecords(recs), nil, err
+		return onlyRecords(recs), domain.RemoteThere{}, err
 	}
 	var out []RemoteHandoff
 	for _, t := range there.Handoffs {
 		h := RemoteHandoff{HandoffThere: t, Err: t.LiveErr}
-		if r, ok := recs[t.ID]; ok && r.Tmux == t.Tmux {
+		if r, ok := recs[t.ID]; ok && (r.Tmux == t.Tmux || t.Unreadable) {
 			h.Record = &r
 		}
-		if t.Live.State != domain.HandoffMissing {
+		if t.Live.State != domain.HandoffMissing && !t.Unreadable {
 			h.Attach = x.d.Handoff.d.Link.Attach(p.srv, t.Tmux)
 		}
 		out = append(out, h)
 	}
-	return out, there.Agents, nil
+	if there.Truncated {
+		left := maps.Clone(recs)
+		for _, t := range there.Handoffs {
+			delete(left, t.ID)
+		}
+		out = append(out, x.known(ctx, p, left)...)
+	}
+	return out, *there, nil
 }
 
-// fillStarts pone la hora de inicio a los procesos que no la traen.
-func fillStarts(open *domain.RemoteOpen, agents []domain.RemoteProc) {
-	fill := func(p *domain.RemoteProc) {
-		for _, a := range agents {
-			if p != nil && p.Started.IsZero() && a.PID == p.PID && a.Tool == p.Tool {
-				p.Started = a.Started
-			}
+// confirmProcs pone a los procesos la hora de inicio que dio `handoff list`, que
+// solo lista los que son de verdad una herramienta, y se la quita a los que no
+// están ahí: sin ella no se pueden parar.
+func confirmProcs(open *domain.RemoteOpen, there domain.RemoteThere) {
+	confirm := func(p *domain.RemoteProc) {
+		if p == nil {
+			return
+		}
+		i := slices.IndexFunc(there.Agents, func(a domain.RemoteProc) bool { return a.PID == p.PID && a.Tool == p.Tool })
+		switch {
+		case i < 0 && !there.Truncated:
+			p.Started = time.Time{}
+		case i >= 0 && p.Started.IsZero():
+			p.Started = there.Agents[i].Started
 		}
 	}
 	for i := range open.Sessions {
-		fill(open.Sessions[i].Open)
+		confirm(open.Sessions[i].Open)
 	}
 	for i := range open.Processes {
-		fill(&open.Processes[i])
+		confirm(&open.Processes[i])
 	}
 }
 
@@ -209,7 +227,7 @@ func (x *ServerSessions) known(ctx context.Context, p *place, recs map[string]do
 	var out []RemoteHandoff
 	for _, l := range x.d.Handoff.serverStatus(ctx, p.srv.Name, list) {
 		h := ofRecord(l.Record)
-		h.Live, h.Err = l.Live, l.Err
+		h.Live, h.Err, h.LiveErr = l.Live, l.Err, l.Err
 		if l.Live.State != domain.HandoffMissing {
 			h.Attach = l.Attach
 		}
@@ -247,7 +265,7 @@ func splitOpen(open *domain.RemoteOpen, hs []RemoteHandoff) ([]RemoteChat, []dom
 	for _, s := range open.Sessions {
 		c := RemoteChat{RemoteSession: s}
 		for _, h := range hs {
-			if h.Tool == s.Tool && h.Chat == s.ID {
+			if h.Owns(s.Tool, s.ID) {
 				c.Handoff = h.ID
 			}
 		}
@@ -274,7 +292,7 @@ func opened(list []domain.RemoteSession, p domain.RemoteProc) bool {
 // handoffOf es el traspaso en marcha en cuya carpeta trabaja p (nil = ninguno).
 func handoffOf(hs []RemoteHandoff, p domain.RemoteProc) *RemoteHandoff {
 	for i, h := range hs {
-		if h.Tool == p.Tool && h.Live.State == domain.HandoffRunning && h.Holds(p.Cwd) {
+		if h.Tool == p.Tool && h.Live.State == domain.HandoffRunning && h.Work != "" && h.Holds(p.Cwd) {
 			return &hs[i]
 		}
 	}

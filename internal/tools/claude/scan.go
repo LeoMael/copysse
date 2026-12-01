@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -89,11 +90,21 @@ func (s *session) addSidecar() {
 	}
 }
 
-// eachLine pasa a fn cada línea no vacía de r, sin límite de longitud.
+// eachLine pasa a fn cada línea no vacía de r, sin límite de longitud. fn no
+// puede guardar la línea: la memoria se reutiliza.
 func eachLine(r io.Reader, fn func([]byte)) error {
-	br := bufio.NewReaderSize(r, 1<<20)
+	br := bufio.NewReaderSize(r, lineBuffer)
+	var long []byte // una línea que no cabe en br
 	for {
-		b, rerr := br.ReadBytes('\n')
+		b, rerr := br.ReadSlice('\n')
+		if errors.Is(rerr, bufio.ErrBufferFull) {
+			long = append(long, b...)
+			continue
+		}
+		if len(long) > 0 {
+			long = append(long, b...)
+			b, long = long, long[:0]
+		}
 		if len(bytes.TrimSpace(b)) > 0 {
 			fn(b)
 		}
@@ -105,6 +116,9 @@ func eachLine(r io.Reader, fn func([]byte)) error {
 		}
 	}
 }
+
+// lineBuffer cabe casi cualquier línea sin copiarla.
+const lineBuffer = 256 << 10
 
 // launchCwd es el primer cwd cuya codificación coincide con la carpeta.
 func launchCwd(cwds []string, projectDir string) string {

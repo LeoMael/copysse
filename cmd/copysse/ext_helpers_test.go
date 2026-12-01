@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"os"
 	"strings"
 	"testing"
 
@@ -44,6 +45,25 @@ func (f *extFixture) run(args ...string) (string, error) {
 	f.t.Helper()
 	var out bytes.Buffer
 	err := f.cli(&out).run(context.Background(), args)
+	return out.String(), err
+}
+
+// runWith es run con in como entrada (una tubería, no una terminal).
+func (f *extFixture) runWith(in string, args ...string) (string, error) {
+	f.t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	defer r.Close()
+	if _, err := w.WriteString(in); err != nil {
+		f.t.Fatal(err)
+	}
+	w.Close()
+	var out bytes.Buffer
+	c := f.cli(&out)
+	c.promptIn = r
+	err = c.run(context.Background(), args)
 	return out.String(), err
 }
 

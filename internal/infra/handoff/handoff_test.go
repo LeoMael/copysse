@@ -277,12 +277,12 @@ func TestLinkInstallAndPack(t *testing.T) {
 	}
 	sh := &fakeShell{out: domain.HandoffMark + "\n/home/copysse/.local/bin/copysse\n"}
 	l := Link{SSH: sh}
-	p, err := l.Install(ctx, srv, bin)
+	p, err := l.Install(ctx, srv, bin, "")
 	if err != nil || p != "/home/copysse/.local/bin/copysse" || string(sh.in) != "binario" || sh.argv[0] != "sh" {
 		t.Fatalf("install: %q %v", p, err)
 	}
 	sh.out = domain.HandoffMark + "\nruta con espacios y $x\n"
-	if _, err := l.Install(ctx, srv, bin); err == nil {
+	if _, err := l.Install(ctx, srv, bin, ""); err == nil {
 		t.Fatal("ruta rara")
 	}
 	sh.out = domain.HandoffMark + "\n" + `{"v":1,"ok":false,"error":{"code":"integrity","text":"mal"}}` + "\n"
@@ -309,6 +309,22 @@ func TestEnvAndShell(t *testing.T) {
 	}
 }
 
+// socketDir es una carpeta temporal en la que cabe la ruta de un socket (poco
+// más de 100 letras), aunque la del sistema sea larga.
+func socketDir(t *testing.T) string {
+	t.Helper()
+	root := os.TempDir()
+	if len(root) > 60 {
+		root = "/tmp"
+	}
+	dir, err := os.MkdirTemp(root, "cpt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
 // TestTmuxReal: con un tmux de verdad (en una carpeta de sockets propia),
 // la sesión arranca, se ve viva, muere con Ctrl+C y queda a la vista con su
 // código hasta cerrarla.
@@ -316,7 +332,7 @@ func TestTmuxReal(t *testing.T) {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		t.Skip("sin tmux")
 	}
-	t.Setenv("TMUX_TMPDIR", t.TempDir())
+	t.Setenv("TMUX_TMPDIR", socketDir(t))
 	ctx := context.Background()
 	tm := Tmux{}
 	name := "copysse-prueba-abcdef"
@@ -433,11 +449,12 @@ func TestPurgeLines(t *testing.T) {
 // hora se borran; las que siguen recibiendo, no.
 func TestSweep(t *testing.T) {
 	s := Space{Home: t.TempDir()}
-	oldDir, done, err := s.Scratch("", "accept")
+	states, err := s.states("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer done()
+	oldDir := filepath.Join(states, "in-accept-1") // sin marca: de una versión anterior
+	mustAll(t, os.Mkdir(oldDir, 0o700))
 	newDir, done2, err := s.Scratch("", "accept")
 	if err != nil {
 		t.Fatal(err)

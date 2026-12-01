@@ -45,7 +45,7 @@ func (s *Servers) Remove(ctx context.Context, name string, purge bool, c Confirm
 	asks := []domain.Confirmation{removeAsk(srv)}
 	if purge {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmPurge, Danger: true, Text: fmt.Sprintf(
-			"Se borrará %s en %s con todas las conversaciones y entregas, también para tus otros equipos. ¿Seguro?",
+			"Se borrará %s en %s con todas las conversaciones, skills y entregas, también para tus otros equipos. ¿Seguro?",
 			srv.Hub(), srv.Target)})
 	}
 	if err := gateAsk(ctx, c, pv, asks...); err != nil {

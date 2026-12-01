@@ -28,7 +28,7 @@ export function HandoffDone({ started, result, onNavigate }: Props) {
         {started?.attach && <CopyButton text={started.attach} label="Copiar comando para ver el agente" />}
       </>}>
       {started?.attach && <CommandBox command={started.attach} label="Comando para ver el agente" />}
-      {started?.workDir && <p className="text-[13px] text-muted-foreground">Carpeta en el servidor: {started.workDir}</p>}
+      {started?.workDir && <p className="text-[0.8125rem] text-muted-foreground">Carpeta en el servidor: {started.workDir}</p>}
     </SuccessPanel>
   );
 }

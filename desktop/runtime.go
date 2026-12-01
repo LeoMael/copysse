@@ -101,7 +101,8 @@ func isDir(p string) bool {
 // quietLogger descarta los mensajes del runtime de Wails, que pueden llevar
 // los argumentos de una llamada del frontend (un token, una frase de paso).
 // Los errores y los fatales solo dejan constancia de que ocurrieron.
-type quietLogger struct{}
+// Un error fatal de Wails sale del proceso: antes se limpia.
+type quietLogger struct{ clean func() }
 
 func (quietLogger) Print(string)   {}
 func (quietLogger) Trace(string)   {}
@@ -113,7 +114,8 @@ func (quietLogger) Error(string) {
 	fmt.Fprintln(os.Stderr, "copysse-desktop: error interno de la ventana (detalle omitido)")
 }
 
-func (quietLogger) Fatal(string) {
+func (l quietLogger) Fatal(string) {
 	fmt.Fprintln(os.Stderr, "copysse-desktop: error fatal de la ventana (detalle omitido)")
+	l.clean()
 	os.Exit(1)
 }

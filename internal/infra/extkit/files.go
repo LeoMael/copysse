@@ -9,24 +9,6 @@ import (
 	"copysse/internal/domain"
 )
 
-// scriptExts son extensiones de archivos que se ejecutan.
-var scriptExts = map[string]bool{
-	".sh": true, ".bash": true, ".zsh": true, ".fish": true, ".py": true, ".js": true, ".mjs": true,
-	".cjs": true, ".ts": true, ".rb": true, ".pl": true, ".ps1": true, ".bat": true, ".cmd": true,
-}
-
-// RunsCode indica si un árbol trae algo que se ejecuta: un archivo con bit de
-// ejecución, algo dentro de scripts/ o un archivo de script (.sh, .py, .js…).
-// Es el criterio común a todas las herramientas.
-func RunsCode(files []domain.PayloadFile) bool {
-	for _, f := range files {
-		if f.Executable() || strings.HasPrefix(f.Path, "scripts/") || scriptExts[strings.ToLower(path.Ext(f.Path))] {
-			return true
-		}
-	}
-	return false
-}
-
 // FileIndex es la posición en la carga del archivo con esa ruta exacta, o -1.
 func FileIndex(files []domain.PayloadFile, rel string) int {
 	for i, f := range files {

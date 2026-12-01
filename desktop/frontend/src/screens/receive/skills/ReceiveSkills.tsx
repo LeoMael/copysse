@@ -4,6 +4,8 @@ import type { RemoteExt } from "../../../bridge/extTypes";
 import type { Server } from "../../../bridge/serverTypes";
 import { EmptyState } from "../../../components/EmptyState";
 import { ErrorNote } from "../../../components/ErrorNote";
+import { PluginField } from "../../../components/ext/PluginField";
+import { FlowStack } from "../../../components/flow/FlowGrid";
 import { FlowSection } from "../../../components/flow/FlowSection";
 import { useDone } from "../../../components/flow/useDone";
 import { CheckField } from "../../../components/form/CheckField";
@@ -35,12 +37,13 @@ function ReceiveForm({ server, onDone, exts, tool, account, onNavigate }: Receiv
   const target = useInstallTarget(tool, account);
   const [refs, setRefs] = useState<string[]>(exts ?? []);
   const [replace, setReplace] = useState(false);
+  const [allowPlugin, setPlugin] = useState(false);
   useDone(op.state.phase === "done", onDone);
   if (op.state.phase === "done") return <SkillsInstalled result={op.state.result} onHome={{ label: "Volver a la lista", run: () => { setRefs([]); op.reset(); } }} />;
   const all = list.data?.exts ?? [];
   const chosen = all.filter((x) => refs.includes(x.ref));
   const status = chosen.length > 0 ? "done" : "pending";
-  const pull = () => void op.run((b) => b.StartExtPull({ server: server.name, refs: chosen.map((x) => x.ref), fav: false, all: false, ...target.to, replace }));
+  const pull = () => void op.run((b) => b.StartExtPull({ server: server.name, refs: chosen.map((x) => x.ref), fav: false, all: false, ...target.to, replace, allowPlugin }));
   return (
     <>
       <FlowSection n={2} title="Cuáles" status={chosen.length > 0 ? "done" : "active"} description={`Las que guardaste en ${server.name}. Ver una no la instala.`}>
@@ -49,10 +52,13 @@ function ReceiveForm({ server, onDone, exts, tool, account, onNavigate }: Receiv
         {list.data && all.length === 0 && <EmptyState bare icon={<Puzzle />} title="Aún no hay skills guardadas allí." />}
         {all.length > 0 && <PickRemote server={server.name} exts={all} refs={refs} onRefs={setRefs} />}
       </FlowSection>
-      <FlowSection n={3} title="Dónde se instala" status={status}><InstallTarget t={target} /></FlowSection>
-      <FlowSection n={4} title="Si aquí ya está" status={status}>
-        <CheckField label="Reemplazar lo que aquí es distinto" checked={replace} onChange={setReplace} hint={REPLACE_HINT} />
-      </FlowSection>
+      <FlowStack>
+        <FlowSection n={3} title="Dónde se instala" status={status}><InstallTarget t={target} /></FlowSection>
+        <FlowSection n={4} title="Si aquí ya está" status={status}>
+          <CheckField label="Reemplazar lo que aquí es distinto" checked={replace} onChange={setReplace} hint={REPLACE_HINT} />
+          <PluginField exts={chosen} checked={allowPlugin} onChange={setPlugin} />
+        </FlowSection>
+      </FlowStack>
       <ActionBar hint={<Hint chosen={chosen} replace={replace} />}>
         <Button variant="primary" disabled={chosen.length === 0 || op.state.phase !== "idle"} onClick={pull}>
           <ArrowDownToLine aria-hidden="true" /> {chosen.length > 0 ? `Traer ${countText(chosen.length, "skill", "skills")}` : "Traer"}

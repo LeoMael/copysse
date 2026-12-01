@@ -24,11 +24,11 @@ type Extension struct {
 	Path        string `json:"path,omitempty"`
 	Hash        string `json:"hash,omitempty"`
 	Size        int64  `json:"size"`
-	// Copyable: se puede copiar y subir. Removable: ext rm la acepta (salvo
-	// que esté fuera de las carpetas de la herramienta).
+	// Copyable: se puede copiar y subir. Removable: ext rm la acepta.
 	Copyable   bool      `json:"copyable"`
 	Removable  bool      `json:"removable"`
 	RunsCode   bool      `json:"runs_code"`
+	Plugin     bool      `json:"plugin"` // ejecuta código al abrir una sesión, sin usarla
 	HasSecrets bool      `json:"has_secrets"`
 	Favorite   bool      `json:"favorite"`
 	Warnings   []Warning `json:"warnings,omitempty"`
@@ -73,7 +73,7 @@ func extension(x domain.Extension, favs map[string]bool) Extension {
 	return Extension{Tool: string(x.Tool), Account: x.Account, Kind: string(x.Kind), Name: san(x.Name), Key: san(x.Key),
 		Origin: string(x.Origin), Scope: string(x.Scope), Project: san(x.Project), Version: san(x.Version),
 		Description: san(x.Description), Path: san(x.Path), Hash: x.Hash, Size: x.Size, Copyable: app.ExtCopyable(x),
-		Removable: app.ExtRemovable(x), RunsCode: x.RunsCode, HasSecrets: x.HasSecrets, Favorite: favs[x.Key],
+		Removable: app.ExtRemovable(x), RunsCode: x.RunsCode, Plugin: x.Plugin, HasSecrets: x.HasSecrets, Favorite: favs[x.Key],
 		Warnings: warningsOrNil(x.Warnings)}
 }
 
@@ -181,6 +181,43 @@ func ExtShow(r *app.ExtDetail) (ExtShowData, []Warning) {
 		d.Remote = &l
 	}
 	return d, Warnings(r.Warnings)
+}
+
+// ExtInspectItem es una extensión de un paquete.
+type ExtInspectItem struct {
+	Index       int       `json:"index"` // su número: vale como referencia
+	Extension   Extension `json:"extension"`
+	Files       int       `json:"files"`
+	Code        []string  `json:"code"`
+	SecretNames []string  `json:"secret_names,omitempty"`
+}
+
+// ExtInspectData es `ext inspect`.
+type ExtInspectData struct {
+	Path      string           `json:"path"`
+	Tool      string           `json:"tool"`
+	Host      string           `json:"host,omitempty"`
+	OS        string           `json:"os,omitempty"`
+	CreatedAt string           `json:"created_at,omitempty"`
+	Encrypted bool             `json:"encrypted"` // trae valores secretos, cifrados
+	Items     []ExtInspectItem `json:"items"`
+	Show      *ExtShowData     `json:"show,omitempty"` // la elegida
+}
+
+// ExtInspect traduce Skills.Inspect.
+func ExtInspect(b *app.ExtBundle) (ExtInspectData, []Warning) {
+	m := b.Manifest
+	d := ExtInspectData{Path: san(b.Path), Tool: san(string(m.Tool)), Host: san(m.Source.Hostname), OS: san(m.Source.OS),
+		CreatedAt: stamp(m.CreatedAt), Encrypted: b.Encrypted, Items: []ExtInspectItem{}}
+	for _, it := range b.Items {
+		d.Items = append(d.Items, ExtInspectItem{Index: it.Index, Extension: extension(it.Ext, nil), Files: it.Files,
+			Code: sanAll(it.Code), SecretNames: sanAll(it.SecretNames)})
+	}
+	if b.Detail != nil {
+		show, _ := ExtShow(b.Detail)
+		d.Show = &show
+	}
+	return d, Warnings(b.Warnings)
 }
 
 // sanText sanea un texto conservando los saltos de línea y los tabuladores.

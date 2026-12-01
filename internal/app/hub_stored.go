@@ -31,6 +31,10 @@ type HubStoredChat struct {
 	Note       string
 	// LocalAccount es la cuenta de este equipo donde está ("" = no está aquí).
 	LocalAccount string
+	// CanRead: su herramienta sabe enseñar los mensajes (ShowChat). Keep es
+	// por qué no se puede borrar del servidor (nil = se puede).
+	CanRead bool
+	Keep    error
 }
 
 // HubSpaceContent es lo guardado en un espacio. Si Err no es nil, no se
@@ -93,7 +97,10 @@ func (h *Hub) storedChat(ctx context.Context, v *view, ch *domain.HubChat) HubSt
 	head := ch.Head()
 	out := HubStoredChat{Tool: ch.Tool, ID: ch.ID, Title: h.shown(v, ch.Title), Project: ch.Project, Author: ch.Author,
 		By: head.By, Parent: ch.Parent, Rev: head.N, Versions: len(ch.Revs), Size: head.Size, StoredSize: ch.StoredSize(),
-		PushedAt: head.PushedAt}
+		PushedAt: head.PushedAt, Keep: h.mine(v, ch)}
+	if t, ok := h.d.Tools.Get(ch.Tool); ok {
+		_, out.CanRead = As[TranscriptReader](t)
+	}
 	it, err := h.storedItem(ctx, v, ch)
 	if err != nil {
 		out.Status, out.Note = SyncUnknown, err.Error()

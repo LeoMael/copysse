@@ -2,6 +2,7 @@
 // cualquier operación las invalida.
 import { useCallback } from "react";
 import { useBridge, useQueryCache } from "../bridge/context";
+import type { ExtBundle } from "../bridge/extBundleTypes";
 import type { ExtDetail, ExtFavorite, ExtInventory, ExtMatrix, ExtRef, ExtTrash, RemoteExtList } from "../bridge/extTypes";
 import { useQuery, type Query } from "./useQuery";
 
@@ -66,4 +67,20 @@ export function useRemoteExts(server: string | null | undefined): Query<RemoteEx
 export function useRemoteExt(server: string, ref: string | null, file = ""): Query<ExtDetail> {
   const bridge = useBridge();
   return useQuery(ref ? `remoteExt:${server}:${ref}:${file}` : null, () => bridge.ExtRemoteShow(server, ref!, file), MINUTE);
+}
+
+/** Qué trae un archivo de skills y qué ejecuta, sin instalar nada. */
+export function useExtBundle(path: string): Query<ExtBundle> {
+  const bridge = useBridge();
+  return useQuery(path ? `extBundle:${path}` : null, () => bridge.ExtInspect(path, 0, ""), MINUTE);
+}
+
+/** Una skill de un archivo, entera (index: ExtBundleItem.index). */
+export function useBundleExt(path: string, index: number, file = ""): Query<ExtDetail> {
+  const bridge = useBridge();
+  return useQuery(`extBundle:${path}:${index}:${file}`, async () => {
+    const { detail } = await bridge.ExtInspect(path, index, file);
+    if (!detail) throw { message: "esa skill ya no está en el archivo" };
+    return detail;
+  }, MINUTE);
 }

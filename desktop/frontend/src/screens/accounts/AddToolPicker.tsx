@@ -13,7 +13,7 @@ interface Props {
 export function AddToolPicker({ tools, value, onChange }: Props) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[13px] font-medium">Herramienta</p>
+      <p className="text-[0.8125rem] font-medium">Herramienta</p>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Herramienta para la nueva cuenta">
         {tools.map((t) => {
           const selected = t.id === value;

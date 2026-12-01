@@ -1,6 +1,7 @@
 package fsx
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -28,7 +29,14 @@ type Mover struct {
 	RetryDelays []time.Duration
 	// Sleep espera entre reintentos (nil = time.Sleep).
 	Sleep func(time.Duration)
+	// Part es el principio del nombre de las carpetas de una copia a medias
+	// entre discos ("" = DefaultPart): si el proceso muere copiando, se
+	// reconocen, y el original sigue entero.
+	Part string
 }
+
+// DefaultPart es el Part por defecto.
+const DefaultPart = ".copysse-part-"
 
 // DefaultRetryDelays devuelve las esperas por defecto entre reintentos de
 // rename (una copia nueva en cada llamada).
@@ -56,8 +64,14 @@ func (m Mover) withDefaults() Mover {
 	if m.Sleep == nil {
 		m.Sleep = time.Sleep
 	}
+	if m.Part == "" {
+		m.Part = DefaultPart
+	}
 	return m
 }
+
+// Rename renombra src a dst reintentando los bloqueos pasajeros de Windows.
+func Rename(src, dst string) error { return Mover{}.renameRetry(src, dst) }
 
 // renameRetry renombra y, si el error es pasajero (Windows), reintenta.
 func (m Mover) renameRetry(src, dst string) error {
@@ -110,24 +124,85 @@ func (m Mover) move(src, dst string) error {
 	if !isCrossDevice(err) {
 		return fmt.Errorf("no pude mover %s a %s: %w", src, dst, err)
 	}
-	if cerr := copyTree(src, dst); cerr != nil {
-		if rerr := os.RemoveAll(dst); rerr != nil {
-			cerr = errors.Join(cerr, fmt.Errorf("y no pude borrar la copia a medias %s: %w", dst, rerr))
-		}
+	if cerr := m.copyAcross(src, dst); cerr != nil {
 		return fmt.Errorf("no pude mover %s (%v) ni copiarlo: %w", src, err, cerr)
 	}
 	if rerr := os.RemoveAll(src); rerr != nil {
 		return fmt.Errorf("copié %s a %s pero no pude borrar el original: %w", src, dst, rerr)
 	}
+	syncDir(filepath.Dir(src))
 	return nil
 }
 
-// copyTree copia src (archivo, enlace o carpeta) en dst conservando permisos.
-// Los enlaces simbólicos se copian como enlaces; si el sistema no deja
-// crearlos (Windows sin privilegios), se copia el archivo al que apuntan.
-// Sockets y FIFOs se ignoran.
+// errCopyChanged: el original cambió mientras se copiaba.
+var errCopyChanged = errors.New("cambió mientras se copiaba")
+
+// copyAcross copia src a dst pasando por una carpeta Part junto a dst: dst
+// solo existe cuando la copia está entera y en el disco (fsync).
+func (m Mover) copyAcross(src, dst string) (err error) {
+	m = m.withDefaults()
+	part, err := os.MkdirTemp(filepath.Dir(dst), m.Part)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if rerr := os.RemoveAll(part); rerr != nil && err != nil {
+			err = errors.Join(err, fmt.Errorf("y no pude borrar la copia a medias %s: %w", part, rerr))
+		}
+	}()
+	before, err := treeStamp(src)
+	if err != nil {
+		return err
+	}
+	whole := filepath.Join(part, filepath.Base(dst))
+	if err := copyTree(src, whole); err != nil {
+		return err
+	}
+	if after, err := treeStamp(src); err != nil || after != before {
+		return errors.Join(err, fmt.Errorf("%s %w", src, errCopyChanged))
+	}
+	syncTree(whole)
+	if err := Rename(whole, dst); err != nil {
+		return err
+	}
+	syncDir(filepath.Dir(dst))
+	return nil
+}
+
+// treeStamp resume qué hay en path (nombres, tamaños y fechas).
+func treeStamp(path string) (string, error) {
+	h := sha256.New()
+	err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		fi, err := d.Info()
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(h, "%q %v %d %d\n", p, fi.Mode(), fi.Size(), fi.ModTime().UnixNano())
+		return nil
+	})
+	return string(h.Sum(nil)), err
+}
+
+// syncTree lleva al disco las carpetas de path (los archivos ya lo están).
+func syncTree(path string) {
+	_ = filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && d.IsDir() {
+			syncDir(p)
+		}
+		return nil
+	})
+}
+
+// copyTree copia src (archivo, enlace o carpeta) en dst conservando permisos
+// y fechas. Los enlaces simbólicos se copian como
+// enlaces; si el sistema no deja crearlos (Windows sin privilegios), se copia
+// el archivo al que apuntan. Sockets y FIFOs se ignoran.
 func copyTree(src, dst string) error {
-	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+	dirs := map[string]time.Time{}
+	err := filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -142,14 +217,19 @@ func copyTree(src, dst string) error {
 		}
 		switch {
 		case d.IsDir():
+			dirs[target] = info.ModTime()
 			return os.MkdirAll(target, info.Mode().Perm()|0o700)
 		case d.Type()&fs.ModeSymlink != 0:
 			return copySymlink(p, target)
 		case d.Type().IsRegular():
-			return copyFile(p, target, info.Mode().Perm())
+			return copyDated(p, target, info)
 		}
 		return nil
 	})
+	for dir, at := range dirs { // al final: escribir dentro la cambia
+		_ = os.Chtimes(dir, time.Time{}, at)
+	}
+	return err
 }
 
 func copySymlink(p, target string) error {
@@ -164,10 +244,19 @@ func copySymlink(p, target string) error {
 	if err != nil || !fi.Mode().IsRegular() {
 		return fmt.Errorf("no pude copiar el enlace simbólico %s", p)
 	}
-	return copyFile(p, target, fi.Mode().Perm())
+	return copyDated(p, target, fi)
 }
 
-// copyFile copia src en dst (nuevo: O_EXCL) y fija perm al terminar.
+// copyDated es copyFile con los permisos y la fecha de fi.
+func copyDated(src, dst string, fi fs.FileInfo) error {
+	if err := copyFile(src, dst, fi.Mode().Perm()); err != nil {
+		return err
+	}
+	_ = os.Chtimes(dst, time.Time{}, fi.ModTime())
+	return nil
+}
+
+// copyFile copia src en dst (nuevo: O_EXCL), lo lleva al disco y fija perm.
 func copyFile(src, dst string, perm fs.FileMode) error {
 	in, err := os.Open(src)
 	if err != nil {
@@ -178,12 +267,11 @@ func copyFile(src, dst string, perm fs.FileMode) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, in); err != nil {
-		_ = out.Close()
-		_ = os.Remove(dst)
-		return err
+	_, err = io.Copy(out, in)
+	if err == nil {
+		err = out.Sync()
 	}
-	if err := out.Close(); err != nil {
+	if err = errors.Join(err, out.Close()); err != nil {
 		_ = os.Remove(dst)
 		return err
 	}

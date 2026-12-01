@@ -2,8 +2,8 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -27,7 +27,7 @@ type PruneRequest struct {
 // KeptChat es una conversación que la limpieza deja donde está.
 type KeptChat struct {
 	Row ChatRow
-	Err error // por qué (ErrChatOpen, ErrChatHandedOff, ErrUnsupported)
+	Err error // por qué (ErrChatOpen, ErrChatHandedOff, ErrChatTouched, ErrUnsupported)
 }
 
 // TrashPreview es lo que se va a mover a la papelera.
@@ -52,6 +52,7 @@ type TrashResult struct {
 type trashItem struct {
 	row   ChatRow
 	files ChatFiles
+	seen  OwnedFiles // lo que se enseñó
 }
 
 // Remove mueve conversaciones a la papelera. Se rechaza entera si alguna no
@@ -80,7 +81,7 @@ func (c *Chats) Remove(ctx context.Context, req TrashRequest, cf Confirmer) (*Tr
 			return nil, err
 		}
 	}
-	return c.trash(ctx, rows, &TrashPreview{DryRun: req.DryRun}, cf)
+	return c.trash(ctx, trashRun{rows: rows, guard: g, pv: &TrashPreview{DryRun: req.DryRun}}, cf)
 }
 
 // Prune mueve a la papelera las conversaciones sin usar desde hace tiempo.
@@ -105,15 +106,25 @@ func (c *Chats) Prune(ctx context.Context, req PruneRequest, cf Confirmer) (*Tra
 		}
 		rows = append(rows, r)
 	}
-	return c.trash(ctx, rows, pv, cf)
+	return c.trash(ctx, trashRun{rows: rows, guard: g, pv: pv, skip: true}, cf)
 }
 
-// trash pregunta y mueve rows (ya comprobadas).
-func (c *Chats) trash(ctx context.Context, rows []ChatRow, pv *TrashPreview, cf Confirmer) (*TrashResult, error) {
+// trashRun es una orden que mueve rows (ya comprobadas con guard). Con skip
+// (la limpieza), lo que no se puede mover se queda y se sigue con lo demás.
+type trashRun struct {
+	rows  []ChatRow
+	guard *chatGuard
+	pv    *TrashPreview
+	skip  bool
+}
+
+// trash pregunta y mueve.
+func (c *Chats) trash(ctx context.Context, run trashRun, cf Confirmer) (*TrashResult, error) {
 	if cf == nil {
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
 	}
-	items, err := c.items(ctx, rows, pv)
+	pv := run.pv
+	items, err := c.preview(ctx, run)
 	if err != nil {
 		return nil, err
 	}
@@ -124,14 +135,57 @@ func (c *Chats) trash(ctx context.Context, rows []ChatRow, pv *TrashPreview, cf 
 	if err := gateAsk(ctx, cf, pv, trashAsk(pv)); err != nil {
 		return nil, err
 	}
-	if res.Moved, err = c.moveAll(ctx, items); err != nil {
+	if res.Moved, err = c.moveAll(ctx, run, items); err != nil {
 		return nil, err
 	}
-	res.Expired, err = c.sweep(ctx)
+	sw, err := c.d.Trash.Sweep(ctx, c.now())
+	res.Expired = sw.Deleted
 	if err != nil {
 		pv.Warnings = append(pv.Warnings, domain.Warning{Code: domain.WarnPartial, Text: "no se pudo borrar lo caducado de la papelera: " + err.Error()})
 	}
+	pv.Warnings = append(pv.Warnings, heldWarning(sw.Held)...)
 	return res, nil
+}
+
+// preview completa la vista previa con lo que se puede mover: comprueba
+// también los subagentes.
+func (c *Chats) preview(ctx context.Context, run trashRun) ([]trashItem, error) {
+	all, err := c.items(ctx, run.rows)
+	if err != nil {
+		return nil, err
+	}
+	var items []trashItem
+	var rows []ChatRow
+	for _, it := range all {
+		err := run.guard.removable(it.row, it.files.IDs...)
+		if err == nil && !it.fresh() {
+			err = touched(it.row)
+		}
+		if err != nil && !run.skip {
+			return nil, err
+		}
+		if err != nil {
+			run.pv.Kept = append(run.pv.Kept, KeptChat{Row: it.row, Err: err})
+			continue
+		}
+		run.pv.add(it)
+		items, rows = append(items, it), append(rows, it.row)
+	}
+	ws, err := c.copyWarnings(ctx, rows)
+	run.pv.Warnings = append(run.pv.Warnings, ws...)
+	return items, err
+}
+
+func touched(r ChatRow) error { return fmt.Errorf("%w (%s)", ErrChatTouched, shortID(r.Chat.ID)) }
+
+// fresh dice si el registro medido es el mismo que el de la lista.
+func (it trashItem) fresh() bool {
+	for _, f := range it.seen.Files {
+		if f.Path == filepath.Clean(it.files.Log) {
+			return f.Size == it.row.Chat.LogSize
+		}
+	}
+	return false
 }
 
 func trashAsk(pv *TrashPreview) domain.Confirmation {
@@ -141,9 +195,9 @@ func trashAsk(pv *TrashPreview) domain.Confirmation {
 		text.HumanSize(pv.Size), text.Plural(n, "puede", "pueden"), int(domain.TrashTTL/(24*time.Hour)))}
 }
 
-// items pregunta a cada herramienta qué le pertenece a cada conversación, lo
-// mide y completa la vista previa.
-func (c *Chats) items(ctx context.Context, rows []ChatRow, pv *TrashPreview) ([]trashItem, error) {
+// items pregunta a cada herramienta qué le pertenece a cada conversación y
+// lo mide, en el orden de rows por cuenta.
+func (c *Chats) items(ctx context.Context, rows []ChatRow) ([]trashItem, error) {
 	var items []trashItem
 	for _, group := range byAccount(rows) {
 		owner, err := c.owner(group[0].Chat.Tool)
@@ -163,21 +217,22 @@ func (c *Chats) items(ctx context.Context, rows []ChatRow, pv *TrashPreview) ([]
 			if err != nil {
 				return nil, err
 			}
-			r.Chat.Size = found.Size()
-			pv.add(r, found.Skipped)
-			items = append(items, trashItem{row: r, files: files[i]})
+			r.Chat.Size, r.Subagents = found.Size(), files[i].Subagents
+			items = append(items, trashItem{row: r, files: files[i], seen: *found})
 		}
 	}
-	ws, err := c.copyWarnings(ctx, rows)
-	pv.Warnings = append(pv.Warnings, ws...)
-	return items, err
+	return items, nil
 }
 
-func (pv *TrashPreview) add(r ChatRow, skipped []string) {
-	pv.Chats, pv.Size = append(pv.Chats, r), pv.Size+r.Chat.Size
-	for _, p := range skipped {
+func (pv *TrashPreview) add(it trashItem) {
+	pv.Chats, pv.Size = append(pv.Chats, it.row), pv.Size+it.row.Chat.Size
+	for _, p := range it.seen.Skipped {
 		pv.Warnings = append(pv.Warnings, domain.Warning{Code: domain.WarnLeftBehind,
 			Text: "no se mueve " + p + " (está tras un enlace o no es un archivo normal)"})
+	}
+	for _, id := range it.files.Apart {
+		pv.Warnings = append(pv.Warnings, domain.Warning{Code: domain.WarnLeftBehind,
+			Text: fmt.Sprintf("el subagente %s dice ser de %s, pero es de otra carpeta: se queda", shortID(id), shortID(it.row.Chat.ID))})
 	}
 }
 
@@ -260,39 +315,4 @@ func (c *Chats) elsewhere(ctx context.Context, r ChatRow) (bool, error) {
 		}
 	}
 	return false, ctx.Err()
-}
-
-// moveAll mueve todas o ninguna.
-func (c *Chats) moveAll(ctx context.Context, items []trashItem) ([]domain.TrashEntry, error) {
-	var moved []domain.TrashEntry
-	for _, it := range items {
-		e, err := c.moveOne(ctx, it)
-		if err != nil {
-			return nil, errors.Join(err, c.putBack(moved))
-		}
-		moved = append(moved, *e)
-	}
-	return moved, nil
-}
-
-func (c *Chats) moveOne(ctx context.Context, it trashItem) (*domain.TrashEntry, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	ch, at := it.row.Chat, c.now()
-	return c.d.Trash.Put(ctx, TrashPut{Files: it.files,
-		Entry: domain.TrashEntry{ID: domain.NewTrashID(at, c.d.Rand()), At: at.UTC(), Tool: ch.Tool, Account: it.row.Account.Name,
-			Base: it.row.Account.Home, Chat: ch.ID, Title: ch.Label(), Cwd: ch.Cwd, LastUsed: ch.Used()},
-		Check: func(ctx context.Context) error { return c.stillFree(ctx, it) }})
-}
-
-// putBack devuelve lo ya movido cuando otra falla.
-func (c *Chats) putBack(moved []domain.TrashEntry) error {
-	var errs []error
-	for _, e := range slices.Backward(moved) {
-		if _, err := c.d.Trash.Restore(context.Background(), e.ID, e.Base); err != nil {
-			errs = append(errs, fmt.Errorf("%s sigue en la papelera: %w", e.ID, err))
-		}
-	}
-	return errors.Join(errs...)
 }

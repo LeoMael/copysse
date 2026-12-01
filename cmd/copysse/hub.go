@@ -45,9 +45,19 @@ func (c *cli) chatFlags(name string, push bool) (*flag.FlagSet, *chatFlags) {
 			"account_share,no_delivery_passphrase)")
 		fs.StringVar(&f.mode, "mode", "", "con --account: token (llave de acceso, recomendada) o creds (Copiar mi sesión)")
 	} else {
-		fs.StringVar(&f.deliv, "delivery", "", "con --account: id de la entrega (por defecto la más reciente)")
+		fs.StringVar(&f.deliv, "delivery", "", "con --account: id de la entrega (por defecto la más reciente; si hay alguna sin frase, hay que decirlo)")
+		fs.BoolVar(&f.noPass, "no-delivery-passphrase", false, "con --account y --delivery: aceptar una entrega sin frase "+
+			"(peligro: --accept account_share,unverified_delivery)")
 	}
 	return fs, f
+}
+
+// noPassConflict: una frase que se ignoraría en silencio.
+func (f *chatFlags) noPassConflict() error {
+	if f.noPass && f.hub.passStdin {
+		return errors.New("--no-delivery-passphrase y --passphrase-stdin no van juntos: o hay frase o no")
+	}
+	return nil
 }
 
 // shareAccountArgs: `--account` sin valor (al final o antes de otra opción)
@@ -75,6 +85,9 @@ func (c *cli) cmdPush(ctx context.Context, args []string) error {
 		return c.optionErr("push", args, err)
 	}
 	if f.share {
+		if err := f.noPassConflict(); err != nil {
+			return c.optionErr("push", args, err)
+		}
 		return c.pushAccount(ctx, f, tg)
 	}
 	if f.noPass {
@@ -128,7 +141,13 @@ func (c *cli) cmdPull(ctx context.Context, args []string) error {
 		return c.hubFail("pull", f.hub, err)
 	}
 	if f.share {
+		if err := f.noPassConflict(); err != nil {
+			return c.optionErr("pull", args, err)
+		}
 		return c.pullAccount(ctx, f, tg)
+	}
+	if f.noPass {
+		return c.optionErr("pull", args, errors.New("--no-delivery-passphrase solo va con --account"))
 	}
 	req := app.PullRequest{Hub: app.HubTarget{Server: f.hub.server, Space: f.team}, Local: tg, IDs: ids, From: *from, All: f.all,
 		ProjectDir: f.project, Cwd: *cwd, DryRun: f.dryRun, Only: only}
@@ -166,7 +185,8 @@ func listOnly(list, remote, local bool) (app.ListOnly, error) {
 }
 
 func (c *cli) pullAccount(ctx context.Context, f *chatFlags, tg app.Target) error {
-	req := app.AccountPullRequest{Hub: app.HubTarget{Server: f.hub.server}, Local: tg, Delivery: f.deliv, Team: f.team}
+	req := app.AccountPullRequest{Hub: app.HubTarget{Server: f.hub.server}, Local: tg, Delivery: f.deliv, Team: f.team,
+		NoPassphrase: f.noPass}
 	return c.hubRun(ctx, "pull", f.hub, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.hub.PullAccount(ctx, req, g)
 		if err != nil {

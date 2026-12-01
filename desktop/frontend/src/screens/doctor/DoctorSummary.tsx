@@ -22,8 +22,8 @@ function detail(checks: Check[], where: string): string {
 export function DoctorSummary({ checks, where = "en este equipo" }: { checks: Check[]; where?: string }) {
   const ok = !checks.some(isProblem);
   return (
-    <Callout tone={ok ? "ok" : "warn"} title={<span className="text-[15px] font-semibold leading-6" role="status">{ok ? "Todo bien." : `${problemSummary(checks)} que revisar.`}</span>}>
-      <p className="text-[13px] leading-5 text-muted-foreground">{detail(checks, where)}</p>
+    <Callout tone={ok ? "ok" : "warn"} title={<span className="text-[0.9375rem] font-semibold leading-6" role="status">{ok ? "Todo bien." : `${problemSummary(checks)} que revisar.`}</span>}>
+      <p className="text-[0.8125rem] leading-5 text-muted-foreground">{detail(checks, where)}</p>
     </Callout>
   );
 }

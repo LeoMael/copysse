@@ -21,3 +21,6 @@ func EditIndex(ctx context.Context, h *Hub, tg HubTarget, edit func(*domain.HubI
 	_, err = h.commit(ctx, v, next, HubCommit{})
 	return err
 }
+
+// DeliveryObjects es el orden en que se borra una entrega.
+var DeliveryObjects = deliveryObjects

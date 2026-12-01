@@ -108,7 +108,7 @@ func (pl *extPlanner) install(p domain.ExtPayload, tg extTarget, st destState, a
 	if p.Ext.HasSecrets {
 		pl.warn(domain.WarnSecrets, fmt.Sprintf("%s %q puede llevar claves o credenciales: revisa su contenido antes de usarla", p.Ext.Kind, p.Ext.Name))
 	}
-	if p.Ext.RunsCode || (p.Ext.Kind == domain.ExtSkill && extkit.RunsCode(tg.files)) {
+	if p.Ext.RunsCode || extkit.RunsCode(tg.files) {
 		pl.runs = append(pl.runs, p.Ext.Name)
 		pl.warn(domain.WarnRunsCode, fmt.Sprintf("%s %q trae programas que se ejecutan al usarla", p.Ext.Kind, p.Ext.Name))
 	}

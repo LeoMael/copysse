@@ -51,6 +51,9 @@ type ChatRow struct {
 	Open    *domain.OpenChat // abierta ahora
 	Handoff *ChatHandoff     // algún traspaso de este equipo
 	Hub     *ChatHub         // subida, según este equipo
+	// Subagents son los de sus subagentes que van con ella a la papelera
+	// (solo en TrashPreview).
+	Subagents []string
 }
 
 // Ref nombra la conversación sin ambigüedad.

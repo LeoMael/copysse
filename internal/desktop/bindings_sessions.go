@@ -83,7 +83,9 @@ func (a *API) ServerStatus(server string) (ServerStatus, error) {
 
 // StartCopysseUpdate sube al servidor el copysse de aquí si allí falta, es
 // más antiguo o no se puede saber (lo que dice ServerStatus): no hace falta
-// que la comprobación falle. Confirmación normal install_copysse.
+// que la comprobación falle. Confirmación normal install_copysse; uno que dice
+// ser igual o más nuevo y no se comporta como tal (le faltan correcciones de
+// seguridad) se cambia con la de peligro reinstall_copysse.
 func (a *API) StartCopysseUpdate(server string) (string, error) { return a.StartInstallCopysse(server) }
 
 // StartDeliveryRemove borra del servidor una entrega de cuenta, con la

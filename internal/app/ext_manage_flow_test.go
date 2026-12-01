@@ -101,20 +101,22 @@ func TestSkillsTrash(t *testing.T) {
 		t.Fatalf("meta: %v %v", fi, err)
 	}
 	s := m.graph().Skills
-	list, _, err := s.TrashList(ctx)
-	if err != nil || len(list) != 2 || list[0].Expires().Sub(list[0].DeletedAt) != 30*24*time.Hour {
+	tl, err := s.TrashList(ctx)
+	mustDo(t, err)
+	list := tl.Items
+	if len(list) != 2 || list[0].Damaged || list[0].Expires().Sub(list[0].DeletedAt) < 30*24*time.Hour {
 		t.Fatalf("%+v %v", list, err)
 	}
 	// Restaurar nunca pisa.
 	m.skill("revisar", skillBody+"nueva\n")
-	if _, err := s.TrashRestore(ctx, []string{r.Removed[0].ID}); !errors.Is(err, fsplan.ErrExists) {
+	if _, err := s.TrashRestore(ctx, []string{r.Removed[0].ID}, false); !errors.Is(err, fsplan.ErrExists) {
 		t.Fatalf("pisó: %v", err)
 	}
 	if m.skillText("revisar") != skillBody+"nueva\n" {
 		t.Fatal("se pisó la nueva")
 	}
 	mustDo(t, os.RemoveAll(dir))
-	if out, err := s.TrashRestore(ctx, []string{r.Removed[0].ID, "command:a/b"}); err != nil || len(out) != 2 {
+	if out, err := s.TrashRestore(ctx, []string{r.Removed[0].ID, "command:a/b"}, false); err != nil || len(out) != 2 {
 		t.Fatalf("%v %v", out, err)
 	}
 	fi, err := os.Stat(filepath.Join(dir, "scripts", "check.sh"))
@@ -127,7 +129,7 @@ func TestSkillsTrash(t *testing.T) {
 	if ents, _ := os.ReadDir(trash); len(ents) != 0 {
 		t.Fatalf("quedan restos: %v", ents)
 	}
-	if _, err := s.TrashRestore(ctx, []string{"x-no"}); !errors.Is(err, app.ErrUsage) {
+	if _, err := s.TrashRestore(ctx, []string{"x-no"}, false); !errors.Is(err, app.ErrUsage) {
 		t.Fatalf("%v", err)
 	}
 }
@@ -150,7 +152,7 @@ func TestSkillsTrashEmpty(t *testing.T) {
 	if r, err := s.TrashEmpty(ctx, app.ExtTrashEmptyRequest{}, gate(false, "trash_empty")); err != nil || len(r.Deleted) != 1 {
 		t.Fatalf("%+v %v", r, err)
 	}
-	if l, _, err := s.TrashList(ctx); err != nil || len(l) != 0 {
+	if l, err := s.TrashList(ctx); err != nil || len(l.Items) != 0 {
 		t.Fatalf("%v %v", l, err)
 	}
 }
@@ -202,7 +204,7 @@ func TestSkillsRemoveMachine(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(m.home, ".codex", "skills", "comun")); err != nil {
 		t.Fatal("se llevó la de la cuenta")
 	}
-	if out, err := s.TrashRestore(ctx, []string{r.Removed[0].ID}); err != nil || len(out) != 1 {
+	if out, err := s.TrashRestore(ctx, []string{r.Removed[0].ID}, false); err != nil || len(out) != 1 {
 		t.Fatalf("%v", err)
 	}
 	if _, err := os.Stat(filepath.Join(m.home, ".agents", "skills", "comun", "SKILL.md")); err != nil {
@@ -224,7 +226,7 @@ func TestSkillsRemoveLink(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(real, "SKILL.md")); err != nil {
 		t.Fatal("se tocó lo enlazado")
 	}
-	if _, err := m.graph().Skills.TrashRestore(context.Background(), []string{"skill:enlazada"}); err != nil {
+	if _, err := m.graph().Skills.TrashRestore(context.Background(), []string{"skill:enlazada"}, false); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Lstat(filepath.Join(skills, "enlazada")); err != nil || fi.Mode()&os.ModeSymlink == 0 {
@@ -247,18 +249,36 @@ func TestSkillsRestoreHostileMeta(t *testing.T) {
 	for _, p := range []string{filepath.Join(m.home, ".bashrc.d"), skills, filepath.Join(skills, "a", "b"), filepath.Join(skills, ".trash"),
 		filepath.Join(m.home, ".claude", "commands", "x")} {
 		mustDo(t, os.WriteFile(meta, []byte(strings.Replace(string(orig), r.Removed[0].Path, p, 1)), 0o600))
-		if _, err := m.graph().Skills.TrashRestore(context.Background(), []string{r.Removed[0].ID}); err == nil {
+		if _, err := m.graph().Skills.TrashRestore(context.Background(), []string{r.Removed[0].ID}, false); err == nil {
 			t.Errorf("%s: se restauró", p)
 		}
 	}
 	mustDo(t, os.WriteFile(meta, []byte("{"), 0o600))
-	if l, ws, err := m.graph().Skills.TrashList(context.Background()); err != nil || len(l) != 0 || len(ws) != 1 {
-		t.Fatalf("ilegible: %v %v %v", l, ws, err)
+	// N5: lo ilegible se ve, y vaciar lo quita con su confirmación de peligro.
+	s, ctx := m.graph().Skills, context.Background()
+	l, err := s.TrashList(ctx)
+	if err != nil || len(l.Items) != 0 || len(l.Broken) != 1 || len(l.Warnings) != 1 || !strings.Contains(l.Warnings[0].Text, l.Broken[0].Path) {
+		t.Fatalf("ilegible: %+v %v", l, err)
+	}
+	var nc *app.NeedsConfirmation
+	if _, err := s.TrashEmpty(ctx, app.ExtTrashEmptyRequest{}, gate(true)); !errors.As(err, &nc) || !nc.Missing[0].Danger ||
+		!strings.Contains(nc.Missing[0].Text, "1 entrada que no se puede leer") {
+		t.Fatalf("vaciar: %v", err)
+	}
+	if e, err := s.TrashEmpty(ctx, app.ExtTrashEmptyRequest{OlderThan: time.Hour}, gate(true)); err != nil || len(e.Broken) != 0 {
+		t.Fatalf("reciente: %+v %v", e, err)
+	}
+	e, err := s.TrashEmpty(ctx, app.ExtTrashEmptyRequest{}, gate(false, domain.ConfirmExtTrashEmpty))
+	if err != nil || len(e.Broken) != 1 || len(e.Deleted) != 0 {
+		t.Fatalf("vaciar: %+v %v", e, err)
+	}
+	if l, err := s.TrashList(ctx); err != nil || len(l.Broken)+len(l.Warnings) != 0 {
+		t.Fatalf("%+v %v", l, err)
 	}
 }
 
-// A los 30 días se borra sola al mirar la papelera; antes aún se puede
-// restaurar o vaciar por antigüedad.
+// M4: pasada su fecha nada se borra al mirar la papelera ni en el primer rm (el
+// reloj puede estar mal); se avisa, y aún se puede restaurar o vaciar.
 func TestSkillsTrashExpires(t *testing.T) {
 	m := newFlow(t).machine("A")
 	ctx := context.Background()
@@ -266,24 +286,35 @@ func TestSkillsTrashExpires(t *testing.T) {
 	m.skill("otra", "---\nname: otra\ndescription: x\n---\n")
 	r, err := m.rm("skill:revisar", "skill:otra")
 	mustDo(t, err)
-	age := func(i int, days int) {
-		meta := filepath.Join(m.home, ".config", "copysse", "ext-trash", r.Removed[i].ID, "meta.json")
-		data, err := os.ReadFile(meta)
-		mustDo(t, err)
-		at := r.Removed[i].DeletedAt.UTC()
-		out := strings.Replace(string(data), at.Format(time.RFC3339), at.AddDate(0, 0, -days).Format(time.RFC3339), 1)
-		mustDo(t, os.WriteFile(meta, []byte(out), 0o600))
-	}
-	age(0, 29)
-	age(1, 31)
+	trash := filepath.Join(m.home, ".config", "copysse", "ext-trash")
+	at := r.Removed[1].DeletedAt.UTC()
+	old := at.AddDate(0, 0, -31)
+	meta := filepath.Join(trash, r.Removed[1].ID, "meta.json")
+	data, err := os.ReadFile(meta)
+	mustDo(t, err)
+	id := strings.Replace(r.Removed[1].ID, at.Format("20060102-150405"), old.Format("20060102-150405"), 1)
+	mustDo(t, os.WriteFile(meta, []byte(strings.Replace(string(data), at.Format(time.RFC3339), old.Format(time.RFC3339), 1)), 0o600))
 	s := m.graph().Skills
-	if e, err := s.TrashEmpty(ctx, app.ExtTrashEmptyRequest{OlderThan: 24 * time.Hour, DryRun: true}, gate(false)); err != nil || len(e.Preview.Items) != 2 {
-		t.Fatalf("vaciar también ve lo caducado: %+v %v", e, err)
-	}
-	if l, _, err := s.TrashList(ctx); err != nil || len(l) != 1 || l[0].Name != "revisar" {
+	// Solo lo dice el manifiesto: la fecha de su archivo y la de su id mandan.
+	if l, err := s.TrashList(ctx); err != nil || len(l.Items) != 2 || len(l.Warnings) != 0 {
 		t.Fatalf("%+v %v", l, err)
 	}
-	if _, err := s.TrashRestore(ctx, []string{r.Removed[0].ID}); err != nil || m.skillText("revisar") == "" {
+	mustDo(t, os.Chtimes(meta, old, old), os.Rename(filepath.Join(trash, r.Removed[1].ID), filepath.Join(trash, id)))
+	for range 2 {
+		if l, err := s.TrashList(ctx); err != nil || len(l.Items) != 2 || len(l.Warnings) != 1 || l.Warnings[0].Code != domain.WarnTrashHeld {
+			t.Fatalf("%+v %v", l, err)
+		}
+	}
+	for _, n := range []string{"tercera", "cuarta"} {
+		m.skill(n, "---\nname: "+n+"\ndescription: x\n---\n")
+		if _, err := m.rm("skill:" + n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if e, err := s.TrashEmpty(ctx, app.ExtTrashEmptyRequest{OlderThan: 24 * time.Hour, DryRun: true}, gate(false)); err != nil || len(e.Preview.Items) != 1 {
+		t.Fatalf("vaciar por antigüedad: %+v %v", e, err)
+	}
+	if _, err := s.TrashRestore(ctx, []string{id, r.Removed[0].ID}, false); err != nil || m.skillText("otra") == "" || m.skillText("revisar") == "" {
 		t.Fatalf("%v", err)
 	}
 }

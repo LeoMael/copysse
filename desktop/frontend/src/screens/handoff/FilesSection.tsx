@@ -29,7 +29,7 @@ export function FilesSection({ n, s }: { n: number; s: HandoffState }) {
       description="Los archivos ignorados que suelen tener secretos (.env, claves…) no viajan. Añade solo los que el agente necesite.">
       {left.length > 0 && (
         <div role="group" aria-label="Lo que no se lleva" className="flex flex-col gap-1">
-          <p className="text-[13px] font-medium">{ignoredText(left.length)}</p>
+          <p className="text-[0.8125rem] font-medium">{ignoredText(left.length)}</p>
           <Disclosure label="Ver cuáles">
             <ul className="flex flex-wrap gap-2">
               {left.map((f) => (
@@ -41,7 +41,7 @@ export function FilesSection({ n, s }: { n: number; s: HandoffState }) {
       )}
       {chosen.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-[13px] font-medium text-danger">Se llevan también (antes lo confirmarás aparte):</p>
+          <p className="text-[0.8125rem] font-medium text-danger">Se llevan también (antes lo confirmarás aparte):</p>
           <ul className="flex flex-wrap gap-2">
             {s.form.files.map((f, i) => (
               <li key={f}><Button size="sm" variant="ghost" onClick={() => s.patch({ files: s.form.files.filter((x) => x !== f) })}

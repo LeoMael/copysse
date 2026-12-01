@@ -111,10 +111,11 @@ func (a *account) entries() []domain.TrashEntry {
 func TestPutAndRestore(t *testing.T) {
 	a := newAccount(t)
 	before := a.tree()
-	e, err := a.store.Put(context.Background(), a.put)
+	es, err := a.store.Put(context.Background(), a.put)
 	if err != nil {
 		t.Fatal(err)
 	}
+	e := es[0]
 	if a.check != 2 || len(e.Files) != 4 || e.Files[0].Path != "projects/p/c.jsonl" || e.Size != 8+3+1+1 {
 		t.Errorf("%d comprobaciones, %+v", a.check, e)
 	}
@@ -130,10 +131,10 @@ func TestPutAndRestore(t *testing.T) {
 	if len(list) != 1 || list[0].ID != id1 || len(list[0].Lines) != 1 || len(list[0].Lines[0].Lines) != 2 {
 		t.Fatalf("%+v", list)
 	}
-	if _, err := a.store.Restore(context.Background(), id1, filepath.Join(a.base, "otra")); err == nil {
+	if _, err := a.store.Restore(context.Background(), id1, filepath.Join(a.base, "otra"), false); err == nil {
 		t.Error("restauró en otra carpeta")
 	}
-	if _, err := a.store.Restore(context.Background(), id1, a.base); err != nil {
+	if _, err := a.store.Restore(context.Background(), id1, a.base, false); err != nil {
 		t.Fatal(err)
 	}
 	before["index.jsonl"] = `{"id":"a"}` + "\nrota {\n" + `{"id":"b"}` + "\n" + `{"id":"c","n":1}` + "\n" + `{"id":"c","n":2}` + "\n"
@@ -144,7 +145,7 @@ func TestPutAndRestore(t *testing.T) {
 	if len(a.entries()) != 0 {
 		t.Error("la entrada sigue en la papelera")
 	}
-	if _, err := a.store.Restore(context.Background(), id1, a.base); !errors.Is(err, app.ErrTrashMissing) {
+	if _, err := a.store.Restore(context.Background(), id1, a.base, false); !errors.Is(err, app.ErrTrashMissing) {
 		t.Error(err)
 	}
 }
@@ -214,7 +215,7 @@ func TestPutCrossDevice(t *testing.T) {
 	if _, err := os.Lstat(a.path("projects/p/c")); !errors.Is(err, fs.ErrNotExist) {
 		t.Error(err)
 	}
-	if _, err := a.store.Restore(context.Background(), id1, a.base); err != nil {
+	if _, err := a.store.Restore(context.Background(), id1, a.base, false); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := os.Readlink(a.path("projects/p/c/enlace")); err != nil || got != "/etc/passwd" {
@@ -229,7 +230,7 @@ func TestPutCrossDevice(t *testing.T) {
 // nada: la entrada se queda.
 func TestRollbackKeepsLeftovers(t *testing.T) {
 	a := newAccount(t)
-	m := &mover{s: a.store, dir: filepath.Join(a.store.Dir, id1), base: a.base}
+	m := newMover(a.store, filepath.Join(a.store.Dir, moving+id1), domain.TrashEntry{ID: id1, Base: a.base})
 	f := domain.TrashFile{Path: "projects/p/c.jsonl"}
 	if err := os.MkdirAll(filepath.Dir(m.stored(f)), 0o700); err != nil {
 		t.Fatal(err)
@@ -237,7 +238,7 @@ func TestRollbackKeepsLeftovers(t *testing.T) {
 	if err := os.WriteFile(m.stored(f), []byte("copia"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.rollback(domain.TrashEntry{Base: a.base}); err == nil {
+	if err := m.rollback(); err == nil {
 		t.Error("sin error")
 	}
 	if _, err := os.Stat(m.stored(f)); err != nil {
@@ -253,7 +254,7 @@ func TestRestoreNeverOverwrites(t *testing.T) {
 		}
 		a.write(rel, "NUEVO")
 		before := a.tree()
-		if _, err := a.store.Restore(context.Background(), id1, a.base); !errors.Is(err, app.ErrTrashConflict) {
+		if _, err := a.store.Restore(context.Background(), id1, a.base, false); !errors.Is(err, app.ErrTrashConflict) {
 			t.Errorf("%s: %v", rel, err)
 		}
 		a.same(before, "conflicto")
@@ -263,7 +264,7 @@ func TestRestoreNeverOverwrites(t *testing.T) {
 		if err := os.RemoveAll(a.path(strings.TrimSuffix(rel, "/nuevo"))); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := a.store.Restore(context.Background(), id1, a.base); err != nil {
+		if _, err := a.store.Restore(context.Background(), id1, a.base, false); err != nil {
 			t.Errorf("sin conflicto: %v", err)
 		}
 	}
@@ -284,11 +285,11 @@ func TestRestoreRollsBack(t *testing.T) {
 		}
 		return os.Rename(src, dst)
 	}}
-	if _, err := bad.Restore(context.Background(), id1, a.base); !errors.Is(err, boom) {
+	if _, err := bad.Restore(context.Background(), id1, a.base, false); !errors.Is(err, boom) {
 		t.Fatal(err)
 	}
 	a.same(before, "deshecho")
-	if _, err := a.store.Restore(context.Background(), id1, a.base); err != nil {
+	if _, err := a.store.Restore(context.Background(), id1, a.base, false); err != nil {
 		t.Fatalf("después se puede: %v", err)
 	}
 }
@@ -305,11 +306,11 @@ func TestRestoreHalfMoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := &mover{s: a.store, dir: dir, base: a.base}
+	m := newMover(a.store, dir, *e)
 	if err := m.out(e.Files[0]); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.store.Restore(context.Background(), id1, a.base); err != nil {
+	if _, err := a.store.Restore(context.Background(), id1, a.base, false); err != nil {
 		t.Fatal(err)
 	}
 	a.same(before, "a medias")
@@ -341,7 +342,7 @@ func TestLinksAreNotFollowed(t *testing.T) {
 	if err := errors.Join(os.RemoveAll(a.path("projects")), os.Symlink(outside, a.path("projects"))); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.store.Restore(ctx, id1, a.base); err == nil {
+	if _, err := a.store.Restore(ctx, id1, a.base, false); err == nil {
 		t.Error("restauró a través de un enlace")
 	}
 	if ents, _ := os.ReadDir(outside); len(ents) != 1 {
@@ -421,7 +422,7 @@ func TestDamagedManifest(t *testing.T) {
 		if err != nil || len(list) != 0 || len(ws) != 1 {
 			t.Errorf("%s: %v %v %v", name, list, ws, err)
 		}
-		if _, err := a.store.Restore(ctx, id1, a.base); err == nil {
+		if _, err := a.store.Restore(ctx, id1, a.base, false); err == nil {
 			t.Errorf("%s: restauró", name)
 		}
 	}

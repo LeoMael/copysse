@@ -14,7 +14,6 @@ import (
 	"copysse/internal/infra/handoff"
 	"copysse/internal/infra/hub"
 	"copysse/internal/infra/hubstate"
-	"copysse/internal/infra/remote"
 	"copysse/internal/infra/sys"
 )
 
@@ -36,7 +35,7 @@ func handoffQuitIdle() time.Duration {
 // wireHandoff construye Handoff (este equipo) y HandoffServer (el lado del
 // servidor) sobre lo mismo que el almacén (docs/SERVIDOR.md §5).
 func (g *Graph) wireHandoff(o Options) (err error) {
-	ssh := remote.SSH{Batch: o.Batch, NoPTY: true, ControlDir: controlDir()}
+	ssh := g.ssh
 	link := handoff.Link{SSH: ssh}
 	g.Handoff, err = app.NewHandoff(app.HandoffDeps{Hub: g.Hub, Prober: hub.Client{SSH: ssh}, Link: link,
 		Snapshots: gitsnap.Snapshots{}, Records: handoff.Records{}, Runtimes: handoff.Runtimes{}, Version: o.Version,

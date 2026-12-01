@@ -21,7 +21,9 @@ type ExtPullRequest struct {
 	All  bool
 	// Replace reemplaza, con respaldo, lo que aquí es distinto.
 	Replace bool
-	DryRun  bool
+	// AllowPlugin instala también las que son plugins (ext_plugin, de peligro).
+	AllowPlugin bool
+	DryRun      bool
 }
 
 // ExtPullPreview es lo que va a instalar Pull.
@@ -31,6 +33,8 @@ type ExtPullPreview struct {
 	Kept     []HubExtLine // aquí son distintas y no se pidió reemplazar: no se tocan
 	Skipped  []HubExtLine // no se pueden instalar (Note dice por qué)
 	UpToDate int
+	// Plugins es lo que las que son plugins ejecutarán solas.
+	Plugins  []ExtCodeLine
 	Replace  bool
 	DryRun   bool
 	Warnings []domain.Warning
@@ -89,6 +93,7 @@ func (s *Skills) Pull(ctx context.Context, req ExtPullRequest, c Confirmer) (res
 	if err != nil {
 		return nil, err
 	}
+	pv.Plugins = s.pluginLines(plan.items)
 	res = &ExtPullResult{Server: v.srv.Name, Rev: v.head.Rev, Kept: pv.Kept, Skipped: pv.Skipped, UpToDate: pv.UpToDate,
 		DryRun: req.DryRun, Preview: pv}
 	if req.DryRun || len(pv.Items) == 0 {
@@ -194,9 +199,9 @@ func (s *Skills) pullDest(ctx context.Context, loc *extLocals, it *extPullItem) 
 	return loc.find(ctx, it.to, domain.ExtKey(it.x.Kind, it.x.Name))
 }
 
-// pullExtAsks: lo que ejecuta código es una confirmación normal en el
-// espacio personal (lo subió uno de tus equipos), las demás del destino tal
-// cual y la de instalar.
+// pullExtAsks: lo de un plugin y lo que ejecuta código son de peligro, también
+// en el espacio personal (como al copiar e importar), las demás del destino
+// tal cual y la de instalar.
 func pullExtAsks(pv *ExtPullPreview, asks []domain.Confirmation) []domain.Confirmation {
 	runs := 0
 	for _, l := range pv.Items {
@@ -205,8 +210,11 @@ func pullExtAsks(pv *ExtPullPreview, asks []domain.Confirmation) []domain.Confir
 		}
 	}
 	out := asks
+	if len(pv.Plugins) > 0 {
+		out = append(out, pluginAsk(pv.Plugins))
+	}
 	if runs > 0 {
-		out = append(out, domain.Confirmation{ID: domain.ConfirmRunsCode, Text: text.Pluralf(runs,
+		out = append(out, domain.Confirmation{ID: domain.ConfirmRunsCode, Danger: true, Text: text.Pluralf(runs,
 			"%d extensión ejecuta código cuando se usa", "%d extensiones ejecutan código cuando se usan") +
 			" (arriba se ve qué). ¿Instalarlas?"})
 	}

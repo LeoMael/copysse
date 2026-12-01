@@ -42,7 +42,7 @@ function problemOf(admin: string, member: string, key: string, mode: MemberMode)
 function KeyPicker({ path, onPick }: { path: string; onPick: () => void }) {
   return (
     <div className="flex items-center gap-3 rounded-md border border-border px-3 py-2">
-      {path ? <PathText path={path} /> : <span className="flex-1 text-[13px] text-muted-foreground">Su llave pública ssh (.pub): nunca la privada.</span>}
+      {path ? <PathText path={path} /> : <span className="flex-1 text-[0.8125rem] text-muted-foreground">Su llave pública ssh (.pub): nunca la privada.</span>}
       <Button size="sm" onClick={onPick}><KeyRound aria-hidden="true" /> {path ? "Elegir otra…" : "Elegir su llave pública…"}</Button>
     </div>
   );
@@ -50,10 +50,10 @@ function KeyPicker({ path, onPick }: { path: string; onPick: () => void }) {
 
 /** Las llaves que se vieron en el servidor: pulsar una la elige para quitarla. */
 function KnownLabels({ labels, onPick }: { labels: string[]; onPick: (label: string) => void }) {
-  if (labels.length === 0) return <p className="text-[13px] text-muted-foreground">El grupo no tenía ninguna llave la última vez que las viste.</p>;
+  if (labels.length === 0) return <p className="text-[0.8125rem] text-muted-foreground">El grupo no tenía ninguna llave la última vez que las viste.</p>;
   return (
     <div className="flex flex-col gap-1.5">
-      <p className="text-[13px] text-muted-foreground">Llaves que tiene el grupo en el servidor:</p>
+      <p className="text-[0.8125rem] text-muted-foreground">Llaves que tiene el grupo en el servidor:</p>
       <ul aria-label="Llaves del grupo" className="flex flex-wrap gap-1.5">
         {labels.map((l) => <li key={l}><Button size="sm" variant="ghost" onClick={() => onPick(l)} aria-label={`Elegir la llave ${l}`}>{l}</Button></li>)}
       </ul>
@@ -100,7 +100,7 @@ export function MemberDialog({ ask, known, onSubmit, onClose }: Props) {
         {mode === "add" && <KeyPicker path={key} onPick={pick} />}
         {mode === "remove" && known && <KnownLabels labels={known.labels} onPick={setMember} />}
         {mode === "remove" && <RemoveNote />}
-        {tried && problem && <p role="alert" className="text-[13px] text-danger">{problem}</p>}
+        {tried && problem && <p role="alert" className="text-[0.8125rem] text-danger">{problem}</p>}
         <DialogFooter>
           <Button onClick={onClose} data-autofocus>Cancelar</Button>
           <Button variant="primary" onClick={submit}>{SUBMIT[mode]}</Button>

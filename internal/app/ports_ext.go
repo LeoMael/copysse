@@ -44,6 +44,10 @@ type ExtInstallRequest struct {
 	// WithSecrets instala los valores de domain.ExtPayload.Secrets. Sin él,
 	// los MCP quedan con ${NOMBRE} y se avisa de qué variables definir.
 	WithSecrets bool
+	// AllowPlugin instala también las que son plugins (ejecutan código al
+	// abrir una sesión), con la confirmación de peligro ext_plugin. Lo decide
+	// app: a un ExtensionWriter no le llega ninguna que no se pidiera.
+	AllowPlugin bool
 	// Scope fuerza el alcance del destino ("" = el natural de cada tipo).
 	Scope domain.ExtScope
 	// Project es la carpeta del proyecto de destino si Scope es ScopeProject.
@@ -66,9 +70,10 @@ type ExtInstallItem struct {
 	// ScopeMachine la comparten todas las cuentas de la herramienta y la app
 	// avisa de ello.
 	Scope domain.ExtScope
-	// Cause es el motivo estructurado de una acción ExtKeep: present lo usa
-	// para decidir el texto (y si tiene sentido sugerir --replace). Vacío
-	// equivale a ExtCauseDiffers. Reason solo añade detalle.
+	// Cause es el motivo estructurado de una acción ExtKeep (o ExtCausePlugin,
+	// de ExtUnsupported): present lo usa para decidir el texto (y si tiene
+	// sentido sugerir --replace). Vacío equivale a ExtCauseDiffers. Reason solo
+	// añade detalle.
 	Cause ExtKeepCause
 }
 
@@ -121,7 +126,7 @@ type ExtensionCatalog interface {
 type ExtensionReader interface {
 	// ReadExtensions devuelve el contenido de las extensiones pedidas y los
 	// avisos no fatales (p. ej. enlaces simbólicos omitidos). Una extensión
-	// que no existe es un error.
+	// que no existe, o no en el alcance que pide la referencia, es un error.
 	ReadExtensions(ctx context.Context, acc domain.Account, refs []domain.ExtRef) ([]domain.ExtPayload, []domain.Warning, error)
 }
 

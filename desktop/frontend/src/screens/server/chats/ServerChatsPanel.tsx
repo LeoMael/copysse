@@ -3,6 +3,7 @@ import type { StoredChat } from "../../../bridge/contentTypes";
 import { AccountPicker } from "../../../components/account/AccountPicker";
 import { OpDialog } from "../../../components/op/OpDialog";
 import { ReloadButton } from "../../../components/shell/ReloadButton";
+import { SplitView } from "../../../components/shell/SplitView";
 import { useTools } from "../../../hooks/queries";
 import { useHubList, useServerContent } from "../../../hooks/serverQueries";
 import type { AccountChoice } from "../../../hooks/useAccountChoice";
@@ -47,7 +48,7 @@ function Look({ looking, server, team, set }: { looking: Looking; server: string
   if (!looking) return null;
   const { chat, rev } = looking;
   const close = () => set(null);
-  if (rev !== undefined) return <StoredChatViewer seen={{ server, team, chat, rev }} toolName={toolNameIn(tools, chat.tool)} onClose={close} />;
+  if (rev !== undefined) return <StoredChatViewer key={`${chat.tool}/${chat.id}/${rev}`} seen={{ server, team, chat, rev }} toolName={toolNameIn(tools, chat.tool)} onClose={close} />;
   return <ChatVersionsDialog chat={{ server, team, tool: chat.tool, id: chat.id }} onShow={(n) => set({ chat, rev: n })} onClose={close} />;
 }
 
@@ -77,7 +78,7 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
   const where = team ? `el grupo ${team}` : server;
   return (
     <>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 fill:min-h-0 fill:flex-1">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
           <DestinationPicker dest={dest} />
           <AccountPicker groups={choice.groups} value={choice.value} onChange={choice.set} label="Cuenta de este equipo" className="min-w-0 w-full max-w-sm" />
@@ -89,15 +90,17 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
           <HubChatTabs tab={tab} counts={{ stored: space?.chats.length, local: local?.length }} onChange={setTab} />
           <ReloadButton label="Volver a mirar" query={{ fetching: content.fetching || hub.fetching, reload: () => { content.reload(); hub.reload(); } }} />
         </div>
-        {tab === "stored"
-          ? <StoredChats content={content} space={space} localCount={local?.length ?? 0} onLocal={() => setTab("local")} busy={busy} pushDisabled={!consent}
-            ops={ops} onVersions={(chat) => setLooking({ chat })} onShow={(chat) => setLooking({ chat, rev: 0 })} />
-          : <LocalChats list={hub} chats={local ?? []} onStored={() => setTab("stored")} toolName={name} busy={busy} pushDisabled={!consent}
-            onPush={(c) => ops.push([c.id])} />}
+        <SplitView empty="Pulsa «Ver» en una conversación para leerla aquí.">
+          {tab === "stored"
+            ? <StoredChats content={content} space={space} localCount={local?.length ?? 0} onLocal={() => setTab("local")} busy={busy} pushDisabled={!consent}
+              ops={ops} onVersions={(chat) => setLooking({ chat })} onShow={(chat) => setLooking({ chat, rev: 0 })} />
+            : <LocalChats list={hub} chats={local ?? []} onStored={() => setTab("stored")} toolName={name} busy={busy} pushDisabled={!consent}
+              onPush={(c) => ops.push([c.id])} />}
+          <Look looking={looking} server={server} team={team} set={setLooking} />
+        </SplitView>
       </div>
       <HubChatsActions pending={pending(hub.data?.chats ?? [])} where={where} busy={busy || !hub.data} pushDisabled={!consent}
         onPushAll={() => ops.push([])} onPullAll={ops.pullAll} />
-      <Look looking={looking} server={server} team={team} set={setLooking} />
       {ops.sharing && <TeamPushDialog req={ops.sharing} toolName={name} onShare={ops.share} onCancel={ops.closeShare} />}
       <OpDialog title={opTitle(kind, current)} op={op} inlineDone={kind === "pull"} onClosed={ops.closed} errorHint={kind === "remove" ? REMOVE_HINT : undefined} />
     </>

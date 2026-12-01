@@ -1,7 +1,7 @@
 // Guiones simulados de Gestión → Skills (listar, comparar, ver, copiar, exportar, importar, papelera y favoritas). Pistas: «desplegar»
 // ejecuta código (confirmación de peligro al copiarla); importar un archivo con «roto» falla.
 import type {
-  ExtCopyReq, ExtDetail, ExtExportReq, ExtFavorite, ExtImportReq, ExtInventory, ExtItem, ExtKind, ExtMatrix, ExtMatrixRow, ExtRef, ExtTrash,
+  ExtCopyReq, ExtDetail, ExtExportReq, ExtFavorite, ExtInventory, ExtItem, ExtKind, ExtMatrix, ExtMatrixRow, ExtRef, ExtTrash,
 } from "../extTypes";
 import type { Line } from "../types";
 import { countText, formatSize } from "../../lib/format";
@@ -13,7 +13,7 @@ const DAY = 86_400_000;
 const MIN_PASSPHRASE = 12;
 const info = (text: string): Line => ({ kind: "info", text });
 export const extCount = (n: number) => countText(n, "extensión", "extensiones");
-const failed = (text: string): Step[] => [{ kind: "error", lines: [{ kind: "error", text }] }];
+export const failed = (text: string): Step[] => [{ kind: "error", lines: [{ kind: "error", text }] }];
 
 const withFavorite = (st: MockState, x: ExtItem): ExtItem => ({ ...x, favorite: st.manage.isFavorite(x.key) });
 
@@ -66,11 +66,28 @@ export function detailOf(item: ExtItem, file: string): ExtDetail {
 
 export const extShow = (st: MockState, ref: ExtRef, file: string) => detailOf(withFavorite(st, findExt(st, ref)), file);
 
+export const PLUGIN_CODE = "plugin, .claude-plugin/plugin.json: SessionStart ejecuta «touch x»";
+
+/** Instalar plugins (allowPlugin): qué se ejecutará y cuándo, de peligro. */
+export function pluginAsk(items: { key: string; plugin: boolean }[]): Step[] {
+  const plugins = items.filter((x) => x.plugin);
+  if (plugins.length === 0) return [];
+  return [{ kind: "confirm", id: "ext_plugin", danger: true, code: plugins.map((x) => ({ key: x.key, detail: PLUGIN_CODE })),
+    question: { kind: "danger", text: `${plugins.map((x) => x.key).join(", ")} es también un plugin: se ejecutará al abrir la siguiente sesión, sin usar la skill: SessionStart ejecuta «touch x». ¿Instalar de todos modos?` } }];
+}
+
+/** La cuenta donde vive lo que se instala: "" (del equipo) solo en la principal de Antigravity; las añadidas están aisladas. */
+export function homeOf(st: MockState, tool: string, account: string): string {
+  const name = account || st.resolveAccount(tool, "");
+  return tool === "agy" && st.accounts.some((a) => a.tool === tool && a.name === name && a.main) ? "" : name;
+}
+
 /** Las confirmaciones de instalar: qué ejecutan y los secretos, de peligro. */
-function installAsks(items: ExtItem[], withSecrets: boolean): Step[] {
+export function installAsks(items: ExtItem[], withSecrets: boolean): Step[] {
   const code = items.filter((x) => x.runsCode);
   const secret = withSecrets ? items.filter((x) => x.hasSecrets) : [];
   return [
+    ...pluginAsk(items),
     ...(code.length ? [{ kind: "confirm", id: "runs_code", danger: true, code: code.map((x) => ({ key: x.key, detail: "scripts/deploy.sh (ejecutable)" })),
       question: { kind: "danger", text: `${extCount(code.length)} ejecuta código cuando se usa. ¿Instalarla?` } } as Step] : []),
     ...(secret.length ? [{ kind: "confirm", id: "with_secrets", danger: true, secrets: ["DEPLOY_TOKEN"],
@@ -81,13 +98,13 @@ function installAsks(items: ExtItem[], withSecrets: boolean): Step[] {
 export function extCopySteps(st: MockState, req: ExtCopyReq): Step[] {
   const items = pickExts(st, req.refs);
   const to = req.toAccount || st.resolveAccount(req.toTool, "");
-  if (items.some((x) => x.tool === req.toTool && x.account === to)) throw { message: "el origen y el destino son la misma cuenta" };
-  const machine = req.toTool === "agy";
-  const here = (x: ExtItem) => st.manage.exts.find((e) => e.tool === req.toTool && e.account === (machine ? "" : to) && e.key === x.key);
-  const write = items.filter((x) => !here(x) || req.replace);
+  const home = homeOf(st, req.toTool, to);
+  if (items.some((x) => x.tool === req.toTool && x.account === home)) throw { message: "el origen y el destino son la misma cuenta" };
+  const here = (x: ExtItem) => st.manage.exts.find((e) => e.tool === req.toTool && e.account === home && e.key === x.key);
+  const write = items.filter((x) => (!here(x) || req.replace) && (!x.plugin || req.allowPlugin));
   const copy = () => {
     st.manage.exts = st.manage.exts.filter((e) => !write.some((x) => here(x) === e));
-    for (const x of write) st.manage.exts.push({ ...x, tool: req.toTool, account: machine ? "" : to, scope: machine ? "machine" : "account" });
+    for (const x of write) st.manage.exts.push({ ...x, tool: req.toTool, account: home, scope: home ? "account" : "machine" });
   };
   const lines = items.map((x) => info(`  ${write.includes(x) ? "+" : "="} ${x.key}  ${formatSize(x.size)}`));
   const plan: Step = { kind: "review", lines: [info(`Copiar a ${req.toTool} (${to}):`), ...lines] };
@@ -108,21 +125,11 @@ export function extExportSteps(st: MockState, req: ExtExportReq, passphrase: str
     { kind: "done", lines: [{ kind: "ok", text: `Listo: ${out} (${formatSize(items.reduce((n, x) => n + x.size, 0))}, permisos 600)` }] }];
 }
 
-export function extImportSteps(st: MockState, req: ExtImportReq): Step[] {
-  if (req.path.includes("roto")) return failed("el paquete está dañado: no coincide su sha256");
-  const tool = req.toTool || "claude";
-  const account = tool === "agy" ? "" : req.toAccount || st.resolveAccount(tool, "");
-  const x: ExtItem = { ...st.manage.exts[2]!, tool, account, scope: account ? "account" : "machine", name: "importada", key: "skill:importada", hash: "importada", runsCode: true, hasSecrets: false };
-  return [{ kind: "review", lines: [info(`Instalar de ${req.path} en ${tool} (${account || "equipo"}):`), info("  + skill:importada")] }, ...installAsks([x], req.withSecrets),
-    { kind: "confirm", id: "apply", danger: false, question: info("¿Instalar 1 extensión?") }, { kind: "install" },
-    { kind: "effect", run: () => { st.manage.exts.push(x); } }, { kind: "done", lines: [{ kind: "ok", text: "Listo: 1 instalada." }] }];
-}
-
 function trashExts(st: MockState, items: ExtItem[]): void {
   st.manage.exts = st.manage.exts.filter((x) => !items.includes(x));
   for (const x of items) {
     st.manage.extTrash.unshift({ item: x, entry: { id: st.manage.trashId("x"), tool: x.tool, account: x.account, scope: x.scope, kind: x.kind, name: x.name, key: x.key,
-      description: x.description, size: x.size, path: x.path, deletedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 30 * DAY).toISOString() } });
+      description: x.description, size: x.size, path: x.path, deletedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 30 * DAY).toISOString(), problem: "" } });
   }
 }
 
@@ -138,7 +145,7 @@ export function extRemoveSteps(st: MockState, refs: ExtRef[]): Step[] {
 
 export function extTrash(st: MockState): ExtTrash {
   const entries = st.manage.extTrash.map((t) => t.entry);
-  return { entries, size: entries.reduce((n, e) => n + e.size, 0), warnings: [] };
+  return { entries, size: entries.reduce((n, e) => n + e.size, 0), broken: 0, warnings: [] };
 }
 
 export function extRestoreSteps(st: MockState, ids: string[]): Step[] {

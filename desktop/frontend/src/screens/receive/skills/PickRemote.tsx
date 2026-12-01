@@ -28,7 +28,7 @@ export function PickRemote({ server, exts, refs, onRefs }: Props) {
       <ExtCheckList label="Skills del servidor" selected={refs} onChange={onRefs} rows={sorted.map((x) => ({
         id: x.ref, name: x.name, size: formatSize(x.bytes), description: [toolName(x.tool), x.description].filter(Boolean).join(" · "),
         disabled: x.status === "unknown" ? x.note || "No se pudo comparar con este equipo." : undefined,
-        badges: <><ExtBadges kind={x.kind} runsCode={x.runsCode} secrets={x.withSecrets} /><Badge tone={statusTone(x.status)}>{remoteStatusText(x)}</Badge></>,
+        badges: <><ExtBadges kind={x.kind} runsCode={x.runsCode} plugin={x.plugin} secrets={x.withSecrets} /><Badge tone={statusTone(x.status)}>{remoteStatusText(x)}</Badge></>,
         action: <Button size="sm" variant="ghost" aria-label={`Ver «${x.name}»`} onClick={() => setViewing(x)}>Ver</Button>,
       }))} />
       {code && <Callout tone="warn" role="group" aria-label="Ejecutan código" title={code}><p>En este equipo, con tus permisos. Antes de instalar verás qué y lo confirmarás.</p></Callout>}

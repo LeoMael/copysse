@@ -25,10 +25,10 @@ export function reviewText(back: HandoffReturn): string {
  */
 function heldWhere(back: HandoffReturn) {
   if (back.branch && back.sensitiveRef) {
-    return <>Se quedaron en la rama <code className="text-[12.5px]">{back.branch}</code> (los que suelen llevar secretos, solo en <code className="text-[12.5px]">{back.sensitiveRef}</code>)</>;
+    return <>Se quedaron en la rama <code className="text-[0.78125rem]">{back.branch}</code> (los que suelen llevar secretos, solo en <code className="text-[0.78125rem]">{back.sensitiveRef}</code>)</>;
   }
-  if (back.branch) return <>Se quedaron en la rama <code className="text-[12.5px]">{back.branch}</code></>;
-  if (back.heldDir) return <>Se quedaron en la carpeta <code className="text-[12.5px]">{back.heldDir}</code>, fuera del proyecto,</>;
+  if (back.branch) return <>Se quedaron en la rama <code className="text-[0.78125rem]">{back.branch}</code></>;
+  if (back.heldDir) return <>Se quedaron en la carpeta <code className="text-[0.78125rem]">{back.heldDir}</code>, fuera del proyecto,</>;
   return <>El servidor los borró y aquí siguen como estaban,</>;
 }
 
@@ -50,16 +50,16 @@ export function BackNotes({ back }: { back: HandoffReturn }) {
     <>
       {back.held.length > 0 && (
         <Callout tone="warn" title="No se escribieron aquí">
-          <p className="text-[13px]">{heldWhere(back)} sin escribirse (aquí están ignorados, son un .gitignore, suelen llevar secretos o son enlaces o submódulos). Míralos allí antes de copiar nada:</p>
-          <ul className="flex flex-col gap-0.5">{back.held.map((f) => <li key={f}><code className="text-[12.5px]">{f}</code></li>)}</ul>
+          <p className="text-[0.8125rem]">{heldWhere(back)} sin escribirse (aquí están ignorados, son un .gitignore, suelen llevar secretos o son enlaces o submódulos). Míralos allí antes de copiar nada:</p>
+          <ul className="flex flex-col gap-0.5">{back.held.map((f) => <li key={f}><code className="text-[0.78125rem]">{f}</code></li>)}</ul>
         </Callout>
       )}
       {back.memory === "installed" && (
         <Callout tone="warn" title="Se trajo la memoria nueva del proyecto">
-          <p className="text-[13px]">Se cargará en tus próximas conversaciones de este proyecto: revísala.</p>
+          <p className="text-[0.8125rem]">Se cargará en tus próximas conversaciones de este proyecto: revísala.</p>
         </Callout>
       )}
-      {back.memory === "skipped" && <Callout title="La memoria nueva no se trajo"><p className="text-[13px]">Todo lo demás sí está aquí.</p></Callout>}
+      {back.memory === "skipped" && <Callout title="La memoria nueva no se trajo"><p className="text-[0.8125rem]">Todo lo demás sí está aquí.</p></Callout>}
       {back.warnings.length > 0 && <Callout tone="warn" plain><LineList lines={back.warnings} /></Callout>}
     </>
   );

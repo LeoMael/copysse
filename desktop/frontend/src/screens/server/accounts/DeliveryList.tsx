@@ -6,7 +6,6 @@ import { OpDialog } from "../../../components/op/OpDialog";
 import { PanelBar } from "../../../components/shell/PanelBar";
 import { ReloadButton } from "../../../components/shell/ReloadButton";
 import { Button } from "../../../components/ui/button";
-import { Card } from "../../../components/ui/card";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useTools } from "../../../hooks/queries";
 import { useDeliveries } from "../../../hooks/serverQueries";
@@ -42,15 +41,13 @@ export function DeliveryList({ server, onNavigate }: { server: Server; onNavigat
         </EmptyState>
       )}
       {list.length > 0 && (
-        <Card>
-          <ul aria-label="Cuentas subidas" className="divide-y divide-border">
+        <ul aria-label="Cuentas subidas" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,46rem),1fr))] gap-3">
             {list.map((d) => (
               <DeliveryRow key={d.id} delivery={d} toolName={toolNameIn(tools, d.tool)} busy={op.state.phase !== "idle"}
                 onPull={() => onNavigate({ screen: "receive", tab: "server", what: "account", fromServer: server.name, delivery: d.id })}
                 onRemove={() => void op.run((b) => b.StartDeliveryRemove(server.name, d.id))} />
             ))}
-          </ul>
-        </Card>
+        </ul>
       )}
       <OpDialog title="Quitar la cuenta del servidor" op={op} />
     </div>

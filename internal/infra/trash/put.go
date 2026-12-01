@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,11 +12,49 @@ import (
 	"copysse/internal/domain"
 )
 
-// Put (app.TrashStore): mide, anota el manifiesto, comprueba, mueve, vuelve
-// a comprobar y quita las líneas de los registros compartidos. Si algo falla
-// lo devuelve todo a su sitio y la entrada desaparece; si no se puede
-// devolver, la entrada se queda (restaurarla lo arregla).
-func (s Store) Put(ctx context.Context, p app.TrashPut) (*domain.TrashEntry, error) {
+// Put (app.TrashStore): de cada una comprueba, mide, anota el manifiesto,
+// mueve, vuelve a comprobar y quita las líneas de los registros compartidos.
+// Si algo falla lo devuelve todo a su sitio y las entradas desaparecen; lo
+// que no se puede devolver se queda en la papelera, a la vista.
+func (s Store) Put(ctx context.Context, ps ...app.TrashPut) ([]domain.TrashEntry, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	l, err := s.lock(ctx, s.wait())
+	if err != nil {
+		return nil, err
+	}
+	defer l.Release()
+	var batch []*mover
+	for _, p := range ps {
+		m, err := s.putOne(ctx, p)
+		if m != nil {
+			batch = append(batch, m)
+		}
+		if err != nil {
+			return nil, errors.Join(err, rollbackAll(batch))
+		}
+	}
+	for _, m := range batch {
+		if err := m.publish(); err != nil {
+			return nil, errors.Join(err, rollbackAll(batch))
+		}
+	}
+	out := make([]domain.TrashEntry, len(batch))
+	for i, m := range batch {
+		out[i] = m.e
+	}
+	return out, nil
+}
+
+// putOne mueve p a una entrada oculta. Devuelve el mover si llegó a crearla.
+func (s Store) putOne(ctx context.Context, p app.TrashPut) (*mover, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := p.Check(ctx); err != nil {
+		return nil, err
+	}
 	e, err := s.describe(ctx, p)
 	if err != nil {
 		return nil, err
@@ -26,32 +63,43 @@ func (s Store) Put(ctx context.Context, p app.TrashPut) (*domain.TrashEntry, err
 	if err != nil {
 		return nil, err
 	}
-	m := &mover{s: s, dir: dir, base: e.Base}
-	if err := s.move(context.WithoutCancel(ctx), m, e, p); err != nil {
-		return nil, errors.Join(err, m.rollback(*e))
+	m := newMover(s, dir, *e)
+	return m, m.move(context.WithoutCancel(ctx), p)
+}
+
+func (m *mover) move(ctx context.Context, p app.TrashPut) error {
+	for _, f := range m.e.Files {
+		if err := m.out(f); err != nil {
+			return fmt.Errorf("mover a la papelera: %w", err)
+		}
 	}
-	return e, nil
+	if err := p.Check(ctx); err != nil {
+		return err
+	}
+	if c := m.check(); len(c.Conflicts)+len(c.InPlace) > 0 {
+		return app.ErrChatTouched // el agente volvió a crear algo
+	}
+	return dropLines(m.dir, &m.e, p.Files.Owned.Lines)
+}
+
+func rollbackAll(batch []*mover) error {
+	var errs []error
+	for _, m := range slices.Backward(batch) {
+		errs = append(errs, m.rollback())
+	}
+	return errors.Join(errs...)
 }
 
 // rollback lo devuelve todo y borra la entrada; si algo queda en ella (no se
-// pudo devolver, o es la copia de algo que no se terminó de mover), se deja.
-func (m *mover) rollback(e domain.TrashEntry) error {
-	err := errors.Join(m.undo(), putLines(e))
+// pudo devolver, o en su sitio hay otra cosa), se queda a la vista.
+func (m *mover) rollback() error {
+	m.dropParts()
+	p, err := m.plan(keep)
+	err = errors.Join(err, p.apply(), p.finish(), putLines(m.e))
 	if err == nil && !holdsFiles(filepath.Join(m.dir, filesName)) {
 		return os.RemoveAll(m.dir)
 	}
-	return errors.Join(err, fmt.Errorf("no se pudo deshacer todo: revisa la papelera (%s)", m.dir))
-}
-
-// holdsFiles dice si bajo dir queda algo que no sea una carpeta (o no se sabe).
-func holdsFiles(dir string) bool {
-	err := filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
-			return fs.ErrExist
-		}
-		return err
-	})
-	return err != nil && !errors.Is(err, fs.ErrNotExist)
+	return errors.Join(err, m.publish(), fmt.Errorf("%w: lo que falta está en la papelera (%s)", app.ErrTrashLeft, m.e.ID))
 }
 
 // describe completa el manifiesto con lo que existe.
@@ -64,6 +112,9 @@ func (s Store) describe(ctx context.Context, p app.TrashPut) (*domain.TrashEntry
 	found, err := s.Measure(ctx, e.Base, p.Files.Owned)
 	if err != nil {
 		return nil, err
+	}
+	if p.Seen != nil && !p.Seen.Same(*found) {
+		return nil, app.ErrChatTouched
 	}
 	log := filepath.Clean(p.Files.Log)
 	if !slices.ContainsFunc(found.Files, func(f app.OwnedFile) bool { return f.Path == log && !f.Dir }) {
@@ -85,19 +136,24 @@ func (s Store) describe(ctx context.Context, p app.TrashPut) (*domain.TrashEntry
 	return &e, nil
 }
 
-// create crea la carpeta de la entrada (nueva) con su manifiesto.
+// create crea la carpeta de la entrada (nueva y oculta) con su manifiesto.
 func (s Store) create(e domain.TrashEntry) (string, error) {
 	dir, err := s.entryDir(e.ID)
 	if err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(dir), 0o700); err != nil {
+	root := filepath.Dir(dir)
+	if there(dir) {
+		return "", fmt.Errorf("%s ya está en la papelera", e.ID)
+	}
+	dir = filepath.Join(root, moving+e.ID)
+	if err := os.MkdirAll(root, 0o700); err != nil {
 		return "", fmt.Errorf("crear la papelera: %w", err)
 	}
-	if err := realDir(filepath.Dir(dir)); err != nil {
+	if err := realDir(root); err != nil {
 		return "", err
 	}
-	if err := os.Chmod(filepath.Dir(dir), 0o700); err != nil {
+	if err := os.Chmod(root, 0o700); err != nil {
 		return "", fmt.Errorf("permisos de la papelera: %w", err)
 	}
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -107,19 +163,4 @@ func (s Store) create(e domain.TrashEntry) (string, error) {
 		return "", errors.Join(err, os.RemoveAll(dir))
 	}
 	return dir, nil
-}
-
-func (s Store) move(ctx context.Context, m *mover, e *domain.TrashEntry, p app.TrashPut) error {
-	if err := p.Check(ctx); err != nil {
-		return err
-	}
-	for _, f := range e.Files {
-		if err := m.out(f); err != nil {
-			return fmt.Errorf("mover a la papelera: %w", err)
-		}
-	}
-	if err := p.Check(ctx); err != nil {
-		return err
-	}
-	return dropLines(m.dir, e, p.Files.Owned.Lines)
 }

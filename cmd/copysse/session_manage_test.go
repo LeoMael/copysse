@@ -120,6 +120,28 @@ func TestSessionTrashFlow(t *testing.T) {
 	if code, obj, _ := jsonRun(t, "", "session", "trash", "empty", "-y", "--json"); code != 3 || first(t, obj, "confirm")["danger"] != true {
 		t.Errorf("empty con -y: %d %v", code, obj)
 	}
+	if err := os.WriteFile(log, []byte("otra cosa\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, obj, _ = jsonRun(t, "", "session", "trash", "list", "--json")
+	if e := first(t, dataOf(t, obj), "entries"); e["state"] != "conflict" || e["conflicts"] == nil {
+		t.Errorf("%v", e)
+	}
+	if code, obj, _ := jsonRun(t, "", "session", "trash", "restore", moved["id"].(string), "--json"); code != 1 || errorCode(obj) != "trash_conflict" {
+		t.Errorf("%d %v", code, obj)
+	}
+	_, obj, _ = jsonRun(t, "", "session", "trash", "restore", moved["id"].(string), "--partial", "--json")
+	if d := dataOf(t, obj); len(d["aside"].([]any)) != 1 {
+		t.Errorf("%v", d)
+	}
+	if data, err := os.ReadFile(log); err != nil || string(data) != "otra cosa\n" {
+		t.Errorf("se pisó: %q %v", data, err)
+	}
+	if err := os.Rename(log+".copysse-"+moved["id"].(string), log); err != nil {
+		t.Fatal(err)
+	}
+	_, obj, _ = jsonRun(t, "", "session", "rm", sessID, "-y", "--json")
+	moved = first(t, dataOf(t, obj), "moved")
 	_, obj, _ = jsonRun(t, "", "session", "trash", "restore", moved["id"].(string), "--json")
 	if d := dataOf(t, obj); d["restored"].(map[string]any)["session"] != sessID {
 		t.Errorf("%v", d)

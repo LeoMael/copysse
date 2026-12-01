@@ -67,7 +67,7 @@ func (t *Team) broken(ctx context.Context, srv domain.Server, team string) (*vie
 	if v.recipient, err = h.d.Cipher.Recipient(v.identity); err != nil {
 		return nil, "", err
 	}
-	if v.state, err = h.d.State.Load(ctx, srv.Name, team); err != nil {
+	if err := h.loadState(ctx, v); err != nil {
 		return nil, "", err
 	}
 	head, enc, err := h.d.Reader.Head(ctx, srv, team)

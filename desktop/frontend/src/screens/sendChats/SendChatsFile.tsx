@@ -1,4 +1,5 @@
 import { FileArchive } from "lucide-react";
+import { FlowStack } from "../../components/flow/FlowGrid";
 import { useDone } from "../../components/flow/useDone";
 import { OpDialog } from "../../components/op/OpDialog";
 import { ActionBar } from "../../components/shell/ActionBar";
@@ -27,7 +28,7 @@ export function SendChatsFile({ choice, s, onDone, chats, onNavigate }: SendFlow
   return (
     <>
       <PickSection n={from} choice={choice} s={s} folded={Boolean(chats?.length)} />
-      <FileSections from={from + 1} s={s} />
+      <FlowStack><FileSections from={from + 1} s={s} /></FlowStack>
       {!grouped && (
         <>
           <ActionBar hint={<ChatsHint s={s} />}>

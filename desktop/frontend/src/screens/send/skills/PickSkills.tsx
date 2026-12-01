@@ -45,7 +45,7 @@ export function PickSkills({ n, s, onCopy }: { n: number; s: SendSkillsState; on
           </div>
           {s.visible.length === 0 ? <EmptyState bare icon={<SearchX />} title="Ninguna coincide con la búsqueda." /> : (
             <ExtCheckList label="Skills" selected={s.ids} onChange={s.setIds} rows={s.visible.map((x) => ({ id: extId(x), name: x.name, size: x.size > 0 ? formatSize(x.size) : "",
-              description: x.description, badges: <ExtBadges kind={x.kind} runsCode={x.runsCode} secrets={x.hasSecrets} /> }))} />
+              description: x.description, badges: <ExtBadges kind={x.kind} runsCode={x.runsCode} plugin={x.plugin} secrets={x.hasSecrets} /> }))} />
           )}
         </>
       )}

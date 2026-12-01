@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"copysse/internal/app"
+	"copysse/internal/compose"
 	"copysse/internal/domain"
 	"copysse/internal/infra/handoff"
 	"copysse/internal/present"
@@ -258,5 +259,54 @@ func TestChatVersionsPlace(t *testing.T) {
 		if err != nil || vs.Server != req.Server || vs.Team != (req.Server == teamServer.Name) || len(vs.Versions) != 1 {
 			t.Fatalf("%+v: %+v %v", req, vs, err)
 		}
+	}
+}
+
+// TestServerShowHandedOff: Show dice que la traspasada no se puede borrar.
+func TestServerShowHandedOff(t *testing.T) {
+	_, a, _ := twoChats(t)
+	a.record(t, domain.HandoffRecord{ID: "h-20261129-1000-9f2e", Server: "vps", Project: "web", Tool: domain.ToolClaude, Chat: flowID,
+		Tmux: "copysse-claude-web-abcdef"})
+	for _, c := range a.show(t, app.ServerShowRequest{}).Spaces[0].Chats {
+		if (c.Keep != nil) != (c.ID == flowID) || c.Keep != nil && !errors.Is(c.Keep, app.ErrChatHandedOff) {
+			t.Errorf("%s: %v", c.ID, c.Keep)
+		}
+	}
+}
+
+// TestSeenRevision (B12): la revisión vista se anota siempre, también si lo
+// que se pidió falla (hay varias, no hay ninguna o el objeto está mal), y
+// después se nota si el servidor retrocede.
+func TestSeenRevision(t *testing.T) {
+	ctx := context.Background()
+	for name, read := range map[string]func(g *compose.Graph) error{
+		"entrega que no hay": func(g *compose.Graph) error {
+			_, err := g.Hub.RemoveDelivery(ctx, app.AccountRemoveRequest{ID: "d-00000000"}, gate(true))
+			return err
+		},
+		"otra revision": func(g *compose.Graph) error {
+			_, err := g.Content.ShowChat(ctx, app.ServerChatShowRequest{Ref: flowID + "@99"})
+			return err
+		},
+		"otro chat": func(g *compose.Graph) error {
+			_, err := g.Content.RemoveChats(ctx, app.ChatRemoveRequest{IDs: []string{flowThird}}, gate(true))
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f, a, b := twoChats(t)
+			sp := filepath.Join(f.server, ".copysse-hub", "spaces", "personal")
+			old, err := os.ReadFile(filepath.Join(sp, "HEAD"))
+			mustDo(t, err)
+			a.appendTo(flowID, "y más")
+			a.push(t, app.PushRequest{})
+			if err := read(b.graph()); err == nil {
+				t.Fatal("se esperaba un fallo")
+			}
+			mustDo(t, os.WriteFile(filepath.Join(sp, "HEAD"), old, 0o600))
+			if _, err := b.graph().Hub.List(ctx, app.PullRequest{ProjectDir: b.proj}); !errors.Is(err, app.ErrIntegrity) {
+				t.Fatalf("el servidor retrocedió y no se nota: %v", err)
+			}
+		})
 	}
 }

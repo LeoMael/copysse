@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -92,7 +91,7 @@ func summarizeAll(ctx context.Context, home string, paths []string) ([]domain.Ch
 	sums := make([]*summary, len(paths))
 	errs := make([]error, len(paths))
 	var wg sync.WaitGroup
-	slots := make(chan struct{}, runtime.NumCPU())
+	slots := make(chan struct{}, maxReaders())
 	for i := range paths {
 		slots <- struct{}{}
 		wg.Go(func() {

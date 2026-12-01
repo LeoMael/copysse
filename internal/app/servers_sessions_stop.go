@@ -13,8 +13,9 @@ import (
 const ConfirmHandoffStop = "handoff_stop"
 
 // ServerStopRequest es `server session stop`. ID es un traspaso (h-…), una
-// conversación abierta (id, principio de su id o «herramienta:id») o un
-// proceso («herramienta:pid@inicio», RemoteProc.Ref).
+// conversación abierta (id, principio de su id, «herramienta:id» o
+// «herramienta:cuenta:id») o un proceso («herramienta:pid@inicio»,
+// RemoteProc.Ref).
 type ServerStopRequest struct {
 	Server string
 	ID     string
@@ -103,8 +104,9 @@ func stopTarget(res *ServerSessionsResult, ref string) (*ServerStopPreview, bool
 		pv, err := stopHandoff(res, ref)
 		return pv, true, err
 	}
-	if res.SessionsErr != nil {
-		return nil, false, res.SessionsErr
+	// Sin los traspasos no se sabe si lo que se va a parar es el agente de uno.
+	if err := firstErr(res.SessionsErr, res.HandoffsErr); err != nil {
+		return nil, false, err
 	}
 	want, pinned, isProc := domain.ParseProcRef(ref)
 	if !isProc {
@@ -169,16 +171,33 @@ func findProc(res *ServerSessionsResult, want domain.RemoteProc) *ServerStopPrev
 }
 
 // checkProc: el agente de un traspaso se para por su id, y sin saber cuándo
-// empezó no se puede estar seguro de que sea el mismo.
+// empezó, o de qué conversación es, no se puede estar seguro de qué se para.
 func checkProc(res *ServerSessionsResult, pv *ServerStopPreview) (*ServerStopPreview, error) {
-	if h := handoffOf(res.Handoffs, *pv.Proc); h != nil {
-		return nil, usageError("ese proceso es el agente del traspaso %s: páralo por ese id", h.ID)
+	for _, h := range res.Handoffs {
+		if h.MayHold(*pv.Proc) {
+			return nil, handoffAgent(h.HandoffThere)
+		}
+	}
+	if n := chatsOf(res.Sessions, *pv.Proc); n > 1 {
+		return nil, usageError("%d conversaciones dicen estar abiertas en el proceso %d: no se sabe cuál se pararía, así que no lo "+
+			"paro (ciérralo en el servidor)", n, pv.Proc.PID)
 	}
 	if pv.Proc.Started.IsZero() {
-		return nil, usageError("no se sabe cuándo empezó el proceso %d: sin eso no se puede asegurar que sea el mismo, así que "+
-			"no lo paro (ciérralo en el servidor)", pv.Proc.PID)
+		return nil, usageError("no se puede asegurar qué es el proceso %d (no se sabe cuándo empezó, o su programa no es de verdad "+
+			"%s), así que no lo paro: ciérralo en el servidor", pv.Proc.PID, pv.Proc.Tool)
 	}
 	return pv, nil
+}
+
+// chatsOf es cuántas conversaciones dicen que las tiene abiertas p.
+func chatsOf(list []RemoteChat, p domain.RemoteProc) int {
+	n := 0
+	for _, c := range list {
+		if c.Open != nil && c.Open.PID == p.PID && c.Tool == p.Tool {
+			n++
+		}
+	}
+	return n
 }
 
 // requireProcPinned: aceptado de antemano (--accept), nadie ve qué proceso se

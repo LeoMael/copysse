@@ -11,7 +11,7 @@ export function HealthButton({ onGo }: { onGo: () => void }) {
   const bad = tone === "warn";
   return (
     <button type="button" onClick={onGo} aria-label={`Diagnóstico: ${summary}`}
-      className={cn("inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[12.5px] font-medium transition-colors",
+      className={cn("inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[0.78125rem] font-medium transition-colors",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         bad ? "border-warning/30 bg-warning-soft text-warning-foreground hover:border-warning/60"
           : "border-border bg-surface text-muted-foreground hover:bg-surface-muted hover:text-foreground")}>

@@ -42,7 +42,7 @@ export function SetupNotice({ tone = "warn", label = "Preparar este equipo", tit
       <Icon className={cn("mt-0.5 size-4 shrink-0", iconCls)} aria-hidden="true" />
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="font-medium">{title}</p>
-        {pending.length > 0 && <p className="text-[13px] text-muted-foreground">Falta: {pending.map((s) => s.title).join(" · ")}. {adminText(pending)}</p>}
+        {pending.length > 0 && <p className="text-[0.8125rem] text-muted-foreground">Falta: {pending.map((s) => s.title).join(" · ")}. {adminText(pending)}</p>}
       </div>
       {pending.length > 0 && (
         <Button size="sm" disabled={op.state.phase !== "idle"} onClick={() => void op.run((b) => b.StartSetup(pending.map((s) => s.id)))}>Preparar ahora</Button>

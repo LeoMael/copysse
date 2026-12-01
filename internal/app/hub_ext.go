@@ -40,7 +40,7 @@ func (h *Hub) openExts(ctx context.Context, tg HubTarget) (*extView, error) {
 	if v.recipient, err = h.d.Cipher.Recipient(v.identity); err != nil {
 		return nil, err
 	}
-	if v.state, err = h.d.State.Load(ctx, srv.Name, domain.ExtSpace); err != nil {
+	if err := h.loadState(ctx, v.view); err != nil {
 		return nil, err
 	}
 	return v, h.reloadExts(ctx, v)
@@ -63,6 +63,9 @@ func (h *Hub) reloadExts(ctx context.Context, v *extView) error {
 		v.head, v.index = domain.HubHead{}, newIndex(v.space)
 	case err != nil:
 		return err
+	}
+	for _, x := range v.index.Exts { // lo subió otro copysse, quizá sin tapar
+		x.Description = h.d.Secrets.Redact(x.Description)
 	}
 	dropStaleExts(v.view)
 	return nil

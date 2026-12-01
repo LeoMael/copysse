@@ -2,6 +2,7 @@ import { LogIn } from "lucide-react";
 import { useId } from "react";
 import type { TeamEntry } from "../../bridge/teamTypes";
 import { ErrorNote } from "../../components/ErrorNote";
+import { FlowGrid } from "../../components/flow/FlowGrid";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { PasswordField } from "../../components/form/PasswordField";
 import { TextField } from "../../components/form/TextField";
@@ -39,7 +40,7 @@ function KeyNote({ n }: { n: number }) {
   return (
     <FlowSection n={n} title="Antes, tu llave" status="done" description="Quien administra el servidor tiene que haberla añadido al grupo.">
       <div className="flex flex-col gap-2.5">
-        <p className="text-[13px] leading-5">
+        <p className="text-[0.8125rem] leading-5">
           Pásale tu llave pública ssh: el archivo que acaba en <code>.pub</code> (por ejemplo, <code>~/.ssh/id_ed25519.pub</code>). Es pública; la otra,
           sin <code>.pub</code>, no se la des nunca. Él la añade en <strong>Servidor</strong> → <strong>Grupos</strong> → <strong>Administrar miembros</strong> → <strong>Añadir miembro</strong>.
         </p>
@@ -58,19 +59,19 @@ export function TeamJoinForm({ teams, initial, onCancel, onDone, onNavigate }: P
   const n = s.known ? 2 : 3;
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <FlowGrid>
         <TeamNameSection n={1} team={s.form.team} name={s.form.name} onTeam={(team) => s.patch({ team })} onName={(name) => s.patch({ name })}
           tried={s.tried} description={s.known ? `Su servidor ya está en este equipo (${s.known.server}).` : "El nombre que te dio quien creó el grupo."} />
         {!s.known && <HostSection s={s} />}
         {!s.known?.joined && <KeyNote n={n} />}
-        <FlowSection n={s.known?.joined ? n : n + 1} title="Frase del grupo" status="active" description="Te la da quien creó el grupo.">
+        <FlowSection n={s.known?.joined ? n : n + 1} wide={s.known !== undefined && !s.known.joined} title="Frase del grupo" status="active" description="Te la da quien creó el grupo.">
           <form id={formId} aria-label="Unirme a un grupo" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); s.submit(); }}>
             <PasswordField label="Frase del grupo" inputRef={s.phraseRef}
               hint={s.known?.joined ? "Este equipo ya tiene la llave del grupo: puedes dejarla vacía." : "copysse no la guarda: solo la usa ahora."} />
             <ErrorNote message={s.phraseError || undefined} todo="escríbela y vuelve a pulsar «Unirme al grupo»." />
           </form>
         </FlowSection>
-      </div>
+      </FlowGrid>
       <ActionBar hint={s.problem || "Antes confirmarás lo que aceptas al compartir con el grupo."}>
         <Button onClick={onCancel}>Cancelar</Button>
         <Button type="submit" form={formId} variant="primary" disabled={busy}><LogIn aria-hidden="true" /> Unirme al grupo</Button>

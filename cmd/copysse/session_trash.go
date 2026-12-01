@@ -54,6 +54,7 @@ func (c *cli) cmdTrashList(ctx context.Context, args []string) error {
 func (c *cli) cmdTrashRestore(ctx context.Context, args []string) error {
 	const name = "session trash restore"
 	fs := c.newFlags(name)
+	partial := fs.Bool("partial", false, "devolver lo que falta; lo que choca queda al lado, con otro nombre (nunca pisa nada)")
 	hf := addJSON(fs)
 	pos, err := parse(fs, args)
 	id := ""
@@ -64,7 +65,7 @@ func (c *cli) cmdTrashRestore(ctx context.Context, args []string) error {
 		return c.optionErr(name, args, err)
 	}
 	return c.hubRun(ctx, name, hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
-		r, err := e.chats.Restore(ctx, id)
+		r, err := e.chats.Restore(ctx, app.RestoreRequest{Ref: id, Partial: *partial})
 		if err != nil {
 			return nil, err
 		}

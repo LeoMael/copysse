@@ -116,6 +116,7 @@ type AccountPullReq struct {
 	Delivery string `json:"delivery"` // "" = la más reciente pendiente
 	Tool     string `json:"tool"`     // "" = la de la entrega
 	Account  string `json:"account"`  // "" = la de la entrega si existe aquí; si no, la principal
-	// NoPassphrase: la entrega es sin frase (Delivery.NoPassphrase).
+	// NoPassphrase: la entrega es sin frase (Delivery.NoPassphrase); tiene que
+	// coincidir con la de verdad y Delivery no puede ir vacío.
 	NoPassphrase bool `json:"noPassphrase"`
 }

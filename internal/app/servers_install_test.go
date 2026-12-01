@@ -9,10 +9,10 @@ import (
 	"copysse/internal/domain"
 )
 
-type fakeUploader struct{ got string }
+type fakeUploader struct{ got, inUse string }
 
-func (f *fakeUploader) Install(_ context.Context, _ domain.Server, bin string) (string, error) {
-	f.got = bin
+func (f *fakeUploader) Install(_ context.Context, _ domain.Server, bin, inUse string) (string, error) {
+	f.got, f.inUse = bin, inUse
 	return "/home/copysse/.local/bin/copysse", nil
 }
 
@@ -110,4 +110,44 @@ func (p versionProber) Probe(ctx context.Context, srv domain.Server) (*ServerFac
 	f.CopyssePath, f.User, f.UID = p.path, "copysse", "1001"
 	f.Versions["copysse"] = p.version
 	return f, err
+}
+
+type fakeAudit struct {
+	ok  bool
+	err error
+}
+
+func (a fakeAudit) RefusesEmptyToken(context.Context, domain.Server, string) (bool, error) {
+	return a.ok, a.err
+}
+
+// B6: uno que se declara igual o más nuevo y no pasa la comprobación no deja
+// sin salida: se cambia con su confirmación de peligro.
+func TestInstallCopysseLiar(t *testing.T) {
+	ctx := context.Background()
+	s, repo, _ := newSetupServers(&fakeProv{}, nil)
+	repo.list = []domain.Server{{Name: "vps", Target: "copysse@vps"}}
+	s.d.Prober = versionProber{"v9.9.9", "/home/c/.local/bin/copysse"}
+	run := func(a fakeAudit, accept ...string) (*fakeUploader, error) {
+		up := &fakeUploader{}
+		s.d.Upload = &CopysseUpload{Link: up, Audit: a, Self: func() (string, error) { return "/yo/copysse", nil }, GOOS: "linux", GOARCH: "amd64",
+			Version: "v0.4.0"}
+		_, err := s.InstallCopysse(ctx, "vps", NewConfirmGate(true, accept, nil))
+		return up, err
+	}
+	if up, err := run(fakeAudit{ok: true}, ConfirmReinstallCopysse); err != nil || up.got != "" {
+		t.Errorf("de verdad más nuevo: no se toca: %q %v", up.got, err)
+	}
+	var nc *NeedsConfirmation
+	if up, err := run(fakeAudit{}); !errors.As(err, &nc) || nc.Missing[0].ID != ConfirmReinstallCopysse || !nc.Missing[0].Danger || up.got != "" {
+		t.Errorf("-y no basta: %v", err)
+	}
+	for _, a := range []fakeAudit{{}, {err: errors.New("no sabe responder")}} {
+		if up, err := run(a, ConfirmReinstallCopysse); err != nil || up.got != "/yo/copysse" || up.inUse != "/home/c/.local/bin/copysse" {
+			t.Errorf("%+v: %+v %v", a, up, err)
+		}
+	}
+	if up, err := run(fakeAudit{err: ErrConnect}, ConfirmReinstallCopysse); !errors.Is(err, ErrConnect) || up.got != "" {
+		t.Errorf("sin conexión no se cambia: %v", err)
+	}
 }

@@ -18,7 +18,7 @@ De un vistazo: [diagrama interactivo de la arquitectura](diagrama-arquitectura.h
 
 ## 2. Paquetes
 
-Estado real a 2026-11-14:
+Estado real a 2026-12-01 (v0.4.0):
 
 ```
 cmd/copysse/              CLI fina: flags → caso de uso → present. Un signal.NotifyContext por comando.
@@ -32,6 +32,11 @@ internal/app/             Casos de uso y puertos
   ports*.go               puertos de adaptador y de infraestructura
   sessions*.go, import_dest.go   listar, exportar, inspeccionar e importar (destino resuelto y confirmado aquí)
   accounts*.go            AccountResolver, Accounts, ShellSetup, Credentials, AccountOverview
+  chats*.go, trash.go     Chats: listar, leer y mandar a la papelera las conversaciones de este equipo (§8)
+  ext_*.go                Extensions (EXTENSIONES.md §4) y Skills: ver, borrar, favoritas y servidor
+  servers*.go, hub*.go, team*.go, spaces.go   servidor propio, almacén y grupos (docs/SERVIDOR.md)
+  handoff*.go             pasar el trabajo, aquí y en el servidor; servers_sessions*.go, lo que hay abierto allí
+  device.go               Devices: el nombre fijo de este equipo
   auth*.go, doctor*.go    inicio de sesión, revocación y diagnóstico
   contracttest/           contratos comunes a todos los adaptadores (+ mutantes que deben fallar)
   apptest/                fakes compartidos, solo para tests
@@ -49,6 +54,14 @@ internal/infra/
   bundle/                 formato .copysse (escribir, extraer, verificar, límites; ProbeManifest sin extraer)
   filekind/               app.FileProbe: qué es un archivo por su contenido (paquete, age o nada)
   installer/              app.Installer sobre fsx (rellena BackupRoot)
+  scratch/                carpetas temporales privadas con candado y barrido de las de procesos muertos
+  lockfile/               candado exclusivo entre procesos (flock / LockFileEx); el sistema lo suelta al morir el dueño
+  trash/                  papelera de conversaciones (app.TrashStore); owned/ dice qué archivos son de una conversación
+  jsonlog/                lee registros JSONL sin fiarse: líneas con tope y muestras del principio y del final
+  extkit/ extfs/          utilidades de las extensiones; extstore/, su papelera y las favoritas
+  secretname/ secretscan/ nombres de archivo que suelen llevar secretos (única lista) y buscador de secretos
+  device/                 identidad fija del equipo (<config>/device.json)
+  gitsnap/ handoff/       foto del proyecto y su vuelta; lo que viaja al pasar el trabajo
   secret/ secretwrite/    tokens, age, entrada oculta, ACL; escritor único de secretos
   shell/                  funciones zsh/bash/pwsh e instalación en rc/perfil (sin conocimiento de herramientas); directiva de PowerShell
   launcher/               lanzadores de las cuentas extra en ~/.local/bin (claude2, claude2.exe) y su ejecución (multi-call)
@@ -137,7 +150,7 @@ El flujo de importación es siempre el mismo y vive en `app.ImportSessions`:
 | Choques de mayúsculas (`case-clash`, severidad alta) | en todo el repositorio (no solo Go): ni dos rutas iguales sin distinguir mayúsculas, ni dos archivos de TS/JS cuyo import sin extensión se confunda (`foo.ts` y `Foo.tsx`), que no compilan en Windows ni macOS (`archcheck/caseclash.go`) |
 
 **Pruebas rápidas y completas** (pedido del usuario, 2026-11-25):
-- `make test` es para iterar: sin `-race`, con `-p 3`, unos 10 s y menos de 250 MB por binario de prueba.
+- `make test` es para iterar: sin `-race` y con `-p 3`. Eran unos 10 s; con la v0.4.0, `internal/app` sola tarda cerca de un minuto (casi todo, procesos `sh` de las pruebas del almacén, no CPU de Go).
 - `make test-full` lleva `-race` y después `make test-ssh`. Se ejecuta una vez antes del commit y es lo que usa CI. Sin cgo: `make test-full RACE=`.
 - scrypt sale barato **solo en las pruebas**: `secret.CheapScryptForTests()`, llamado desde `TestMain`, baja los factores a 2^10/2^11. Entra en pánico fuera de un binario de `go test` (`testing.Testing()`), y la regla `test-hook` impide usarlo fuera de un `_test.go`. No hay flag ni variable de entorno. `secret/cost_test.go` comprueba que producción sigue en 2^18 para las cargas y en 2^20 para `key.age`.
 - La espera del candado en sshit (1 s en lugar de 15 s) se fija al compilar con `-ldflags -X …/compose.lockWait`.
@@ -328,3 +341,18 @@ desktop/frontend/       React. Pantallas: Sesiones, Importar (también arrastran
   - Linux se compila aquí.
   - Windows se puede compilar en cruzado desde Linux; Wails usa WebView2, que viene en Windows 10/11.
   - **macOS se compila en un Mac.** Wails necesita cgo y el SDK de Apple, así que no se puede hacer en cruzado.
+
+## 8. Papeleras, temporales y cierre (v0.4.0)
+
+Todo lo que mueve o borra cosas de la persona, o deja algo descifrado un momento en el disco, sigue estas reglas.
+
+- **Dos papeleras con las mismas reglas:** la de conversaciones (`infra/trash`, `<config>/trash`, candado `<config>/trash.lock`) y la de extensiones (`infra/extstore`, `<config>/ext-trash`, candado `<config>/ext-trash.lock`).
+  - Todo lo que escribe coge el candado (`infra/lockfile`): flock en Unix y LockFileEx en Windows, sobre un archivo que se queda vacío en el disco y nunca se borra. Lo suelta el sistema al morir el dueño: no hay candados muertos. Espera 5 s y, si sigue ocupado, `busy` (código 7). Nunca se coge uno dentro de otro.
+  - Una entrada se prepara en `.new-<id>`, invisible, y toma su nombre al terminar; se borra pasando por `.del-`. Si copysse muere a mitad, lo arregla el siguiente que coge el candado.
+  - Mover es todo o nada. Entre discos se copia a un nombre temporal (`.copysse-part-…`), con fsync de archivos y carpetas, y se renombra al completar; solo entonces se borra el original.
+  - **Restaurar nunca pisa** ni borra la entrada si queda algo en ella. Lo incompleto o en conflicto se dice y no caduca.
+  - **Mirar nunca borra.** La caducidad (30 días) usa la fecha más tardía de tres (manifiesto, su mtime y el id); sin fecha no caduca; y solo se borra lo que ya se vio caducado hace 24 h (`domain.TrashGrace`), para que un reloj adelantado un momento no vacíe nada. Barren `rm`, `prune` y la app al abrirse (`desktop.SweepTrash`); ninguna otra orden. Lo que no se puede leer sale aparte (`broken`) y lo borra `empty`, con su confirmación.
+- **Si algo no se puede saber, no se mueve.** Una conversación abierta, traspasada, la de un agente cuyos archivos no se pueden mirar o un traspaso con el estado ilegible bloquean el borrado.
+- **Temporales con datos en claro** (`infra/scratch`): carpeta 0700 con una marca (que la creó copysse, con su nombre) y un candado dentro, cogido mientras se usa. Se borra en todos los caminos, también al cancelar y con las señales que se pueden capturar. Las de un proceso muerto (SIGKILL, corte de luz) las barre el siguiente copysse que arranca, sin esperar; en un disco sin candados, si nada cambió en 24 h. **Nunca se borra lo que no consta que creó copysse:** exige el prefijo seguido solo de las cifras de `os.MkdirTemp`, que sea de este usuario, la marca y que dentro no haya nada más. Sin marca (de una versión anterior) solo se barren las `copysse-hub-*`, como hacía la v0.3.1, y las `handoffs/in-*`: 0700, sin enlaces dentro y una hora sin cambios.
+- **Cerrar:** `compose.Graph.Close` espera (10 s como mucho) a los programas y temporales de lo que se canceló, y pide a los maestros ssh compartidos de la app que se cierren (`ssh -O stop`). Al cancelar, `sys.Runner` mata el árbol del programa, salvo ssh (su maestro puede ser de otros). Una operación de la app sin respuesta termina a los 30 minutos (DESKTOP_BRIDGE.md).
+- **Memoria:** los registros se leen línea a línea reutilizando el buffer, con 4 lectores a la vez como mucho y topes (32 MiB por línea). No hay GOGC ni límite de memoria fijados: no ayudaban, porque casi todo lo que ocupa la app son GTK y WebKit.

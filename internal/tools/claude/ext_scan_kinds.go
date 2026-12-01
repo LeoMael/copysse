@@ -25,7 +25,7 @@ func (s *scanner) commands() []extItem {
 		e := s.base.newExt(domain.ExtCommand, name, f.path)
 		files := singleFile(path.Base(f.rel), f.data)
 		e.Hash, e.Size = extkit.HashTree(files), extkit.TreeSize(files)
-		e.Description = s.docDescription(&e, f.data)
+		e.Description, e.RunsCode = s.docDescription(&e, f.data), extkit.RunsCode(files)
 		out = append(out, extItem{ext: e, files: files})
 	}
 	return out
@@ -82,7 +82,7 @@ func (s *scanner) agent(f mdFile) (extItem, bool) {
 	e := s.base.newExt(domain.ExtAgent, name, f.path)
 	files := singleFile(name+mdExt, f.data)
 	e.Hash, e.Size = extkit.HashTree(files), extkit.TreeSize(files)
-	e.Description = strings.TrimSpace(desc)
+	e.Description, e.RunsCode = strings.TrimSpace(desc), extkit.RunsCode(files)
 	if fm.Has("mcpServers") {
 		e.HasSecrets = true
 		e.Warnings = append(e.Warnings, domain.Warning{Code: domain.WarnSecrets,

@@ -57,6 +57,29 @@ describe("Traer mi cuenta desde mi servidor: la entrega pendiente y su frase", (
     expect(screen.getByRole("radio", { name: /sin frase/ })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     expect(pull).toHaveBeenCalledWith({ server: "vps", delivery: "dn-1", tool: "", account: "", noPassphrase: true }, "");
+    expect(screen.getByText("No se puede comprobar que sea tuya")).toBeInTheDocument();
+  });
+
+  it("una sin frase más reciente no se elige sola; si la elegida desaparece, se dice y no se pasa a otra", async () => {
+    const base = createMockBridge({ delayMs: 0 });
+    const [first] = await base.Deliveries("vps");
+    const evil = { ...first!, id: "dn-ajena", from: "mael@macbook", noPassphrase: true, createdAt: new Date().toISOString() };
+    let list = [evil, first!];
+    const { unmount } = renderWithBridge(<ReceiveScreen what="account" tab="server" onNavigate={() => {}} />, { ...base, Deliveries: async () => list });
+    expect(await screen.findByText(/La más reciente va sin frase, así que no se elige sola/)).toBeInTheDocument();
+    for (const r of await screen.findAllByRole("radio", { name: /cuenta principal/ })) expect(r).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Instalar mi cuenta" })).toBeDisabled();
+    unmount();
+
+    list = [first!];
+    const second = renderWithBridge(<ReceiveScreen what="account" tab="server" onNavigate={() => {}} />, { ...base, Deliveries: async () => list });
+    expect(await screen.findByRole("radio", { name: /cuenta principal/ })).toBeChecked();
+    list = [evil]; // al fallar la instalación se vuelve a mirar, y ya no está
+    const dialog = await install(second.user, "frase incorrecta");
+    await second.user.click(await within(dialog).findByRole("button", { name: "Cerrar" }));
+    expect(await screen.findByText(/La entrega que elegiste ya no está pendiente/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /sin frase/ })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Instalar mi cuenta" })).toBeDisabled();
   });
 
   it("llega con la entrega elegida en Servidor → Cuentas; si ya no está pendiente, lo dice", async () => {

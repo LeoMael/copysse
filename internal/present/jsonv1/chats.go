@@ -52,6 +52,9 @@ type LocalSession struct {
 	Hub      *ChatHubInfo     `json:"hub,omitempty"`
 	Archived bool             `json:"archived,omitempty"`
 	Approx   []string         `json:"approx,omitempty"`
+	// Subagents son los ids de los subagentes que van con ella (solo al
+	// moverla a la papelera).
+	Subagents []string `json:"subagents,omitempty"`
 }
 
 // AgentInfo es un agente de este usuario cuya conversación no se sabe.
@@ -90,7 +93,8 @@ func localSession(r app.ChatRow) LocalSession {
 	c := r.Chat
 	out := LocalSession{Tool: string(c.Tool), Account: san(r.Account.Name), ID: san(c.ID), Title: san(c.Label()),
 		Project: ChatProject{Name: san(domain.ProjectName(c.Cwd)), Cwd: san(c.Cwd)}, LastUsed: stamp(c.Used()),
-		Created: stamp(c.Created), Size: c.Size, Messages: c.Messages, State: r.State, Archived: c.Archived, Approx: c.Approx}
+		Created: stamp(c.Created), Size: c.Size, Messages: c.Messages, State: r.State, Archived: c.Archived, Approx: c.Approx,
+		Subagents: sanAll(r.Subagents)}
 	if r.Open != nil {
 		out.Open = &ChatOpenInfo{PID: r.Open.PID, Cwd: san(r.Open.Cwd), Started: stamp(r.Open.Started)}
 	}
@@ -206,7 +210,9 @@ func ServerChatShow(r *app.ServerChatTranscript) ServerChatShowData {
 		Messages: messages(p), Total: p.Total, More: p.More, Next: nextMessage(p), BadLines: p.BadLines}
 }
 
-// TrashLine es una conversación en la papelera.
+// TrashLine es una conversación en la papelera. expires_at "" = no caduca.
+// state es ok, incomplete o conflict; con los dos últimos, in_place, missing
+// y conflicts dicen qué (rutas relativas a la cuenta), y no caduca sola.
 type TrashLine struct {
 	ID       string      `json:"id"`
 	Tool     string      `json:"tool"`
@@ -218,12 +224,17 @@ type TrashLine struct {
 	Trashed  string      `json:"trashed_at"`
 	Expires  string      `json:"expires_at"`
 	Size     int64       `json:"size"`
+	State    string      `json:"state"`
+	InPlace  []string    `json:"in_place,omitempty"`
+	Missing  []string    `json:"missing,omitempty"`
+	Conflict []string    `json:"conflicts,omitempty"`
 }
 
 func trashLine(e domain.TrashEntry) TrashLine {
 	return TrashLine{ID: e.ID, Tool: string(e.Tool), Account: san(e.Account), Session: san(e.Chat), Title: san(e.Title),
 		Project: ChatProject{Name: san(domain.ProjectName(e.Cwd)), Cwd: san(e.Cwd)}, LastUsed: stamp(e.LastUsed),
-		Trashed: stamp(e.At), Expires: stamp(e.Expires()), Size: e.Size}
+		Trashed: stamp(e.At), Expires: stamp(e.Expires()), Size: e.Size,
+		State: e.State(), InPlace: sanAll(e.Check.InPlace), Missing: sanAll(e.Check.Missing), Conflict: sanAll(e.Check.Conflicts)}
 }
 
 func trashLines(es []domain.TrashEntry) []TrashLine {
@@ -237,7 +248,7 @@ func trashLines(es []domain.TrashEntry) []TrashLine {
 // KeptSession es una conversación que `session prune` deja donde está.
 type KeptSession struct {
 	LocalSession
-	Reason string `json:"reason"` // chat_open, chat_handed_off o unsupported
+	Reason string `json:"reason"` // chat_open, chat_handed_off, chat_changed o unsupported
 }
 
 // SessionTrashData es `session rm` y `session prune`: con dry_run, sessions
@@ -270,23 +281,42 @@ func kept(ks []app.KeptChat) []KeptSession {
 type TrashListData struct {
 	Entries []TrashLine `json:"entries"`
 	Size    int64       `json:"size"`
-	Expired int         `json:"expired"`
+	Expired int         `json:"expired"` // ya caducadas: listar no las borra
+	// Broken: no se pueden leer; ni se restauran ni caducan.
+	Broken []TrashBroken `json:"broken,omitempty"`
+}
+
+// TrashBroken es una entrada de la papelera que no se puede leer.
+type TrashBroken struct {
+	ID   string `json:"id"`
+	Path string `json:"path"`
+	Size int64  `json:"size"`
+	Why  string `json:"why"`
+}
+
+func brokenOf(bs []domain.TrashBroken) []TrashBroken {
+	var out []TrashBroken
+	for _, b := range bs {
+		out = append(out, TrashBroken{ID: b.ID, Path: san(b.Path), Size: b.Size, Why: san(b.Why)})
+	}
+	return out
 }
 
 // TrashList traduce Chats.Trash.
 func TrashList(l *app.TrashList) (TrashListData, []Warning) {
-	return TrashListData{Entries: trashLines(l.Entries), Size: l.Size, Expired: l.Expired}, Warnings(l.Warnings)
+	return TrashListData{Entries: trashLines(l.Entries), Size: l.Size, Expired: l.Expired, Broken: brokenOf(l.Broken)}, Warnings(l.Warnings)
 }
 
-// TrashRestoreData es `session trash restore`.
+// TrashRestoreData es `session trash restore`. aside es dónde quedó lo que
+// chocaba (solo con --partial).
 type TrashRestoreData struct {
 	Restored TrashLine `json:"restored"`
-	Expired  int       `json:"expired"`
+	Aside    []string  `json:"aside,omitempty"`
 }
 
 // TrashRestore traduce Chats.Restore.
 func TrashRestore(r *app.TrashRestored) (TrashRestoreData, []Warning) {
-	return TrashRestoreData{Restored: trashLine(r.Entry), Expired: r.Expired}, Warnings(r.Warnings)
+	return TrashRestoreData{Restored: trashLine(r.Entry), Aside: sanAll(r.Aside)}, Warnings(r.Warnings)
 }
 
 // TrashEmptyData es `session trash empty`: con dry_run, entries son las que
@@ -296,11 +326,14 @@ type TrashEmptyData struct {
 	Entries []TrashLine `json:"entries"`
 	Deleted int         `json:"deleted"`
 	Freed   int64       `json:"freed"`
+	// Broken: las que no se pueden leer, que también se borran.
+	Broken []TrashBroken `json:"broken,omitempty"`
 }
 
 // TrashEmpty traduce Chats.EmptyTrash.
 func TrashEmpty(r *app.EmptyTrashResult) (TrashEmptyData, []Warning) {
-	return TrashEmptyData{DryRun: r.Preview.DryRun, Entries: trashLines(r.Preview.Entries), Deleted: len(r.Deleted), Freed: r.Freed},
+	return TrashEmptyData{DryRun: r.Preview.DryRun, Entries: trashLines(r.Preview.Entries), Deleted: len(r.Deleted), Freed: r.Freed,
+			Broken: brokenOf(r.Preview.Broken)},
 		Warnings(r.Preview.Warnings)
 }
 
@@ -310,7 +343,7 @@ func localPreviewOf(p app.Preview) *Preview {
 	case *app.TrashPreview:
 		return &Preview{Kind: "session_rm", Sessions: localSessions(v.Chats), Kept: kept(v.Kept), Freed: v.Size, Warnings: Warnings(v.Warnings)}
 	case *app.EmptyTrashPreview:
-		return &Preview{Kind: "trash_empty", Trash: trashLines(v.Entries), Freed: v.Size, Warnings: Warnings(v.Warnings)}
+		return &Preview{Kind: "trash_empty", Trash: trashLines(v.Entries), TrashBroken: brokenOf(v.Broken), Freed: v.Size, Warnings: Warnings(v.Warnings)}
 	}
 	return nil
 }

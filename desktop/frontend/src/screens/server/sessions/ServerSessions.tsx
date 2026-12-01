@@ -8,10 +8,10 @@ import { OpDialog } from "../../../components/op/OpDialog";
 import { PanelBar } from "../../../components/shell/PanelBar";
 import { ReloadButton } from "../../../components/shell/ReloadButton";
 import { SectionHeader } from "../../../components/shell/SectionHeader";
+import { SplitView } from "../../../components/shell/SplitView";
 import { Button } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Skeleton } from "../../../components/ui/skeleton";
-import { useHandoffs } from "../../../hooks/handoffQueries";
 import { useServerSessions } from "../../../hooks/sessionQueries";
 import { NEW_HANDOFF, type Navigate } from "../../types";
 import { NoOwnServer } from "../NoOwnServer";
@@ -47,17 +47,16 @@ interface HandoffsProps extends SectionProps {
 
 /** Los trabajos pasados al servidor, desde cualquier equipo. */
 function Handoffs({ data, ops, onShow, onEnter, onNavigate }: HandoffsProps) {
-  const mine = useHandoffs().data;
   if (data.handoffs.length === 0) return null;
   return (
     <section aria-label="Trabajos pasados al servidor" className="flex flex-col gap-3">
       <SectionHeader title="Trabajos pasados al servidor" description="Desde cualquiera de tus equipos." />
-      <ul className="grid gap-3 @3xl:grid-cols-2">
+      <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] gap-3">
         {data.handoffs.map((h) => {
           const unknown = unknownState(h, data);
           return (
             <li key={h.id}>
-              <RemoteHandoffCard handoff={h} server={data.server} unknown={unknown} kept={mine?.find((m) => m.id === h.id)?.kept ?? false} busy={ops.busy}
+              <RemoteHandoffCard handoff={h} server={data.server} unknown={unknown} busy={ops.busy}
                 onEnter={() => onEnter(h)} onShow={() => onShow({ kind: "handoff", handoff: h, unknown })} onStop={() => ops.stop(h.id)}
                 onBack={() => onNavigate({ screen: "server", tab: "sessions", handoff: h.id })} />
             </li>
@@ -79,7 +78,7 @@ function Chats({ data, ops, onShow, closed }: SectionProps & { closed: ClosedCha
       </SectionHeader>
       <ErrorNote message={closed.error} todo={CHECK} />
       {loading && <div role="status" aria-label="Mirando las cerradas…"><Skeleton className="h-12" /></div>}
-      {!loading && chats.length === 0 && <p className="text-[13px] text-muted-foreground">{all ? "No hay ninguna conversación más en el servidor." : "Ahora no hay ninguna abierta sin copysse."}</p>}
+      {!loading && chats.length === 0 && <p className="text-[0.8125rem] text-muted-foreground">{all ? "No hay ninguna conversación más en el servidor." : "Ahora no hay ninguna abierta sin copysse."}</p>}
       {chats.length > 0 && (
         <Card><ul aria-label="Conversaciones en el servidor" className="divide-y divide-border">
           {chats.map((c) => <RemoteChatRow key={c.ref} chat={c} busy={ops.busy} onShow={() => onShow({ kind: "chat", chat: c })} onStop={() => ops.stop(c.ref)} onRemove={() => ops.remove(c.ref)} />)}
@@ -108,10 +107,12 @@ function Problems({ data }: { data: Sessions }) {
     <>
       {data.handoffsError && !old && <ErrorNote message={`No se pudo mirar el trabajo: ${data.handoffsError}`} todo={CHECK} />}
       {data.sessionsError && !old && <ErrorNote message={`No se pudieron mirar las conversaciones abiertas: ${data.sessionsError}`} todo={CHECK} />}
-      {data.truncated && <p className="text-[13px] text-warning-foreground">Hay más de las que se muestran.</p>}
+      {data.truncated && <p className="text-[0.8125rem] text-warning-foreground">Hay más de las que se muestran.</p>}
     </>
   );
 }
+
+const seenKey = (s: Seen) => (s.kind === "handoff" ? s.handoff.id : s.chat.ref);
 
 function SessionsPanel({ server, onNavigate }: { server: string; onNavigate: Navigate }) {
   const [all, setAll] = useState(false);
@@ -125,7 +126,7 @@ function SessionsPanel({ server, onNavigate }: { server: string; onNavigate: Nav
   const known = data && data.missing !== "no_copysse" && !data.sessionsError;
   const nothing = data && !data.handoffsError && data.handoffs.length === 0;
   return (
-    <div className="@container flex flex-col gap-6">
+    <div className="@container flex flex-col gap-6 fill:min-h-0 fill:flex-1 fill:gap-4">
       <PanelBar text="Lo que trabaja en el servidor: lo que pasó cualquiera de tus equipos y lo que se abrió allí sin copysse.">
         <ReloadButton query={query} label="Volver a mirar" />
         <Button variant="primary" onClick={() => onNavigate({ screen: "server", tab: "sessions", handoff: NEW_HANDOFF })}>
@@ -136,11 +137,21 @@ function SessionsPanel({ server, onNavigate }: { server: string; onNavigate: Nav
       {now.loading && <div role="status" aria-label="Mirando el servidor…" className="grid gap-3 @3xl:grid-cols-2"><Skeleton className="h-36" /><Skeleton className="h-36" /></div>}
       {data && <CopysseNotice sessions={data} busy={ops.busy} onUpdate={ops.update} />}
       {data && <Problems data={data} />}
-      {nothing && <EmptyState icon={<MonitorUp />} title="Ahora no hay ningún trabajo en el servidor.">Pásale una conversación y el agente la sigue allí aunque apagues este equipo.</EmptyState>}
-      {data && <Handoffs data={data} ops={ops} onShow={setSeen} onEnter={setEntering} onNavigate={onNavigate} />}
-      {known && <Chats data={data} ops={ops} onShow={setSeen} closed={{ all, setAll, loading: closed.loading, error: closed.error }} />}
-      {known && <Processes data={data} ops={ops} />}
-      {seen && <RemoteChatViewer seen={seen} server={server} onClose={() => setSeen(null)} />}
+      {data && (
+        <SplitView empty="Pulsa «Ver» en un trabajo o en una conversación para leerla aquí." className="relative fill:overflow-y-auto fill:pb-1">
+          <div className="grid items-start gap-6 @min-[80rem]/list:grid-cols-2 *:only:col-span-full">
+            {nothing && <EmptyState icon={<MonitorUp />} title="Ahora no hay ningún trabajo en el servidor.">Pásale una conversación y el agente la sigue allí aunque apagues este equipo.</EmptyState>}
+            <Handoffs data={data} ops={ops} onShow={setSeen} onEnter={setEntering} onNavigate={onNavigate} />
+            {known && (
+              <div className="flex min-w-0 flex-col gap-6">
+                <Chats data={data} ops={ops} onShow={setSeen} closed={{ all, setAll, loading: closed.loading, error: closed.error }} />
+                <Processes data={data} ops={ops} />
+              </div>
+            )}
+          </div>
+          {seen && <RemoteChatViewer key={seenKey(seen)} seen={seen} server={server} onClose={() => setSeen(null)} />}
+        </SplitView>
+      )}
       {entering && <EnterDialog handoff={entering} server={server} onClose={() => setEntering(null)} />}
       <OpDialog title={SESSION_OP_TITLE[ops.kind]} op={ops.op} />
     </div>

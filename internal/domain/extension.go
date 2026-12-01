@@ -110,8 +110,26 @@ type Extension struct {
 	Transfer    TransferMode
 	HasSecrets  bool // lleva o puede llevar secretos
 	RunsCode    bool // ejecuta código al usarse (hooks, MCP stdio, scripts)
-	Warnings    []Warning
+	// Plugin: es también un plugin (extkit.IsPlugin): puede ejecutar código al
+	// abrir una sesión, sin usarla.
+	Plugin bool
+	// Removable: está en una carpeta de la que la herramienta deja borrar
+	// (lo pone app; el adaptador no tiene que rellenarlo).
+	Removable bool
+	Warnings  []Warning
 }
+
+// Place es dónde está la fila: la misma clave puede estar en la cuenta y en el
+// equipo, o ser también de un proyecto.
+func (e Extension) Place() ExtRef {
+	return ExtRef{Kind: e.Kind, Name: e.Key, Origin: e.Origin, Scope: e.Scope, Project: e.Project}
+}
+
+// WarnExtPlugin: es también un plugin: donde se instale ejecutará código.
+const WarnExtPlugin = "ext_plugin"
+
+// ConfirmExtPlugin (peligro): instalar una extensión que es también un plugin.
+const ConfirmExtPlugin = "ext_plugin"
 
 // ExtPayload es el contenido canónico de una extensión, para exportar o
 // instalar. Según Ext.Kind solo se rellena una de las tres formas.
@@ -162,6 +180,13 @@ type ExtRef struct {
 	Name    string
 	Origin  ExtOrigin
 	Project string // ruta del proyecto si el origen es ExtOrigin project
+	// Scope distingue la de la cuenta de la del equipo ("" = la que haya).
+	Scope ExtScope
+}
+
+// Ref señala la fila.
+func (e Extension) Ref() ExtRef {
+	return ExtRef{Kind: e.Kind, Name: e.Name, Origin: e.Origin, Project: e.Project, Scope: e.Scope}
 }
 
 // Key es la identidad normalizada de la referencia.

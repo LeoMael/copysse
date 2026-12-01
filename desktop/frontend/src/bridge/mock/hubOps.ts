@@ -1,7 +1,7 @@
 // Guiones simulados de Servidor → Conversaciones (push/pull, en tu espacio o en un grupo) y de las entregas
 // de cuenta. Pista: la frase de entrega «frase incorrecta» falla como en el backend (no revela nada y la entrega
 // vuelve a su sitio). Al bajar de un grupo una conversación de otra persona, el comando es el de rama.
-import type { AccountPullReq, AccountPushReq, HubChat, PullReq, PushReq } from "../serverTypes";
+import type { AccountPullReq, AccountPushReq, Delivery, HubChat, PullReq, PushReq } from "../serverTypes";
 import type { DeliveryInfo } from "../sessionTypes";
 import type { Step } from "./runner";
 import { chatLine, count, info, pick, PROJECTS, PULLABLE, PUSHABLE, settle, spaceHead } from "./hubShared";
@@ -99,22 +99,41 @@ export function accountPushSteps(st: MockState, req: AccountPushReq, passphrase:
         : "  Va cifrada dos veces: con la llave del espacio y con una frase de entrega que no se guarda."),
       info(`  Caduca en ${hours} h; se borra del servidor en cuanto se instale en otro equipo.`)] },
     shareAsk(req.noPassphrase),
-    ...noPassphraseAsks(req, { server: srv.name, tool: req.tool, account: req.account || "default", mode: req.mode, expiresAt, keep: req.keep }),
+    ...noPassphraseAsks(req, { id, from: "mael@fedora-pc", createdAt: new Date(now).toISOString(), server: srv.name, tool: req.tool, account: req.account || "default", mode: req.mode, expiresAt, keep: req.keep }),
     ...(req.mode === "creds" ? [CREDS_ASK] : []),
     { kind: "effect", run: add },
     { kind: "done", lines: [{ kind: "ok", text: `✓ Sesión de ${req.tool} guardada en ${srv.name} (entrega ${id}, caduca en ${hours}h0m0s).` }] },
   ];
 }
 
+/** Una entrega sin frase nunca se elige sola ni se toma sin decirlo, y al revés ("" = concuerda). */
+function disagrees(st: MockState, req: AccountPullReq, d: Delivery): string {
+  const ids = st.deliveries.filter((x) => x.state === "pending");
+  if (!req.delivery && (req.noPassphrase || ids.some((x) => x.noPassphrase))) return `di cuál se instala: una entrega sin frase nunca se elige sola. Pendientes: ${ids.map((x) => x.id).join(", ")}`;
+  if (d.noPassphrase && !req.noPassphrase) return `la entrega ${d.id} va sin frase y no se pidió así: no se puede comprobar quién la dejó`;
+  return !d.noPassphrase && req.noPassphrase ? `la entrega ${d.id} lleva frase y se pidió una sin frase` : "";
+}
+
+function unverifiedAsk(server: string, d: Delivery): Step[] {
+  if (!d.noPassphrase) return [];
+  const delivery: DeliveryInfo = { id: d.id, from: d.from, createdAt: d.createdAt, server, tool: d.tool, account: d.account, mode: d.mode, expiresAt: d.expiresAt, keep: d.keep };
+  return [{ kind: "confirm", id: "unverified_delivery", danger: true, delivery, question: { kind: "danger",
+    text: `La entrega ${d.id} va sin frase. Dice que la dejó ${d.from}, pero eso no se puede comprobar: cualquiera que tenga la llave de tu espacio pudo dejarla con OTRA cuenta, y entonces lo que hagas aquí quedaría en la suya. ¿Instalarla?` } }];
+}
+
 export function accountPullSteps(st: MockState, req: AccountPullReq, passphrase: string): Step[] {
+  if (req.noPassphrase && passphrase) throw { message: "hay una frase de entrega escrita y se pidió una entrega sin frase: elige una de las dos cosas" };
   if (!passphrase && !req.noPassphrase) throw { message: "escribe la frase de entrega" };
   const d = st.deliveries.find((x) => x.state === "pending" && (!req.delivery || x.id === req.delivery));
   if (!d) return [{ kind: "error", lines: [{ kind: "error", text: "la entrega ya no está: no hay entregas de cuenta pendientes en el servidor" }] }];
+  const no = disagrees(st, req, d);
+  if (no) return [{ kind: "error", lines: [{ kind: "error", text: no }] }];
   const wrong: Step = { kind: "error", lines: [{ kind: "error", text: "la frase de entrega no es correcta: la entrega vuelve a su sitio en el servidor" }] };
   const account = req.account || st.resolveAccount(d.tool, "");
   return [
     { kind: "review", lines: [info(`Instalar la sesión de ${d.tool} que dejó ${d.from} (cuenta ${d.account}, ${d.mode === "token" ? "llave de acceso" : "tu sesión (Copiar mi sesión)"}).`)] },
     shareAsk(d.noPassphrase),
+    ...unverifiedAsk(st.server(req.server).name, d),
     ...(d.mode === "creds" ? [CREDS_ASK] : []),
     ...(passphrase === "frase incorrecta" ? [wrong] : [
       { kind: "install" } as Step,

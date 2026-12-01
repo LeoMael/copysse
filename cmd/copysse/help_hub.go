@@ -74,7 +74,8 @@ Uso:
   copysse server session attach ID [--print] [--server S] [--json]
       Entra en la sesión de un traspaso (está en tmux). --print solo enseña la orden.
   copysse server session stop ID [--server S] [-y] [--accept server_stop] [--json]
-      ID es un traspaso (h-…), una conversación abierta o un proceso. Un traspaso de
+      ID es un traspaso (h-…), una conversación abierta (su id o, si está en varias
+      cuentas, HERRAMIENTA:CUENTA:ID) o un proceso. Un traspaso de
       este equipo se cierra como con «handoff back --stop» (-y). El de otro equipo o un
       agente que no arrancó copysse es de peligro (--accept server_stop), y entonces el
       proceso se nombra con su referencia HERRAMIENTA:PID@INICIO (la da server
@@ -82,7 +83,7 @@ Uso:
       termine; nunca se mata.
   copysse server session rm ID [--server S] [--dry-run] [-y] [--json]
       Manda una conversación del servidor a la papelera de allí (30 días). Ni las
-      abiertas ni las traspasadas.
+      abiertas ni las traspasadas. ID, como en stop (HERRAMIENTA:CUENTA:ID).
   copysse server account ls [--server S] [--json]
   copysse server account rm ID [--server S] [--dry-run] [-y] [--json]
       Las cuentas subidas (entregas) y borrar una: su archivo cifrado y su línea del
@@ -105,7 +106,9 @@ Uso:
       chmod; -y lo acepta). --install-copysse sube este copysse a ~/.local/bin del
       servidor si falta, es más antiguo o no se puede saber, y el sistema y la
       arquitectura coinciden (confirmación install_copysse). El de antes queda en
-      copysse.prev y vuelve solo si el nuevo no arranca allí.
+      copysse.prev y vuelve solo si el nuevo no arranca allí. Uno que dice ser igual o
+      más nuevo, pero no se comporta como tal (le faltan correcciones de seguridad), se
+      puede cambiar con --accept reinstall_copysse (peligro).
 
   copysse push [ID...] [--all] [--project DIR] [--team EQUIPO] [--server S] [-t H]
                [--account NOMBRE] [--with-memory] [--dry-run] [-y] [--accept IDS] [--json]
@@ -129,14 +132,17 @@ Uso:
   copysse push --account [--share-account --account NOMBRE] [-t H] [--mode token|creds]
                [--ttl 24h] [--keep] [--no-delivery-passphrase] [--passphrase-stdin]
                [--accept account_share[,...]] [--json]
-  copysse pull --account [--delivery ID] [-t H] [--passphrase-stdin] [--accept account_share] [--json]
+  copysse pull --account [--delivery ID] [--no-delivery-passphrase] [-t H] [--passphrase-stdin]
+               [--accept account_share[,...]] [--json]
       Lleva la sesión de una cuenta por el servidor: doble cifrado (tu espacio y una
       frase de entrega que nunca se guarda), un solo uso y caducidad (1h–168h, 24h por
       defecto). --keep la deja para varios equipos (--accept keep_delivery). Nunca va a
       un grupo. --account sin valor activa esto; --account NOMBRE elige la cuenta.
       --no-delivery-passphrase la sube sin frase de entrega, cifrada solo con la llave
       de tu espacio (--accept no_delivery_passphrase; con --keep, también
-      keep_no_passphrase). pull sabe cuál es y no pide frase si no la lleva.
+      keep_no_passphrase). Para instalar una así, pull la pide por su id:
+      --delivery ID --no-delivery-passphrase (--accept unverified_delivery: nada prueba
+      quién la dejó). Una sin frase nunca se elige sola ni se acepta sin decirlo.
 
 Con --json se imprime un solo objeto {"v":1,...} y nunca se pregunta: las frases van
 con --passphrase-stdin. Códigos de salida: 0 hecho, 1 error, 2 uso, 3 falta

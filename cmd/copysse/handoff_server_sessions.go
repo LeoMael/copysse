@@ -23,7 +23,7 @@ func (c *cli) cmdHandoffList(ctx context.Context, args []string) error {
 // cmdHandoffStopProc es `handoff stop-proc`: pide a un agente de este servidor
 // que termine, si sigue siendo el que vio el otro equipo.
 func (c *cli) cmdHandoffStopProc(ctx context.Context, args []string) error {
-	fs, _ := c.serveFlags("stop-proc")
+	fs, hub := c.serveFlags("stop-proc")
 	var p domain.RemoteProc
 	var tool string
 	var started int64
@@ -38,5 +38,5 @@ func (c *cli) cmdHandoffStopProc(ctx context.Context, args []string) error {
 		return usageErr(err)
 	}
 	p.Tool, p.Started = domain.ToolID(tool), time.Unix(started, 0).UTC()
-	return c.serve(ctx, "stop-proc", func(e *env) (any, error) { return nil, e.handoffServer.StopProc(ctx, p) })
+	return c.serve(ctx, "stop-proc", func(e *env) (any, error) { return nil, e.handoffServer.StopProc(ctx, *hub, p) })
 }

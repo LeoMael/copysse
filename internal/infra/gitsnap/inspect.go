@@ -3,74 +3,21 @@ package gitsnap
 import (
 	"context"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/secretname"
 	"copysse/internal/infra/sys"
 )
 
 // maxListed es cuántos ignorados sensibles se nombran como mucho.
 const maxListed = 20
 
-// Archivos que suelen llevar secretos (docs/SERVIDOR.md §17, decisión 3;
-// ampliada con las auditorías B3 y R2-3 de la fase 3), por su nombre en
-// minúsculas y sin las colas de una copia (copyTails). Como lo que crea el
-// agente con uno de estos nombres se retiene al volver (N-6), ser amplio no
-// cuesta: credentials.go o secrets.py también cuentan.
-var (
-	sensitiveNames = []string{".env", ".envrc", ".npmrc", ".pypirc", ".netrc", ".git-credentials", ".pgpass",
-		".htpasswd", "kubeconfig", ".vault-token", ".terraformrc", ".s3cfg"}
-	sensitivePrefixes = []string{".env.", ".env-", ".env_", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa",
-		"credentials", "secrets", "secret.", "service-account", "service_account", "client_secret",
-		"application_default_credentials"}
-	sensitiveSuffixes = []string{".env", ".pem", ".key", ".p12", ".pfx", ".ppk", ".p8", ".jks", ".keystore", ".kdbx",
-		".tfstate", ".tfvars", ".tfvars.json"}
-	// sensitivePaths van por el final de la ruta entera.
-	sensitivePaths = []string{".docker/config.json", ".kube/config"}
-	// copyTails son las colas de una copia o de un descifrado
-	// (credentials.json.bak, service-account.json~, secrets.yaml.dec).
-	copyTails = []string{".bak", ".old", ".orig", "~", ".dec", ".backup"}
-)
-
 // sensitive dice si el nombre de un archivo suele llevar secretos: nunca
 // viaja sin --with-file (ni con git, donde suele estar ignorado, ni con el
 // árbol entero) ni se escribe al volver.
-func sensitive(name string) bool {
-	full := stripCopyTails("/" + strings.ToLower(name))
-	n := path.Base(full)
-	return contains(sensitiveNames, n) || hasAny(n, sensitivePrefixes, strings.HasPrefix) ||
-		hasAny(n, sensitiveSuffixes, strings.HasSuffix) || hasAny(full, sensitivePaths, func(s, p string) bool {
-		return strings.HasSuffix(s, "/"+p)
-	})
-}
-
-// stripCopyTails quita del final de p todas las colas de copia que haya
-// («a.key.bak~» es «a.key»), sin dejar vacío el nombre.
-func stripCopyTails(p string) string {
-	for {
-		before := p
-		for _, tail := range copyTails {
-			if strings.HasSuffix(p, tail) && len(path.Base(p)) > len(tail) {
-				p = strings.TrimSuffix(p, tail)
-			}
-		}
-		if p == before {
-			return p
-		}
-	}
-}
-
-// hasAny dice si match(s, p) es cierto para algún p de list.
-func hasAny(s string, list []string, match func(s, p string) bool) bool {
-	for _, p := range list {
-		if match(s, p) {
-			return true
-		}
-	}
-	return false
-}
+func sensitive(name string) bool { return secretname.Sensitive(name) }
 
 // runtimeFiles: el archivo del proyecto que pide cada entorno (§5.4).
 var runtimeFiles = []struct{ file, runtime string }{

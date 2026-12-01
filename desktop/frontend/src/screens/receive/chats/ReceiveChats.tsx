@@ -27,7 +27,7 @@ interface SpaceProps {
 /** Un espacio que no se pudo leer: en un grupo (p. ej., aún sin unirse) no es un fallo de lo tuyo y se dice en bajo. */
 function SpaceError({ space: { team, error } }: { space: StoredSpace }) {
   if (!error) return null;
-  if (team) return <p className="text-[13px] text-muted-foreground">No se pudo leer: {error}. Mira Servidor → Grupos.</p>;
+  if (team) return <p className="text-[0.8125rem] text-muted-foreground">No se pudo leer: {error}. Mira Servidor → Grupos.</p>;
   return <ErrorNote message={`No se pudo leer: ${error}`} todo="comprueba en Servidor → Estado que responde." />;
 }
 
@@ -39,10 +39,10 @@ function Space({ space, busy, onPull }: SpaceProps) {
   const rest = space.chats.length - pullable.length;
   return (
     <section aria-label={name} className="flex flex-col gap-2">
-      <h3 className="text-[13px] font-semibold">{name}
+      <h3 className="text-[0.8125rem] font-semibold">{name}
         {rest > 0 && <span className="font-normal text-muted-foreground"> · {conversationsText(rest)} más, ya al día aquí</span>}</h3>
       <SpaceError space={space} />
-      {!space.error && pullable.length === 0 && <p className="text-[13px] text-muted-foreground">No hay nada nuevo que traer.</p>}
+      {!space.error && pullable.length === 0 && <p className="text-[0.8125rem] text-muted-foreground">No hay nada nuevo que traer.</p>}
       {pullable.length > 0 && (
         <ul aria-label={`Para traer de ${name}`} className="divide-y divide-border rounded-lg border border-border">
           {pullable.map((c) => <StoredChatRow key={`${c.tool}/${c.id}`} chat={c} toolName={toolNameIn(tools, c.tool)} busy={busy} onPull={() => onPull(c.id)} />)}
@@ -66,7 +66,7 @@ export function ReceiveChats({ onDone, server, onNavigate }: ReceiveFlowProps) {
   };
   return (
     <>
-      <FlowSection n={2} title="Cuáles" status="active" description="Las que no están en este equipo o allí son más nuevas.">
+      <FlowSection n={2} wide title="Cuáles" status="active" description="Las que no están en este equipo o allí son más nuevas.">
         <ErrorNote message={content.error} todo="comprueba en Servidor → Estado que responde." />
         {content.loading && <ChatsSkeleton />}
         {content.data?.spaces.length === 0 && <EmptyState bare icon={<MessagesSquare />} title="Aún no hay nada guardado allí." />}

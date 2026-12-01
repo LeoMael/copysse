@@ -2,11 +2,20 @@
 @import "./tools.css";
 
 /*
+ * La zona de la pantalla (<main>, contenedor de tamaño «main») decide las disposiciones, no la ventana: se recolocan
+ * al redimensionar sin JavaScript.
+ * - fill: hay alto de sobra; la pantalla ocupa justo el alto y se desplaza por dentro (la cabecera se queda).
+ */
+@custom-variant fill (@container main (min-width: 40rem) and (min-height: 50rem));
+
+/*
  * Sistema de diseño de copysse: paleta neutra + un acento, rejilla de 8 px, radios y sombras coherentes.
  * Los colores son variables: el tema oscuro solo las redefine (prefers-color-scheme), sin variantes dark:.
  */
 
 :root {
+  /* Margen lateral de las pantallas: crece con la ventana. */
+  --gutter: clamp(1rem, 2.2vw, 4rem);
   --background: oklch(0.985 0.002 260);
   --surface: oklch(1 0 0);
   --surface-muted: oklch(0.967 0.003 260);
@@ -123,9 +132,10 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* Solo el salto: de centrar el diálogo se encarga su `translate`, que se suma a esto. */
 @keyframes pop-in {
-  from { opacity: 0; transform: translate(-50%, -48%) scale(0.97); }
-  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  from { opacity: 0; transform: translateY(0.75rem) scale(0.97); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes shimmer {
   from { background-position: -200% 0; }
@@ -141,12 +151,17 @@
   #root {
     height: 100%;
   }
+  /* Todo lo demás va en rem: letra y espacios crecen un poco en ventanas grandes (16 px hasta 1536, 16,5 a 1920, 17,3 a
+     2560 y 19 a 3840). En porcentaje: respeta el tamaño de letra y el zoom del usuario. */
+  html {
+    font-size: clamp(100%, calc(87.5% + 0.13vw), 125%);
+  }
   body {
     margin: 0;
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: 0.875rem;
     line-height: 1.5;
     font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
@@ -179,4 +194,28 @@
   background: linear-gradient(90deg, var(--surface-muted) 25%, var(--border) 50%, var(--surface-muted) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/*
+ * Apartados de un formulario (FlowGrid): una columna y, con ≥ 58 rem (@container form), dos. Es flex y no grid para que la
+ * barra de acciones, que va dentro, pueda pegarse abajo. Lo que no es un apartado ocupa todo el ancho.
+ */
+@utility flow-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: calc(var(--spacing) * 3);
+  > * {
+    width: 100%;
+    min-width: 0;
+  }
+  @container form (min-width: 58rem) {
+    > :is(section, form):not([data-wide]),
+    > [data-flow-stack] {
+      width: calc(50% - var(--spacing) * 1.5);
+    }
+    > section:has(+ [data-flow-stack]:empty) {
+      width: 100%;
+    }
+  }
 }

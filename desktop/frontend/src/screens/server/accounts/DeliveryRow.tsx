@@ -36,7 +36,7 @@ export function DeliveryRow({ delivery: d, toolName, busy, onPull, onRemove }: P
   const name = `${what}, de ${d.from}`;
   const { label, tone } = STATE[d.state];
   return (
-    <li aria-label={name} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+    <li aria-label={name} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border bg-surface px-4 py-3 shadow-xs">
       <ToolIcon tool={d.tool} name={toolName} size="sm" />
       <span className="flex min-w-60 flex-1 flex-col">
         <span className="text-sm font-medium">{what}</span>

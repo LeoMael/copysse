@@ -105,13 +105,23 @@ func (t *Tool) ReadExtensions(_ context.Context, acc domain.Account, refs []doma
 	}
 	var out []domain.ExtPayload
 	for _, r := range refs {
-		p, ok := t.find(acc.Name, r.Key())
+		p, ok := t.findRef(acc.Name, r)
 		if !ok {
 			return nil, nil, fmt.Errorf("no existe %s", r.Key())
 		}
 		out = append(out, p)
 	}
 	return out, nil, nil
+}
+
+// findRef es find, en el alcance de la referencia si lo dice.
+func (t *Tool) findRef(account string, r domain.ExtRef) (domain.ExtPayload, bool) {
+	for _, p := range t.Accounts[account] {
+		if p.Ext.Key == r.Key() && (r.Scope == "" || p.Ext.Scope == r.Scope) {
+			return p, true
+		}
+	}
+	return domain.ExtPayload{}, false
 }
 
 func (t *Tool) find(account, key string) (domain.ExtPayload, bool) {

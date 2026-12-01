@@ -1,10 +1,9 @@
 import { useState } from "react";
 import type { ExtInventory, ExtItem } from "../../../bridge/extTypes";
-import { bySource, clashing, extId, isFileKind, matchesExt, NO_FILTER, sortExts, whyNotCopyable, type ExtSource } from "../../../components/ext/extView";
+import { bySource, extId, isFileKind, matchesExt, NO_FILTER, sortExts, whyNotCopyable, type ExtSource } from "../../../components/ext/extView";
 import { passphraseProblem } from "../../../components/flow/passphrase";
 import { usePassphrasePair, type PassphraseInput } from "../../../components/flow/usePassphrasePair";
 import { useExtExportPath, useExtList } from "../../../hooks/extQueries";
-import { useAllAccounts } from "../../../hooks/queries";
 import { useOperation, type Operation } from "../../../hooks/useOperation";
 import type { Query } from "../../../hooks/useQuery";
 import { countText, formatSize } from "../../../lib/format";
@@ -44,19 +43,17 @@ export interface SendSkillsState {
   op: Operation;
 }
 
-function whyNotHere(x: ExtItem, clashes: Set<string>, via: SendFlowProps["via"]): string {
-  return whyNotCopyable(x, clashes) || (via === "server" && !isFileKind(x.kind) ? "no va al servidor: llévala en un archivo" : "");
+function whyNotHere(x: ExtItem, via: SendFlowProps["via"]): string {
+  return whyNotCopyable(x) || (via === "server" && !isFileKind(x.kind) ? "no va al servidor: llévala en un archivo" : "");
 }
 
 /** Lo elegido y lo que se puede elegir de la cuenta de origen. */
 function usePick({ via, tool, account, exts }: SendFlowProps, query: string) {
   const list = useExtList();
-  const accounts = useAllAccounts().data ?? [];
   const [ids, setIds] = useState<string[]>(exts ?? []);
   const [picked, setSource] = useState<string | null>(null);
   const items = list.data?.items ?? [];
-  const clashes = clashing(items, accounts);
-  const ok = sortExts(items.filter((x) => !whyNotHere(x, clashes, via)));
+  const ok = sortExts(items.filter((x) => !whyNotHere(x, via)));
   const sources = bySource(ok);
   const marked = ok.filter((x) => ids.includes(extId(x)));
   const first = marked[0] && `${marked[0].tool}/${marked[0].account}`;
@@ -65,7 +62,7 @@ function usePick({ via, tool, account, exts }: SendFlowProps, query: string) {
   const source = find(picked) ?? find(tool && `${tool}/${account ?? ""}`) ?? find(first) ?? sources.find((s) => s.tool === tool) ?? sources[0];
   const chosen = source?.items.filter((x) => ids.includes(extId(x))) ?? [];
   const others = marked.filter((x) => !chosen.includes(x));
-  const rejected = items.filter((x) => exts?.includes(extId(x))).map((x) => ({ name: x.name, why: whyNotHere(x, clashes, via) })).filter((r) => r.why);
+  const rejected = items.filter((x) => exts?.includes(extId(x))).map((x) => ({ name: x.name, why: whyNotHere(x, via) })).filter((r) => r.why);
   const visible = source?.items.filter((x) => matchesExt(x, { ...NO_FILTER, query })) ?? [];
   return { list, ids, setIds, sources, source, setSource, visible, chosen, others, rejected };
 }

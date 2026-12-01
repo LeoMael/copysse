@@ -38,11 +38,13 @@ export function TeamOverview({ onNavigate }: { onNavigate: Navigate }) {
         <ErrorNote message={teams.error} todo="comprueba que el servidor del grupo responde (en una terminal, ssh) y vuelve a abrir esta pantalla." />
         {teams.loading && <div role="status" aria-label="Mirando tus grupos…" className="flex flex-col gap-3"><Skeleton className="h-32" /><Skeleton className="h-32" /></div>}
         {teams.data?.length === 0 && <NoTeams />}
-        {teams.data?.map((t) => (
-          <TeamCard key={t.team} team={t} busy={busy} onConsent={() => a.consent(t)} onJoin={() => join(t.team)}
-            onChats={() => onNavigate({ screen: "server", tab: "chats", team: t.team })} onMembers={(mode) => a.askMember(t, mode)}
-            onLeave={() => a.leave(t)} />
-        ))}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,40rem),1fr))] items-start gap-4 empty:hidden">
+          {teams.data?.map((t) => (
+            <TeamCard key={t.team} team={t} busy={busy} onConsent={() => a.consent(t)} onJoin={() => join(t.team)}
+              onChats={() => onNavigate({ screen: "server", tab: "chats", team: t.team })} onMembers={(mode) => a.askMember(t, mode)}
+              onLeave={() => a.leave(t)} />
+          ))}
+        </div>
       </div>
       {a.asking && <MemberDialog ask={a.asking} known={a.known[a.asking.team.team]} onSubmit={a.submitMember} onClose={a.closeMember} />}
       <OpDialog title={a.kind ? TEAM_OP_TITLE[a.kind] : "Grupos"} op={a.op} onClosed={a.closed} />

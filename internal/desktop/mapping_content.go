@@ -42,7 +42,8 @@ func storedOf(c app.HubStoredChat) StoredChat {
 	out := StoredChat{Tool: string(c.Tool), ID: san(c.ID), Title: san(c.Title), Project: san(c.Project.Name),
 		Author: san(c.Author.Label()), By: san(c.By.Label()), Rev: c.Rev, Versions: c.Versions, Size: c.Size,
 		StoredSize: c.StoredSize, PushedAt: rfc3339(c.PushedAt), Status: string(c.Status),
-		StatusLabel: present.StatusLabel(c.Status), LocalAccount: san(c.LocalAccount)}
+		StatusLabel: present.StatusLabel(c.Status), LocalAccount: san(c.LocalAccount),
+		CanRead: c.CanRead, CanRemove: c.Keep == nil, KeepNote: userMessage(c.Keep)}
 	if c.Parent != nil {
 		out.Parent = san(c.Parent.ID)
 	}

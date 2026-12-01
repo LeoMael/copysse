@@ -1,4 +1,4 @@
-import { QueryCache } from "./queryCache";
+import { MAX_IDLE, QueryCache } from "./queryCache";
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -66,6 +66,46 @@ describe("QueryCache (stale-while-revalidate)", () => {
     await run;
     await vi.waitFor(() => expect(cache.read("k").data).toBe(2));
     expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
+  it("lo que nadie ve ya no se acumula: lo pesado se olvida al cerrarlo y del resto quedan las últimas", async () => {
+    const cache = new QueryCache();
+    const see = async (key: string) => {
+      const off = cache.subscribe(key, () => {});
+      await cache.fetch(key, async () => key);
+      off();
+      await Promise.resolve();
+    };
+    for (let i = 0; i < 500; i++) await see(`chatPage:${i}`);
+    expect(cache.size).toBe(0);
+    await see("chats:todas");
+    for (let i = 0; i < 500; i++) await see(`chatInfo:${i}`);
+    expect(cache.size).toBe(MAX_IDLE);
+    expect(cache.read("chatInfo:499").data).toBe("chatInfo:499");
+    expect(cache.read("chats:todas").data).toBeUndefined();
+  });
+
+  it("lo que se ve no se olvida nunca, tampoco al cambiar de suscriptor", async () => {
+    const cache = new QueryCache();
+    const off = cache.subscribe("chatPage:a", () => {});
+    await cache.fetch("chatPage:a", async () => 1);
+    off();
+    const again = cache.subscribe("chatPage:a", () => {});
+    await Promise.resolve();
+    for (let i = 0; i < 200; i++) await cache.fetch(`chatInfo:${i}`, async () => i);
+    expect(cache.read("chatPage:a").data).toBe(1);
+    again();
+  });
+
+  it("si se cierra mientras llega, lo pesado se olvida al llegar", async () => {
+    const cache = new QueryCache();
+    const d = deferred<number>();
+    const off = cache.subscribe("serverChat:a", () => {});
+    const run = cache.fetch("serverChat:a", () => d.promise);
+    off();
+    d.resolve(1);
+    await run;
+    expect(cache.size).toBe(0);
   });
 
   it("un error se guarda en lenguaje llano sin borrar los datos anteriores", async () => {

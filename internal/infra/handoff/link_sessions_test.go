@@ -205,19 +205,19 @@ func TestInstallScriptUpdate(t *testing.T) {
 	src := filepath.Join(t.TempDir(), "copysse")
 	l := Link{SSH: localShell{home: home}}
 	write(src, "#!/bin/sh\necho nuevo\n")
-	if _, err := l.Install(context.Background(), linkSrv, src); err != nil || read(cur) != read(src) || read(prev) != old {
+	if _, err := l.Install(context.Background(), linkSrv, src, ""); err != nil || read(cur) != read(src) || read(prev) != old {
 		t.Fatalf("actualizar: %v %q %q", err, read(cur), read(prev))
 	}
 	// Arranca como temporal, pero no en su sitio: vuelve el de antes.
 	before := read(cur)
 	write(src, "#!/bin/sh\ncase \"$0\" in */copysse) exit 1;; esac\nexit 0\n")
-	if _, err := l.Install(context.Background(), linkSrv, src); !errors.Is(err, app.ErrEnvIncomplete) ||
+	if _, err := l.Install(context.Background(), linkSrv, src, ""); !errors.Is(err, app.ErrEnvIncomplete) ||
 		!strings.Contains(err.Error(), "se dejó el que había") || read(cur) != before {
 		t.Fatalf("no arranca: %v %q", err, read(cur))
 	}
 	// Ni como temporal: no se toca nada.
 	write(src, "#!/bin/sh\nexit 1\n")
-	if _, err := l.Install(context.Background(), linkSrv, src); err == nil || read(cur) != before {
+	if _, err := l.Install(context.Background(), linkSrv, src, ""); err == nil || read(cur) != before {
 		t.Fatalf("no arranca nunca: %v", err)
 	}
 	left, _ := os.ReadDir(bin)
@@ -227,7 +227,30 @@ func TestInstallScriptUpdate(t *testing.T) {
 	// Sin uno anterior y que no arranca en su sitio: no deja nada.
 	mustAll(t, os.Remove(cur), os.Remove(prev))
 	write(src, "#!/bin/sh\ncase \"$0\" in */copysse) exit 1;; esac\nexit 0\n")
-	if _, err := l.Install(context.Background(), linkSrv, src); err == nil || fileExists(cur) || fileExists(prev) {
+	if _, err := l.Install(context.Background(), linkSrv, src, ""); err == nil || fileExists(cur) || fileExists(prev) {
 		t.Fatalf("primera vez sin arrancar: %v", err)
+	}
+}
+
+// TestLinkThereUnreadable (B1 y B7): un traspaso ilegible llega como tal, con
+// lo que no vale en blanco, y el corte se dice.
+func TestLinkThereUnreadable(t *testing.T) {
+	sh := &fakeShell{out: domain.HandoffMark + "\n" + `{"v":1,"ok":true,"data":{"truncated":true,"handoffs":[` +
+		`{"id":"h-20261130-1200-abcd","unreadable":true,"tool":"x;y","work":"../x","tmux":"a;b","from":"sin arroba","chat":"` + remoteChat +
+		`","live":{"state":"running"},"live_error":"dañado"},{"id":"x","unreadable":true}],"agents":[]}}` + "\n"}
+	got, err := Link{SSH: sh}.There(context.Background(), linkSrv, "")
+	if err != nil || len(got.Handoffs) != 1 || !got.Truncated {
+		t.Fatalf("%+v %v", got, err)
+	}
+	if h := got.Handoffs[0]; !h.Unreadable || h.Tool != "" || h.Work != "" || h.Tmux != "" || h.Chat != remoteChat || h.LiveErr != "dañado" || !h.MayRun() {
+		t.Fatalf("%+v", h)
+	}
+	var b strings.Builder
+	for i := 0; i < maxThere+1; i++ {
+		fmt.Fprintf(&b, `,{"id":"h-20261130-1200-%04x","unreadable":true}`, i)
+	}
+	sh.out = domain.HandoffMark + "\n" + `{"v":1,"ok":true,"data":{"handoffs":[` + b.String()[1:] + `]}}` + "\n"
+	if got, err := (Link{SSH: sh}).There(context.Background(), linkSrv, ""); err != nil || len(got.Handoffs) != maxThere || !got.Truncated {
+		t.Fatalf("%v", err)
 	}
 }

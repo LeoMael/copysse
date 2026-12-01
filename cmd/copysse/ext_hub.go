@@ -48,6 +48,7 @@ func (c *cli) cmdExtPush(ctx context.Context, args []string) error {
 	fs.BoolVar(&req.Fav, "fav", false, "las favoritas que tenga la cuenta")
 	kinds := fs.String("kind", "", kindFlagHelp)
 	all := fs.Bool("all", false, "todas las extensiones de "+extKindList())
+	scope := fs.String("scope", "", scopeFlagHelp)
 	fs.BoolVar(&req.Replace, "replace", false, "subir también las que se separaron (la del servidor queda como versión anterior)")
 	fs.BoolVar(&req.WithSecrets, "with-secrets", false, "subir también las que llevan posibles secretos (peligro: --accept with_secrets)")
 	f := addExtHub(fs)
@@ -61,6 +62,9 @@ func (c *cli) cmdExtPush(ctx context.Context, args []string) error {
 	}
 	if err == nil {
 		req.Select, err = pushSelection(pos, *kinds, *all, req.Fav)
+	}
+	if err == nil {
+		req.Select.Scope, err = parseScope(*scope)
 	}
 	if err != nil {
 		return c.optionErr(name, args, err)
@@ -109,6 +113,7 @@ func (c *cli) cmdExtPull(ctx context.Context, args []string) error {
 	fs.BoolVar(&req.Fav, "fav", false, "las favoritas")
 	fs.BoolVar(&req.All, "all", false, "todas")
 	fs.BoolVar(&req.Replace, "replace", false, "reemplazar, con respaldo, las que aquí son distintas; por defecto se conservan")
+	fs.BoolVar(&req.AllowPlugin, "allow-plugin", false, allowPluginHelp)
 	list := fs.Bool("list", false, "solo listar lo que hay en el servidor")
 	f := addExtHub(fs)
 	f.addDryRun(fs)

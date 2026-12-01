@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FlowGrid, FlowStack } from "../../components/flow/FlowGrid";
 import { useFileKind } from "../../hooks/queries";
 import { AccountImportPanel } from "../receiveAccount/AccountImportPanel";
 import { ChatsImportPanel } from "../receiveChats/ChatsImportPanel";
@@ -27,13 +28,13 @@ export function ImportFlow({ expected, tool, account, path: initialPath, onNavig
   const known = kind.data && isKnownKind(kind.data.kind) ? kind.data.kind : undefined;
   const home = onFinish ?? { label: "Volver al inicio", run: () => onNavigate({ screen: "home" }) };
   return (
-    <div className="flex flex-col gap-3">
+    <FlowGrid>
       <FileSection expected={expected} path={path} onPath={setPath} kind={kind} />
-      {!path && <PendingSections titles={NEXT_SECTIONS[expected ?? "any"]} from={2} />}
+      <FlowStack>{!path && <PendingSections titles={NEXT_SECTIONS[expected ?? "any"]} from={2} />}</FlowStack>
       {!known && <ImportAside path={path} kind={expected} />}
       {known === "account" && <AccountImportPanel key={path} path={path} tool={tool} account={account} onHome={home} />}
       {known === "extensions" && <SkillsImportPanel key={path} path={path} detail={kind.data?.detail ?? []} tool={tool} account={account} onHome={home} />}
       {known === "conversations" && <ChatsImportPanel key={path} path={path} onHome={home} />}
-    </div>
+    </FlowGrid>
   );
 }

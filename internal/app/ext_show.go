@@ -48,6 +48,8 @@ type ExtDetail struct {
 	Content  *ExtContent // nil si solo se muestra (no hay archivos que leer)
 	Code     []string    // qué ejecuta
 	Favorite bool
+	// InBundle: está en un paquete (Inspect), no en este equipo.
+	InBundle bool
 	// Remote, en RemoteShow, es lo que dice el servidor de ella (nil en Show).
 	Remote   *HubExtLine
 	Warnings []domain.Warning
@@ -79,7 +81,7 @@ func (s *Skills) Show(ctx context.Context, req ExtShowRequest) (*ExtDetail, erro
 		return nil, err
 	}
 	out.Warnings = mergeWarnings(out.Warnings, ws)
-	out.Files, out.Code = fileInfos(p.Files), s.codeHints(p.Files)
+	out.Files, out.Code = fileInfos(p.Files), s.allHints(p.Files)
 	out.Content, err = s.content(p, req.File)
 	return out, err
 }
@@ -162,7 +164,12 @@ func mergeWarnings(a, b []domain.Warning) []domain.Warning {
 	return out
 }
 
-// codeHints es extkit.CodeHints sin posibles secretos.
+// codeHints es extkit.CodeHints sin posibles secretos (para un plan).
 func (s *Skills) codeHints(files []domain.PayloadFile) []string {
-	return redactedHints(s.d.Secrets, files)
+	return extkit.CodeHints(files, s.d.Secrets.Redact)
+}
+
+// allHints es extkit.AllCodeHints sin posibles secretos.
+func (s *Skills) allHints(files []domain.PayloadFile) []string {
+	return extkit.AllCodeHints(files, s.d.Secrets.Redact)
 }

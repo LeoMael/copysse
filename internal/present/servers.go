@@ -206,13 +206,14 @@ func HubAccountPreview(pv *app.HubAccountPreview) Lines {
 
 // AccountPushResult dibuja `push --account`.
 func AccountPushResult(r *app.AccountPushResult) Lines {
-	how := "te pedirá la misma frase de entrega"
+	how := ": copysse pull --account (te pedirá la misma frase de entrega)"
 	if r.Delivery.NoPassphrase() {
-		how = "sin frase; necesita copysse v0.4.0 o posterior"
+		how = ", instálala sin frase con copysse v0.4.0 o posterior (copysse pull --account --no-delivery-passphrase --delivery " +
+			san(r.Delivery.ID) + ")"
 	}
 	return Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ Sesión de %s guardada en %s (entrega %s, caduca en %s).",
 		r.Delivery.Tool, san(r.Server), r.Delivery.ID, time.Until(r.Delivery.ExpiresAt).Round(time.Minute))},
-		{Kind: KindInfo, Text: "En el otro equipo: copysse pull --account (" + how + ")."}}
+		{Kind: KindInfo, Text: "En el otro equipo" + how + "."}}
 }
 
 // AccountPullResult dibuja `pull --account`.

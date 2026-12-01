@@ -30,16 +30,16 @@ export function HandoffCard({ entry: h, onBack }: { entry: HandoffEntry; onBack:
         <ToolIcon tool={h.tool} name={toolName(h.tool, "")} />
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="text-sm font-semibold leading-5">{h.project} <span className="font-normal text-muted-foreground">en {h.server}</span></p>
-          <p className="truncate text-[13px] text-muted-foreground" title={h.title}>«{sessionTitle(h.title)}»</p>
+          <p className="truncate text-[0.8125rem] text-muted-foreground" title={h.title}>«{sessionTitle(h.title)}»</p>
         </div>
-        <span className="flex shrink-0 items-center gap-2 text-[13px] font-medium"><StatusDot tone={status.tone} />{status.label}</span>
+        <span className="flex shrink-0 items-center gap-2 text-[0.8125rem] font-medium"><StatusDot tone={status.tone} />{status.label}</span>
       </div>
-      <p className="text-[13px] leading-5">
+      <p className="text-[0.8125rem] leading-5">
         {h.error ? `No se pudo preguntar al servidor: ${h.error}` : h.stateLabel}
         {!h.error && h.lastActivity && <span className="text-muted-foreground"> · última actividad {formatRelative(h.lastActivity)}</span>}
       </p>
       {h.kept && (
-        <p className="text-[13px] leading-5 text-warning-foreground">
+        <p className="text-[0.8125rem] leading-5 text-warning-foreground">
           Ya lo trajiste, pero el servidor se quedó como estaba (la carpeta de trabajo y la conversación siguen allí): tráelo otra vez para traer lo nuevo y limpiarlo.
         </p>
       )}

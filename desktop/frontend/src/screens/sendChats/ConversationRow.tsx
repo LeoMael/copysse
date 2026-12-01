@@ -4,19 +4,21 @@ import { Checkbox } from "../../components/ui/checkbox";
 import { cn } from "../../lib/cn";
 import { baseName, formatRelative, formatSize, sessionTitle } from "../../lib/format";
 
-/** Alto fijo de cada fila (lo usa la virtualización). */
-export const ROW_HEIGHT = 56;
+/** Alto fijo de cada fila, en rem (lo usa la virtualización). */
+export const ROW_REM = 3.5;
 
 interface Props {
   s: Session;
+  /** Alto en px. */
+  height: number;
   checked: boolean;
   onToggle: () => void;
 }
 
 /** Una conversación: título legible, cuándo y en qué proyecto; a la derecha, «abierta ahora» y su tamaño. */
-export function ConversationRow({ s, checked, onToggle }: Props) {
+export function ConversationRow({ s, height, checked, onToggle }: Props) {
   return (
-    <li style={{ height: ROW_HEIGHT }} className="border-b border-border last:border-b-0">
+    <li style={{ height }} className="border-b border-border last:border-b-0">
       <label className={cn("flex h-full cursor-pointer items-center gap-3 px-4 transition-colors hover:bg-surface-muted/60", checked && "bg-primary-soft/40 hover:bg-primary-soft/60")}>
         <Checkbox checked={checked} onCheckedChange={onToggle} />
         <span className="flex min-w-0 flex-1 flex-col">

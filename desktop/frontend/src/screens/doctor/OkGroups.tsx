@@ -12,7 +12,7 @@ export function OkGroups({ checks, nameOf }: { checks: Check[]; nameOf: (tool: s
   if (groups.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label="Comprobaciones correctas">
-      <h2 className="text-[13px] font-semibold">Comprobaciones correctas</h2>
+      <h2 className="text-[0.8125rem] font-semibold">Comprobaciones correctas</h2>
       <Card className="flex flex-col divide-y divide-border px-4 py-1">
         {groups.map(([tool, list]) => (
           <Disclosure key={tool} className="py-2" label={

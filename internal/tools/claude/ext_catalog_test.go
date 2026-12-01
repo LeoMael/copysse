@@ -45,7 +45,7 @@ func TestExtCatalogUserExtensions(t *testing.T) {
 	checkRow("skill:beta", "Hace beta", false, false)
 	checkRow("command:git/sync", "Sincroniza", false, false)
 	checkRow("agent:revisor", "Revisa código", false, false)
-	checkRow("agent:con-mcp", "Usa MCP", false, true)
+	checkRow("agent:con-mcp", "Usa MCP", true, true)
 	e, _ := extByKey(l.Items, "agent:con-mcp", domain.OriginUser)
 	if !hasWarn(e.Warnings, domain.WarnSecrets) {
 		t.Errorf("el agente con mcpServers debe avisar de secretos: %+v", e.Warnings)

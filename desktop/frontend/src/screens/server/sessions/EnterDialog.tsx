@@ -12,7 +12,7 @@ export function EnterDialog({ handoff: h, server, onClose }: { handoff: RemoteHa
       <DialogContent title={`Entrar en ${handoffName(h)}`} description={`El agente está en ${server}, en una sesión que sigue aunque cierres la terminal.`} onEscape={onClose}>
         {h.attach
           ? <>
-            <p className="text-[13px] text-muted-foreground">Copia esta orden y pégala en una terminal de este equipo. Para salir sin parar al agente: Ctrl+B y después D.</p>
+            <p className="text-[0.8125rem] text-muted-foreground">Copia esta orden y pégala en una terminal de este equipo. Para salir sin parar al agente: Ctrl+B y después D.</p>
             <CommandBox command={h.attach} label="Orden para entrar" />
           </>
           : <ErrorNote message="Ya no está en una sesión en la que se pueda entrar." />}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -76,11 +77,11 @@ func (e *Extensions) readSource(ctx context.Context, tg Target, sel ExtSelection
 	if err != nil {
 		return nil, err
 	}
-	list, err := listWith(ctx, cat, acc, q)
+	list, err := e.listWith(ctx, t, cat, acc, q)
 	if err != nil {
 		return nil, err
 	}
-	items, err := pickRows(list.Items, sel, forExport)
+	items, both, err := pickRows(list.Items, sel, forExport)
 	if err != nil {
 		return nil, fmt.Errorf("elegir extensiones de %s: %w", tg.Tool, err)
 	}
@@ -88,39 +89,79 @@ func (e *Extensions) readSource(ctx context.Context, tg Target, sel ExtSelection
 	if err != nil {
 		return nil, err
 	}
-	return &extSource{tool: t, acc: acc, items: items, payloads: ps, warnings: append(list.Warnings, ws...)}, nil
+	markCode(ps, items)
+	return &extSource{tool: t, acc: acc, items: items, payloads: ps, warnings: append(append(list.Warnings, both...), ws...)}, nil
 }
 
 // pickRows elige de rows lo que pide sel. Por referencia, lo que no se
-// puede copiar es un error que dice por qué; por tipo, se omite.
-func pickRows(rows []domain.Extension, sel ExtSelection, forExport bool) ([]domain.Extension, error) {
+// puede copiar es un error que dice por qué; por tipo, se omite. Una que está
+// en la cuenta y en el equipo va una sola vez por tipo (la de la cuenta) y se
+// avisa de la otra; por referencia hay que decir cuál.
+func pickRows(rows []domain.Extension, sel ExtSelection, forExport bool) ([]domain.Extension, []domain.Warning, error) {
+	if sel.Scope != "" {
+		rows = slices.DeleteFunc(slices.Clone(rows), func(x domain.Extension) bool { return x.Scope != sel.Scope })
+	}
+	if len(sel.Refs) > 0 {
+		picked, err := pickRefs(rows, sel.Refs, forExport)
+		return picked, nil, err
+	}
 	var picked []domain.Extension
-	seen := map[string]bool{}
-	add := func(x domain.Extension) {
-		if id := x.Key + "\x00" + string(x.Origin) + "\x00" + x.Project; !seen[id] {
-			seen[id] = true
+	var both []string
+	for _, x := range rows {
+		switch {
+		case !extkit.Wanted(sel.Kinds, x.Kind) || copiable(x, forExport) != nil:
+		case x.Scope == domain.ScopeMachine && inAccount(rows, x):
+			both = append(both, x.Key)
+		default:
 			picked = append(picked, x)
 		}
 	}
-	for _, r := range sel.Refs {
+	if len(picked) == 0 {
+		return nil, nil, ErrNoExtensions
+	}
+	return picked, bothWarning(both), nil
+}
+
+// pickRefs son las filas de refs, sin repetir.
+func pickRefs(rows []domain.Extension, refs []domain.ExtRef, forExport bool) ([]domain.Extension, error) {
+	var picked []domain.Extension
+	seen := map[domain.ExtRef]bool{}
+	for _, r := range refs {
 		x, err := matchRef(rows, r)
+		if err == nil {
+			err = copiable(x, forExport)
+		}
 		if err != nil {
 			return nil, err
 		}
-		if err := copiable(x, forExport); err != nil {
-			return nil, err
+		if !seen[x.Place()] {
+			seen[x.Place()] = true
+			picked = append(picked, x)
 		}
-		add(x)
-	}
-	for _, x := range rows {
-		if len(sel.Kinds) > 0 && extkit.Wanted(sel.Kinds, x.Kind) && copiable(x, forExport) == nil {
-			add(x)
-		}
-	}
-	if len(picked) == 0 {
-		return nil, ErrNoExtensions
 	}
 	return picked, nil
+}
+
+// inAccount: la misma, del usuario, está también en la cuenta.
+func inAccount(rows []domain.Extension, x domain.Extension) bool {
+	return slices.ContainsFunc(rows, func(o domain.Extension) bool {
+		return o.Key == x.Key && o.Origin == x.Origin && o.Scope == domain.ScopeAccount
+	})
+}
+
+// bothWarning avisa de las del equipo que no van porque va la de la cuenta.
+func bothWarning(keys []string) []domain.Warning {
+	if len(keys) == 0 {
+		return nil
+	}
+	return []domain.Warning{{Code: domain.WarnExtOtherScope, Text: fmt.Sprintf(
+		"%s: está en la cuenta y también en el equipo; va la de la cuenta y la del equipo no (elígela con --scope machine)",
+		strings.Join(keys, ", "))}}
+}
+
+// bothWarnings son los de bothWarning entre ws.
+func bothWarnings(ws []domain.Warning) []domain.Warning {
+	return slices.DeleteFunc(slices.Clone(ws), func(w domain.Warning) bool { return w.Code != domain.WarnExtOtherScope })
 }
 
 // matchRef busca la extensión que nombra r. Si hay varias con la misma
@@ -128,7 +169,7 @@ func pickRows(rows []domain.Extension, sel ExtSelection, forExport bool) ([]doma
 func matchRef(rows []domain.Extension, r domain.ExtRef) (domain.Extension, error) {
 	var cands, users []domain.Extension
 	for _, x := range rows {
-		if x.Key != r.Key() || r.Origin != "" && x.Origin != r.Origin || r.Project != "" && x.Project != r.Project {
+		if !refMatches(r, x) {
 			continue
 		}
 		cands = append(cands, x)
@@ -143,12 +184,15 @@ func matchRef(rows []domain.Extension, r domain.ExtRef) (domain.Extension, error
 		return domain.Extension{}, extNotFound("no encuentro %s", r.Key())
 	case len(users) == 1:
 		return users[0], nil
+	case len(users) > 1:
+		return domain.Extension{}, usageHint(r.Key()+" está en la cuenta y también en el equipo: elige cuál",
+			" (--scope account o --scope machine)")
 	}
 	origins := make([]string, len(cands))
 	for i, x := range cands {
 		origins[i] = string(x.Origin)
 	}
-	return domain.Extension{}, fmt.Errorf("hay varias %s (origen %s): indica el origen", r.Key(), strings.Join(origins, ", "))
+	return domain.Extension{}, usageError("hay varias %s y ninguna es tuya (origen %s)", r.Key(), strings.Join(origins, ", "))
 }
 
 // copiable dice si x se puede leer para copiarla, y si no, por qué.
@@ -169,10 +213,10 @@ func copiable(x domain.Extension, forExport bool) error {
 // por cada una; devuelve una copia que app puede modificar.
 func readPayloads(ctx context.Context, rd ExtensionReader, acc domain.Account, rows []domain.Extension) ([]domain.ExtPayload, []domain.Warning, error) {
 	refs := make([]domain.ExtRef, len(rows))
-	byKey := make(map[string]domain.Extension, len(rows))
+	asked := make(map[domain.ExtRef]domain.Extension, len(rows))
 	for i, x := range rows {
-		refs[i] = domain.ExtRef{Kind: x.Kind, Name: x.Name, Origin: x.Origin, Project: x.Project}
-		byKey[x.Key] = x
+		refs[i] = x.Ref()
+		asked[x.Place()] = x
 	}
 	ps, ws, err := rd.ReadExtensions(ctx, acc, refs)
 	if err != nil {
@@ -183,10 +227,12 @@ func readPayloads(ctx context.Context, rd ExtensionReader, acc domain.Account, r
 	}
 	out := append([]domain.ExtPayload(nil), ps...)
 	for i := range out {
-		row, ok := byKey[out[i].Ext.Key]
+		row, ok := asked[out[i].Ext.Place()]
 		if !ok {
-			return nil, nil, fmt.Errorf("leer las extensiones de %s: el adaptador devolvió %q, que no pedí", acc.Tool, out[i].Ext.Key)
+			return nil, nil, fmt.Errorf("leer las extensiones de %s: el adaptador devolvió %q (%s), que no pedí", acc.Tool,
+				out[i].Ext.Key, out[i].Ext.Scope)
 		}
+		delete(asked, row.Place())
 		out[i].Ext.RunsCode = out[i].Ext.RunsCode || row.RunsCode
 		out[i].Ext.HasSecrets = out[i].Ext.HasSecrets || row.HasSecrets
 	}

@@ -10,8 +10,9 @@ import (
 // ConfirmGate es el Confirmer de las órdenes del servidor (docs/SERVIDOR.md
 // §7), igual para la CLI, --json y la app de escritorio:
 //   - una confirmación nombrada en Accept (--accept ID) se acepta siempre;
-//   - una de peligro sin --accept nunca se acepta, en ningún modo: queda
-//     pendiente y la operación termina con NeedsConfirmation (código 3);
+//   - una de peligro sin --accept nunca se acepta con -y: queda pendiente y
+//     la operación termina con NeedsConfirmation (código 3), salvo que haya
+//     alguien de verdad a quien preguntársela (AskDanger);
 //   - una normal se acepta con Yes (-y) o la contesta Ask (la terminal);
 //     sin Ask (--json) queda pendiente.
 //
@@ -20,6 +21,7 @@ type ConfirmGate struct {
 	yes     bool
 	accept  map[string]bool
 	ask     Confirmer
+	danger  bool // las de peligro se le preguntan a ask
 	pending []domain.Confirmation
 	chosen  []ChosenOption
 }
@@ -45,11 +47,17 @@ func NewConfirmGate(yes bool, accept []string, ask Confirmer) *ConfirmGate {
 	return g
 }
 
+// AskDanger hace que las de peligro se le pregunten a ask, que tiene que ser
+// una persona (una terminal), también con -y.
+func (g *ConfirmGate) AskDanger() { g.danger = g.ask != nil }
+
 // Confirm aplica las reglas del tipo.
 func (g *ConfirmGate) Confirm(ctx context.Context, q domain.Confirmation) (bool, error) {
 	switch {
 	case g.accept[q.ID]:
 		return true, nil
+	case q.Danger && g.danger:
+		return g.ask.Confirm(ctx, q)
 	case q.Danger:
 	case g.yes:
 		return true, nil
@@ -88,7 +96,7 @@ func (g *ConfirmGate) missing(asks []domain.Confirmation) []domain.Confirmation 
 		if g.accept[q.ID] {
 			continue
 		}
-		if q.Danger || (!g.yes && g.ask == nil) {
+		if q.Danger && !g.danger || (!q.Danger && !g.yes && g.ask == nil) {
 			out = append(out, q)
 		}
 	}

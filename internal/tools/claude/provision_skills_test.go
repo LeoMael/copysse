@@ -3,7 +3,10 @@ package claude
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"copysse/internal/domain"
 )
 
 // --copy skills no lleva la caché de claude.ai (skills/synced) ni su papelera
@@ -55,5 +58,24 @@ func TestProvisionSkillsExcludesSyncedSymlink(t *testing.T) {
 	}
 	if len(pp.Warnings) != 0 {
 		t.Errorf("no debería avisar de nada: %v", pp.Warnings)
+	}
+}
+
+// Una skill que es también un plugin se copia (es entre cuentas propias), pero
+// se avisa.
+func TestProvisionSkillsWarnsPlugins(t *testing.T) {
+	home := sandbox(t)
+	src := filepath.Join(home, ".claude")
+	writeMode(t, filepath.Join(src, "skills", "s1", "SKILL.md"), "skill\n", 0o644)
+	writeMode(t, filepath.Join(src, "skills", "plug", ".claude-plugin", "plugin.json"), "{}\n", 0o644)
+	to := acc(home, "nueva")
+
+	pp := provision(t, acc(home, "default"), to, []string{"skills"})
+
+	if len(pp.Warnings) != 1 || pp.Warnings[0].Code != domain.WarnExtPlugin || !strings.Contains(pp.Warnings[0].Text, "plug") {
+		t.Errorf("%v", pp.Warnings)
+	}
+	if _, err := os.Stat(filepath.Join(to.Home, "skills", "plug", ".claude-plugin", "plugin.json")); err != nil {
+		t.Error(err)
 	}
 }

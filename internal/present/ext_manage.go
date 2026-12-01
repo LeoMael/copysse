@@ -18,6 +18,8 @@ func ExtShow(r *app.ExtDetail) Lines {
 	if l := r.Remote; l != nil {
 		out = append(out, extStoredLine(*l, "  En el servidor: "))
 		out = out.add(KindInfo, fmt.Sprintf("  Versión n.º %d, %s", l.Rev, text.HumanSize(l.Bytes)))
+	} else if r.InBundle {
+		out = out.add(KindInfo, "  En el paquete: no está instalada")
 	} else {
 		out = out.add(KindInfo, "  Origen: "+ExtOriginLabel(x.Origin)+" · alcance: "+ExtScopeLabel(x)+" · "+ExtTransferLabel(x.Transfer))
 	}
@@ -32,6 +34,9 @@ func ExtShow(r *app.ExtDetail) Lines {
 	}
 	if r.Favorite {
 		out = out.add(KindInfo, "  Favorita")
+	}
+	if x.Plugin {
+		out = out.add(KindDanger, "  Es también un plugin o lleva uno dentro: puede ejecutar código al abrir una sesión, sin usarla")
 	}
 	for _, c := range r.Code {
 		out = out.add(KindWarn, "  Ejecuta: "+san(c))
@@ -104,15 +109,15 @@ func ExtRemoveResult(r *app.ExtRemoveResult) Lines {
 }
 
 // ExtTrashTable dibuja la papelera.
-func ExtTrashTable(ts []domain.ExtTrashed, warns []domain.Warning) Lines {
-	if len(ts) == 0 {
-		return append(info("La papelera de extensiones está vacía."), Warnings(warns)...)
+func ExtTrashTable(l *app.ExtTrashList) Lines {
+	if len(l.Items) == 0 {
+		return append(info("La papelera de extensiones está vacía."), Warnings(l.Warnings)...)
 	}
 	var out Lines
-	for _, t := range ts {
+	for _, t := range l.Items {
 		out = append(out, trashedLine(t))
 	}
-	return append(out, Warnings(warns)...)
+	return append(out, Warnings(l.Warnings)...)
 }
 
 func trashedLine(t domain.ExtTrashed) Line {
@@ -120,8 +125,20 @@ func trashedLine(t domain.ExtTrashed) Line {
 	if t.Account != "" {
 		place += "/" + t.Account
 	}
-	return Line{KindInfo, fmt.Sprintf("%s  %s  %s  %s  hasta el %s", t.ID, san(t.Key()), san(place), text.HumanSize(t.Size),
-		when(t.Expires()))}
+	line := fmt.Sprintf("%s  %s  %s  %s  hasta el %s", t.ID, san(t.Key()), san(place), text.HumanSize(t.Size), when(t.Expires()))
+	if t.Damaged {
+		line = fmt.Sprintf("%s  %s  %s  %s  %s", t.ID, san(t.Key()), san(place), text.HumanSize(t.Size), ExtTrashProblem(t))
+	}
+	return Line{KindInfo, line}
+}
+
+// ExtTrashProblem dice qué no cuadra en una extensión de la papelera ("" =
+// nada).
+func ExtTrashProblem(t domain.ExtTrashed) string {
+	if !t.Damaged {
+		return ""
+	}
+	return "no está como se guardó: se devuelve tal como esté"
 }
 
 // ExtRestoreResult dibuja lo restaurado.
@@ -134,14 +151,14 @@ func ExtRestoreResult(ts []domain.ExtTrashed) Lines {
 }
 
 func extTrashPreview(pv *app.ExtTrashPreview) Lines {
-	if len(pv.Items) == 0 {
+	if len(pv.Items)+len(pv.Broken) == 0 {
 		return info("No hay nada que borrar de la papelera.")
 	}
 	out := Lines(nil).add(KindDanger, "Se borrarán para siempre de la papelera:")
 	for _, t := range pv.Items {
 		out = append(out, trashedLine(t))
 	}
-	return out.add(KindInfo, "En total, "+text.HumanSize(pv.Size)+".")
+	return append(out, brokenLines(pv.Broken)...).add(KindInfo, "En total, "+text.HumanSize(pv.Size)+".")
 }
 
 // ExtTrashEmptyResult dibuja el resultado de `ext trash empty`.
@@ -150,10 +167,10 @@ func ExtTrashEmptyResult(r *app.ExtTrashEmptyResult) Lines {
 	case r.DryRun:
 		return info("(--dry-run: no se borró nada)")
 	case len(r.Deleted) == 0:
-		return nil
+		return brokenDeleted(r.Broken)
 	}
-	return Lines(nil).add(KindOK, "✓ "+text.Pluralf(len(r.Deleted), "%d extensión borrada", "%d extensiones borradas")+
-		" para siempre ("+text.HumanSize(r.Size)+")")
+	return append(Lines(nil).add(KindOK, "✓ "+text.Pluralf(len(r.Deleted), "%d extensión borrada", "%d extensiones borradas")+
+		" para siempre ("+text.HumanSize(r.Size)+")"), brokenDeleted(r.Broken)...)
 }
 
 // ExtFavorites dibuja las favoritas.

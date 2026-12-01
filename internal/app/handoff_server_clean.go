@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -185,16 +186,20 @@ func (s *HandoffServer) makeRoom(ctx context.Context, hubDir string, spec domain
 	if busy && !spec.Replace {
 		return busyError("ya hay un traspaso de este proyecto aquí (tráelo de vuelta o usa --replace)")
 	}
-	list, err := s.d.Space.List(hubDir)
+	list, err := s.handoffs(hubDir)
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, old := range list {
-		if old.Spec.Work == spec.Work {
-			_, err := s.clean(ctx, hubDir, old, nil)
-			errs = append(errs, err)
+		if old.Spec.Work != spec.Work {
+			continue
 		}
+		if old.Unreadable != "" {
+			return fmt.Errorf("%w y es de este mismo proyecto: %s; %s", ErrHandoffUnreadable, old.Unreadable, UnreadableFix)
+		}
+		_, err := s.clean(ctx, hubDir, old, nil)
+		errs = append(errs, err)
 	}
 	if busy {
 		errs = append(errs, s.d.Tmux.Kill(ctx, spec.Tmux), s.d.Space.RemoveWork(spec.Work))

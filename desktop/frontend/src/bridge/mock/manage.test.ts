@@ -109,12 +109,12 @@ describe("simulado: skills", () => {
   it("copiar algo que ejecuta código pide la confirmación de peligro con lo que ejecuta", async () => {
     const b = bridge();
     const deploy = (await b.ExtList("")).items.find((x) => x.name === "desplegar" && x.account === "personal")!;
-    const copy = await play(b, () => b.StartExtCopy({ refs: [deploy], toTool: "codex", toAccount: "", replace: false, withSecrets: true }));
+    const copy = await play(b, () => b.StartExtCopy({ refs: [deploy], toTool: "codex", toAccount: "", replace: false, withSecrets: true, allowPlugin: false }));
     expect(kinds(copy)).toEqual(["runs_code", "with_secrets", "apply"]);
     expect(copy.asked[0]).toMatchObject({ danger: true, code: [{ key: "skill:desplegar" }] });
     expect(copy.asked[1]!.secrets).toEqual(["DEPLOY_TOKEN"]);
     expect((await b.ExtList("")).items.some((x) => x.name === "desplegar" && x.tool === "codex")).toBe(true);
-    await expect(b.StartExtCopy({ refs: [deploy], toTool: "claude", toAccount: "personal", replace: false, withSecrets: false })).rejects.toHaveProperty("message");
+    await expect(b.StartExtCopy({ refs: [deploy], toTool: "claude", toAccount: "personal", replace: false, withSecrets: false, allowPlugin: false })).rejects.toHaveProperty("message");
   });
 
   it("borra a la papelera y restaura; lo de un plugin, no", async () => {
@@ -141,7 +141,7 @@ describe("simulado: skills", () => {
     expect((await b.ExtRemoteShow("", only.ref, "")).remote?.ref).toBe(only.ref);
     const rm = await play(b, () => b.StartExtRemoteRemove({ server: "", refs: [only.ref] }), false);
     expect(rm.asked[0]).toMatchObject({ kind: "server_ext_rm", danger: true, remove: { onlyCopy: ["traducir"] } });
-    expect(kinds(await play(b, () => b.StartExtPull({ server: "", refs: [only.ref], fav: false, all: false, toTool: "", toAccount: "", replace: false })))).toEqual(["ext_pull"]);
+    expect(kinds(await play(b, () => b.StartExtPull({ server: "", refs: [only.ref], fav: false, all: false, toTool: "", toAccount: "", replace: false, allowPlugin: false })))).toEqual(["ext_pull"]);
     expect((await b.ExtList("")).items.some((x) => x.name === "traducir")).toBe(true);
     await play(b, () => b.StartExtRemoteRemove({ server: "", refs: [only.ref] }));
     await expect(b.ExtRemoteShow("", only.ref, "")).rejects.toHaveProperty("message");
@@ -199,6 +199,11 @@ describe("simulado: servidor y equipo", () => {
     expect(push.asked[1]).toMatchObject({ danger: true, delivery: { server: "vps", keep: true } });
     const d = (await b.Deliveries(""))[0]!;
     expect(d.noPassphrase).toBe(true);
+    expect(d.id).toMatch(/^dn-/);
+    const pull = { server: "", delivery: d.id, tool: "", account: "" };
+    await expect(b.StartAccountPull({ ...pull, noPassphrase: true }, "una frase")).rejects.toHaveProperty("message");
+    expect(kinds(await play(b, () => b.StartAccountPull(pull, "una frase")))).toEqual([]);
+    expect(kinds(await play(b, () => b.StartAccountPull({ ...pull, delivery: "", noPassphrase: true }, "")))).toEqual([]);
     expect(kinds(await play(b, () => b.StartDeliveryRemove("", d.id)))).toEqual(["server_account_rm"]);
     expect((await b.Deliveries("")).some((x) => x.id === d.id)).toBe(false);
   });

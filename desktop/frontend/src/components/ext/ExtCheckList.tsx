@@ -30,10 +30,10 @@ export function ExtCheckList({ label, rows, selected, onChange }: Props) {
   const toggle = (id: string) => onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-surface">
-      <label className="flex h-10 items-center gap-3 border-b border-border bg-surface-muted/60 px-4 text-[13px] font-medium">
+      <label className="flex h-10 items-center gap-3 border-b border-border bg-surface-muted/60 px-4 text-[0.8125rem] font-medium">
         <Checkbox checked={all || (on > 0 && "indeterminate")} disabled={ids.length === 0} onCheckedChange={toggleAll} /> Marcar todas ({ids.length})
       </label>
-      <ul aria-label={label} className="max-h-[max(220px,calc(100vh-460px))] divide-y divide-border overflow-y-auto">
+      <ul aria-label={label} className="max-h-[max(14rem,50cqh)] divide-y divide-border overflow-y-auto">
         {rows.map((r) => (
           <li key={r.id} className={cn("flex items-center gap-2 pr-3", selected.includes(r.id) && "bg-primary-soft/40")}>
             <label className="flex min-w-0 flex-1 items-start gap-3 px-4 py-2.5">

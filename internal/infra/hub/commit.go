@@ -32,9 +32,16 @@ func (c Client) Commit(ctx context.Context, s domain.Server, space string, cm ap
 		write, args = writeCommitFrames, append(args, "frames")
 	}
 	pr, pw := io.Pipe()
-	go func() { pw.CloseWithError(write(pw, cm)) }()
-	defer pr.Close()
+	wrote := make(chan struct{})
+	go func() {
+		defer close(wrote)
+		pw.CloseWithError(write(pw, cm))
+	}()
 	out, err := c.small(ctx, s, "commit", args, pr, maxSmall)
+	// No se vuelve hasta que la gorutina cierra lo que lee: quien llama borra
+	// entonces su carpeta temporal (en Windows, con un archivo abierto falla).
+	_ = pr.Close()
+	<-wrote
 	if err != nil {
 		return 0, err
 	}

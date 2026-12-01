@@ -27,32 +27,88 @@ export function useOperation(): Operation {
   // Al terminar (bien o mal) se invalidan las lecturas que una operación puede cambiar: las vistas se
   // actualizan solas sin vaciarse (stale-while-revalidate).
   const cache = useQueryCache();
+  const live = useLiveOp(bridge);
   const [sub] = useState(() => new OpSubscription(bridge, (ev) => {
     dispatch({ type: "event", ev });
-    if (ev.type === "op:done" || ev.type === "op:error") cache.invalidate(MUTABLE_QUERIES);
+    if (ev.type === "op:done" || ev.type === "op:error") {
+      live.end();
+      cache.invalidate(MUTABLE_QUERIES);
+    }
   }));
   useEffect(() => () => sub.stop(), [sub]);
 
   const run = useCallback(async (start: (b: Bridge) => Promise<string>) => {
+    const turn = live.begin();
     dispatch({ type: "start" });
     sub.listen();
     try {
       const opId = await start(bridge);
+      if (!live.bind(turn, opId)) return; // ya nadie la espera: se canceló
       dispatch({ type: "started", opId });
       sub.bind(opId);
     } catch (e) {
+      if (!live.current(turn)) return;
       sub.stop();
       dispatch({ type: "failed", message: errorMessage(e) });
     }
-  }, [bridge, sub]);
+  }, [bridge, sub, live]);
 
   const { answer, choose, input, cancel } = useReplies(bridge, state, dispatch);
   const reset = useCallback(() => {
+    live.drop();
     sub.stop();
     dispatch({ type: "reset" });
-  }, [sub]);
+  }, [sub, live]);
 
   return { state, run, answer, choose, input, cancel, reset };
+}
+
+/** La operación que espera una pantalla. Si la pantalla se va o empieza otra, se cancela: nadie contestaría sus preguntas. */
+class LiveOp {
+  private turn = 0;
+  private opId: string | null = null;
+  private readonly bridge: Bridge;
+
+  constructor(bridge: Bridge) {
+    this.bridge = bridge;
+  }
+
+  /** Empieza una operación (y cancela la anterior, si seguía). */
+  begin(): number {
+    this.drop();
+    return this.turn;
+  }
+
+  current(turn: number): boolean {
+    return turn === this.turn;
+  }
+
+  /** Ya se sabe su id. false: nadie la espera ya, y se cancela. */
+  bind(turn: number, opId: string): boolean {
+    if (this.current(turn)) this.opId = opId;
+    else this.cancel(opId);
+    return this.current(turn);
+  }
+
+  end(): void {
+    this.opId = null;
+  }
+
+  drop(): void {
+    this.turn++;
+    if (this.opId) this.cancel(this.opId);
+    this.opId = null;
+  }
+
+  private cancel(opId: string): void {
+    this.bridge.Cancel(opId).catch(() => {}); // ya había terminado
+  }
+}
+
+function useLiveOp(bridge: Bridge): LiveOp {
+  const [live] = useState(() => new LiveOp(bridge));
+  useEffect(() => () => live.drop(), [live]);
+  return live;
 }
 
 type Replies = Pick<Operation, "answer" | "choose" | "input" | "cancel">;

@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -19,7 +20,14 @@ type Device struct {
 	// para reconocer «lo mío»: no dan permiso para nada.
 	Aliases   []string  `json:"aliases,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
+	// Problem (nunca se guarda): por qué no se pudo leer la identidad y se usa
+	// el nombre de red ("" = se leyó).
+	Problem string `json:"-"`
 }
+
+// WarnDevice: la identidad de este equipo no se puede leer, así que se declara
+// con su nombre de red y sus nombres anteriores no cuentan.
+const WarnDevice = "device_unreadable"
 
 // MaxDeviceName y MaxDeviceAliases son los topes de un nombre de equipo y de
 // los anteriores que se recuerdan (los más antiguos se olvidan).
@@ -56,19 +64,57 @@ func CleanDeviceName(s string) string {
 	return strings.Trim(out, " -._")
 }
 
+// genericName son los nombres de red que ponen los instaladores, los mismos en
+// muchos equipos: no dicen cuál es.
+var genericName = regexp.MustCompile(`(?i)^(localhost|localhost-live|\(none\)|unknown|host|pc|computer|linux|fedora|ubuntu|debian|` +
+	`raspberrypi|raspbian|arch|archlinux|centos|rocky|almalinux|rhel|opensuse|suse|mint|linuxmint|manjaro|kali|pop-os|nixos|alpine|` +
+	`gentoo|void|endeavouros|elementary|zorin|vagrant|docker-desktop|mac|macbook|macbook-pro|macbook-air|imac|mac-mini|` +
+	`(desktop|laptop|win|ip)-.*)(\.[a-z0-9.-]*)?$`)
+
+// GenericDeviceName dice si name es un nombre de fábrica, que otro equipo
+// puede tener igual.
+func GenericDeviceName(name string) bool { return genericName.MatchString(strings.TrimSpace(name)) }
+
 // Known dice si name es el nombre de este equipo o uno de los anteriores.
 func (d Device) Known(name string) bool {
 	return name != "" && (name == d.Name || slices.Contains(d.Aliases, name))
 }
 
-// Renamed es d con el nombre nuevo; el de ahora pasa a ser un alias.
+// FactoryName es el nombre de fábrica del que salió el de d («fedora» de
+// «fedora-1a2b», con el trozo de su id), también si ya es un alias: con él se
+// declaraban las versiones anteriores. "" si ninguno.
+func (d Device) FactoryName() string {
+	if len(d.ID) < deviceTail {
+		return ""
+	}
+	for _, n := range append([]string{d.Name}, d.Aliases...) {
+		if base, ok := strings.CutSuffix(n, "-"+d.ID[:deviceTail]); ok && GenericDeviceName(base) {
+			return base
+		}
+	}
+	return ""
+}
+
+// deviceTail son las letras del id que lleva detrás un nombre de fábrica.
+const deviceTail = 4
+
+// FromFactory es name, de fábrica, con el trozo del id detrás.
+func (d Device) FromFactory(name string) string {
+	rs := []rune(name)
+	return string(rs[:min(len(rs), MaxDeviceName-deviceTail-1)]) + "-" + d.ID[:deviceTail]
+}
+
+// Renamed es d con el nombre nuevo; el de ahora pasa a ser un alias, salvo que
+// sea de fábrica (GenericDeviceName).
 func (d Device) Renamed(name string) Device {
 	if name == d.Name {
 		return d
 	}
-	d.Aliases = append(slices.Clone(d.Aliases), d.Name)
-	d.Name = name
-	return d.WithAliases()
+	old := d.Name
+	if d.Name = name; GenericDeviceName(old) {
+		return d.WithAliases()
+	}
+	return d.WithAliases(old)
 }
 
 // WithAliases es d con estos alias además de los suyos: sin vacíos, sin

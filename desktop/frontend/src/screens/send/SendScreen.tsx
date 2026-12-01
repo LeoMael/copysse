@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { Server } from "../../bridge/serverTypes";
 import { ChoiceRow } from "../../components/flow/ChoiceRow";
+import { FlowGrid } from "../../components/flow/FlowGrid";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { Page } from "../../components/shell/Page";
 import { PageHeader } from "../../components/shell/PageHeader";
@@ -41,11 +42,10 @@ interface PartProps { what: What; grouped: boolean; hidden: boolean; flow: SendF
 function Part({ what, grouped, hidden, flow }: PartProps) {
   const Flow = FLOWS[what];
   return (
-    <div role={grouped ? "group" : undefined} aria-label={grouped ? whatLabel(what) : undefined}
-      className={hidden ? "hidden" : grouped ? "flex flex-col gap-3" : "contents"}>
+    <FlowGrid role={grouped ? "group" : undefined} aria-label={grouped ? whatLabel(what) : undefined} className={hidden ? "hidden" : "flow-grid"}>
       {grouped && <h2 className="mt-3 text-base font-semibold leading-6 tracking-[-0.01em]">{whatLabel(what)}</h2>}
       <Flow {...flow} />
-    </div>
+    </FlowGrid>
   );
 }
 
@@ -63,7 +63,7 @@ function SendForm({ servers, what, via: initialVia, tool, account, chats, exts, 
   const flow: SendFlowProps = { onDone: setDone, via, onVia: setVia, server, tool, account, chats, exts, team, onNavigate };
   const summaries = grouped ? Object.fromEntries(whats.map((w) => [w, infos[w]?.summary])) : {};
   return (
-    <div className="flex flex-col gap-3">
+    <FlowGrid>
       {queue.results && <SendResults results={queue.results} via={via} server={server?.name ?? ""} onHome={() => onNavigate({ screen: "home" })}
         onRetry={(left) => { setWhats(left); queue.clear(); }} />}
       {!done && !finished && (
@@ -76,7 +76,7 @@ function SendForm({ servers, what, via: initialVia, tool, account, chats, exts, 
         {whats.map((w) => <Part key={w} what={w} grouped={grouped} hidden={finished} flow={flow} />)}
       </SendGroupContext>
       {grouped && !finished && <GroupActions whats={whats} infos={infos} via={via} server={server?.name ?? ""} queue={queue} />}
-    </div>
+    </FlowGrid>
   );
 }
 

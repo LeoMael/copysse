@@ -78,7 +78,8 @@ type view struct {
 	head      domain.HubHead
 	index     *domain.HubIndex
 	state     domain.SyncState
-	team      bool // espacio de un grupo
+	loaded    domain.SyncState // state tal como se leyó o se guardó la última vez
+	team      bool             // espacio de un grupo
 }
 
 func (h *Hub) now() time.Time { return clockNow(h.d.Clock).UTC().Truncate(time.Second) }
@@ -106,10 +107,22 @@ func (h *Hub) open(ctx context.Context, tg HubTarget) (*view, error) {
 	if v.recipient, err = h.d.Cipher.Recipient(v.identity); err != nil {
 		return nil, err
 	}
-	if v.state, err = h.d.State.Load(ctx, srv.Name, space); err != nil {
+	if err := h.loadState(ctx, v); err != nil {
 		return nil, err
 	}
-	return v, h.reload(ctx, v)
+	if err := h.reload(ctx, v); err != nil {
+		return v, err
+	}
+	return v, h.seen(ctx, v)
+}
+
+// seen anota la revisión que se acaba de ver si es nueva, también cuando lo
+// que se iba a hacer falle después: así se nota si el servidor retrocede.
+func (h *Hub) seen(ctx context.Context, v *view) error {
+	if v.head.Rev <= v.state.MaxRev {
+		return nil
+	}
+	return h.saveState(ctx, v)
 }
 
 // reload vuelve a leer HEAD y el índice (tras un ErrHubStale).
@@ -157,10 +170,22 @@ func (h *Hub) saveState(ctx context.Context, v *view) error {
 	if v.head.Rev > v.state.MaxRev {
 		v.state.MaxRev = v.head.Rev
 	}
-	if err := h.d.State.Save(context.WithoutCancel(ctx), v.srv.Name, v.space, v.state); err != nil {
+	err := h.d.State.Update(context.WithoutCancel(ctx), v.srv.Name, v.space, func(now *domain.SyncState) {
+		*now = domain.MergeSync(v.loaded, v.state, *now)
+	})
+	if err != nil {
 		return fmt.Errorf("guardar el estado del espacio: %w", err)
 	}
+	v.loaded = v.state.Clone()
 	return nil
+}
+
+// loadState lee lo que este equipo vio del espacio.
+func (h *Hub) loadState(ctx context.Context, v *view) (err error) {
+	if v.state, err = h.d.State.Load(ctx, v.srv.Name, v.space); err == nil {
+		v.loaded = v.state.Clone()
+	}
+	return err
 }
 
 // scratch crea una carpeta temporal privada y devuelve cómo borrarla.

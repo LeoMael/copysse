@@ -4,9 +4,9 @@ import { toolMeta } from "../../lib/tools";
 export type ToolIconSize = "sm" | "md" | "lg";
 
 const SIZE: Record<ToolIconSize, string> = {
-  sm: "size-5 rounded-[5px] text-[9.5px]",
-  md: "size-6 rounded-md text-[10.5px]",
-  lg: "size-8 rounded-lg text-[12.5px]",
+  sm: "size-5 rounded-[5px] text-[0.59375rem]",
+  md: "size-6 rounded-md text-[0.65625rem]",
+  lg: "size-8 rounded-lg text-[0.78125rem]",
 };
 
 interface Props {

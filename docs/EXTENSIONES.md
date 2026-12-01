@@ -1,7 +1,7 @@
 # Extensiones: skills, agents, commands, reglas, MCP, plugins
 
 Documento normativo, complemento de `ARQUITECTURA.md` (mismas reglas medibles de §4).
-Fecha: 2026-11-18. Se basa en tres informes de campo (Claude Code, Codex 0.167.0 y agy 1.5.8) hechos sobre archivos reales y documentación oficial.
+Fecha: 2026-11-18; última revisión, 2026-12-01 (v0.4.0: §6, §12 y §13). Se basa en tres informes de campo (Claude Code, Codex 0.167.0 y agy 1.5.8) hechos sobre archivos reales y documentación oficial.
 
 ## 1. Qué se quiere
 
@@ -20,11 +20,12 @@ No hay una respuesta única. Cada extensión tiene un **alcance** (`domain.ExtSc
 | Alcance | Significa | Ejemplos |
 |---|---|---|
 | `account` | Vive en la carpeta de la cuenta; cada cuenta tiene las suyas | Claude `<Home>/skills`, `agents`, `commands`, `plugins`; Codex `$CODEX_HOME/skills`, `prompts`, `config.toml` |
-| `machine` | Lo comparten todas las cuentas del equipo | agy `~/.gemini/config/*` (todo); Codex `~/.agents/skills` |
+| `machine` | Lo comparten las cuentas del equipo | agy `~/.gemini/config/*` (la cuenta **principal**); Codex `~/.agents/skills` |
 | `project` | Vive en el repositorio, vale para cualquier cuenta que lo abra | `<proy>/.claude/skills`, `<proy>/.agents/skills`, `.mcp.json` |
 
 Consecuencias:
-- agy **no es por cuenta** en extensiones: sus skills, MCP y plugins son por equipo. La vista lo dice ("compartido por todas las cuentas") y no ofrece "pasar de cuenta a cuenta" dentro de agy, solo de/hacia otra herramienta o equipo: `Extensions.Transfer` devuelve un error si origen y destino son de la misma herramienta y todo lo elegido es de alcance `machine` (si hay mezcla, omite lo compartido con un aviso) y `Extensions.Matrix` lo mismo al comparar solo cuentas de una herramienta con extensiones solo de equipo. Los avisos de «compartido por todas las cuentas» (`WarnShared`, `WarnMachineScope`) solo salen para lo que de verdad se instala o reemplaza, no para lo que se omite, se conserva o no se admite.
+- **agy:** la cuenta principal guarda sus extensiones en `~/.gemini/config`, que es del equipo; las cuentas **añadidas** con copysse (`~/.gemini-copysse-<nombre>`) están aisladas y tienen las suyas. Así, lo del equipo se puede copiar a una cuenta añadida y al revés. Lo que no tiene sentido es pasar lo de alcance `machine` a otra cuenta que lo comparte: `Extensions.Transfer` da error si todo lo elegido es eso (si hay mezcla, omite lo compartido con un aviso) y `Extensions.Matrix`, igual al comparar cuentas de una herramienta que solo tienen extensiones del equipo. Los avisos de «compartido por todas las cuentas» (`WarnShared`, `WarnMachineScope`) solo salen para lo que de verdad se instala o reemplaza.
+- **La misma en la cuenta y en el equipo (v0.4.0).** El alcance va en la identidad (`ExtRef.Scope`): por nombre hay que decirlo (`--scope account|machine` en show, rm, copy, export y push); por tipo va la de la cuenta y se avisa de la otra (`ext_other_scope`). Nada se pierde en silencio.
 - Las de proyecto solo se **listan y exportan** (viajan con git); no se "pasan entre cuentas" porque ya valen para todas.
 - La cuenta principal de Claude sin `CLAUDE_CONFIG_DIR` guarda `.claude.json` **fuera** de su carpeta (`~/.claude.json`); las cuentas extra lo guardan dentro. El adaptador resuelve esa ruta con la misma lógica que `seed.go`.
 
@@ -58,7 +59,8 @@ type Extension struct {
     Path        string // solo para mostrar
     Transfer    TransferMode
     HasSecrets  bool   // lleva o puede llevar secretos
-    RunsCode    bool   // ejecuta código al usarse (hooks, MCP stdio, scripts)
+    RunsCode    bool   // ejecuta, o puede ejecutar, código (§6)
+    Plugin      bool   // es también un plugin (§6)
     Warnings    []Warning
 }
 
@@ -158,7 +160,23 @@ Claude→Claude: sí (la clave `hooks` de `settings.json` + `hooks/`, con la ree
   1. **Por defecto el paquete no lleva valores sensibles**: se sustituyen por `${NOMBRE}` y se avisa de qué variables hay que definir en el destino. Los `${VAR}` que ya existen se copian tal cual (no son secretos).
   2. Con `--with-secrets` (y confirmación) los valores viajan, pero el paquete de extensiones se **cifra** (`SecretVault`, age) y `present` nunca los muestra (solo nombres de clave).
   3. Los tokens OAuth ya concedidos (llavero, `auth.json`, `mcp_oauth_tokens.json`) **nunca** se copian: se avisa de volver a autenticar.
-- `RunsCode` (MCP stdio, hooks, scripts de skills, plugins): la vista previa muestra el comando y se pide `domain.ConfirmRunsCode` antes de instalar.
+- **Qué ejecuta código** (`extkit.CodeHints`): es el único criterio, y lo usan el inventario, los planes y lo que se enseña antes de instalar. **Ante la duda, ejecuta.** Cuenta:
+  - los hooks, MCP, `allowed-tools`, `permissionMode` y demás permisos del encabezado;
+  - las órdenes en línea (`` !`…` `` y `` ```! ``, en cualquier sitio y con saltos de línea, como las lee Claude Code);
+  - un encabezado que no se sabe leer o que otra herramienta puede leer distinto (anclas, `<<`, claves repetidas, varios documentos, separadores raros);
+  - los scripts y programas, también sin bit de ejecución (por extensión, `#!` o por estar en `scripts/`, `hooks/` o `bin/`), y `agents/openai.yaml`, `SKILL.json` o `SKILL.toml` con herramientas u órdenes;
+  - los archivos de un tipo que no se conoce.
+
+  Lo más grave sale primero y entero (hasta 40; de los scripts, 8, con «y N más»). Se tapan los posibles secretos antes de recortar.
+- **`runs_code` es de peligro** en copy, import y pull, con lo que ejecuta cada una. **`-y` no la acepta**, ni una tubería: `--accept` o contestarla en una terminal de verdad. Igual `ext_plugin` y `with_secrets`.
+- **Una skill que es también un plugin** no se instala: Claude Code adopta como plugin la carpeta de `skills/` que lleva `.claude-plugin/` en su raíz, y sus hooks, MCP y monitores arrancan **al abrir la siguiente sesión, sin usar la skill**. Cuenta como plugin una carpeta de manifiesto (`.claude-plugin`, `.codex-plugin`, `.cursor-plugin`) a cualquier nivel, o `plugin.json`, `.mcp.json`, `.lsp.json`, `.app.json`, `mcp_config.json`, `hooks.json`, `monitors.json`, `gemini-extension.json` o `marketplace.json` en la raíz. Los mismos nombres más abajo (`references/hooks.json`) son ejemplos: solo se dice qué ejecutarían.
+  - La regla es la misma en las tres herramientas (una copia puede volver a Claude). Sale como `unsupported`, con `cause: plugin` y el motivo.
+  - `account add --copy skills` (entre cuentas propias) solo avisa.
+  - Con `--allow-plugin` se instala, con la confirmación de peligro `ext_plugin`, que dice qué y cuándo se ejecuta. `export` y `push` avisan de que lo es.
+- **Posibles secretos dentro de los archivos** (`ext_filesecrets.go`, `infra/secretname`, `infra/secretscan`):
+  - por nombre (la misma lista que los traspasos: `.env`, `*.env`, `.envrc`, `.npmrc`, `.netrc`, llaves, `credentials*`…), salvo la documentación, el código y las plantillas `.env.example`, donde decide el contenido (`.env*` e `id_rsa*` cuentan siempre, también `.env.sh`);
+  - por contenido: claves de Anthropic, OpenAI, GitHub, GitLab, Google, npm, AWS y Slack, llaves privadas y contraseñas o claves escritas en JSON o YAML. En la documentación y el código con nombre de secretos se miran además `password = "…"`, `DB_PASS=…`, `Bearer …` y `postgres://usuario:contraseña@…`. Un ejemplo evidente («your-api-key», casi todo relleno y corto) no cuenta. Reconoce patrones: **no es una garantía**.
+  - `push` no sube lo que los lleva sin `--with-secrets`. `export` lo deja fuera y lo dice («El paquete NO está completo», `omitted[]`); con `--with-files TIPO:NOMBRE[/ARCHIVO]` va lo que nombres, sin llevar los valores secretos declarados, y se confirma igual (`with_secrets`). En un archivo **van sin cifrar**.
 - Escribir en `.claude.json`, `config.toml`, `mcp_config.json`, `hooks.json` y `installed_plugins.json` es una **fusión por clave**, no un reemplazo (archivos vivos, compartidos, grandes). Nunca se copia el archivo entero y nunca se toca más que la clave de la extensión. Antes de escribir se comprueba que la herramienta no esté en ejecución (`infra/sys`, procesos vivos) o se avisa.
 
 ## 7. Escritura: nuevas operaciones en `fsplan` / `fsx` (única implementación)
@@ -190,32 +208,60 @@ internal/app/ports_ext.go            puertos de §4
 internal/app/ext_list.go             Extensions.List
 internal/app/ext_matrix.go           Extensions.Matrix
 internal/app/ext_transfer.go         Extensions.Transfer (cuenta/herramienta/equipo)
-internal/app/ext_bundle.go           Export/Import con paquete (manifest.kind = extensions)
+internal/app/ext_{export,import,codec}.go   Export/Import con paquete (manifest.kind = extensions)
 internal/infra/extkit/               utilidades de §8
-internal/infra/mcpjson/              JSON de MCP común a Claude y agy (mcpServers)
+internal/infra/mcpjson/              (fase 2, sin hacer) JSON de MCP común a Claude y agy (mcpServers)
 internal/tools/claude/ext_*.go       catálogo, lectura, escritura (skills, commands, agents, rules; después MCP, plugins, hooks)
 internal/tools/codex/ext_*.go        ídem; TOML de MCP en ext_mcp_toml*.go
 internal/tools/agy/ext_*.go          ídem; ámbito machine
 internal/present/ext*.go             tablas, matriz y plan de extensiones (único formateador)
 internal/app/contracttest/ext.go     contrato común: catálogo, lectura/instalación round-trip, mutantes
-cmd/copysse/ext*.go                  copysse ext list|diff|copy|export|import (fino)
-internal/desktop/ext*.go             puente para la app (fase 4)
+internal/app/ext_{show,rm,trash,fav,plugin,inspect,filesecrets}.go, hub_ext*.go   v0.4.0 (§6, §12 y §13)
+internal/infra/extstore/             papelera y favoritas
+cmd/copysse/ext*.go                  copysse ext … (fino)
+internal/desktop/bindings_ext*.go    puente para la app (DESKTOP_BRIDGE.md)
 ```
 
 Todos los archivos cumplen §4 de `ARQUITECTURA.md` (≤ 50 líneas por función, ≤ 350 por archivo, ≤ 12 de complejidad).
 
 ## 10. Fases
 
+> **Estado (2026-12-01):** hechas la 1 y la 4. La 2 y la 3 **no**: los adaptadores listan, leen y escriben skills, comandos, agentes y reglas, pero todavía no los MCP, los plugins ni los hooks como extensiones (§5.3 a §5.5 son diseño).
+
 1. **Cimientos y archivos sin secretos.** `domain`, puertos, `extkit`, `present`, casos de uso, contratos. Adaptadores de las tres herramientas para **skills, commands, agents y reglas** (catálogo, lectura, instalación). CLI `ext list|diff|copy|export|import`. Corregir `--copy skills` para excluir `synced/` y `.trash/`.
 2. **MCP.** `MergeJSONKey` y `AppendBlock` en `fsx`; `mcpjson`; TOML de Codex; secretos (`${VAR}`, `--with-secrets`, cifrado); conectores de claude.ai como informativos.
 3. **Plugins y hooks.** Plugins por referencia + `NativeExtensionInstaller`; marketplaces; `claude→agy` delegado en `agy plugin import claude`; hooks Claude→Claude.
-4. **App de escritorio.** Pantalla de extensiones por cuenta con la matriz y "Pasar a…", sobre `internal/desktop`.
+4. **App de escritorio.** Hecha en la v0.4.0: Gestión → Skills (con la matriz), Llevar, Traer y Servidor → Skills.
 
 Cada fase termina con tests verdes, `make lint-strict` sin nuevos incumplimientos y revisión de arquitectura antes de pasar a la siguiente.
 
 ## 11. Decisiones tomadas (2026-11-18)
 
 - Destino por defecto de una skill en Codex: `$CODEX_HOME/skills` (aislado por cuenta; sigue activo aunque esté marcado como obsoleto), con aviso y opción `--codex-agents-dir` para escribir en `~/.agents/skills` (documentado pero compartido).
-- Las extensiones de agy son por equipo: no se modela "cuenta de agy" para ellas. `AGY_ACCOUNT` aparece en el binario pero no está documentado: queda fuera hasta verificarlo en un entorno aislado.
+- Las extensiones de la cuenta principal de agy son del equipo; las cuentas añadidas tienen las suyas (§2, corregido el 2026-12-01). `AGY_ACCOUNT` aparece en el binario pero no está documentado: queda fuera hasta verificarlo en un entorno aislado.
 - Plugins: solo por referencia y con la CLI nativa; nunca copiar `cache/` salvo una futura opción explícita de copia offline en la misma plataforma.
 - Skills synced y conectores de claude.ai: informativos, no copiables.
+
+## 12. Ver, borrar y favoritas (v0.4.0)
+
+- **`ext show TIPO:NOMBRE [--file RUTA]`** y, para un paquete, **`ext inspect ARCHIVO [REF|N.º] [--file RUTA]`**: datos, archivos, contenido (saneado y con los posibles secretos tapados) y qué ejecuta, **sin instalar nada**. La app lo enseña en Traer → De un archivo antes de instalar. `description` también va tapada en todas las salidas.
+- **`ext rm`** solo acepta lo tuyo (skills, comandos y agentes de usuario): nunca lo de plugins, la nube, el producto o un proyecto (`ext_not_yours`). Lo que dice `removable` es justo lo que acepta. Un enlace se mueve como enlace.
+- **Papelera** (`<config>/ext-trash`, 30 días, reglas de ARQUITECTURA.md §8): `ext trash list|restore|empty` (`trash_empty`, de peligro). Al restaurar se comprueba el hash; una **dañada** solo vuelve con `--damaged` (en la app, «Recuperar»), y no caduca. Las que no se pueden leer salen como `broken` y las borra `empty`, con su confirmación.
+- **Favoritas** (`<config>/ext-favorites.json`): por tipo y nombre, en este equipo. `ext fav add|rm|ls`.
+- Los valores por defecto no cambian: nada se pisa sin `--replace`, que deja respaldo.
+
+## 13. En tu servidor (v0.4.0)
+
+Skills, comandos, agentes y reglas, cifradas en tu espacio personal (SERVIDOR.md §19.4). Nunca a un grupo: serían código de otra persona. Los MCP y los plugins no van (los adaptadores aún no los leen).
+
+| Orden | Qué hace |
+|---|---|
+| `ext push REF… \| --fav \| --kind \| --all` | sube lo que cambió; sin nada de eso, error de uso (nunca sube algo sin nombrar). Lo que se separó, o es más nuevo allí, se queda; `--replace` sube encima y la otra sigue como versión anterior (5) |
+| `ext pull REF… \| --fav \| --all [--to HERR[:CUENTA]]` | lo baja, lo enseña y lo instala todo o nada. Lo que aquí es distinto **se conserva** sin `--replace`; con `--all` o `--fav`, lo más nuevo aquí no se toca nunca |
+| `ext pull --list`, `ext remote ls` | lo que hay, con su estado: «Distinta aquí y en el servidor: no se toca salvo que la reemplaces» |
+| `ext remote show REF[@N] [--file]` | leerla sin instalarla: se descifra en una carpeta temporal 0700 que se borra siempre |
+| `ext remote rm REF@N…` | la borra de allí con todas sus versiones (`server_ext_rm`, de peligro; con `--accept`, cada una con su `@N`; si cambió, `ext_changed`) |
+
+- La clave es herramienta + tipo + nombre, y se compara el contenido, no la fecha. `pull` instala solo la última versión; `@N` la exige, no elige otra.
+- Lo que ejecuta código, un plugin y los secretos siguen las reglas de §6. Lo que se confía es el contenido descifrado, no lo que diga el índice.
+- Con un copysse v0.3.1 en otro equipo: no ve ni toca las skills (espacio aparte).

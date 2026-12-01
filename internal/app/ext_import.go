@@ -94,7 +94,7 @@ func (e *Extensions) importPlanInput(b ExtractedBundle, req ExtImportRequest) (*
 	if w, ok := extCrossOS(m.Source.OS, runtime.GOOS); ok {
 		ws = append(ws, w)
 	}
-	in.pv = &ExtPreview{Action: ExtActionImport, From: &ExtEnd{Tool: m.Tool}, Items: payloadRows(ps), Warnings: ws,
+	in.pv = &ExtPreview{Action: ExtActionImport, From: &ExtEnd{Tool: m.Tool}, Items: e.payloadRows(ps), Warnings: ws,
 		SecretNames: names, WithSecrets: values, Encrypted: sealed, Manifest: &m}
 	return in, nil
 }
@@ -186,7 +186,8 @@ func (s ExtSelection) matches(e domain.Extension) bool {
 }
 
 func refMatches(r domain.ExtRef, e domain.Extension) bool {
-	return e.Key == r.Key() && (r.Origin == "" || e.Origin == r.Origin) && (r.Project == "" || e.Project == r.Project)
+	return e.Key == r.Key() && (r.Origin == "" || e.Origin == r.Origin) && (r.Project == "" || e.Project == r.Project) &&
+		(r.Scope == "" || e.Scope == r.Scope)
 }
 
 func refInPayloads(ps []domain.ExtPayload, r domain.ExtRef) bool {
@@ -198,10 +199,12 @@ func refInPayloads(ps []domain.ExtPayload, r domain.ExtRef) bool {
 	return false
 }
 
-func payloadRows(ps []domain.ExtPayload) []domain.Extension {
+// payloadRows son las filas de ps, con la descripción tapada.
+func (e *Extensions) payloadRows(ps []domain.ExtPayload) []domain.Extension {
 	out := make([]domain.Extension, len(ps))
 	for i, p := range ps {
 		out[i] = p.Ext
+		out[i].Description = e.redact(p.Ext.Description)
 	}
 	return out
 }

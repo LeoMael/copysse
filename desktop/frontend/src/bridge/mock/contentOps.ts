@@ -15,14 +15,15 @@ const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z")
 const MISSING_HERE = ["server_only", "unknown"];
 
 /** Lo que de verdad está en el servidor (no lo que solo está aquí), con cuántas versiones se guardan. */
-function storedOf(c: HubChat, i: number): StoredChat {
+function storedOf(st: MockState, team: string, c: HubChat, i: number): StoredChat {
+  const keepNote = refused(st, team, c);
   const versions = c.status === "diverged" ? 3 : 1;
   return { tool: c.tool, id: c.id, title: c.title, project: c.project, author: c.by, by: c.by, parent: "", rev: versions, versions, size: c.size,
     storedSize: c.size * versions, pushedAt: iso(Date.now() - (i * 26 + 2) * HOUR), status: c.status, statusLabel: c.statusLabel, note: "",
-    localAccount: MISSING_HERE.includes(c.status) ? "" : "personal" };
+    localAccount: MISSING_HERE.includes(c.status) ? "" : "personal", canRead: c.tool !== "agy", canRemove: keepNote === "", keepNote };
 }
 
-const storedIn = (st: MockState, team: string) => st.chatsOf(team).filter((c) => c.status !== "local_only").map(storedOf);
+const storedIn = (st: MockState, team: string) => st.chatsOf(team).filter((c) => c.status !== "local_only").map((c, i) => storedOf(st, team, c, i));
 
 function spaceOf(st: MockState, srv: Server): StoredSpace {
   if (srv.team && !st.team(srv.team).joined) {

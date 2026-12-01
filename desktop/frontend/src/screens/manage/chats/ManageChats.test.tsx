@@ -120,12 +120,26 @@ describe("Gestión → Conversaciones: acciones", () => {
     await user.click(await within(dialog).findByRole("button", { name: "Cerrar" }));
     await user.click(await screen.findByRole("button", { name: "Papelera (1)" }));
     const trash = await screen.findByRole("region", { name: "Papelera" });
-    expect(trash).toHaveTextContent(/Modo oscuro y variables CSS.*se pierde/);
+    expect(trash).toHaveTextContent(/Modo oscuro y variables CSS.*caduca/);
     await user.click(within(trash).getByRole("button", { name: "Restaurar «Modo oscuro y variables CSS»" }));
     await user.click(await screen.findByRole("button", { name: "Cerrar" }));
     expect(await screen.findByText("La papelera está vacía.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Volver a las conversaciones" }));
     expect(await row("Modo oscuro")).toBeInTheDocument();
+  });
+
+  it("una incompleta dice qué le pasa, no caduca sola y se recupera sin pisar nada", async () => {
+    const bridge = createMockBridge({ delayMs: 0 });
+    const entry = { id: "t-20261101-000000-00000001", tool: "claude", account: "default", chat: "c", title: "A medias", project: "web", cwd: "/w/web",
+      lastUsed: "2026-11-01T00:00:00Z", trashedAt: "2026-11-01T00:00:00Z", expiresAt: "2026-12-01T00:00:00Z", size: 9, problem: "incompleta (falta c.jsonl)" };
+    const recover = vi.fn(bridge.StartTrashRecover);
+    const { user } = open({ ...bridge, StartTrashRecover: recover, ChatsTrash: async () => ({ entries: [entry], size: 9, expired: 0, broken: 1, warnings: [] }) });
+    await user.click(await screen.findByRole("button", { name: "Papelera (1)" }));
+    const list = await screen.findByRole("list", { name: "En la papelera" });
+    expect(list).toHaveTextContent(/no caduca sola.*incompleta \(falta c\.jsonl\)/);
+    expect(screen.getByRole("button", { name: "Restaurar todas" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Recuperar «A medias»" }));
+    expect(recover).toHaveBeenCalledWith([entry.id]);
   });
 
   it("vaciar la papelera pide la confirmación de peligro", async () => {

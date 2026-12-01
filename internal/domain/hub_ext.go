@@ -36,6 +36,7 @@ type HubExtRev struct {
 	Bytes       int64     `json:"bytes"`
 	Files       int       `json:"files"`
 	RunsCode    bool      `json:"runs_code,omitempty"`
+	Plugin      bool      `json:"plugin,omitempty"`
 	WithSecrets bool      `json:"with_secrets,omitempty"`
 	By          Member    `json:"by"`
 	PushedAt    time.Time `json:"pushed_at"`
@@ -144,6 +145,9 @@ const (
 // WarnExtKept: está aquí y en el servidor con otro contenido y no se pidió
 // reemplazarla: no se tocó.
 const WarnExtKept = "ext_kept"
+
+// WarnExtOtherScope: está en la cuenta y en el equipo, y una de las dos no va.
+const WarnExtOtherScope = "ext_other_scope"
 
 // WarnExtSkipped: no se puede subir o instalar; se siguió con las demás.
 const WarnExtSkipped = "ext_skipped"

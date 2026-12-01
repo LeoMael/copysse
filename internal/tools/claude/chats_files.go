@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 
 	"copysse/internal/app"
@@ -38,6 +40,38 @@ func ownFiles(home string, c domain.Chat) (*app.ChatFiles, error) {
 		addLeftovers(&out.Owned, home, want, c.ID)
 	}
 	return out, nil
+}
+
+// ownDirs son las carpetas de lo que da ChatFiles y cuántas partes tiene su
+// ruta.
+var ownDirs = map[string]int{"projects": 3, "file-history": 2, "session-env": 2, "debug": 2, "todos": 2, "plans": 2}
+
+// planRe es un plan de una conversación o de un subagente.
+var planRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*\.md$`)
+
+// idLen es lo que mide un id (UUID).
+const idLen = 36
+
+// OwnsPath (app.ChatOwner): Claude no tiene registros compartidos que tocar.
+func (t *Tool) OwnsPath(rel string, shared bool) bool {
+	parts := strings.Split(rel, "/")
+	if shared || ownDirs[parts[0]] != len(parts) || slices.ContainsFunc(parts, odd) {
+		return false
+	}
+	base := parts[len(parts)-1]
+	name := strings.TrimSuffix(base, filepath.Ext(base))
+	switch parts[0] {
+	case "plans":
+		return planRe.MatchString(base)
+	case "todos":
+		return len(base) > idLen && isSessionID(base[:idLen]) && base[idLen] == '-' && filepath.Ext(base) == ".json"
+	}
+	return isSessionID(name)
+}
+
+// odd: una parte de ruta que no es un nombre.
+func odd(part string) bool {
+	return part == "" || part == "." || part == ".." || strings.Contains(part, `\`)
 }
 
 // logPaths son el registro y su carpeta hermana (subagentes, resultados…).

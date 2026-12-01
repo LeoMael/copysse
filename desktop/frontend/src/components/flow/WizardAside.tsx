@@ -24,7 +24,7 @@ export function WizardAside({ items, next, nextTitle = "Qué pasará después" }
   return (
     <PageAside label="Resumen">
       <Card className="flex flex-col gap-4 p-5">
-        <h2 className="text-[13px] font-semibold text-muted-foreground">Resumen</h2>
+        <h2 className="text-[0.8125rem] font-semibold text-muted-foreground">Resumen</h2>
         <dl className="flex flex-col gap-3">
           {items.map(({ label, value }) => (
             <div key={label} className="flex min-w-0 flex-col gap-0.5">

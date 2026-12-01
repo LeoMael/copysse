@@ -26,7 +26,7 @@ func extHarness(t *testing.T) *harness {
 
 func skill(name, account string, scope domain.ExtScope) domain.Extension {
 	return domain.Extension{Tool: "claude", Account: account, Kind: domain.ExtSkill, Name: name, Key: domain.ExtKey(domain.ExtSkill, name),
-		Origin: domain.OriginUser, Scope: scope, Transfer: domain.TransferFiles, Description: evil, Path: "/s/" + name, Hash: "h"}
+		Origin: domain.OriginUser, Scope: scope, Transfer: domain.TransferFiles, Description: evil, Path: "/s/" + name, Hash: "h", Removable: true}
 }
 
 // TestExtList: todas las cuentas de las herramientas con extensiones; lo del
@@ -40,7 +40,7 @@ func TestExtList(t *testing.T) {
 		}
 		items := []domain.Extension{skill("a", "", domain.ScopeAccount), skill("comun", tg.Account, domain.ScopeMachine)}
 		plugin := skill("ajena", tg.Account, domain.ScopeAccount)
-		plugin.Origin, plugin.Transfer = domain.OriginPlugin, domain.TransferInfo
+		plugin.Origin, plugin.Transfer, plugin.Removable = domain.OriginPlugin, domain.TransferInfo, false
 		return app.ExtList{Tool: tg.Tool, Account: tg.Account, Items: append(items, plugin)}, nil
 	}
 	inv, err := h.api.ExtList("/p")
@@ -265,14 +265,30 @@ func TestExtRemoveByAccount(t *testing.T) {
 	if e := h.ev.next(t, EventError).payload.(ErrorEvent); len(e.Lines) != 2 || e.Lines[0].Kind != "ok" {
 		t.Errorf("restaurar a medias: %+v", e)
 	}
+	if h.skill.damaged {
+		t.Error("restaurar no devuelve lo dañado")
+	}
+	// N10: lo que no está como se guardó se dice y se puede devolver.
+	h.skill.trash = []domain.ExtTrashed{{ID: "x-3", Kind: domain.ExtSkill, Name: "rota", Damaged: true}, {ID: "x-4", Kind: domain.ExtSkill, Name: "bien"}}
+	h.skill.broken = []domain.TrashBroken{{ID: "x-5"}}
+	if l, err := h.api.ExtTrash(); err != nil || l.Broken != 1 || l.Entries[0].Problem == "" || l.Entries[1].Problem != "" {
+		t.Errorf("papelera: %+v %v", l, err)
+	}
+	h.skill.restore = func(ids []string) ([]domain.ExtTrashed, error) { return h.skill.trash[:1], nil }
+	if _, err := h.api.StartExtTrashRecover([]string{"x-3"}); err != nil {
+		t.Fatal(err)
+	}
+	if h.ev.next(t, EventDone); !h.skill.damaged {
+		t.Error("recuperar tiene que devolver lo dañado")
+	}
 	h.skill.empty = func(ctx context.Context, _ app.ExtTrashEmptyRequest, c app.Confirmer) (*app.ExtTrashEmptyResult, error) {
-		pv := &app.ExtTrashPreview{Items: []domain.ExtTrashed{{Kind: domain.ExtSkill, Name: "a"}}, Size: 3}
+		pv := &app.ExtTrashPreview{Items: []domain.ExtTrashed{{Kind: domain.ExtSkill, Name: "a"}}, Broken: []domain.TrashBroken{{ID: "x-5"}}, Size: 3}
 		return &app.ExtTrashEmptyResult{Preview: pv}, ask(ctx, c, pv, domain.Confirmation{ID: domain.ConfirmExtTrashEmpty, Danger: true})
 	}
 	id, _ = h.api.StartExtTrashEmpty(3)
 	h.ev.next(t, EventReview)
 	q := h.ev.next(t, EventConfirm).payload.(ConfirmEvent)
-	if q.Trash == nil || q.Trash.Titles[0] != "skill:a" || q.Trash.Size != 3 {
+	if q.Trash == nil || q.Trash.Titles[0] != "skill:a" || q.Trash.Titles[1] != "x-5 (no se puede leer)" || q.Trash.Size != 3 {
 		t.Errorf("vaciar: %+v", q)
 	}
 	_ = h.api.Answer(id, q.ConfirmID, true)
@@ -305,11 +321,11 @@ func TestExtServerOps(t *testing.T) {
 			t.Errorf("traer: %+v", r)
 		}
 		pv := &app.ExtPullPreview{Items: []app.HubExtLine{line}, Kept: []app.HubExtLine{only}}
-		return &app.ExtPullResult{Installed: pv.Items, Preview: pv}, ask(ctx, c, pv, domain.Confirmation{ID: domain.ConfirmRunsCode, Text: "¿Código?"})
+		return &app.ExtPullResult{Installed: pv.Items, Preview: pv}, ask(ctx, c, pv, domain.Confirmation{ID: domain.ConfirmRunsCode, Danger: true, Text: "¿Código?"})
 	}
 	id, _ = h.api.StartExtPull(ExtPullReq{Server: "vps", Refs: []string{"claude:skill:a@4"}, ToTool: "claude", ToAccount: "trabajo"})
 	clean(t, h.ev.next(t, EventReview).payload)
-	if q = h.ev.next(t, EventConfirm).payload.(ConfirmEvent); q.Danger || len(q.Code) != 1 || q.Code[0].Key != "claude:skill:a" {
+	if q = h.ev.next(t, EventConfirm).payload.(ConfirmEvent); !q.Danger || len(q.Code) != 1 || q.Code[0].Key != "claude:skill:a" {
 		t.Errorf("código: %+v", q)
 	}
 	_ = h.api.Answer(id, q.ConfirmID, true)
@@ -327,4 +343,50 @@ func TestExtServerOps(t *testing.T) {
 	}
 	_ = h.api.Answer(id, q.ConfirmID, true)
 	clean(t, h.ev.next(t, EventDone).payload)
+}
+
+// M8, A1 y M7: ver un archivo antes de traerlo, la confirmación de un plugin con
+// lo que ejecutará y el alcance de cada fila.
+func TestExtInspectPluginScope(t *testing.T) {
+	h := extHarness(t)
+	x := skill("a", "", "")
+	x.Plugin, x.RunsCode, x.Removable = true, true, false
+	var got app.ExtInspectRequest
+	h.skill.inspect = func(r app.ExtInspectRequest) (*app.ExtBundle, error) {
+		got = r
+		return &app.ExtBundle{Path: r.Path, Items: []app.ExtBundleItem{{Index: 1, Ext: x, Files: 2, Code: []string{evil}}},
+			Detail: &app.ExtDetail{Ext: x, InBundle: true, Code: []string{evil}}}, nil
+	}
+	b, err := h.api.ExtInspect("/x.copysse", 1, "SKILL.md")
+	if err != nil || got.Ref != "1" || got.File != "SKILL.md" || !b.Items[0].Plugin || len(b.Items[0].Code) != 1 || b.Detail == nil ||
+		b.Detail.Item.Copyable || b.Detail.Item.Removable {
+		t.Fatalf("%+v %+v %v", b, got, err)
+	}
+	clean(t, b)
+	if _, err := h.api.ExtInspect("", 0, ""); err == nil {
+		t.Error("sin archivo")
+	}
+	var req app.ExtTransferRequest
+	h.ext.transfer = func(ctx context.Context, r app.ExtTransferRequest, c app.Confirmer) (*app.ExtTransferResult, error) {
+		req = r
+		pv := &app.ExtPreview{Action: app.ExtActionTransfer, Plugins: []app.ExtCodeLine{{Key: "skill:a", Detail: evil}}}
+		return nil, ask(ctx, c, pv, domain.Confirmation{ID: domain.ConfirmExtPlugin, Danger: true})
+	}
+	id, err := h.api.StartExtCopy(ExtCopyReq{ToTool: "codex", AllowPlugin: true, Refs: []ExtRef{
+		{Tool: "claude", Account: "default", Scope: "account", Kind: "skill", Name: "a", Origin: "user"},
+		{Tool: "claude", Scope: "machine", Kind: "skill", Name: "a", Origin: "user"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.ev.next(t, EventReview)
+	q := h.ev.next(t, EventConfirm).payload.(ConfirmEvent)
+	if len(q.Code) != 1 || q.Code[0].Key != "skill:a" {
+		t.Errorf("%+v", q)
+	}
+	clean(t, q)
+	_ = h.api.Answer(id, q.ConfirmID, false)
+	h.ev.next(t, EventError)
+	if r := req.Select.Refs; !req.Install.AllowPlugin || r[0].Scope != domain.ScopeAccount || r[1].Scope != domain.ScopeMachine {
+		t.Errorf("%+v", req)
+	}
 }

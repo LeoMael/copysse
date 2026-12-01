@@ -33,11 +33,11 @@ export function ManualKey({ command, tool, account, why, op }: Props) {
   return (
     <section className="flex flex-col gap-3" aria-label="Crear la llave a mano">
       {why && <Callout tone="warn">No se pudo crear la llave automáticamente. Hazlo a mano: son tres pasos y tarda un minuto.</Callout>}
-      <p className="text-[13px]">1. Abre una terminal y ejecuta este comando:</p>
+      <p className="text-[0.8125rem]">1. Abre una terminal y ejecuta este comando:</p>
       <CommandBox command={command} />
-      <p className="text-[13px]">2. Autoriza el acceso en el navegador de este equipo. 3. Copia lo que aparece en la terminal (entero, o solo la llave) y pégalo aquí:</p>
-      <div className="flex items-end gap-2">
-        <div className="flex-1"><PasswordField label={`Pega la salida de ${command} (se extrae la llave)`} inputRef={keyRef} /></div>
+      <p className="text-[0.8125rem]">2. Autoriza el acceso en el navegador de este equipo. 3. Copia lo que aparece en la terminal (entero, o solo la llave) y pégalo aquí:</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-48 flex-1"><PasswordField label={`Pega la salida de ${command} (se extrae la llave)`} inputRef={keyRef} /></div>
         <Button variant="primary" disabled={busy} onClick={save}>Guardar llave</Button>
       </div>
       <p className="text-xs text-muted-foreground">No se guarda en ningún sitio de la app: se envía una vez y el campo se vacía.</p>

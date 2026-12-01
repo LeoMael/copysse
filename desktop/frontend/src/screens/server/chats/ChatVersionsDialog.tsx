@@ -11,7 +11,7 @@ import { memberText } from "../../../lib/stored";
 
 function VersionItem({ version: v, last, onShow }: { version: ChatVersion; last: boolean; onShow: () => void }) {
   return (
-    <li className="flex items-center gap-3 px-4 py-2.5 text-[13px]">
+    <li className="flex items-center gap-3 px-4 py-2.5 text-[0.8125rem]">
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="font-medium">{last ? "La última" : "Anterior"}</span>
         <span className="text-xs text-muted-foreground">

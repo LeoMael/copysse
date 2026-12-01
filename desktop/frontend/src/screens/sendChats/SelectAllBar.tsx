@@ -14,7 +14,7 @@ interface Props {
 export function SelectAllBar({ visible, state, onToggle }: Props) {
   return (
     <div className="flex h-10 items-center gap-3 border-b border-border bg-surface-muted/60 px-4">
-      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-[13px] font-medium">
+      <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-[0.8125rem] font-medium">
         <Checkbox checked={state} onCheckedChange={onToggle} />
         Marcar todas ({visible.length})
       </label>

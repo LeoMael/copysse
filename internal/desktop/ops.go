@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"time"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -18,6 +19,7 @@ import (
 type op struct {
 	id      string
 	ctx     context.Context
+	limit   time.Duration // lo que espera una respuesta (answerLimit)
 	cancel  context.CancelFunc
 	events  Events
 	mu      sync.Mutex
@@ -66,14 +68,20 @@ func (a *API) start(run runner) string {
 	ctx, cancel := context.WithCancel(a.base)
 	a.mu.Lock()
 	a.nextOp++
-	o := &op{id: fmt.Sprintf("op-%d", a.nextOp), ctx: ctx, cancel: cancel, events: a.d.Events,
+	o := &op{id: fmt.Sprintf("op-%d", a.nextOp), ctx: ctx, cancel: cancel, limit: a.limit, events: a.d.Events,
 		pending: map[string]chan bool{}}
+	if a.closed { // la ventana se cerró: no empieza nada nuevo
+		a.mu.Unlock()
+		cancel()
+		o.finish(outcome{}, context.Canceled)
+		return o.id
+	}
 	a.ops[o.id] = o
 	a.wg.Add(1)
 	a.mu.Unlock()
 	go func() {
 		defer a.wg.Done()
-		res, err := run(ctx, o)
+		res, err := guarded(ctx, run, o)
 		// Cualquier operación puede cambiar cuentas o credenciales: el
 		// estado guardado (caché de la herramienta) ya no vale.
 		app.InvalidateStatus(a.d.Tools)
@@ -138,14 +146,7 @@ func (o *op) Confirm(ctx context.Context, q domain.Confirmation) (bool, error) {
 		Question: Line{Kind: kindName(kind), Text: present.WithoutCLIFlags(present.Confirmation(q))}}
 	confirmDetails(&ev, q, o.reviewed)
 	o.events.Emit(EventConfirm, ev)
-	select {
-	case yes := <-reply:
-		return yes, nil
-	case <-ctx.Done():
-		return false, ctx.Err()
-	case <-o.ctx.Done():
-		return false, o.ctx.Err()
-	}
+	return wait(ctx, o, reply)
 }
 
 func (o *op) drop(id string) {

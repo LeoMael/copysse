@@ -11,7 +11,7 @@ export function OpenLink({ url, onOpen }: { url: string; onOpen: (url: string) =
   if (!isHttpsUrl(url)) return null;
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-[13px] text-muted-foreground">Si no se abrió el navegador solo, pulsa Abrir enlace.</p>
+      <p className="text-[0.8125rem] text-muted-foreground">Si no se abrió el navegador solo, pulsa Abrir enlace.</p>
       <CommandBox command={url} label="Enlace" extra={
         <Button size="sm" onClick={() => onOpen(url)}><ExternalLink aria-hidden="true" /> Abrir enlace</Button>
       } />

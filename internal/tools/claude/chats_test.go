@@ -190,6 +190,27 @@ func TestOpenChats(t *testing.T) {
 	}
 }
 
+// B2: un sessions/<pid>.json de antes de que empezara el proceso que ahora
+// tiene ese pid es de otro: la conversación se da por abierta, sin pid.
+func TestOpenChatsReusedPID(t *testing.T) {
+	tool, acc := chatHome(t)
+	me, started := strconv.Itoa(os.Getpid()), time.Now()
+	procs := []domain.Process{{PID: os.Getpid(), Started: started}}
+	for at, want := range map[string]int{
+		strconv.FormatInt(started.Add(-time.Hour).UnixMilli(), 10):           0,
+		`"` + started.Add(-time.Hour).UTC().Format(time.RFC3339) + `"`:       0,
+		strconv.FormatInt(started.Add(time.Second).UnixMilli(), 10):          os.Getpid(),
+		strconv.FormatInt(started.Add(-startSlack/2).UnixMilli(), 10) + ".5": os.Getpid(),
+		`"ayer"`: os.Getpid(), `{}`: os.Getpid(), "null": os.Getpid(),
+	} {
+		write(t, filepath.Join(acc.Home, "sessions", me+".json"), `{"pid":`+me+`,"sessionId":"`+chatA+`","startedAt":`+at+`}`)
+		got, err := tool.OpenChats(context.Background(), acc, procs)
+		if err != nil || len(got) != 1 || got[0].PID != want {
+			t.Errorf("%s: %+v %v", at, got, err)
+		}
+	}
+}
+
 func TestAgentProcess(t *testing.T) {
 	tool := newTestTool(t, nil)
 	for _, c := range []struct {
@@ -198,11 +219,21 @@ func TestAgentProcess(t *testing.T) {
 	}{{domain.Process{Argv: []string{"claude", "--resume"}}, true},
 		{domain.Process{Argv: []string{"node", "/x/@anthropic-ai/claude-code/cli.js"}}, true},
 		{domain.Process{Argv: []string{"claude", "mcp", "serve"}}, false},
+		{domain.Process{Argv: []string{"node", "/x/@anthropic-ai/claude-code/cli.js", "mcp", "serve"}}, false},
+		{domain.Process{Argv: []string{"claude"}, Exe: "/h/.local/share/claude/versions/2.1.0"}, true},
 		{domain.Process{Argv: []string{`C:\A\claude.exe`}, Exe: `C:\Users\u\AppData\Local\AnthropicClaude\claude.exe`}, false},
 		{domain.Process{Argv: []string{"rg"}, Exe: "/h/.local/share/claude/versions/2.1.0"}, false}} {
 		if got := tool.AgentProcess(c.p); got != c.want {
 			t.Errorf("AgentProcess(%+v) = %v", c.p, got)
 		}
+		if got := tool.GenuineAgent(c.p); got != c.want {
+			t.Errorf("GenuineAgent(%+v) = %v", c.p, got)
+		}
+	}
+	// Ante la duda cuenta como abierto, pero no se puede parar.
+	fake := domain.Process{Argv: []string{"claude"}, Exe: "/usr/bin/sleep"}
+	if !tool.AgentProcess(fake) || tool.GenuineAgent(fake) {
+		t.Error("un argv[0] engañoso")
 	}
 }
 

@@ -132,7 +132,7 @@ func cleanPrompt(s string) string {
 	n := 0
 	for i := range s {
 		if n == maxPromptRunes {
-			return s[:i]
+			return strings.Clone(s[:i]) // sin retener el mensaje entero
 		}
 		n++
 	}

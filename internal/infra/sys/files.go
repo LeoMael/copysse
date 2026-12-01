@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+
+	"copysse/internal/infra/scratch"
 )
 
 // Files borra archivos del usuario (app.FileRemover) y dice si existen
@@ -32,11 +34,8 @@ func (Files) Remove(ctx context.Context, path string) error {
 }
 
 // TempWorkDir crea una carpeta temporal nueva (0700) con el prefijo dado y
-// devuelve su ruta y la función que la borra con todo su contenido.
+// devuelve su ruta y la función que la borra con todo su contenido
+// (infra/scratch: si este proceso muere sin borrarla, la barre el siguiente).
 func TempWorkDir(prefix string) (string, func() error, error) {
-	dir, err := os.MkdirTemp("", prefix)
-	if err != nil {
-		return "", nil, err
-	}
-	return dir, func() error { return os.RemoveAll(dir) }, nil
+	return scratch.New("", prefix)
 }

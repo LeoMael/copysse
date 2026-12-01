@@ -47,11 +47,18 @@ func extDone(r *app.ExtTransferResult) Lines {
 	return out
 }
 
+// actPlugin cuenta aparte las que no se instalan por ser un plugin.
+const actPlugin app.ExtInstallAction = "plugin"
+
 // extCounts resume las acciones del plan ("2 instaladas, 1 conservada…") y
 // cuenta las que escriben algo.
 func extCounts(s app.ExtInstallSummary) (string, int) {
 	n := map[app.ExtInstallAction]int{}
 	for _, it := range s.Items {
+		if it.Cause == app.ExtCausePlugin {
+			n[actPlugin]++
+			continue
+		}
 		n[it.Action]++
 	}
 	var parts []string
@@ -66,6 +73,7 @@ func extCounts(s app.ExtInstallSummary) (string, int) {
 		{app.ExtSame, "%d ya estaba igual", "%d ya estaban iguales"},
 		{app.ExtKeep, "%d conservada (el destino ya tenía otra)", "%d conservadas (el destino ya tenía otras)"},
 		{app.ExtUnsupported, "%d sin soporte en el destino", "%d sin soporte en el destino"},
+		{actPlugin, "%d sin instalar por ser un plugin", "%d sin instalar por ser plugins"},
 	} {
 		if n[c.a] > 0 {
 			parts = append(parts, text.Pluralf(n[c.a], c.one, c.many))
@@ -104,9 +112,20 @@ func ExtExportResult(r *app.ExtExportResult) Lines {
 		{KindInfo, "En el otro equipo: copysse ext import " + san(text.QuoteSh(baseName(r.Bundle.Path)))},
 	}
 	if pv := r.Preview; pv != nil {
-		out = append(out, extExportNotes(pv)...)
+		out = append(append(out, extExportNotes(pv)...), extOmitted(pv)...)
 	}
 	return append(out, Warnings(r.Bundle.Warnings)...)
+}
+
+// extOmitted dice que el paquete no está completo.
+func extOmitted(pv *app.ExtPreview) Lines {
+	n := len(pv.Omitted)
+	if n == 0 {
+		return nil
+	}
+	return Lines{{KindDanger, fmt.Sprintf("El paquete NO está completo: %d de %d no %s, por llevar posibles secretos en sus archivos: %s", n,
+		n+len(pv.Items), text.Plural(n, "va", "van"), sanJoin(pv.Omitted))},
+		{KindInfo, "Si no son secretos, inclúyelas (--with-files " + san(text.QuoteSh(strings.Join(pv.Omitted, ","))) + "): van sin cifrar."}}
 }
 
 func extExportNotes(pv *app.ExtPreview) Lines {

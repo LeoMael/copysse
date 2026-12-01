@@ -6,7 +6,11 @@ Con él puedes:
 1. **guardar conversaciones cifradas** y seguirlas en otro equipo;
 2. **compartirlas con un grupo**, cada persona con su cuenta;
 3. **pasar el trabajo**: el agente sigue en el servidor y después lo traes de vuelta;
-4. **llevar la sesión de una cuenta** de un equipo a otro.
+4. **llevar la sesión de una cuenta** de un equipo a otro;
+5. **guardar tus skills** y ponerlas en cualquier equipo o cuenta;
+6. **ver lo que hay abierto allí** y cómo está el servidor.
+
+En la app, casi todo está en el menú **Servidor** (pestañas Sesiones, Conversaciones, Skills, Cuentas, Estado y Grupos); subir y bajar, también en **Llevar** y **Traer**.
 
 En los ejemplos, `vps` es el nombre que le das al servidor, `ana@servidor` un usuario tuyo en él y `admin@servidor` quien lo administra. Todas las órdenes admiten `--json`. El diseño está en [SERVIDOR.md](SERVIDOR.md).
 
@@ -17,9 +21,9 @@ En los ejemplos, `vps` es el nombre que le das al servidor, `ana@servidor` un us
 | Todo | Linux o macOS con SSH y tu **llave** (copysse no guarda contraseñas). Una shell de la familia `sh` (sh, bash, zsh o fish; no csh). Haberte conectado una vez con `ssh`, para aceptar su huella: copysse nunca la acepta por ti |
 | Guardar conversaciones | Las órdenes básicas (`sh`, `mkdir`, `mv`, `rm`, `cat`, `tar`, `df`, `date`, `ls`, `chmod`, `find`, `wc`) y 100 MiB libres. **No hace falta instalar copysse allí** |
 | Crear el usuario dedicado o el de un grupo | Linux, OpenSSH 7.2 o posterior y, **una sola vez**, un administrador (root o alguien con sudo) |
-| Pasar el trabajo | Además: `tmux` ≥ 2.0, `copysse` (se puede subir con `--install-copysse`), la herramienta (`claude` o `codex`) instalada para ese usuario y 1 GiB libre. Con la foto de git (lo normal), git ≥ 2.20 allí y **≥ 2.40 en tu equipo** |
+| Pasar el trabajo | Además: `tmux` ≥ 2.0, `copysse` **0.3.1 o posterior** (se puede subir o actualizar con `--install-copysse`), la herramienta (`claude` o `codex`) instalada para ese usuario y 1 GiB libre. Con la foto de git (lo normal), git ≥ 2.20 allí y **≥ 2.40 en tu equipo** |
 
-`copysse server check vps` lo revisa todo y dice qué falta. copysse no instala tmux, ni la herramienta, ni lo que necesite tu proyecto (Node, Go…).
+`copysse server check vps` lo revisa todo y dice qué falta, con qué usuario entra copysse y si el copysse de allí es más antiguo que el tuyo. copysse no instala tmux, ni la herramienta, ni lo que necesite tu proyecto (Node, Go…).
 
 ## 2. Conectar
 
@@ -42,7 +46,7 @@ copysse server add vps ana@servidor    # con --identity LLAVE si ssh no la elige
 copysse server check vps
 ```
 
-En la app: **Mi servidor → Preparar mi servidor → Usar un usuario que ya tengo**.
+En la app: **Servidor → Preparar mi servidor → Usar un usuario que ya tengo**.
 
 Si vas a pasar el trabajo y el servidor cierra los procesos al desconectarte (`KillUserProcesses` de systemd), quien lo administre tiene que dejarlos vivir con `loginctl enable-linger ana`. `server setup` ya lo hace con el usuario dedicado.
 
@@ -52,7 +56,7 @@ Si vas a pasar el trabajo y el servidor cierra los procesos al desconectarte (`K
 copysse server setup admin@servidor --name vps
 ```
 
-Enseña la orden exacta que ejecutará como root y la confirmas (en un script, `--accept server_setup`). Crea `copysse`, le pone tu llave, comprueba que no pueda hacerse root y lo registra como `copysse@servidor`. El administrador no se vuelve a usar. Es repetible. En la app: **Mi servidor → Preparar mi servidor → Crear el usuario de copysse (necesita administrador)**.
+Enseña la orden exacta que ejecutará como root y la confirmas (en un script, `--accept server_setup`). Crea `copysse`, le pone tu llave, comprueba que no pueda hacerse root y lo registra como `copysse@servidor`. El administrador no se vuelve a usar. Es repetible. En la app: **Servidor → Preparar mi servidor → Crear el usuario de copysse (necesita administrador)**.
 
 ### La frase de tu espacio
 
@@ -91,15 +95,16 @@ Al terminar da la orden para continuarla.
 copysse server show                    # todo: lo que trabaja allí y lo guardado, en cada espacio
 copysse server show --team EQUIPO      # solo un grupo
 copysse server show --versions ID      # las versiones guardadas de una
+copysse server chat show ID            # leerla sin instalarla (ID@N, otra versión)
 copysse pull --list --all --remote     # solo lo que está de verdad en el servidor
 copysse pull --list --all --local      # solo lo que falta subir
 ```
 
-`server show` solo lee y tiene dos bloques:
+`server show` solo lee y tiene dos bloques, más las cuentas y las skills subidas:
 - **Trabajando allí**: los traspasos de este equipo, también los que trajiste y se quedaron allí.
 - **Guardado allí**: las conversaciones de tu espacio y de cada grupo, con fecha, autor, versión, tamaño y estado respecto a este equipo. Si un bloque no se puede leer, lo dice y enseña los demás.
 
-En la app, los dos bloques están en **En tu servidor**, con Traer, Versiones y Borrar del servidor.
+En la app: lo que trabaja allí, en **Servidor → Sesiones**; lo guardado, en **Servidor → Conversaciones**, **Skills** y **Cuentas**, con Ver, Traer, Versiones y Borrar del servidor.
 
 `pull --list` sin filtro mezcla lo que está en el servidor con lo que solo está aquí («Solo aquí»), y sin `--all` mira solo el proyecto actual. Es fácil buscar ahí algo que no se subió: usa `--remote`.
 
@@ -163,7 +168,7 @@ copysse pull ID --team acme        # la de otra persona se sigue como rama tuya:
 
 ### Para alguien fuera del grupo
 
-`copysse session export ID --share -o para-bea.copysse` crea un archivo con las mismas tapas y los mismos límites. Nunca lleva la memoria ni los checkpoints, ni el nombre de tu equipo en su cabecera (al abrirlo sale «otro equipo»). Léelo antes si lleva algo delicado. En la app: **Llevar conversaciones → Es para otra persona**.
+`copysse session export ID --share -o para-bea.copysse` crea un archivo con las mismas tapas y los mismos límites. Nunca lleva la memoria ni los checkpoints, ni el nombre de tu equipo en su cabecera (al abrirlo sale «otro equipo»). Léelo antes si lleva algo delicado. En la app: **Llevar → Conversaciones → Archivo → Es para otra persona**.
 
 ## 5. Pasar el trabajo
 
@@ -176,7 +181,7 @@ El agente sigue tu conversación en el servidor, en tmux, mientras tu equipo des
 
 ```sh
 copysse handoff vps --dry-run             # revisa y enseña todo, sin pasar nada
-copysse handoff vps --install-copysse     # sube copysse allí si falta
+copysse handoff vps --install-copysse     # sube copysse allí si falta o es antiguo
 ```
 
 Viaja el estado de ahora del proyecto (también lo que no tiene commit y los archivos sin seguimiento) y la conversación. No toca tu rama ni tu índice.
@@ -202,7 +207,7 @@ Para crear la llave de acceso de una cuenta de Claude Code: `copysse auth token 
 copysse handoff status       # si sigue en marcha, cuántos archivos cambió y la orden para verlo
 ```
 
-Da la orden `ssh … tmux … attach` para entrar. Para salir sin pararlo, `Ctrl-b` y `d`. No sigas la conversación aquí mientras tanto: si lo haces, lo de aquí quedará como rama.
+Da la orden `ssh … tmux … attach` para entrar. Los de cualquier equipo tuyo, con `copysse server sessions` (§9). Para salir sin pararlo, `Ctrl-b` y `d`. No sigas la conversación aquí mientras tanto: si lo haces, lo de aquí quedará como rama.
 
 ### Traerlo de vuelta
 
@@ -226,17 +231,69 @@ copysse pull --account --accept account_share     # en el otro equipo
 
 Va cifrada dos veces: con tu espacio y con una **frase de entrega** que no se guarda. Sirve **una sola vez** y caduca a las 24 h (`--ttl`, de 1h a 168h). Con «Copiar mi sesión» hay que aceptar además `creds_shared`, porque al renovarse la sesión uno de los dos equipos puede quedarse fuera. La llave de acceso (`--mode token`) no tiene ese problema. Nunca va a un grupo.
 
-## 7. Seguridad
+```sh
+copysse server account ls          # lo que dejaste y quién lo usó
+copysse server account rm ID       # quitar una entrega (no toca ninguna cuenta)
+```
 
-- **Lo guardado** va cifrado antes de salir de tu equipo. El servidor solo ve nombres sin sentido, tamaños y horas. Un servidor malicioso no puede leerlo ni cambiarlo sin que se note, pero sí **esconderlo, no borrar** lo que le pides o dar una versión antigua a un equipo nuevo.
+### Sin la frase de entrega
+
+La frase está **encendida por defecto**: déjala si puedes. Sin ella, quien entre en uno de tus equipos conectados (o robe la llave de tu espacio) y llegue al servidor puede usar la cuenta mientras no caduque, o dejar otra en su lugar.
+
+```sh
+copysse push --account --no-delivery-passphrase --accept account_share,no_delivery_passphrase
+copysse pull --account --delivery dn-ID --no-delivery-passphrase --accept account_share,unverified_delivery
+```
+
+Al traerla hay que decir **cuál** (su id empieza por `dn-`; lo da `server account ls`) y aceptar `unverified_delivery`: nada prueba quién la dejó, así que comprueba que es la que subiste tú. copysse nunca elige una así por su cuenta. Con «Copiar mi sesión», añade `creds_shared` en las dos.
+
+## 7. Skills
+
+Skills, comandos, agentes y reglas. Van cifradas a tu espacio personal, nunca a un grupo.
+
+```sh
+copysse ext fav add skill:revisar                   # marcar favoritas (en este equipo)
+copysse ext push skill:revisar --from claude        # subir una; --fav, las favoritas; --all, todas
+copysse ext pull --list                             # qué hay y cómo está respecto a este equipo
+copysse ext remote show skill:revisar               # leerla sin instalarla
+copysse ext pull skill:revisar --to claude:2        # ponerla en una cuenta
+copysse ext remote rm skill:revisar@N --accept server_ext_rm
+```
+
+- **No se pisa nada:** lo distinto se conserva; `--replace` lo cambia, con respaldo.
+- **Lo que ejecuta código se enseña y se confirma** como peligro (`--accept runs_code`); `-y` no basta.
+- Una carpeta que es también un **plugin** puede ejecutar código al abrir una sesión, sin usar la skill: no se instala sin `--allow-plugin` y `--accept ext_plugin`.
+- Lo que lleva posibles secretos no se sube sin `--with-secrets` (peligro). El buscador reconoce patrones: no es una garantía.
+- Los MCP y los plugins no van al servidor.
+
+## 8. Seguridad
+
+- **Lo guardado** (conversaciones, skills y cuentas) va cifrado antes de salir de tu equipo. El servidor solo ve nombres sin sentido, tamaños y horas. Un servidor malicioso no puede leerlo ni cambiarlo sin que se note, pero sí **esconderlo, no borrar** lo que le pides o dar una versión antigua a un equipo nuevo.
 - **Mientras dura un traspaso**, el código, la conversación y la llave están **en claro** allí, y cualquier programa que ejecute el agente (pruebas, dependencias) puede leer la llave. Usa un servidor de confianza y un usuario dedicado, y tráelo de vuelta al terminar.
 - **Compartir no es anonimizar:** se tapa lo que copysse reconoce, no lo que se dijo en el chat. Lo que compartiste con un grupo con una versión anterior a la 0.3.0 pudo llevar más de lo prometido (ediciones de CLAUDE.md o AGENTS.md, habilidades, identificadores de organización).
 - **Actualiza copysse en todos los equipos**, y en los de todo el grupo. Dos compilaciones anteriores a la 0.3.0 pueden pisarse una versión entre sí.
 - **En un grupo**, quien tiene la frase lo lee todo. Un miembro puede vaciar el índice del grupo; lo que ya bajaste sigue en tu equipo.
 - **SSH**: se usa el del sistema, con su `known_hosts`, sin reenvíos aunque tu configuración los pida, y con un entorno limpio (nunca pasan tus variables con tokens o contraseñas).
-- **`-y` no acepta lo peligroso**: hay que nombrarlo con `--accept`.
+- **`-y` no acepta lo peligroso**: hay que nombrarlo con `--accept`. Tampoco una tubería.
+- **Cuenta sin frase de entrega:** más cómoda y menos segura (§6).
+- **Actualiza el copysse del servidor** con `server check --install-copysse`: pasar el trabajo exige la 0.3.1 o posterior allí.
 
-## 8. Problemas frecuentes
+## 9. Lo que hay abierto en el servidor
+
+```sh
+copysse server sessions [--all]                 # traspasos de cualquier equipo, conversaciones abiertas y agentes sueltos
+copysse server session attach h-…               # entrar en un traspaso (--print: solo la orden)
+copysse server session stop ID                  # parar
+copysse server session rm ID                    # a la papelera de allí (30 días)
+```
+
+- Se ve solo lo del usuario con el que entra copysse, también los `claude` y `codex` que no arrancó copysse.
+- Parar un traspaso de este equipo es una confirmación normal. Uno de otro equipo, o un agente suelto, es peligro (`--accept server_stop`) y se nombra con la referencia que da `server sessions` (`HERRAMIENTA:PID@INICIO`): si ya no es el mismo, no se para nada. Se le pide que termine; nunca se mata.
+- No se borra lo abierto ni lo traspasado, y ante la duda no se para ni se borra nada.
+
+Hace falta un copysse de la v0.4.0 allí. Para instalarlo o ponerlo al día: `copysse server check vps --install-copysse` (en la app, **Servidor → Estado → Actualizar**).
+
+## 10. Problemas frecuentes
 
 | Qué pasa | Qué hacer |
 |---|---|
@@ -250,8 +307,12 @@ Va cifrada dos veces: con tu espacio y con una **frase de entrega** que no se gu
 | `server chat rm` pide «qué versión de cada conversación» | Con `--accept`, usa la referencia con `@N` que da `--dry-run` |
 | «no se sabe si se borró» | Se perdió la respuesta o se canceló a medias: espera un momento y míralo con `copysse server show` |
 | «la conversación cambió en el servidor mientras tanto» | Otro equipo la subió o la borró a la vez. No se hizo nada: vuelve a mirar y repite |
-| Código 3 | Falta confirmar. Con `--json`, `confirm` dice qué ids aceptar con `--accept` |
-| Código 6 | Al servidor le falta algo: `copysse server check vps` |
+| Código 3 | Falta confirmar, o es una confirmación de peligro que `-y` no acepta. Con `--json`, `confirm` dice qué ids aceptar con `--accept` |
+| Código 6 | Al servidor le falta algo: `copysse server check vps`. Si el copysse de allí es antiguo, `--install-copysse` |
+| «le faltan correcciones» al pasar el trabajo | El copysse del servidor es anterior a la 0.3.1: `copysse handoff vps --install-copysse`. Si dice ser más nuevo y no lo es, además `--accept reinstall_copysse` |
+| `pull --account` pide «cuál se instala» | Hay una entrega sin frase pendiente: míralas con `copysse server account ls` y di cuál con `--delivery` |
+| `process_changed` | El proceso que querías parar ya no es el mismo. Vuelve a mirar con `server sessions` |
+| «otra orden está usando la papelera» (código 7) | Espera a que acabe la otra y repite |
 | Código 7 | Otra subida en marcha, un traspaso del mismo proyecto o el agente trabajando. Espera o usa `--stop` / `--replace` |
 | Código 8 | Integridad: el índice o un objeto no es el que debía. No sigas y mira quién más toca ese servidor. En un grupo con el índice roto: `copysse team repair EQUIPO --accept team_repair` (cada persona vuelve a subir lo suyo) |
 | PELIGRO: el usuario puede hacerse root | Usa uno dedicado (`server setup`) o quítale sudo y los grupos de administración |

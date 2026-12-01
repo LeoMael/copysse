@@ -107,8 +107,9 @@ type HandoffLink interface {
 	RefusesEmptyToken(ctx context.Context, s domain.Server, bin string) (bool, error)
 	// Install sube el binario local a ~/.local/bin/copysse (--install-copysse).
 	// Si ya había uno, deja su copia en copysse.prev y, si el nuevo no
-	// arranca, la devuelve a su sitio.
-	Install(ctx context.Context, s domain.Server, binary string) (string, error)
+	// arranca, la devuelve a su sitio. Con inUse (el que se usa allí), solo
+	// si es ese.
+	Install(ctx context.Context, s domain.Server, binary, inUse string) (string, error)
 	// Attach es la orden (argv entero) para engancharse a la sesión tmux
 	// del agente (§5.5), con el mismo endurecimiento que el resto de ssh.
 	Attach(s domain.Server, tmux string) []string
@@ -169,6 +170,9 @@ type HandoffSpace interface {
 	// de la cuenta), sin seguir enlaces. Devuelve lo que no tocó porque no
 	// es un archivo normal o está tras un enlace (un aviso, no un error).
 	Purge(base string, p SessionPurge) (skipped []string, err error)
+	// List los da todos, también los ilegibles (HandoffHere.Unreadable). Con
+	// ErrHandoffUnreadable la lista vale igual, pero de alguno no se sabe ni
+	// qué conversación es.
 	List(hubDir string) ([]domain.HandoffHere, error)
 	Load(hubDir, id string) (*domain.HandoffHere, error)
 	Save(hubDir string, h domain.HandoffHere) error
@@ -179,8 +183,9 @@ type HandoffSpace interface {
 	PutToken(hubDir, id, src string) error
 	TakeToken(hubDir, id string) ([]byte, error)
 	DropToken(hubDir, id string) error
-	// Sweep borra las carpetas temporales (in-*) en las que nada cambió en
-	// age: las de un accept o un pack que murió a medias (SIGKILL, OOM).
+	// Sweep borra las carpetas temporales (in-*) de un accept o un pack que
+	// murió a medias (SIGKILL, OOM); las que no dicen si alguien las usa, si
+	// nada cambió en age.
 	Sweep(hubDir string, age time.Duration) error
 	// Self es la ruta de este copysse (para la orden de tmux).
 	Self() (string, error)

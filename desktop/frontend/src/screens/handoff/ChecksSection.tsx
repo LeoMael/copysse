@@ -21,7 +21,7 @@ export function ChecksSection({ n, s }: { n: number; s: HandoffState }) {
   const busy = s.fix.state.phase === "starting" || s.fix.state.phase === "running";
   const pending = !s.project || !s.chat || !s.server;
   return (
-    <FlowSection n={n} title="Comprobación" status={pending ? "pending" : plan.data?.ready ? "done" : "active"}
+    <FlowSection n={n} wide title="Comprobación" status={pending ? "pending" : plan.data?.ready ? "done" : "active"}
       description="copysse revisa el servidor con lo que has elegido, sin cambiar nada.">
       <ErrorNote message={plan.error} todo="comprueba que el servidor está encendido; después, «Volver a comprobar»." />
       {plan.loading && <div role="status" aria-label="Comprobando el servidor…" className="flex flex-col gap-3"><Skeleton className="h-[74px]" /><Skeleton className="h-24" /></div>}

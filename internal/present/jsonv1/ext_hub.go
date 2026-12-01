@@ -25,6 +25,7 @@ type ExtLine struct {
 	Bytes       int64 `json:"bytes"`
 	Files       int   `json:"files"`
 	RunsCode    bool  `json:"runs_code"`
+	Plugin      bool  `json:"plugin"` // ejecuta código al abrir una sesión, sin usarla
 	WithSecrets bool  `json:"with_secrets"`
 	// Del servidor (rev 0: no está): la última versión, cuántas se guardan y
 	// lo que ocupan cifradas la última y todas.
@@ -49,7 +50,7 @@ func ExtLines(ls []app.HubExtLine) []ExtLine {
 	for _, l := range ls {
 		out = append(out, ExtLine{Tool: string(l.Tool), Kind: string(l.Kind), Name: san(l.Name), Key: san(l.Key()), Ref: san(l.Ref()),
 			Description: san(l.Description), Status: string(l.Status), Note: sanLines(l.Note), Account: l.Account, Scope: string(l.Scope),
-			Bytes: l.Bytes, Files: l.Files, RunsCode: l.RunsCode, WithSecrets: l.WithSecrets, Rev: l.Rev, Versions: l.Versions,
+			Bytes: l.Bytes, Files: l.Files, RunsCode: l.RunsCode, Plugin: l.Plugin, WithSecrets: l.WithSecrets, Rev: l.Rev, Versions: l.Versions,
 			Size: l.Size, StoredSize: l.StoredSize, Author: memberLabel(l.Author), By: memberLabel(l.By), PushedAt: stamp(l.PushedAt),
 			Code: sanAll(l.Code), Secrets: secrets(l.Secrets), Action: string(l.Action), Dest: san(l.Dest)})
 	}

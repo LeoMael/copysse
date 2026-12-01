@@ -1,9 +1,8 @@
 import type { ExtItem } from "../../bridge/extTypes";
 import { createMockBridge } from "../../bridge/mock";
-import { initialAccounts } from "../../bridge/mock/data";
 import { initialExtItems } from "../../bridge/mock/extData";
 import { presenceOf, presenceText } from "./extPresence";
-import { bySource, clashing, extId, limitsText, matchesExt, NO_FILTER, sortExts, whyNotCopyable, whyNotRemovable } from "./extView";
+import { bySource, extId, limitsText, matchesExt, NO_FILTER, sortExts, whyNotCopyable, whyNotRemovable } from "./extView";
 
 const items = initialExtItems();
 const find = (name: string, account = "personal"): ExtItem => items.find((x) => x.name === name && x.account === account)!;
@@ -13,21 +12,17 @@ describe("extensiones en palabras del usuario", () => {
     expect(whyNotRemovable(find("desplegar"))).toBe("");
     expect(whyNotRemovable(find("pdf"))).toBe("es de un plugin");
     expect(whyNotRemovable({ ...find("github"), removable: true })).toContain("solo borra skills");
-    expect(limitsText(find("pdf"), new Set())).toBe("No se puede copiar, enviar ni borrar: es de un plugin.");
+    expect(limitsText(find("pdf"))).toBe("No se puede copiar, enviar ni borrar: es de un plugin.");
     expect(whyNotRemovable(find("instructions"))).toContain("instrucciones");
-    expect(whyNotCopyable(find("pdf"), new Set())).toBe("es de un plugin");
+    expect(whyNotCopyable(find("pdf"))).toBe("es de un plugin");
   });
 
-  it("la que está en la cuenta y en el equipo no se puede copiar: el motor no sabría cuál", () => {
+  it("la de la cuenta y la del equipo son dos: se copian, se envían y se borran por separado", () => {
     const own = find("migraciones", "principal");
     const shared: ExtItem = { ...own, account: "", scope: "machine" };
-    const other: ExtItem = { ...own, account: "trabajo" };
-    const clashes = clashing([own, shared], initialAccounts());
-    expect([...clashes].sort()).toEqual([extId(own), extId(shared)].sort());
-    expect(whyNotCopyable(own, clashes)).toContain("en la cuenta y en el equipo");
-    // En otra cuenta que no es la principal, la del equipo sí se puede (se lee con la principal).
-    expect([...clashing([other, shared], initialAccounts())]).toEqual([extId(other)]);
-    expect(clashing(items, initialAccounts()).size).toBe(0);
+    expect(extId(own)).not.toBe(extId(shared));
+    expect([whyNotCopyable(own), whyNotCopyable(shared)]).toEqual(["", ""]);
+    expect(bySource([own, shared]).map((x) => x.items)).toEqual([[own], [shared]]);
   });
 
   it("filtra y ordena: favoritas, tuyas y lo demás", () => {

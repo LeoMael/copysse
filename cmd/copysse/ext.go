@@ -18,16 +18,19 @@ const extSynopsis = `  copysse ext list   [-t HERRAMIENTA] [--account CUENTA] [-
                      [--kind TIPO,...] [--json]
                      matriz: qué tiene cada cuenta (y herramienta) y qué difiere
   copysse ext copy   --from HERR[:CUENTA] --to HERR[:CUENTA]
-                     (--kind TIPO,... | --name NOMBRE,... | --all)
-                     [--replace] [--with-secrets] [--dry-run] [--codex-agents-dir]
+                     (--kind TIPO,... | --name NOMBRE,... | --all) [--scope account|machine]
+                     [--replace] [--with-secrets] [--allow-plugin] [--dry-run] [--codex-agents-dir]
                      [-y] [--accept IDS] [--json]
                      pasa extensiones de una cuenta a otra, o de una herramienta a otra
   copysse ext export --from HERR[:CUENTA] (--kind TIPO,... | --name NOMBRE,... | --all)
-                     [--project DIR] [--with-secrets] [--passphrase-stdin] [-o ARCHIVO]
-                     [-y] [--accept IDS] [--json]
+                     [--scope account|machine] [--project DIR] [--with-secrets] [--passphrase-stdin]
+                     [--with-files TIPO:NOMBRE[/ARCHIVO],...] [-o ARCHIVO] [-y] [--accept IDS] [--json]
                      guarda extensiones en un paquete .copysse
+  copysse ext inspect ARCHIVO [TIPO:NOMBRE | NÚMERO] [--file RUTA] [--json]
+                     qué trae un paquete y qué ejecuta, sin instalar nada
   copysse ext import ARCHIVO [--to HERR[:CUENTA] | --to :CUENTA] [--kind TIPO,...] [--name NOMBRE,...]
-                     [--replace] [--with-secrets] [--passphrase-stdin] [--dry-run] [--codex-agents-dir]
+                     [--replace] [--with-secrets] [--allow-plugin] [--passphrase-stdin] [--dry-run]
+                     [--codex-agents-dir]
                      [-y] [--accept IDS] [--json]
                      instala las extensiones de un paquete
   copysse ext show   TIPO:NOMBRE [-t HERRAMIENTA] [--account CUENTA] [--file RUTA] [--project DIR]
@@ -36,13 +39,13 @@ const extSynopsis = `  copysse ext list   [-t HERRAMIENTA] [--account CUENTA] [-
   copysse ext rm     TIPO:NOMBRE... [-t HERRAMIENTA] [--account CUENTA] [--scope account|machine]
                      [--dry-run] [-y] [--accept IDS] [--json]
                      a la papelera (30 días)
-  copysse ext trash  list | restore ID... | empty [--older-than 7d] [--dry-run] [--accept trash_empty] [--json]
+  copysse ext trash  list | restore ID... [--damaged] | empty [--older-than 7d] [--dry-run] [--accept trash_empty] [--json]
   copysse ext fav    add TIPO:NOMBRE... | rm TIPO:NOMBRE... | ls [--json]
   copysse ext push   (TIPO:NOMBRE... | --fav | --kind TIPO,... | --all) [--from HERR[:CUENTA]] [--server S]
-                     [--replace] [--with-secrets] [--dry-run] [-y] [--accept IDS] [--json]
+                     [--scope account|machine] [--replace] [--with-secrets] [--dry-run] [-y] [--accept IDS] [--json]
                      sube extensiones, cifradas, a tu espacio del servidor
   copysse ext pull   (TIPO:NOMBRE... | --fav | --all | --list) [--to HERR[:CUENTA]] [--server S]
-                     [--replace] [--dry-run] [-y] [--accept IDS] [--json]
+                     [--replace] [--allow-plugin] [--dry-run] [-y] [--accept IDS] [--json]
                      trae extensiones de tu espacio del servidor
   copysse ext remote ls | show TIPO:NOMBRE[@VERSIÓN] [--file RUTA] | rm TIPO:NOMBRE@VERSIÓN... [--dry-run]
                      [--server S] [--accept server_ext_rm] [--json]
@@ -67,16 +70,28 @@ Herramientas que las reciben: {{EXTINSTALL}}.
 
 Por defecto no se pisa nada: lo que ya existe y es distinto se conserva (--replace
 lo reemplaza dejando un respaldo). Antes de escribir se muestra el plan y se
-pregunta; -y acepta sin preguntar y --dry-run solo muestra lo que se haría.
+pregunta: -y acepta las preguntas normales y --dry-run solo muestra lo que se haría. Las
+de peligro (runs_code, ext_plugin y with_secrets) nunca las acepta -y: se contestan en la
+terminal o se aceptan con --accept id[,id].
 Las extensiones de proyecto (<proyecto>/.claude/skills…) solo se listan y se exportan.
 
-Los valores secretos de una extensión (tokens de un servidor MCP, por ejemplo) no
-viajan: quedan como ${NOMBRE}. Con --with-secrets viajan, y el paquete se cifra con
-una frase de paso que se pide en la terminal (sin terminal, por la entrada estándar).
-Lo que no es tuyo (skills de plugins, de la nube, las que trae el producto) no se copia.
+Una skill cuya carpeta es también un plugin (una carpeta .claude-plugin, o un .mcp.json,
+hooks.json… en su raíz) puede ejecutar código al abrir una sesión, sin usarla: no se instala
+sin --allow-plugin.
+Mira qué trae un paquete antes de importarlo con ext inspect. Si la misma está en la cuenta
+y en el equipo, --scope dice cuál.
 
-Todas admiten --json (un solo objeto; nunca pregunta). Con --json, o en las órdenes del
-servidor, -y acepta las confirmaciones normales y --accept id[,id], las de peligro.
+Los servidores MCP, los plugins y los hooks todavía no se listan, no se copian y no van al
+servidor. Los valores secretos que una extensión guarda aparte (hoy, ninguna de las que se
+leen) no viajan: quedan como ${NOMBRE}. Con --with-secrets viajan, y el paquete se cifra con
+una frase de paso que se pide en la terminal (sin terminal, por la entrada estándar).
+Lo que lleva posibles secretos en sus archivos no se guarda en un paquete (se avisa de que no
+está completo) salvo con --with-secrets o, sin abrir los valores secretos, con --with-files
+TIPO:NOMBRE (o TIPO:NOMBRE/ARCHIVO); va sin cifrar y se confirma (--accept with_secrets).
+Lo que no es tuyo (las skills de la nube, las que trae el producto) no se copia.
+
+Todas admiten --json (un solo objeto; nunca pregunta). Lo que falte por confirmar es el
+código 3.
 push y pull solo usan tu espacio personal: en un grupo serían código de otra persona.
 Lo que lleva posibles secretos no se sube sin --with-secrets.
 
@@ -94,18 +109,19 @@ Ejemplos:
 
 // extCommands son las acciones de `copysse ext`.
 var extCommands = map[string]command{
-	"list":   (*cli).cmdExtList,
-	"diff":   (*cli).cmdExtDiff,
-	"copy":   (*cli).cmdExtCopy,
-	"export": (*cli).cmdExtExport,
-	"import": (*cli).cmdExtImport,
-	"show":   (*cli).cmdExtShow,
-	"rm":     (*cli).cmdExtRm,
-	"trash":  (*cli).cmdExtTrash,
-	"fav":    (*cli).cmdExtFav,
-	"push":   (*cli).cmdExtPush,
-	"pull":   (*cli).cmdExtPull,
-	"remote": (*cli).cmdExtRemote,
+	"list":    (*cli).cmdExtList,
+	"diff":    (*cli).cmdExtDiff,
+	"copy":    (*cli).cmdExtCopy,
+	"export":  (*cli).cmdExtExport,
+	"inspect": (*cli).cmdExtInspect,
+	"import":  (*cli).cmdExtImport,
+	"show":    (*cli).cmdExtShow,
+	"rm":      (*cli).cmdExtRm,
+	"trash":   (*cli).cmdExtTrash,
+	"fav":     (*cli).cmdExtFav,
+	"push":    (*cli).cmdExtPush,
+	"pull":    (*cli).cmdExtPull,
+	"remote":  (*cli).cmdExtRemote,
 }
 
 // cmdExt implementa "copysse ext ...".

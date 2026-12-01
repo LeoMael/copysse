@@ -25,8 +25,13 @@ var fmDelim = []byte("---")
 // orden, los comentarios y las claves que no conoce, para reescribirlo sin
 // perder nada.
 type Frontmatter struct {
-	root *yaml.Node // siempre un mapa
+	root  *yaml.Node // siempre un mapa
+	doubt string
 }
+
+// Doubt dice por qué el encabezado se puede leer de más de una forma ("" =
+// solo de una): otra herramienta puede ver en él claves que aquí no salen.
+func (f *Frontmatter) Doubt() string { return f.doubt }
 
 // NewFrontmatter crea un encabezado vacío.
 func NewFrontmatter() *Frontmatter {
@@ -98,12 +103,23 @@ func (f *Frontmatter) value(key string) *yaml.Node {
 
 // Parse separa el frontmatter (YAML entre dos líneas '---' al principio) del
 // cuerpo. Sin '---' inicial devuelve un encabezado vacío y todo el contenido
-// como cuerpo. Acepta BOM y fines de línea CRLF.
+// como cuerpo. Acepta BOM y fines de línea CRLF. Lo que unas herramientas
+// tomarían por delimitador y otras no («---» con espacios raros, «...») es
+// ErrFrontmatterInvalid; lo demás que se puede leer de dos formas lo dice
+// Doubt.
 func Parse(data []byte) (*Frontmatter, []byte, error) {
 	rest := bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
 	first, after, ok := nextLine(rest)
-	if !ok || !isDelim(first) {
-		return NewFrontmatter(), data, nil
+	switch {
+	case ok && isDelim(first):
+	case ok && looksDelim(first):
+		return nil, nil, fmt.Errorf("%w: la primera línea es un --- con espacios que cada herramienta lee a su manera", ErrFrontmatterInvalid)
+	default:
+		fm := NewFrontmatter()
+		if startsLikeDelim(rest) {
+			fm.doubt = "hay un --- después de líneas en blanco"
+		}
+		return fm, data, nil
 	}
 	yamlPart, body, err := splitAtClose(after)
 	if err != nil {
@@ -113,6 +129,7 @@ func Parse(data []byte) (*Frontmatter, []byte, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	fm.doubt = doubtOf(yamlPart, fm.root)
 	return fm, body, nil
 }
 
@@ -121,7 +138,7 @@ func splitAtClose(after []byte) (yamlPart, body []byte, err error) {
 	offset := 0
 	for rest := after; len(rest) > 0; {
 		line, next, _ := nextLine(rest)
-		if isDelim(line) || string(bytes.TrimRight(line, " \t\r")) == "..." {
+		if isDelim(line) {
 			return after[:offset], next, nil
 		}
 		offset += len(rest) - len(next)

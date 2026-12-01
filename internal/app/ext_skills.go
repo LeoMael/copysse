@@ -82,7 +82,7 @@ func (s *Skills) rows(ctx context.Context, p ExtPick) (Tool, domain.Account, []d
 		return nil, acc, nil, err
 	}
 	acc.Tool = p.Target.Tool
-	list, err := listWith(ctx, cat, acc, ExtQuery{Project: p.Project, IncludeInfoOnly: true})
+	list, err := e.listWith(ctx, t, cat, acc, ExtQuery{Project: p.Project, IncludeInfoOnly: true})
 	if err != nil {
 		return nil, acc, nil, err
 	}
@@ -95,7 +95,7 @@ func (s *Skills) rows(ctx context.Context, p ExtPick) (Tool, domain.Account, []d
 	var out []domain.Extension
 	seen := map[string]bool{}
 	for _, r := range p.Refs {
-		x, err := matchRow(rows, r)
+		x, err := matchRef(rows, r)
 		if err != nil {
 			return nil, acc, nil, err
 		}
@@ -105,22 +105,6 @@ func (s *Skills) rows(ctx context.Context, p ExtPick) (Tool, domain.Account, []d
 		}
 	}
 	return t, acc, out, nil
-}
-
-// matchRow es matchRef con el error de una que está en la cuenta y en el
-// equipo a la vez.
-func matchRow(rows []domain.Extension, r domain.ExtRef) (domain.Extension, error) {
-	scopes := map[domain.ExtScope]bool{}
-	for _, x := range rows {
-		if x.Key == r.Key() && x.Origin == domain.OriginUser {
-			scopes[x.Scope] = true
-		}
-	}
-	if scopes[domain.ScopeAccount] && scopes[domain.ScopeMachine] {
-		return domain.Extension{}, usageHint(r.Key()+" está en la cuenta y también en el equipo: elige cuál",
-			" (--scope account o --scope machine)")
-	}
-	return matchRef(rows, r)
 }
 
 // pathSegments son los segmentos de p bajo dir (nil si no está dentro).

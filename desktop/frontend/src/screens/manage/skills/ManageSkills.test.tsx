@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from "@testing-library/react";
+import { createMockBridge } from "../../../bridge/mock";
 import { renderWithBridge } from "../../../test/render";
 import { selectOption } from "../../../test/ui";
 import { ManageSkills } from "./ManageSkills";
@@ -122,6 +123,18 @@ describe("Gestión → Skills", () => {
     await user.click(screen.getByRole("button", { name: "Restaurar «resumen»" }));
     await user.click(await screen.findByRole("button", { name: "Cerrar" }));
     expect(await screen.findByText("La papelera está vacía.")).toBeInTheDocument();
+  });
+
+  it("una dañada dice qué le pasa y se recupera tal como está; lo ilegible se puede vaciar", async () => {
+    const entry = { id: "x-20261101-000000-00000001", tool: "claude", account: "default", scope: "account" as const, kind: "skill" as const, name: "rota", key: "skill:rota",
+      description: "", size: 9, path: "/s/rota", deletedAt: "2026-11-01T00:00:00Z", expiresAt: "2026-12-01T00:00:00Z", problem: "no está como se guardó" };
+    const mock = createMockBridge({ delayMs: 0 });
+    const recover = vi.fn(mock.StartExtTrashRecover);
+    const { user } = renderWithBridge(<ManageSkills onNavigate={vi.fn()} />, { ...mock, StartExtTrashRecover: recover, ExtTrash: async () => ({ entries: [entry], size: 9, broken: 1, warnings: [] }) });
+    await user.click(await screen.findByRole("button", { name: /^Papelera/ }));
+    expect(await screen.findByRole("list", { name: "Papelera de skills" })).toHaveTextContent(/no caduca sola.*no está como se guardó/);
+    await user.click(screen.getByRole("button", { name: "Recuperar «rota»" }));
+    expect(recover).toHaveBeenCalledWith([entry.id]);
   });
 
   it("Comparar cuentas: igual, distinta o falta en cada una", async () => {

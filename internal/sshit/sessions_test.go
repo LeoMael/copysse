@@ -42,11 +42,16 @@ func testForeignHandoff(t *testing.T, w *world, a, b *machine, id, tmux string) 
 	}
 }
 
-// startAgent arranca como user un proceso que se llama claude (bash con otro
-// argv[0]).
-func (w *world) startAgent(user, dir, body string) {
-	w.exec("mkdir -p " + dir + " && printf '%s' " + shq(body) + " > " + dir + "/run.sh && chmod 755 " + dir + "/run.sh")
-	w.exec("su " + user + " -s /bin/bash -c 'cd /tmp && (exec -a claude /bin/bash " + dir + "/run.sh >/dev/null 2>&1 &)'")
+// startAgent arranca como user un proceso que es de verdad claude: una copia de
+// bash con ese nombre. Con fake, solo lo parece (bash con otro argv[0]).
+func (w *world) startAgent(user, dir, body string, fake bool) {
+	w.exec("mkdir -p " + dir + " && printf '%s' " + shq(body) + " > " + dir + "/run.sh && cp /bin/bash " + dir + "/claude && chmod 755 " +
+		dir + " " + dir + "/run.sh " + dir + "/claude")
+	bin := dir + "/claude"
+	if fake {
+		bin = "/bin/bash"
+	}
+	w.exec("su " + user + " -s /bin/bash -c 'cd /tmp && (exec -a claude " + bin + " " + dir + "/run.sh >/dev/null 2>&1 &)'")
 }
 
 func (w *world) agentPID(dir string) string {
@@ -58,9 +63,10 @@ func (w *world) agentPID(dir string) string {
 // paran solo con la confirmación de peligro atada al proceso; los de otro
 // usuario ni se ven; y una conversación va a la papelera de allí.
 func testSessions(t *testing.T, w *world, a, b *machine) {
-	w.startAgent("copysse", "/opt/suelto", "while :; do sleep 1; done\n")
-	w.startAgent("copysse", "/opt/terco", "trap '' TERM\nwhile :; do sleep 1; done\n")
-	w.startAgent("root", "/opt/ajeno", "while :; do sleep 1; done\n")
+	w.startAgent("copysse", "/opt/suelto", "while :; do sleep 1; done\n", false)
+	w.startAgent("copysse", "/opt/terco", "trap '' TERM\nwhile :; do sleep 1; done\n", false)
+	w.startAgent("root", "/opt/ajeno", "while :; do sleep 1; done\n", false)
+	w.startAgent("copysse", "/opt/falso", "while :; do sleep 1; done\n", true)
 	defer w.execOK("pkill -9 -f /opt/ || true")
 	time.Sleep(time.Second)
 	loose, stubborn, foreign := w.agentPID("/opt/suelto"), w.agentPID("/opt/terco"), w.agentPID("/opt/ajeno")
@@ -80,6 +86,12 @@ func testSessions(t *testing.T, w *world, a, b *machine) {
 	if got[loose] == "" || got[stubborn] == "" || got[foreign] != "" {
 		t.Fatalf("procesos: %v (suelto %s, terco %s, ajeno %s)", got, loose, stubborn, foreign)
 	}
+	// Uno que solo lleva el nombre (argv[0]) se ve, pero sin referencia: no se
+	// puede parar, ni pidiéndoselo al servidor a mano.
+	fake := w.agentPID("/opt/falso")
+	if ref, seen := got[fake]; fake == "" || !seen || (ref != "" && ref != "<nil>") {
+		t.Fatalf("el que no es claude: %q %v", fake, got)
+	}
 	stop := func(args ...string) result {
 		return b.run("", append([]string{"server", "session", "stop", "--server", "vps", "--json"}, args...)...)
 	}
@@ -87,20 +99,20 @@ func testSessions(t *testing.T, w *world, a, b *machine) {
 		t.Fatalf("sin --accept: %d %s", r.code, r.stdout)
 	}
 	for args, want := range map[string]int{"claude:" + loose: 2, "claude:" + loose + "@1000000000": 1, "codex:" + loose + "@1000000000": 1,
-		"claude:" + foreign + "@1000000000": 1, "claude:77;touch /tmp/pwn": 2, "$(touch /tmp/pwn)": 2, "claude:1@1": 2} {
+		"claude:" + foreign + "@1000000000": 1, "claude:" + fake: 2, "claude:" + fake + "@1000000000": 1, "claude:77;touch /tmp/pwn": 2, "$(touch /tmp/pwn)": 2, "claude:1@1": 2} {
 		if r := stop(args, "--accept", "server_stop"); r.code != want {
 			t.Errorf("%s: %d %s", args, r.code, r.stdout)
 		}
 	}
 	// La orden del servidor, a mano: también lo comprueba ella.
-	for _, pid := range []string{foreign, "1"} {
+	for _, pid := range []string{foreign, fake, "1"} {
 		out, _ := w.execOK("su copysse -s /bin/sh -c '/home/copysse/.local/bin/copysse handoff stop-proc --tool claude --pid " + pid +
 			" --started 1000000000'")
 		if strings.Contains(out, `"ok":true`) {
 			t.Fatalf("stop-proc %s: %s", pid, out)
 		}
 	}
-	if w.agentPID("/opt/suelto") == "" || w.agentPID("/opt/ajeno") == "" {
+	if w.agentPID("/opt/suelto") == "" || w.agentPID("/opt/falso") == "" || w.agentPID("/opt/ajeno") == "" {
 		t.Fatal("se paró algo sin confirmar")
 	}
 	expect(t, stop(got[loose], "--accept", "server_stop"), 0, "parar")

@@ -1,6 +1,7 @@
-// Capturas de cada pantalla con el puente simulado (`--mode mock`), en claro y en oscuro, a 1280×800
-// (o al tamaño de --size, p. ej. 960x640, para revisar ventanas pequeñas).
-// Uso: npm run screenshots [-- --out <carpeta>] [-- --only <nombre>[,<nombre>…]] [-- --size <ancho>x<alto>]
+// Capturas de cada pantalla con el puente simulado (`--mode mock`) a 1280×800, en claro y en oscuro, y comprobación de
+// que nada se desplaza de lado ni se corta y de que en ventanas grandes (≥ 1920) se usa el ancho: si no, termina con error.
+// Uso: npm run screenshots [-- --out <carpeta>] [-- --only <nombre>[,…]] [-- --size <ancho>x<alto>] [-- --schemes light,dark]
+//      npm run screenshots -- --sizes all|<ancho>x<alto>[,…]   cada tamaño en su carpeta, tal como se ve en la ventana
 // Requiere Chromium de Playwright: npx playwright install chromium
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -8,13 +9,18 @@ import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { build, preview } from "vite";
+import { problems } from "./layout-checks.mjs";
 
 const ROOT = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const DEFAULT_OUT = join(tmpdir(), "copysse-capturas");
 const arg = (name) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined; };
 const OUT = resolve(arg("out") ?? process.env.SHOTS_DIR ?? DEFAULT_OUT);
 const ONLY = arg("only");
-const SIZE = parseSize(arg("size") ?? "1280x800");
+const SCHEMES = (arg("schemes") ?? "light,dark").split(",");
+/** De un móvil a 4K. */
+const ALL_SIZES = "390x844,960x640,1280x800,1440x920,1920x1080,2560x1440,3840x2160";
+const MANY = arg("sizes");
+const SIZES = (MANY === "all" ? ALL_SIZES : MANY ?? arg("size") ?? "1280x800").split(",").map(parseSize);
 
 /** "960x640" → { width: 960, height: 640 }. */
 function parseSize(text) {
@@ -140,39 +146,67 @@ const SHOTS = [
 /** Cuántas páginas a la vez. */
 const PARALLEL = 4;
 
-/** Nada se desplaza de lado: ni la ventana ni la pantalla. */
-const scrollsSideways = (page) => page.evaluate(() => [document.documentElement, document.querySelector("main")].some((el) => el && el.scrollWidth > el.clientWidth));
-
-async function shot(context, url, scheme, [name, steps, opts = {}]) {
+async function shot(context, url, dir, size, scheme, [name, steps, opts = {}]) {
   const page = await context.newPage();
+  const fail = (text) => { process.exitCode = 1; console.error(`${size.width}x${size.height} ${name}-${scheme}: ${text}`); };
   try {
     await page.goto(url);
     await page.getByRole("heading", { name: "Inicio", level: 1 }).waitFor();
     await page.waitForTimeout(500);
     for (const step of steps) { await step(page); await page.waitForTimeout(350); }
     await page.waitForTimeout(600);
-    const file = join(OUT, `${name}-${scheme}.png`);
-    if (opts.full) {
-      // El contenido se desplaza dentro de <main>: se agranda la ventana a su alto para verlo entero.
-      const extra = await page.evaluate(() => { const m = document.querySelector("main"); return m ? m.scrollHeight - m.clientHeight : 0; });
-      await page.setViewportSize({ width: SIZE.width, height: SIZE.height + extra });
+    for (const text of await page.evaluate(problems)) fail(text);
+    const file = join(dir, `${name}-${scheme}.png`);
+    if (opts.full && !MANY) {
+      // El contenido se desplaza por dentro: se agranda la ventana a su alto para verlo entero.
+      const extra = await page.evaluate(() => Math.max(0, ...[...document.querySelectorAll("[data-page-scroll], [role=tabpanel]")].map((m) => m.scrollHeight - m.clientHeight)));
+      await page.setViewportSize({ width: size.width, height: size.height + extra });
     }
     await page.screenshot({ path: file });
-    console.log(file, (await scrollsSideways(page)) ? "¡DESPLAZAMIENTO HORIZONTAL!" : "");
+    if (!MANY) console.log(file);
   } catch (e) {
-    process.exitCode = 1;
-    console.error(`${name}-${scheme}: ${String(e).split("\n")[0]}`);
+    fail(String(e).split("\n")[0]);
   } finally {
     await page.close();
   }
 }
 
-async function shoot(browser, url, scheme) {
-  const context = await browser.newContext({ viewport: SIZE, colorScheme: scheme, deviceScaleFactor: 1, locale: "es-ES" });
+async function shoot(browser, url, size, scheme) {
+  const dir = MANY ? join(OUT, `${size.width}x${size.height}`) : OUT;
+  mkdirSync(dir, { recursive: true });
+  const context = await browser.newContext({ viewport: size, colorScheme: scheme, deviceScaleFactor: 1, locale: "es-ES" });
   context.setDefaultTimeout(10_000);
   const queue = SHOTS.filter(([name]) => !ONLY || ONLY.split(",").some((o) => name.includes(o)));
-  const worker = async () => { for (let next = queue.shift(); next; next = queue.shift()) await shot(context, url, scheme, next); };
+  const worker = async () => { for (let next = queue.shift(); next; next = queue.shift()) await shot(context, url, dir, size, scheme, next); };
   await Promise.all(Array.from({ length: PARALLEL }, worker));
+  await context.close();
+}
+
+/** Las mismas comprobaciones al redimensionar en vivo, sin recargar: con cada pantalla abierta, de 4K a móvil y vuelta. */
+async function resizeLive(browser, url) {
+  const context = await browser.newContext({ viewport: SIZES[0], locale: "es-ES" });
+  context.setDefaultTimeout(10_000);
+  const shots = SHOTS.filter(([name]) => /^(0[1-8]|1[1-9]|20|21|71|120|127|128)/.test(name) && (!ONLY || ONLY.split(",").some((o) => name.includes(o))));
+  const steps = [...SIZES].reverse().concat([{ width: 1100, height: 700 }, { width: 1500, height: 900 }, { width: 720, height: 520 }, { width: 360, height: 640 }], SIZES);
+  for (const [name, actions] of shots) {
+    const page = await context.newPage();
+    try {
+      await page.setViewportSize(steps[0]);
+      await page.goto(url);
+      await page.getByRole("heading", { name: "Inicio", level: 1 }).waitFor();
+      for (const step of actions) { await step(page); await page.waitForTimeout(300); }
+      for (const size of steps) {
+        await page.setViewportSize(size);
+        await page.waitForTimeout(500);
+        for (const text of await page.evaluate(problems)) { process.exitCode = 1; console.error(`al pasar a ${size.width}x${size.height}, ${name}: ${text}`); }
+      }
+    } catch (e) {
+      process.exitCode = 1;
+      console.error(`redimensionar ${name}: ${String(e).split("\n")[0]}`);
+    } finally {
+      await page.close();
+    }
+  }
   await context.close();
 }
 
@@ -191,10 +225,10 @@ try {
   await build({ root: ROOT, mode: "mock", logLevel: "warn", build: { outDir, emptyOutDir: true } });
   const server = await preview({ root: ROOT, mode: "mock", logLevel: "warn", build: { outDir }, preview: { port: 4179, strictPort: false } });
   const url = server.resolvedUrls?.local[0] ?? "http://localhost:4179/";
-  mkdirSync(OUT, { recursive: true });
   const browser = await launch();
   try {
-    for (const scheme of ["light", "dark"]) await shoot(browser, url, scheme);
+    for (const size of SIZES) for (const scheme of SCHEMES) await shoot(browser, url, size, scheme);
+    if (MANY === "all") await resizeLive(browser, url);
   } finally {
     await browser.close();
     await server.close();

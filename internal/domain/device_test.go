@@ -8,16 +8,20 @@ import (
 )
 
 func TestDevice(t *testing.T) {
-	d := Device{Name: "pc"}.WithAliases("fedora", "fedora", "", "pc", "a@b")
+	d := Device{Name: "torre"}.WithAliases("fedora", "fedora", "", "torre", "a@b")
 	if len(d.Aliases) != 1 || !d.Known("fedora") || d.Known("") || d.Known("otro") {
 		t.Fatalf("%+v", d)
 	}
 	r := d.Renamed("nuevo")
-	if r.Name != "nuevo" || !r.Known("pc") || !r.Known("fedora") || d.Name != "pc" {
+	if r.Name != "nuevo" || !r.Known("torre") || !r.Known("fedora") || d.Name != "torre" {
 		t.Fatalf("%+v", r)
 	}
-	if back := r.Renamed("pc"); back.Known("pc") && len(back.Aliases) != 2 {
+	if back := r.Renamed("torre"); back.Known("torre") && len(back.Aliases) != 2 {
 		t.Fatalf("%+v", back)
+	}
+	// Uno de fábrica no entra como alias (otro equipo puede tener el mismo).
+	if g := (Device{Name: "fedora", Aliases: []string{"viejo"}}).Renamed("torre"); g.Name != "torre" || g.Known("fedora") || !g.Known("viejo") {
+		t.Fatalf("%+v", g)
 	}
 	for i := 0; i < 2*MaxDeviceAliases; i++ {
 		r = r.Renamed("n" + strconv.Itoa(i))
@@ -25,7 +29,7 @@ func TestDevice(t *testing.T) {
 	if len(r.Aliases) != MaxDeviceAliases || r.Known("fedora") {
 		t.Fatalf("tope de alias: %d", len(r.Aliases))
 	}
-	me := Member{Name: "mael", Device: "pc"}
+	me := Member{Name: "mael", Device: "torre"}
 	for m, want := range map[Member]bool{me: true, {Name: "mael", Device: "fedora"}: true, {Name: "ana", Device: "fedora"}: false,
 		{Name: "mael", Device: "otro"}: false, {Name: "mael"}: false} {
 		if d.Own(me, m) != want {
@@ -81,5 +85,26 @@ func TestHandoffThere(t *testing.T) {
 		if bad.Validate() == nil {
 			t.Errorf("%+v debería rechazarse", bad)
 		}
+	}
+}
+
+func TestDeviceFactoryName(t *testing.T) {
+	id := "1a2b3c4d-0000-4000-8000-000000000000"
+	for _, c := range []struct {
+		d    Device
+		want string
+	}{
+		{Device{ID: id, Name: "fedora-1a2b"}, "fedora"},
+		{Device{ID: id, Name: "torre", Aliases: []string{"x", "fedora-1a2b"}}, "fedora"},
+		{Device{ID: id, Name: "fedora-9999"}, ""},
+		{Device{ID: id, Name: "torre-1a2b"}, ""},
+		{Device{Name: "fedora-"}, ""},
+	} {
+		if got := c.d.FactoryName(); got != c.want {
+			t.Errorf("%+v: %q", c.d, got)
+		}
+	}
+	if d := (Device{ID: id}); d.FromFactory("fedora") != "fedora-1a2b" {
+		t.Error(d.FromFactory("fedora"))
 	}
 }

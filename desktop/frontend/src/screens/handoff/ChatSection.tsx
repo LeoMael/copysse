@@ -15,7 +15,7 @@ export function ChatSection({ n, s }: { n: number; s: HandoffState }) {
     <FlowSection n={n} title="Conversación" status={status}
       description="La conversación sigue en el servidor, con su memoria del proyecto. Aquí no la abras mientras tanto.">
       {s.chats.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">No hay conversaciones de esta cuenta en esta carpeta.</p>
+        <p className="text-[0.8125rem] text-muted-foreground">No hay conversaciones de esta cuenta en esta carpeta.</p>
       ) : (
         <RadioGroup aria-label="Conversación" value={s.chat?.id ?? ""} onValueChange={(chat) => s.patch({ chat })}>
           {s.chats.map((c) => {

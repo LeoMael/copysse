@@ -12,7 +12,7 @@ export function OpenProcesses({ processes }: { processes: AgentProcess[] }) {
   const tools = useTools().data;
   if (processes.length === 0) return null;
   return (
-    <section aria-label="Abiertos sin conversación conocida" className="flex flex-col gap-2">
+    <section aria-label="Abiertos sin conversación conocida" className="flex shrink-0 flex-col gap-2">
       <SectionHeader title="Abiertos sin conversación conocida" description="Están en marcha en este equipo, pero no se sabe con qué conversación: quizá aún no la han guardado." />
       <Card><ul className="divide-y divide-border">
         {processes.map((p) => (

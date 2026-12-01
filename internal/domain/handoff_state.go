@@ -60,6 +60,10 @@ type HandoffHere struct {
 	// distintas de Base: viajan siempre, porque la base de este equipo puede
 	// ser la de cualquiera de esas vueltas (§5.7).
 	Sent []string `json:"sent,omitempty"`
+	// Unreadable (nunca se guarda): su estado no se pudo leer (dañado, o de
+	// otra versión de copysse) y Spec solo lleva su id y lo que se entendiera
+	// de lo demás, ya validado. Nada suyo se borra ni se para.
+	Unreadable string `json:"-"`
 }
 
 // HandoffPacked es el estado del agente al hacer la foto de vuelta.

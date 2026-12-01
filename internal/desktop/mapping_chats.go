@@ -93,12 +93,12 @@ func pageOf(p domain.Transcript) ChatPage {
 }
 
 func chatTrashOf(l *app.TrashList) ChatTrash {
-	out := ChatTrash{Entries: make([]TrashedChat, 0, len(l.Entries)), Size: l.Size, Expired: l.Expired,
+	out := ChatTrash{Entries: make([]TrashedChat, 0, len(l.Entries)), Size: l.Size, Expired: l.Expired, Broken: len(l.Broken),
 		Warnings: lines(present.Warnings(l.Warnings))}
 	for _, e := range l.Entries {
 		out.Entries = append(out.Entries, TrashedChat{ID: san(e.ID), Tool: string(e.Tool), Account: san(e.Account), Chat: san(e.Chat),
 			Title: san(e.Title), Project: san(domain.ProjectName(e.Cwd)), Cwd: san(e.Cwd), LastUsed: rfc3339(e.LastUsed),
-			TrashedAt: rfc3339(e.At), ExpiresAt: rfc3339(e.Expires()), Size: e.Size})
+			TrashedAt: rfc3339(e.At), ExpiresAt: rfc3339(e.Expires()), Size: e.Size, Problem: present.TrashProblem(e)})
 	}
 	return out
 }

@@ -27,7 +27,7 @@ Etiquetas: **[DOC]** documentación o `--help` oficial; **[LOCAL]** observado aq
 ```
 ~/.copysse-hub/                      0700; todo lo de dentro 0600/0700 (umask 077 en cada orden remota)
   hub.json                           {"format":1,"created_at":…}; sin secretos
-  spaces/<espacio>/                  "personal" o el nombre del grupo ([a-z0-9-]{1,32})
+  spaces/<espacio>/                  "personal", "personal-copysse-extensions" (las skills, §19.4) o el nombre del grupo ([a-z0-9-]{1,32})
     space.json                       {"format":1,"kind":"personal|team","name","recipient":"age1…","created_at"}
     key.age                          identidad del espacio, cifrada con la frase de paso (age scrypt)
     HEAD                             "<rev> <sha256 de index/<rev>.age>"; se reemplaza con mv (atómico)
@@ -227,9 +227,9 @@ Devuelve `[]app.DoctorCheck` (`CheckOK`, `CheckWarn`, `CheckFail`), el mismo tip
 |---|---|---|
 | `ssh` | conecta con `BatchMode=yes` (sin pedir nada) | fallo, código 5 |
 | `os` | `uname -sm`: Linux o macOS | fallo |
-| `copysse` | versión remota ≥ versión menor local; si no, `--install-copysse` sube el binario propio cuando coinciden SO y arquitectura y, si no, da el enlace de la versión publicada | fallo |
+| `copysse` | versión remota frente a la de aquí (§19.1): `missing`, `current`, `newer`, `outdated` o `unknown`. Falta, es más antiguo o no se sabe: `--install-copysse` sube el binario propio cuando coinciden SO y arquitectura y, si no, da el enlace de la versión publicada. Uno más nuevo no se toca | en `server check`, aviso (`copysse_outdated` si es más antiguo o no se sabe). En `handoff`, fallo si falta o si no lleva las correcciones de la auditoría (§17) |
 | `tmux` | `tmux -V` ≥ 2.0 | fallo |
-| `git` | remoto ≥ 2.20 y local ≥ 2.38 (`merge-tree --write-tree`) | fallo |
+| `git` | remoto ≥ 2.20 y local ≥ 2.40 (`merge-tree --merge-base`; §17, decisión 9) | fallo |
 | `agent` | `$SHELL -lc '<herramienta> --version'` (el PATH de una shell de login) y la misma versión menor que aquí | fallo si falta; aviso si es más antigua |
 | `account` | sesión de `--remote-account` en el servidor | aviso (§5.3 lo resuelve) |
 | `runtime.*` | según el proyecto: `package.json`/`.nvmrc` → node, `go.mod` → go, `pyproject.toml`/`requirements.txt` → python3, `Cargo.toml` → cargo, `Gemfile` → ruby; se compara la versión mayor | aviso |
@@ -238,6 +238,8 @@ Devuelve `[]app.DoctorCheck` (`CheckOK`, `CheckWarn`, `CheckFail`), el mismo tip
 | `busy` | ya existe la sesión tmux o la carpeta de trabajo de ese proyecto | fallo, código 7 (salvo `--replace`) |
 | `perms` | `~/.copysse-hub` y la carpeta de trabajo con 0700 | aviso con arreglo (`chmod`) |
 | `sudo` | el usuario del servidor puede hacerse root (uid 0, sudo, doas o un grupo equivalente; §14) | aviso de **peligro** |
+
+`server check` y `handoff` devuelven además el estado de un vistazo (v0.4.0): `copysse {installed, path, version, here, outdated, state}`, `user {name, dedicated, can_root}`, `agents {}`, `tmux`, `git` y `free`. `outdated` es `null` si no se puede saber. También van con las comprobaciones de un código 6, si se llegó a preguntar al servidor.
 
 Que el usuario no sea dedicado **no es una comprobación**: no bloquea ni sale en la lista. Sale en la vista previa del traspaso como el aviso `handoff_shared_user`, con su confirmación normal (§14, «Un usuario que ya existe»).
 
@@ -389,7 +391,7 @@ Se construyen con `NewX(deps)`, que devuelve `ErrMisconfig` si falta algo, y rec
 
 **Reglas comunes:**
 - `--json` imprime **un solo objeto** en stdout y nunca pregunta. Implica `BatchMode=yes` y que no hay terminal. También si falla por una opción mala: el sobre de error (`code:"usage"`) y el código 2. Lo cumplen las órdenes del servidor, `account ls` y `session export`; en estas dos, antes era solo texto y código 1.
-- `-y` acepta las confirmaciones normales (`handoff`, `handoff_shared_user`, `handoff_back`, `install_copysse`, `fix_perms`, `create_key`…). Las de peligro (`team_share`, `with_file`, `creds_shared`, `replace`, `server_chat_rm`…) necesitan `--accept ID[,ID]` en cualquier modo, para que SSHorus las enseñe antes. `--accept` vale también para las normales, pero hay que nombrarlas **todas**: desde la v0.3.0, con un usuario que no es dedicado, `handoff --json --accept handoff` sin `-y` da el código 3 hasta que lleva también `handoff_shared_user`.
+- `-y` acepta las confirmaciones normales (`session_rm`, `ext_push`, `handoff`, `handoff_shared_user`, `handoff_back`, `install_copysse`, `fix_perms`, `create_key`…). Las de peligro (`team_share`, `with_file`, `creds_shared`, `replace`, `server_chat_rm`, `unverified_delivery`, `server_stop`, `runs_code`…) necesitan `--accept ID[,ID]` en cualquier modo, para que SSHorus las enseñe antes; `-y` y una tubería nunca las aceptan. En `ext` pueden contestarse también en una terminal de verdad. `--accept` vale también para las normales, pero hay que nombrarlas **todas**: desde la v0.3.0, con un usuario que no es dedicado, `handoff --json --accept handoff` sin `-y` da el código 3 hasta que lleva también `handoff_shared_user`.
 - Cada elección tiene su opción; en `--json` sin ella se toma la recomendada y se informa en `chosen`.
 - La frase de paso se pide en la terminal o, con `--passphrase-stdin`, se lee de la entrada estándar.
 - El servidor es `--server NOMBRE`: si se omite, se usa el único configurado o el marcado por defecto.
@@ -427,13 +429,23 @@ Se construyen con `NewX(deps)`, que devuelve `ErrMisconfig` si falta algo, y rec
 ```
 **`copysse account ls [-t H] [--json]`** y **`copysse session export … [--share] [-y] [--accept IDS] [--json]`** (§18).
 
-**`copysse server rm NOMBRE [--purge] [-y] [--json]`.** Con `--purge` borra también `~/.copysse-hub` del servidor, con confirmación de peligro.
+**Órdenes de la v0.4.0** (sus datos, en §19 y en [API_v0.4.0.md](API_v0.4.0.md)):
+```
+copysse server sessions [--all] [--server S] [--json]
+copysse server session attach ID [--print] | stop ID [--accept server_stop] | rm ID [--dry-run]
+copysse server account ls | rm ID [--dry-run]
+copysse server chat show ID[@N] [--team EQUIPO] [--from N] [--limit N]
+copysse push --account --no-delivery-passphrase …   ·   copysse pull --account --delivery ID --no-delivery-passphrase …
+copysse ext push | pull | remote ls|show|rm …
+copysse device | device rename NOMBRE
+```
+**`copysse server rm NOMBRE [--purge] [-y] [--json]`.** Con `--purge` borra también `~/.copysse-hub` del servidor (conversaciones, cuentas y skills; la pregunta las nombra), con confirmación de peligro.
 ```json
 {"v":1,"ok":true,"cmd":"server rm","data":{"name":"vps","purged":false,"local_keys_removed":2}}
 ```
 **`copysse server check NOMBRE [--project DIR] [-t H] [--remote-account C] [--install-copysse] [--json]`**
 ```json
-{"v":1,"ok":false,"cmd":"server check","error":{"code":"env_incomplete","text":"falta tmux en el servidor"},"data":{"checks":[{"id":"tmux","level":"fail","text":"tmux no está instalado","fix":"sudo apt install tmux"},{"id":"runtime.node","level":"warn","text":"node 18 allí, 22 aquí"}]}}
+{"v":1,"ok":false,"cmd":"server check","error":{"code":"env_incomplete","text":"falta tmux en el servidor"},"data":{"copysse":{"installed":true,"path":"/home/copysse/.local/bin/copysse","version":"v0.3.1","here":"v0.4.0","outdated":true,"state":"outdated"},"user":{"name":"copysse","dedicated":true,"can_root":false},"checks":[{"id":"tmux","level":"fail","text":"tmux no está instalado","fix":"sudo apt install tmux"},{"id":"runtime.node","level":"warn","text":"node 18 allí, 22 aquí"}]}}
 ```
 **`copysse push [ID...] [--all] [--project DIR] [--team EQUIPO] [-t H] [--account C] [--with-memory] [--dry-run] [-y] [--accept IDS] [--json]`.** Sin ID sube los chats del proyecto que cambiaron desde la última sincronización; `--all`, los de todos los proyectos.
 ```json
@@ -470,6 +482,8 @@ Los ejemplos de `handoff` son los del diseño: lo que sale de verdad (`--history
 ```
 
 ## 8. App de escritorio
+
+> **v0.4.0:** lo de abajo es el diseño de las fases 1 a 3. Desde la v0.4.0 todo eso está en el menú **Servidor** (pestañas Sesiones, Conversaciones, Skills, Cuentas, Estado y Grupos), en Inicio y en Llevar y Traer. Lo vigente: [UX_DESKTOP.md](UX_DESKTOP.md).
 
 Nuevo grupo en la barra lateral, **"Tu servidor"**, con las pantallas siguientes. Siguen los principios de UX_DESKTOP.md: palabras del usuario, apartados numerados, un botón que dice lo que hace y un panel "Qué pasará después".
 
@@ -529,6 +543,9 @@ Los DTO salen de los mismos tipos que `jsonv1`.
   - **En un archivo:** `session export` para tus equipos lleva los registros tal cual. Con `--share` (§18.4) pasa por los mismos filtros que un grupo. Los dos tapan lo que reconocen, no todo.
 - **Usuario que no es dedicado (§14).** Como almacén, el riesgo es bajo: allí no se ejecuta nada y todo va cifrado. Al pasar el trabajo, el agente corre como ese usuario y **puede leer todo lo suyo** (llaves ssh, otros proyectos, archivos de la shell). Se avisa y se confirma aparte (`handoff_shared_user`, normal); que pueda hacerse root sigue siendo un aviso de peligro distinto.
 - **Borrar del servidor (§18.3)** es irreversible y lo ejecuta el servidor. El título, el proyecto, el autor y los tamaños de lo borrado siguen, cifrados, en los 10 últimos índices. Como con las entregas de cuenta (§13.3), uno comprometido puede quedarse con una copia de los objetos cifrados, que no puede abrir.
+- **Entrega de cuenta sin frase (v0.4.0, §19.2).** Quien entre en uno de tus equipos conectados, o robe la llave de tu espacio, y tenga acceso al servidor puede abrirla mientras no caduque, y también **dejar una suya** en su lugar. Por eso al traerla hay que nombrarla por su id y confirmar `unverified_delivery`: lo que dice de quién es y cuándo se subió no se puede comprobar. El servidor solo sigue sin poder abrirla.
+- **Skills en el servidor (v0.4.0, §19.4).** Son código: solo van al espacio personal, instalar lo que ejecuta se confirma siempre viéndolo, y una carpeta que es un plugin no se instala sin `--allow-plugin` (EXTENSIONES.md §6). El buscador de secretos reconoce patrones; no es una garantía.
+- **Parar procesos del servidor (v0.4.0, §19.3).** Solo del mismo usuario, nombrados con su hora de inicio y comprobados otra vez allí; SIGTERM, nunca SIGKILL. Ante la duda (no se sabe qué traspasos hay, dos conversaciones dicen el mismo pid), no se para nada.
 - **`.env`:** nunca sale por defecto. Con `--with-file` se pide una confirmación de peligro, se escribe con 0600 y se borra al volver.
 - **La llave durante un traspaso (auditoría I1 de la fase 3).** Mientras dura, la llave está en el entorno del agente, y **todo lo que ejecute el agente allí puede leerla**: los tests, los `postinstall`, las dependencias del proyecto (`/proc/PID/environ` del agente y de sus hijos, que son el mismo usuario). No aparece en `ps`, en `tmux show-environment` ni para otros usuarios. Es inherente a usar la llave en el servidor; por eso mandarla es de peligro (`handoff_token`) y el aviso lo dice. Para acotarlo, `handoff run` borra su archivo al arrancar (§5.3): no queda en el disco.
 - **El copysse del servidor** (`--install-copysse`, auditoría B5) lee la llave: el script de instalación es fijo, comprueba que `$HOME`, `~/.local` y `~/.local/bin` son carpetas de verdad del usuario que nadie más puede escribir (si no, código 3: «arréglalo con chmod go-w allí») y que el **sha256** de lo que llegó es el del binario de aquí (si no, `integrity`), y solo entonces lo pone en su sitio con `mv`.
@@ -537,8 +554,8 @@ Los DTO salen de los mismos tipos que `jsonv1`.
   - La escritura de grupo vale solo con el **grupo privado** del usuario (`umask 002` en las distribuciones con un grupo por usuario), y solo si se puede asegurar: el grupo de la carpeta es su grupo principal, se llama como él, es el **único** grupo con ese gid y no tiene miembros (`getent group`, enumerado), y no es el principal de nadie más (`getent passwd`, donde además tiene que salir el propio usuario).
     - Las listas tienen que estar enteras: en `/etc/nsswitch.conf`, `passwd` y `group` (e `initgroups`, si está) solo pueden usar `files`, `systemd` o `altfiles`. `sss` vale solo si sssd no corre (sin `/var/lib/sss/pipes/nss`): con `enumerate = false`, `getent` no lista lo de sssd y podría esconder a otro usuario con ese grupo. LDAP, NIS, winbind o una línea que no se entiende no valen. Sin `nsswitch.conf` (musl), cuentan los archivos.
     - Sin `getent`, o ante cualquier duda, no vale: el arreglo es `chmod g-w`. La escritura de otros y una carpeta de otro dueño no valen nunca.
-- **Temporales del servidor (B4):** las carpetas `handoffs/in-*` (de un `accept` o un `pack`) se borran al terminar y, si la orden murió (SIGKILL, OOM, reinicio), las barre la siguiente orden del servidor cuando llevan una hora sin cambios: dentro podían quedar la llave, la foto y la conversación en claro.
-  - Mientras la orden vive, toca su carpeta cada 5 minutos, así que un `pack` o un `accept` lento (más de una hora enviando) no pierde la suya (revisión B-4).
+- **Temporales del servidor (B4):** las carpetas `handoffs/in-*` (de un `accept` o un `pack`) se borran al terminar. Si la orden murió (SIGKILL, OOM, reinicio), la siguiente orden del servidor las barre: dentro podían quedar la llave, la foto y la conversación en claro. Desde la v0.4.0 llevan una marca y un candado que su proceso tiene cogido (`infra/scratch`), así que se barren en cuanto queda libre; las de una versión anterior, sin marca, cuando llevan una hora sin cambios y tienen la forma exacta (`in-accept-CIFRAS`, `in-ID-CIFRAS`, 0700, sin enlaces). Lo demás se deja.
+  - Mientras la orden vive, además toca su carpeta cada 5 minutos, para que no se la lleve el barrido de un copysse anterior, que solo mira la antigüedad (revisión B-4).
   - `accept` guarda el estado antes que la llave (`handoffs/ID.json` y después `ID.token`). Y el barrido borra también las llaves sin estado de más de una hora, las de un `accept` que murió entre las dos (revisión B-7).
 - **Permisos en el servidor:** `umask 077` en cada orden, 0700 en las carpetas y 0600 en los archivos. `server check` los revisa y ofrece `chmod`. Nada en `/tmp`.
 - **SSH:** se usa el `ssh` del sistema, con su `known_hosts`. Nunca se pasa `StrictHostKeyChecking=no`. Con `--json`, `BatchMode=yes`: si haría falta preguntar algo, sale con el código 5 y la pista.
@@ -620,18 +637,21 @@ Las cinco preguntas de §12 se aceptan con la recomendación: frase de paso, lim
 El usuario pide además **compartir la sesión (la cuenta) por el servidor**, no solo los chats, con la seguridad como prioridad. Normas de esta función, que entra en la **fase 1**:
 
 1. **Almacén aparte.** Las credenciales van en `credenciales/` del espacio personal. Nunca se mezclan con los chats y **nunca van a un grupo**: `push --account --team` es un error de uso.
-2. **Doble cifrado.** El paquete de la cuenta (el `SecretPayload` actual) se cifra con la identidad del espacio **y además** con una frase de paso de entrega que se pide en cada subida y en cada bajada. Esa frase no se guarda en ningún sitio, ni en el llavero: así, si alguien obtiene la frase del espacio, sigue sin poder sacar las cuentas.
+2. **Doble cifrado, por defecto.** (Hasta la v0.3.1, obligatorio. El usuario lo hizo **opcional y encendido por defecto** el 2026-11-30: ver el cambio abajo.) El paquete de la cuenta (el `SecretPayload` actual) se cifra con la identidad del espacio **y además** con una frase de paso de entrega que se pide en cada subida y en cada bajada. Esa frase no se guarda en ningún sitio, ni en el llavero: así, si alguien obtiene la frase del espacio, sigue sin poder sacar las cuentas.
+   - **Cambio de la v0.4.0.** `push --account --no-delivery-passphrase` sube la entrega cifrada solo con la llave del espacio, con su confirmación de peligro (`no_delivery_passphrase`; con `--keep`, también `keep_no_passphrase`) que dice lo que se pierde. Lo demás no cambia: caduca, es de un solo uso, nunca va a un grupo, y los archivos `.copysse-auth` siguen llevando frase siempre.
+   - **Al bajarla hay que pedirla así** (`pull --account --delivery ID --no-delivery-passphrase`), con la confirmación de peligro `unverified_delivery`. Una entrega sin frase **nunca se elige sola**: si entre lo pendiente hay alguna, sin id es un error de uso que las nombra. Que lleve o no frase tiene que ser lo que se pidió, en los dos sentidos. Si no, quien robara la llave del espacio podría cambiar tu entrega con frase por una suya sin frase (degradación; AUDITORIA_v0.4.0.md, M1 del servidor). Detalle, en §19.2.
 3. **Un solo uso y caducidad.** Por defecto la entrega se borra del servidor en cuanto se instala bien en otro equipo (`pull --account` la consume) y caduca a las 24 h (`--ttl` entre 1 h y 7 d). Cada orden contra el servidor borra antes lo caducado. `--keep` la deja para varios equipos, con una confirmación de peligro aparte.
    - **Solo con un servidor honesto (auditoría B3).** El borrado tras el uso y el borrado por caducidad los ejecuta el servidor. Uno comprometido puede guardar una copia del archivo cifrado, aunque sin las dos frases no la puede abrir. Por eso se recomiendan TTL cortos y, en Claude, la llave de acceso (`claude setup-token`), que se puede revocar sin tocar la cuenta. La caducidad sí la comprueba también el cliente contra `ExpiresAt`, que va autenticado, así que una entrega caducada no se instala aunque el servidor no la haya borrado.
-4. **Confirmación de peligro** al subir y al bajar, que explica: "quien tenga el servidor y las dos frases puede usar tu cuenta" y lo de la rotación del refresh token.
+4. **Confirmación de peligro** al subir y al bajar, que explica: "quien tenga el servidor y las dos frases puede usar tu cuenta" (sin frase de entrega, lo que se pierde) y lo de la rotación del refresh token.
 5. **Llave de acceso recomendada.** Para Claude, la recomendación es `claude setup-token` (oficial y no rota). Si se sube "Copiar mi sesión", se avisa de que uno de los dos equipos se quedará fuera en la próxima renovación. Codex mantiene la semántica de *mover*.
-6. **Registro de entregas** dentro del índice cifrado: equipo de origen, equipo que la consumió y fecha. `copysse server ls --accounts` lo muestra. Nunca incluye valores secretos.
+6. **Registro de entregas** dentro del índice cifrado: equipo de origen, equipo que la consumió y fecha. `copysse server account ls` (o `server ls --accounts`) lo muestra y `server account rm ID` borra una entrega. Nunca incluye valores secretos.
 7. **Los secretos nunca pasan por argv ni por el entorno de procesos hijos**, ni aparecen en `--json`, en los registros ni en los mensajes de error. Se escriben con el escritor único `secretwrite` (0600/ACL). Los buffers se ponen a cero tras usarlos donde Go lo permite.
 8. **Pruebas obligatorias:**
    - `grep` de un token de prueba en el servidor, en los registros y en la salida `--json` no encuentra nada;
    - la entrega consumida desaparece;
    - la entrega caducada no se puede bajar y se borra;
    - una frase de entrega incorrecta no revela nada;
+   - una entrega sin frase no se instala sin id, sin la opción o sin `unverified_delivery`; una con frase no se abre como si no la llevara, ni al revés;
    - `--team` con cuenta falla.
 
 ## 14. Usuario dedicado en el servidor
@@ -684,7 +704,9 @@ A partir de ahí `push`, `pull`, las cuentas y, después, `handoff` usan `copyss
 
 **`server check`** comprueba además que el usuario del servidor no pueda hacerse root: uid 0, los grupos de la lista anterior, `sudo -n -l` con privilegios o doas (`doas -n true`, `doas -C`). Si puede, sale un **aviso de peligro** (`"danger":true`), porque un agente que corra allí podría usarlo. Límite conocido: un sudo que pide contraseña no se distingue de «sin sudo» sin la contraseña; un usuario sin contraseña, como el dedicado, nunca podría usarlo.
 
-**Grupos (fase 2, solo diseño).** Un usuario dedicado por grupo, `copysse-<grupo>`, con la llave de cada miembro en su `authorized_keys` limitada con `restrict,command="sh -c '<hub.sh>' hub \"$SSH_ORIGINAL_COMMAND\"…"` (el script del almacén se instala allí y la orden original se valida dentro): un miembro solo puede usar el almacén del grupo, sin shell, sin reenvíos y sin pty. Añadir o quitar un miembro es añadir o quitar su línea (con el mismo `server setup`, en modo grupo). La frase del grupo sigue siendo la que da la identidad del espacio (§4).
+**Lo que se ve de ese usuario (v0.4.0).** `server check` y la pestaña Estado dicen si es dedicado y si puede hacerse root, y qué copysse tiene. `server sessions` enseña los traspasos, las conversaciones y los `claude` o `codex` abiertos **de ese mismo usuario**; con uno que no es dedicado, también los que abriste tú a mano. Nunca los de otros, y nunca en el servidor de un grupo (§19.3).
+
+**Grupos (hechos en la fase 2, §16).** Un usuario dedicado por grupo, `copysse-<grupo>`, con la llave de cada miembro en su `authorized_keys` limitada con `restrict,command="sh -c '<hub.sh>' hub \"$SSH_ORIGINAL_COMMAND\"…"` (el script del almacén se instala allí y la orden original se valida dentro): un miembro solo puede usar el almacén del grupo, sin shell, sin reenvíos y sin pty. Añadir o quitar un miembro es añadir o quitar su línea (con el mismo `server setup`, en modo grupo). La frase del grupo sigue siendo la que da la identidad del espacio (§4).
 
 ## 15. Estado de la fase 1 (2026-11-25)
 
@@ -716,7 +738,7 @@ Hecho: backend, CLI y app de escritorio (Mi servidor, Conversaciones en tu servi
 - **Sello de la entrega** (auditoría B5): la capa interna, la que se abre con la frase de entrega, lleva `{format, delivery:{id, expires_at}, payload}`. Al bajarla se exige que el id, la caducidad, la herramienta y el modo coincidan con los del índice: el servidor no puede cambiar una entrega por otra ni alargar su vida. Una frase de entrega igual a la del espacio se rechaza: se comprueba abriendo `key.age` con ella, lo que cuesta un scrypt 2^20 en cada `push --account`.
 - **Objetos con tamaño** (auditoría B1): `FetchObjects` recibe el nombre y el tamaño que da el índice. Exige ese tamaño exacto (más de 0 y como mucho 4 GiB) y un total de como mucho 16 GiB.
 - **Destino de un proyecto** (auditoría B4): la subcarpeta que viene del índice se rechaza si lleva `\`, `:`, NUL o `..`, si es absoluta o si es un nombre reservado de Windows (`filepath.IsLocal`). Después se comprueba con `filepath.Rel`. El error es de integridad y sugiere `--cwd`.
-- **Paquetes en claro:** cada uno va en su propia carpeta temporal, que se borra en cuanto se cifra o se instala, también si hay un error o con Ctrl+C (código 130), SIGHUP o SIGQUIT. La CLI ignora SIGPIPE, y la app de escritorio se cierra limpia con SIGTERM o SIGHUP. Para lo que no se puede capturar (SIGKILL, un corte de luz), la CLI y la app barren al arrancar los `copysse-hub-*` del usuario en los que nada ha cambiado en una hora (`sys.SweepStale`, sin seguir enlaces).
+- **Paquetes en claro:** cada uno va en su propia carpeta temporal, que se borra en cuanto se cifra o se instala, también si hay un error o con Ctrl+C (código 130), SIGHUP o SIGQUIT. La CLI ignora SIGPIPE, y la app de escritorio se cierra limpia con SIGTERM o SIGHUP. Para lo que no se puede capturar (SIGKILL, un corte de luz), cada carpeta lleva dentro una marca y un candado que su proceso tiene cogido (`infra/scratch`): la CLI y la app barren al arrancar las `copysse-hub-*`, `copysse-import-*`, `copysse-ext-*` y `copysse-ignorados-*` del usuario que llevan la marca y cuyo candado quedó libre, sin esperar. Una carpeta que solo se parece (`copysse-ext-mi-copia`) no se toca: sin marca solo se barren, como en la v0.3.1, las `copysse-hub-CIFRAS` (0700, sin enlaces dentro) si nada ha cambiado en una hora. Sin seguir enlaces. Con `nohup`, SIGHUP no corta nada.
 - **Subcarpeta que no vale en un `pull`:** ese chat se salta con un aviso (`skipped` y `chat_skipped` en `--json`; en la app, en el resultado) y los demás se instalan. Para bajarlo: `copysse pull ID --cwd CARPETA`.
 - **Capacidad `hub`:** `domain.Capabilities.Hub` dice qué herramientas pueden llevar conversaciones al servidor: hoy Claude Code y Codex. Con otra, la CLI dice «no están disponibles para X (sí para …)» (código 2) y la app no la ofrece.
 - **Modo de la entrega:** por defecto, la llave de acceso si la cuenta tiene una guardada y, si no, «Copiar mi sesión» (con `creds_shared`, de peligro). `--mode` lo fuerza.
@@ -867,6 +889,7 @@ Hecho en el motor y en la CLI: `gitsnap` (git y rsync), la comprobación previa,
 - `handoff status [SERVIDOR] [--project DIR | --all]` → `{handoffs:[{id, server, project, tool, chat, state, exit_code, started_at, last_activity, changes, chat_size, attach[], error, kept}]}`. Sin `--project`, todos.
 - `handoff back [SERVIDOR] [--id ID] [--project DIR] [--stop] [--keep-remote] [--keep-auth] [-y] [--accept IDS]` → `{id, applied, conflicts[], branch, backup_ref, chat (replaced|forked|installed), fork_id, cleaned, kept, keep_auth, memory (unchanged|installed|skipped), held[], written_ref, held_dir, sensitive_ref}` (`conflicts` y `held` salen siempre, `[]` si no hay nada, como las demás listas de resultados del contrato v1; `backup_ref` es `refs/copysse/antes-de-volver/ID/N`; `written_ref`, con git, `refs/copysse/escrito/ID/N`; `held_dir`, con rsync, la carpeta de lo retenido; `sensitive_ref`, con git, `refs/copysse/sensibles/ID`, donde está lo sensible que la rama no lleva; los tres últimos solo si los hay) y los avisos en `warnings` (`handoff_others` y `handoff_skipped`); con conflictos, `ok:false`, `error.code:"conflicts"`, código 4 y los mismos `data`. Vista previa: `preview.kind:"handoff_back"`, con `preview.handoff.keep_auth`, `kept`, `stop` (con `--stop` y el agente en marcha: se cerrará al confirmar) y, si la memoria trae algo nuevo, `memory:{dir, lines, files[]}`.
 - `server check [NOMBRE] --install-copysse` → además `installed` (dónde quedó copysse).
+- **Desde la v0.4.0:** `handoff` exige en el servidor un copysse **v0.3.1 o posterior** (con las correcciones de la auditoría), mirando cómo se porta y no solo lo que declara; `--install-copysse` también pone al día uno más antiguo; y hay órdenes ocultas nuevas. Todo, en §19.1.
 - Confirmaciones: `handoff`, `handoff_back` e `install_copysse` son normales (`-y`); `handoff_token`, `with_file` y `replace` (al ir) y `keep_auth` y `memory` (al volver) son de peligro (solo `--accept`). Un «no» a `memory` no cancela: vuelve todo lo demás sin la memoria.
 - Errores nuevos: `chat_open` (código 1: la conversación está abierta aquí), `conflicts` (4). Un traspaso del mismo proyecto que sigue allí, o un agente en marcha al volver, es `busy` (7), con su propio texto (`app.BusyError`): sin el de un almacén ocupado («…con otra subida…») delante, también si lo manda un copysse anterior del servidor.
 - **Órdenes del servidor** (ocultas; las llama el copysse de este equipo por ssh): `handoff accept|inspect|state|quit|clean|pack|run --hub-dir H …`. Lo que escriben empieza por la marca `@@copysse-handoff-1@@` (lo de antes, un `.bashrc` ruidoso, se descarta) y después va un solo sobre `--json` o, en `pack`, el tar de la vuelta. Dejan la máscara en 077. `handoff clean` responde `{others, skipped[]}` (`skipped`, solo si hay algo, desde la revisión B-5; un copysse anterior lo ignora).
@@ -939,7 +962,7 @@ Hecho en el motor y en la CLI: `gitsnap` (git y rsync), la comprobación previa,
 - mientras dura, lo que ejecute el agente allí puede leer la llave de su entorno (§10, I1): por eso mandarla es de peligro;
 - la orden para engancharse (`attach`) lleva el mismo endurecimiento de ssh que el resto (sin reenvíos);
 - el git de la carpeta de trabajo no sube más allá de `~/copysse-work` (`GIT_CEILING_DIRECTORIES`) y la vuelta trae los objetos con `fsckObjects`;
-- `--install-copysse` comprueba el sha256 y los permisos de `~/.local/bin` (§10), y las carpetas `handoffs/in-*` que deja una orden muerta se barren pasada una hora.
+- `--install-copysse` comprueba el sha256 y los permisos de `~/.local/bin` (§10), y las carpetas `handoffs/in-*` que deja una orden muerta las barre la siguiente (§10).
 
 **Pruebas de la aceptación (§11, fase 3):**
 
@@ -962,10 +985,12 @@ De la prueba real en el VPS: en `app`, `TestBackStopPreviewDoesNothing` (la vist
 
 **Pendiente:**
 - E10 (`--stop` con Codex) y la prueba real en el VPS **con llave** (sin llave, hecha el 2026-11-26: HOJA_DE_RUTA.md);
-- marcar la conversación como «en el servidor» en `session list`;
+- ~~marcar la conversación como «en el servidor» en `session list`~~: hecho en la v0.4.0 (`state: handed_off` y `hub`);
 - los submódulos solo se avisan, y los archivos de LFS van como puntero (allí no se baja su contenido).
 
 ## 18. Estado de la v0.3.0 (2026-11-30)
+
+> Lo que cambia la v0.4.0 va marcado aquí y explicado en §19.
 
 Hecho en el motor, la CLI y la app, después de la fase 3: ver y borrar lo que hay en el servidor, usar un usuario que ya existe (§14), un archivo para otra persona y `account ls --json`. Pasó dos revisiones independientes, corregidas ([AUDITORIA_v0.3.0.md](AUDITORIA_v0.3.0.md)). Para la app, [DESKTOP_BRIDGE.md](DESKTOP_BRIDGE.md) («Ampliación: un usuario que ya tienes…» y «Ampliación: lo que hay en tu servidor») y [UX_DESKTOP.md](UX_DESKTOP.md).
 
@@ -979,11 +1004,12 @@ Hecho en el motor, la CLI y la app, después de la fase 3: ver y borrar lo que h
 
 Solo lee: en el servidor no cambia nada (`app.ServerContent.Show`, `servers_show.go`). No depende del proyecto ni de la cuenta.
 - **«Trabajando allí»** (`data.working`): `handoff status --all` de ese servidor, con los traspasos **de este equipo**, también los `kept`.
-- **«Guardado allí»** (`data.stored[]`): un bloque por espacio, el personal y el de cada grupo registrado aquí, con las conversaciones (la subida más tarde, primero) y lo que ocupan todas sus versiones cifradas. Cada una lleva su estado respecto a este equipo, que se busca en la cuenta principal y, si no está ahí, en las demás (`local_account`). Si no se pudo comparar en todas, `status:"unknown"` y `note`.
+- **Cuentas y skills subidas** (`data.accounts` y `data.skills`, v0.4.0): las entregas de cuenta y las skills de tu espacio personal. Solo con servidor personal, cada bloque con su `error`.
+- **«Guardado allí»** (`data.stored[]`): un bloque por espacio, el personal y el de cada grupo registrado aquí, con las conversaciones (la subida más tarde, primero) y lo que ocupan todas sus versiones cifradas. Cada una lleva su estado respecto a este equipo, que se busca en la cuenta principal y, si no está ahí, en las demás (`local_account`). Si no se pudo comparar en todas, `status:"unknown"` y `note`. Desde la v0.4.0 llevan también `can_read`, `can_remove` y `keep` (por qué no se puede borrar desde este equipo).
 - **Versiones:** la interfaz dice «N versiones», las que se guardan (`versions`). `rev` identifica la última y `ref` es `herramienta:id@rev`; `rev` no empieza en 1 y no cuenta nada.
 - **Cada bloque falla por su cuenta:** sin red, sin la llave o sin haberse unido al grupo, lleva `error {code, text}` y los demás se enseñan igual, con código 0. Lo que no se pudo leer nunca desaparece.
 - **Qué servidores:** con `--team`, solo ese grupo; si `--server` es el de un grupo, solo él; si no, el personal (el nombrado, el único o el de por defecto) y todos los grupos. Sin servidor personal, solo los grupos (`server:""` y sin «Trabajando allí»).
-- **`--versions ID`:** las versiones guardadas, la última primero: `n`, `pushed_at`, `by`, `size`, `tool_version` y `with_memory`. El texto enseña `n` como «n.º». Si la conversación está en varios espacios, es un error de uso que pide `--team` o `--server`. Solo se ven: `pull` baja siempre la última.
+- **`--versions ID`:** las versiones guardadas, la última primero: `n`, `pushed_at`, `by`, `size`, `tool_version` y `with_memory`. El texto enseña `n` como «n.º». Si la conversación está en varios espacios, es un error de uso que pide `--team` o `--server`. `pull` baja siempre la última; con `server chat show ID@N` se lee otra sin instalarla (v0.4.0, §19.5).
 - **ID:** entero, por su principio (8 caracteres o más) o `herramienta:id`. Ambiguo o inexistente, código 2. En `server chat rm`, además con `@versión`.
 
 ### 18.3 `server chat rm` y las versiones
@@ -1025,11 +1051,11 @@ Resultado: `{server, space, team, rev, removed[], freed, dry_run?, preview?}` y 
 - **Un `push` sin ids la vuelve a subir**, desde este equipo o desde otro que la tenga. No hay lista de «no subir», ni se avisa de que se había borrado.
 - **Versiones antiguas de copysse:** la v0.2.0 publicada no tiene servidor, así que solo afecta a compilaciones intermedias de `master`. **Dos de ellas, entre sí, pueden pisarse** (numeran desde 1 y no miran el objeto). Con una nueva en medio, lo distinto se separa; un equipo sin cambios propios ve la línea nueva como «más nueva en el servidor» y `pull` la instala encima, con respaldo. Hay que actualizar todos los equipos, y los de todo el grupo.
 - **Los metadatos de lo borrado** (título, proyecto, autor y tamaños) siguen, cifrados, en los índices anteriores: hasta 10 revisiones (B5). Los lee quien tenga la frase y acceso al almacén.
-- **Los traspasos de otros equipos no se ven:** el rechazo mira solo los de este (`<config>/handoffs`). El traspaso no usa el almacén, así que borrarla no lo rompe.
+- **Los traspasos de otros equipos no cuentan aquí:** el rechazo mira solo los de este (`<config>/handoffs`); los de cualquiera se ven con `server sessions` (v0.4.0). El traspaso no usa el almacén, así que borrarla no lo rompe.
 - **No borra lo que ya salió:** quien la bajó la conserva.
 - **Solo si el servidor es honesto:** uno comprometido puede guardar los objetos cifrados, o devolver un índice antiguo a un equipo nuevo (§2.5).
 - **En un grupo no es un control de acceso:** un miembro con otro programa y la llave del grupo puede reescribir el índice (§16). La comprobación evita borrar por error lo de otra persona.
-- **No hay papelera** ni borrado de una sola versión.
+- **En el servidor no hay papelera** para lo guardado, ni borrado de una sola versión. La papelera de la v0.4.0 es la de **este equipo** (`session rm`) y la del usuario del servidor para sus conversaciones en claro (`server session rm`); nada de eso devuelve lo borrado con `server chat rm`.
 
 ### 18.4 Lo que se tapa al compartir: `session export --share` y los grupos
 
@@ -1077,7 +1103,7 @@ Resultado: `{server, space, team, rev, removed[], freed, dry_run?, preview?}` y 
 
 ### 18.6 Pistas de la CLI
 
-Los errores que nombran órdenes u opciones son `HintError`: la terminal enseña la orden y la app, la pantalla (`StepServers` → «Mi servidor», `StepTeams` → «Grupo», `StepPickChat` → «elige otra conversación»). `TestNoBareCLIErrors` (`clihints_scan_test.go`) recorre `app`, `domain`, `infra/hub`, `infra/hubstate` e `infra/serverrepo` y falla si aparece uno nuevo sin pista. **Quedan 14** admitidos, en pantallas que no son del servidor o que el puente ya reescribe: `accounts_add.go` (4), `accounts_remove.go` (1), `auth_import.go` (3), `ext_transfer.go` (1), `handoff_auth.go` (1), `handoff_plan.go` (1), `import_dest.go` (1) y `team.go` (2). La lista solo puede bajar.
+Los errores que nombran órdenes u opciones son `HintError`: la terminal enseña la orden y la app, la pantalla (`StepServers` → «Servidor», `StepTeams` → «Servidor → Grupos», `StepPickChat` → «elige otra conversación»). `TestNoBareCLIErrors` (`clihints_scan_test.go`) recorre `app`, `domain`, `infra/hub`, `infra/hubstate` e `infra/serverrepo` y falla si aparece uno nuevo sin pista. **Quedan 14** admitidos, en pantallas que no son del servidor o que el puente ya reescribe: `accounts_add.go` (4), `accounts_remove.go` (1), `auth_import.go` (3), `ext_transfer.go` (1), `handoff_auth.go` (1), `handoff_plan.go` (1), `import_dest.go` (1) y `team.go` (2). La lista solo puede bajar.
 
 Adoptar una cuenta ajena (§14) sigue siendo solo de la terminal, pero la app ya no enseña la orden: propone otro usuario o «Usar un usuario que ya tengo».
 
@@ -1102,3 +1128,83 @@ Adoptar una cuenta ajena (§14) sigue siendo solo de la terminal, pero la app ya
 - **Contenedor (`sshit`):** 16 de 16 subpruebas, con `content` (subir, `server show`, `--versions`, `rm` en dos pasos, el objeto desaparece, la local sigue y el otro equipo deja de verla).
 
 **Pendiente:** probar `server show`, `server chat rm` y un usuario que ya existe en un servidor real; un archivo `--share` abierto por otra persona (con E7).
+
+## 19. Estado de la v0.4.0 (2026-12-01)
+
+Motor, CLI y app: qué copysse hay en el servidor y ponerlo al día, entregas de cuenta sin frase, lo que hay abierto allí, skills en tu espacio, leer una conversación guardada y el nombre fijo del equipo. Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md). API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Revisiones: [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md). Lo que no toca al servidor (conversaciones y papelera de este equipo), en ARQUITECTURA.md §8 y UX_DESKTOP.md.
+
+### 19.1 El copysse del servidor
+
+- **Estado** (`servers_version.go`): `missing`, `current`, `newer`, `outdated` o `unknown`. Solo se ordena lo que se entiende (`v1.2.3`, sus previas y las compilaciones posteriores de git, también las de después de una previa); una de desarrollo, `-dirty` o con un sufijo raro nunca sale «al día». Lo que **parece** más nuevo cuenta como más nuevo: nunca se sube nada encima.
+- **`--install-copysse`** (`install_copysse`, normal) sube este binario si falta, es más antiguo o no se puede saber, y solo a `~/.local/bin/copysse`, si el que se usa allí es ese. Antes lo ejecuta en el servidor; deja el anterior en `copysse.prev` y lo devuelve si el nuevo no arranca en su sitio (`copysse version`, 20 s como mucho). No sigue un `copysse` o `copysse.prev` que sean carpetas (códigos 7 y 8 del script).
+- **Uno que dice ser igual o más nuevo, pero no se porta como tal** (le faltan las correcciones de la auditoría de la fase 3) se puede cambiar con la confirmación **de peligro** `reinstall_copysse`, en `handoff --install-copysse` y en `server check --install-copysse`.
+- **Pasar el trabajo exige v0.3.1 o posterior** (`domain.MinHandoffVersion`). La versión declarada no basta: vale si `handoff inspect` dice la capacidad `audit3` (va compilada) o si declara v0.3.1 o más y **además** rechaza una llave vacía en `handoff clean --keep-auth`, como el código corregido. Protege de un copysse antiguo, no de un servidor hostil. Uno con las correcciones pero más antiguo que el de aquí es un aviso.
+- **Capacidades** (`features` de `handoff inspect`): `audit3`, `from` (entiende de qué equipo viene un traspaso) y `sessions`. El origen (`nombre@equipo`, declarado) solo viaja si el servidor dice `from`: un copysse anterior rechazaría la cabecera.
+
+### 19.2 Entrega de cuenta sin frase
+
+- **Subir:** `push --account --no-delivery-passphrase` (`no_delivery_passphrase`, de peligro; con `--keep`, además `keep_no_passphrase`); una frase por `--passphrase-stdin` no se usa. En la app, la casilla de la frase está **encendida por defecto**.
+- **Formato:** que va sin frase lo dice el **id** (`dn-…`; con frase, `d-…`), no un campo: un copysse v0.3.1 borra del índice los campos que no conoce. El id va en el índice autenticado y en el sello; lo de dentro lleva además un HMAC con la llave del espacio, con su propio prefijo. Una `d-` abierta como `dn-`, o al revés, es `integrity`.
+- **Bajar:** solo con `--delivery ID --no-delivery-passphrase` y la confirmación **de peligro** `unverified_delivery`, que dice de quién dice ser, cuándo se subió y que no se puede comprobar. Sin id, si entre lo pendiente hay **cualquier** `dn-`, es un error de uso que las nombra, aunque la más reciente lleve frase. También lo son `--no-delivery-passphrase` junto a `--passphrase-stdin`, pedir una `dn-` sin la opción y la opción con una `d-`.
+- **v0.3.1** no la entiende: falla sin consumirla, y al escribir el índice conserva su id (comprobado con su binario).
+- **`server account ls`** enseña las entregas y **`server account rm ID`** (`server_account_rm`, normal) borra su archivo cifrado y su línea del registro. La cuenta de cada equipo no se toca. Si se pierde la respuesta, se vuelve a mirar antes de decir nada.
+
+### 19.3 Lo que hay abierto en el servidor
+
+`server sessions [--all]` se lo pregunta al copysse de allí (`handoff list` y `session list --all --all-accounts --open --json`, con topes: 8 MiB, 2000 conversaciones y 200 traspasos). Solo lee, solo el usuario con el que entra copysse y nunca por la puerta de un grupo.
+
+- **Traspasos,** los pasara el equipo que los pasara: `from` es declarado y `here` dice si fue este (solo entonces se trae de vuelta desde aquí). Los más nuevos primero, y `truncated` si no cupieron todos; los de este equipo que no quepan se preguntan aparte. Uno cuyo estado **no se puede leer** sale como `unreadable`, y nada suyo se borra ni se para.
+- **Conversaciones** abiertas (con `--all`, también las cerradas), con su `ref` `HERRAMIENTA:CUENTA:ID`: la misma puede estar en dos cuentas.
+- **Procesos** `claude` o `codex` sin copysse, con su `ref` `HERRAMIENTA:PID@INICIO`. Lo que solo lleva el nombre (`exec -a claude …`) o es un auxiliar (`mcp`…) se ve, pero sin referencia.
+- **Sin copysse allí o con uno antiguo**, `missing: no_copysse | old_copysse` y cómo ponerlo al día. Lo que no se pudo mirar lleva su error (`handoffs_error`, `sessions_error`) y lo demás llega igual.
+
+**`server session attach ID`** entra en el tmux de un traspaso (`--print` solo da la orden). **`server session stop ID`:**
+- un traspaso de este equipo se cierra como con `handoff back --stop` (`handoff_stop`, normal); el de otro equipo, una conversación o un proceso suelto son **de peligro** (`server_stop`). Un `--accept server_stop` sobre un proceso exige la referencia con su hora de inicio (si no, código 2);
+- el servidor coge el proceso antes de mirarlo (pidfd en Linux) y comprueba otra vez usuario, herramienta (por el ejecutable de verdad) e inicio (±2 s). Si no es el mismo, `process_changed`. Se le manda SIGTERM y se esperan 15 s; si no termina, código 7. **Nunca SIGKILL**;
+- si no se sabe qué traspasos hay, si dos conversaciones dicen el mismo pid o si el proceso trabaja en la carpeta de un traspaso, **no se para nada**.
+
+**`server session rm ID`** (`server_session_rm`, normal) manda una conversación a la papelera de allí (30 días). Ni las abiertas ni las traspasadas; un traspaso ilegible también bloquea.
+
+### 19.4 Skills en tu espacio
+
+`ext push`, `ext pull`, `ext remote ls|show|rm` y `server show` (EXTENSIONES.md §13). Lo que importa del servidor:
+
+- **Espacio aparte**, `personal-copysse-extensions` (27 caracteres: un grupo tiene 24 como mucho, así que ninguno puede llamarse igual), con la llave del personal y con índice, HEAD, candado, MAC y limpieza propios. Motivo: un copysse v0.3.1 descarta del índice lo que no conoce y borra por huérfanos los objetos que no nombra; con un campo en el índice personal se perderían las skills (`TestExtOldClientSafe`).
+- Lo crea el primer `ext push`. Su `key.age` es un texto de relleno. Si desaparece y este equipo ya lo había visto, es `integrity`. Lo cambian o lo leen solo quienes tienen la llave del espacio personal; `server rm --purge` también lo borra, y lo dice.
+- Va igual que con las conversaciones: cifrado y autenticado, 5 versiones, dos equipos a la vez sin pisarse, y al borrar, la referencia con su versión (`TIPO:NOMBRE@N`, `server_ext_rm` de peligro).
+- **Nunca a un grupo** (código 2): allí serían código de otra persona.
+- `ext remote show` y `pull` descifran en una carpeta temporal 0700 que se borra siempre.
+
+### 19.5 Leer una conversación guardada
+
+`server chat show ID[@N] [--team EQUIPO] [--from N] [--limit N]` la baja entera, la descifra en una carpeta temporal 0700 que se borra siempre y da una página de mensajes, como `session show`. No instala nada. Claude Code y Codex; con otra herramienta, `unsupported`. Anota la revisión del índice que vio (`MaxRev`), como cualquier lectura: protege del retroceso. El texto del chat va tal cual en `--json` (a propósito) y saneado en la terminal y en la app.
+
+### 19.6 El nombre de este equipo
+
+- `<config>/device.json` (0600): un nombre y un id aleatorio, creados la primera vez. Es lo que se declara al subir, en un grupo y en el manifiesto de los paquetes (con `--share`, sigue sin ir). `copysse device [--json]` y `device rename NOMBRE`.
+- **Alias:** los nombres anteriores quedan apuntados aquí (32 como mucho) para reconocer «lo mío»; nunca salen de lo que diga un servidor y **no dan permiso para nada**: borrar en un grupo sigue exigiendo que la última versión la subiera este equipo (`SyncBase.Mine`).
+- Un nombre de red de fábrica (`fedora`, `localhost`, `DESKTOP-…`) lo puede tener otro equipo: uno nuevo se llama `fedora-1a2b` (con un trozo de su id), y el de fábrica no entra como alias, ni al renombrar, salvo que conste en el estado de aquí. Solo en el espacio personal cuenta como este equipo, para no repetirse en su lista de miembros. Los nombres ya guardados no cambian.
+- Un archivo dañado no se pisa: se usa el nombre de red y se avisa (`device_unreadable`).
+
+### 19.7 Compatibilidad
+
+- Con un copysse **v0.3.1** en otro equipo: no ve ni toca las skills, rechaza una entrega sin frase sin consumirla y todo lo suyo sigue igual. Con uno anterior no hay nada que cambiar (la 0.2.0 no tiene servidor).
+- Con **v0.3.1 en el servidor**: pasar el trabajo funciona; `server sessions` dice `old_copysse`. Volver el servidor a v0.3.1 con traspasos nuevos en marcha da su estado por dañado.
+- **Windows y macOS solo se compilan**; en macOS no hay pidfd, así que la ventana al parar un proceso es mínima, pero existe.
+
+### 19.8 Errores, avisos y confirmaciones nuevos
+
+| Id | Qué es |
+|---|---|
+| `no_delivery_passphrase`, `keep_no_passphrase`, `unverified_delivery`, `server_stop`, `server_ext_rm`, `reinstall_copysse`, `trash_empty`, `runs_code`, `ext_plugin`, `with_secrets` | confirmaciones **de peligro** |
+| `handoff_stop`, `server_session_rm`, `server_account_rm`, `session_rm`, `ext_rm`, `ext_push`, `ext_pull` | confirmaciones **normales** |
+| `process_changed`, `trash_conflict`, `trash_missing`, `unsupported`, `ext_not_found`, `no_extensions`, `ext_changed`, `ext_not_yours` | errores (código 1) |
+| `busy` | también «otra orden está usando la papelera» (código 7) |
+| `copysse_outdated`, `device_unreadable`, `server_copy_kept`, `left_behind`, `trash_held`, `ext_kept`, `ext_skipped`, `ext_other_scope`, `ext_plugin` | avisos |
+
+### 19.9 Pruebas
+
+- Contenedor (`sshit`): 19 de 19, también con los binarios de v0.3.1 y `7a6048d`, y con la carpeta temporal vacía tras SIGKILL, TERM, HUP, INT y QUIT.
+- En `app`, `TestServerSessions*`, `TestServerSessionRm`, `TestHubFlowRemoveDelivery`, `TestExtOldClientSafe`, `TestExtServerTampering`, `TestExtHostileIndex`, `TestExtRaces` y `TestExtLostReply`; las PoC de las revisiones, invertidas, quedan como pruebas de regresión.
+
+**Sin probar:** nada de esto en el VPS real; Windows y macOS; NFS; un miembro hostil de grupo con red real. **Pendiente:** usar en el servidor una conversación ya subida (v0.5.0, DISENO_v0.4.0.md §8), traer una conversación suelta de allí y leer la que está abierta en el servidor.

@@ -27,6 +27,9 @@ type HandoffThere struct {
 	// Live es el estado del agente. LiveErr: no se pudo saber.
 	Live    HandoffLive `json:"live"`
 	LiveErr string      `json:"live_error,omitempty"`
+	// Unreadable: el estado del traspaso no se pudo leer allí. Tool, Chat,
+	// Work y Tmux pueden ir vacíos (LiveErr dice por qué).
+	Unreadable bool `json:"unreadable,omitempty"`
 }
 
 // RemoteThere es lo que dice `handoff list`: los traspasos y todos los agentes
@@ -35,10 +38,16 @@ type HandoffThere struct {
 type RemoteThere struct {
 	Handoffs []HandoffThere `json:"handoffs"`
 	Agents   []RemoteProc   `json:"agents"`
+	// Truncated: había más y se dejaron fuera los más antiguos.
+	Truncated bool `json:"truncated,omitempty"`
 }
 
-// Validate comprueba lo que se usará como argumento de otra orden.
+// Validate comprueba lo que se usará como argumento de otra orden. De uno
+// ilegible solo se exige el id: lo demás se limpia con Known.
 func (h HandoffThere) Validate() error {
+	if h.Unreadable {
+		return ValidHandoffID(h.ID)
+	}
 	for _, err := range []error{ValidHandoffID(h.ID), ValidTmuxName(h.Tmux), ValidWorkName(h.Work), ValidOrigin(h.From)} {
 		if err != nil {
 			return err
@@ -50,7 +59,44 @@ func (h HandoffThere) Validate() error {
 	return nil
 }
 
-// Holds dice si cwd es la carpeta de trabajo del traspaso o está dentro.
+// Known es h sin lo que no valga de uno ilegible.
+func (h HandoffThere) Known() HandoffThere {
+	if !h.Unreadable {
+		return h
+	}
+	if !h.Tool.Valid() {
+		h.Tool = ""
+	}
+	if ValidWorkName(h.Work) != nil {
+		h.Work = ""
+	}
+	if ValidTmuxName(h.Tmux) != nil {
+		h.Tmux = ""
+	}
+	if ValidOrigin(h.From) != nil {
+		h.From = ""
+	}
+	return h
+}
+
+// Owns dice si la conversación chat de tool es la del traspaso.
+func (h HandoffThere) Owns(tool ToolID, chat string) bool {
+	return h.Chat != "" && h.Chat == chat && (h.Tool == tool || h.Tool == "")
+}
+
+// MayRun: su agente está en marcha o no se puede saber.
+func (h HandoffThere) MayRun() bool {
+	return h.Unreadable || h.LiveErr != "" || h.Live.State == HandoffRunning
+}
+
+// MayHold dice si el proceso p puede ser el agente del traspaso: está en
+// marcha (o no se sabe) y p trabaja en su carpeta (o no se sabe dónde).
+func (h HandoffThere) MayHold(p RemoteProc) bool {
+	return h.MayRun() && (h.Tool == p.Tool || h.Tool == "") && (p.Cwd == "" || h.Holds(p.Cwd))
+}
+
+// Holds dice si cwd es la carpeta de trabajo del traspaso o está dentro. Si no
+// se sabe cuál es, vale cualquiera de las de trabajo.
 func (h HandoffThere) Holds(cwd string) bool {
 	root := "/" + WorkDir(h.Work)
 	i := strings.Index(path.Clean(cwd)+"/", root+"/")
@@ -118,6 +164,10 @@ type RemoteSession struct {
 	State    string
 	Open     *RemoteProc // nil si no está abierta
 }
+
+// Ref nombra la conversación sin confundirla con la de otra cuenta:
+// «herramienta:cuenta:id».
+func (s RemoteSession) Ref() string { return string(s.Tool) + ":" + s.Account + ":" + s.ID }
 
 // RemoteOpen es lo que dice el copysse del servidor de sus conversaciones.
 type RemoteOpen struct {

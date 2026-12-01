@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import type { Server } from "../../bridge/serverTypes";
 import { ChoiceRow } from "../../components/flow/ChoiceRow";
+import { FlowGrid } from "../../components/flow/FlowGrid";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { Skeleton } from "../../components/ui/skeleton";
 import { defaultServer, personalServers } from "../../hooks/serverQueries";
@@ -23,13 +24,13 @@ export function ReceiveFromServer({ servers, ...props }: ScreenProps & { servers
   const Flow = FLOWS[what];
   const server = personalServers(servers)?.find((s) => s.name === props.fromServer) ?? defaultServer(servers);
   return (
-    <div className="flex flex-col gap-3">
+    <FlowGrid>
       {!done && (
-        <FlowSection n={1} title="Qué" status="done" description="Lo que dejaste en el servidor desde otro equipo.">
+        <FlowSection n={1} wide title="Qué" status="done" description="Lo que dejaste en el servidor desde otro equipo.">
           <ChoiceRow label="Qué traer" value={what} items={WHAT_ITEMS} onChange={setWhat} />
         </FlowSection>
       )}
       <Flow key={what} onDone={setDone} server={server} {...props} />
-    </div>
+    </FlowGrid>
   );
 }

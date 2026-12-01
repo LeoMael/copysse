@@ -16,10 +16,10 @@ interface Props {
  */
 export function ActionBar({ hint, children, label = "Acciones" }: Props) {
   return (
-    <div className="pointer-events-none sticky bottom-0 z-10 -mb-4 bg-linear-to-t from-background from-60% to-transparent pb-4 pt-3">
+    <div className="pointer-events-none sticky shrink-0 bottom-0 z-10 -mb-4 bg-linear-to-t from-background from-60% to-transparent pb-4 pt-3">
       <div role="group" aria-label={label}
         className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 rounded-lg border border-border bg-surface px-4 py-3 shadow-md">
-        {hint && <div className="mr-auto min-w-0 text-[13px] text-muted-foreground" aria-live="polite">{hint}</div>}
+        {hint && <div className="mr-auto min-w-0 text-[0.8125rem] text-muted-foreground" aria-live="polite">{hint}</div>}
         {children}
       </div>
     </div>

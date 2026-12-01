@@ -32,13 +32,13 @@ function facts(seen: Seen): Fact[] {
 function Copy({ server, local, stored, tool }: { server: string; local: LocalChat | undefined; stored: StoredChat | undefined; tool: string }) {
   if (local?.canRead) {
     return <>
-      <p className="text-[13px] text-muted-foreground">Esta es la copia de este equipo, tal como estaba al pasarla: lo que escribe ahora el agente se ve con «Entrar» o al traerla.</p>
+      <p className="text-[0.8125rem] text-muted-foreground">Esta es la copia de este equipo, tal como estaba al pasarla: lo que escribe ahora el agente se ve con «Entrar» o al traerla.</p>
       <ChatReader source={{ kind: "local", ref: { tool: local.tool, account: local.account, id: local.id } }} agent={tool} />
     </>;
   }
-  if (stored) {
+  if (stored?.canRead) {
     return <>
-      <p className="text-[13px] text-muted-foreground">Esta es la última copia guardada en tu espacio ({formatRelative(stored.pushedAt)}): lo de después no está.</p>
+      <p className="text-[0.8125rem] text-muted-foreground">Esta es la última copia guardada en tu espacio ({formatRelative(stored.pushedAt)}): lo de después no está.</p>
       <ChatReader source={{ kind: "server", req: { server, team: "", tool: stored.tool, id: stored.id, rev: 0 } }} agent={tool} />
     </>;
   }
@@ -60,7 +60,7 @@ export function RemoteChatViewer({ seen, server, onClose }: { seen: Seen; server
   const stored = content.data?.spaces.find((s) => s.server === server && s.team === "")?.chats.find((c) => c.tool === tool && c.id === id);
   const loading = chats.loading || content.loading;
   return (
-    <ChatDialog title={sessionTitle(title)} description={`${name} en ${server}`} icon={<ToolIcon tool={tool} name={name} size="lg" />} tall={Boolean(local?.canRead || stored)} onClose={onClose}>
+    <ChatDialog title={sessionTitle(title)} description={`${name} en ${server}`} icon={<ToolIcon tool={tool} name={name} size="lg" />} tall={Boolean(local?.canRead || stored?.canRead)} onClose={onClose}>
       <Facts label="Datos" items={facts(seen)} />
       <ErrorNote message={content.error} todo="comprueba en Estado que el servidor responde." />
       {loading ? <div role="status" aria-label="Buscando una copia del chat…"><Skeleton className="h-40" /></div>

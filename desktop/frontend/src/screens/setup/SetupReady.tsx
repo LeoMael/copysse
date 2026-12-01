@@ -7,7 +7,7 @@ import { Disclosure } from "../../components/ui/collapsible";
 export function SetupReady({ items }: { items: SetupItem[] }) {
   return (
     <Callout tone="ok" title={<span role="status">Este equipo ya está listo</span>}>
-      <p className="text-[13px] text-muted-foreground">copysse no necesita nada más en este equipo.</p>
+      <p className="text-[0.8125rem] text-muted-foreground">copysse no necesita nada más en este equipo.</p>
       {items.length > 0 && (
         <Disclosure label={`Ya está en su sitio (${items.length})`}>
           <ul className="flex flex-col gap-1.5 text-sm">

@@ -32,7 +32,7 @@ func (e *Extensions) Transfer(ctx context.Context, req ExtTransferRequest, c Con
 	if err != nil {
 		return nil, err
 	}
-	shared, err := src.dropShared(dst.Tool)
+	shared, err := src.dropShared(ctx, dst)
 	if err != nil {
 		return nil, err
 	}
@@ -92,7 +92,8 @@ func (e *Extensions) install(ctx context.Context, pv *ExtPreview, w ExtensionWri
 		return nil, err
 	}
 	pv.Plan = plan
-	pv.Code = e.installedCode(plan, ps)
+	written := installedPayloads(plan, ps)
+	pv.Code, pv.Plugins = e.hintLines(written), e.pluginLines(written)
 	pv.Warnings = append(pv.Warnings, machineWarning(plan, dst.Tool)...)
 	pv.Confirmations = installAsks(pv, ps, dst)
 	switch {
@@ -117,15 +118,21 @@ func (e *Extensions) install(ctx context.Context, pv *ExtPreview, w ExtensionWri
 	return e.apply(ctx, pv)
 }
 
-// planInstall pide al destino el plan de instalar ps.
+// planInstall pide al destino el plan de instalar ps. Las que son plugins no
+// llegan a él sin AllowPlugin: salen en el resumen como no admitidas.
 func planInstall(ctx context.Context, w ExtensionWriter, dst domain.Account, ps []domain.ExtPayload, req ExtInstallRequest) (*ExtInstallPlan, error) {
-	plan, err := w.PlanExtensionInstall(ctx, dst, ps, req)
+	keep, blocked := splitPlugins(ps, req.Scope, req.AllowPlugin)
+	if len(keep) == 0 && len(blocked) > 0 {
+		return &ExtInstallPlan{Summary: ExtInstallSummary{Items: mergeBlocked(nil, blocked, len(ps))}}, nil
+	}
+	plan, err := w.PlanExtensionInstall(ctx, dst, keep, req)
 	if err != nil {
 		return nil, fmt.Errorf("planificar la instalación en %s: %w", dst.Tool, err)
 	}
 	if plan == nil {
 		return nil, fmt.Errorf("el adaptador de %s no devolvió plan de instalación", dst.Tool)
 	}
+	plan.Summary.Items = mergeBlocked(plan.Summary.Items, blocked, len(ps))
 	return plan, nil
 }
 

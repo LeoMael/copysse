@@ -65,8 +65,8 @@ func (s *Skills) Remove(ctx context.Context, req ExtRemoveRequest, c Confirmer) 
 	if err != nil {
 		return nil, err
 	}
-	_, _, err = s.TrashList(context.WithoutCancel(ctx)) // caduca lo antiguo
-	return res, err
+	pv.Warnings = append(pv.Warnings, s.sweepTrash(context.WithoutCancel(ctx))...)
+	return res, nil
 }
 
 // removable son las filas elegidas, todas borrables, y las carpetas donde
@@ -101,23 +101,27 @@ func removableRoots(ctx context.Context, t Tool, acc domain.Account) ([]ExtRoot,
 	return rm.RemovableRoots(ctx, acc)
 }
 
-// mayRemove: solo lo del usuario, de una cuenta o del equipo, y nunca reglas.
+// keptOrigins dice por qué no se borra lo que no es del usuario.
+var keptOrigins = map[domain.ExtOrigin]string{
+	domain.OriginProject: "es de un proyecto: bórrala en su repositorio",
+	domain.OriginPlugin:  "es de un plugin",
+	domain.OriginSynced:  "es de tu cuenta en la nube",
+	domain.OriginBuiltin: "viene con el producto",
+	domain.OriginManaged: "es de tu organización",
+}
+
+// mayRemove: solo skills, commands y agents del usuario, de una cuenta o del
+// equipo.
 func mayRemove(x domain.Extension) error {
-	why := ""
+	why := keptOrigins[x.Origin]
 	switch {
 	case x.Kind == domain.ExtRule:
 		why = "son instrucciones, y en esta versión no se borran"
-	case x.Scope == domain.ScopeProject || x.Origin == domain.OriginProject:
-		why = "es de un proyecto: bórrala en su repositorio"
-	case x.Origin == domain.OriginPlugin:
-		why = "es de un plugin"
-	case x.Origin == domain.OriginSynced:
-		why = "es de tu cuenta en la nube"
-	case x.Origin == domain.OriginBuiltin:
-		why = "viene con el producto"
-	case x.Origin == domain.OriginManaged:
-		why = "es de tu organización"
-	case x.Origin != domain.OriginUser || x.Transfer == domain.TransferInfo:
+	case x.Kind != domain.ExtSkill && x.Kind != domain.ExtCommand && x.Kind != domain.ExtAgent:
+		why = "no es una skill, un comando ni un agente: copysse solo la muestra"
+	case why == "" && x.Scope == domain.ScopeProject:
+		why = keptOrigins[domain.OriginProject]
+	case why == "" && (x.Origin != domain.OriginUser || x.Transfer == domain.TransferInfo):
 		why = "solo se muestra"
 	}
 	if why == "" {
@@ -164,7 +168,7 @@ func removeExtWarnings(acc domain.Account, rows []domain.Extension, roots []ExtR
 	var out []domain.Warning
 	if len(shared) > 0 {
 		out = append(out, domain.Warning{Code: domain.WarnMachineScope, Text: fmt.Sprintf(
-			"%s: no es de una cuenta, la usan todas las cuentas de %s de este equipo y dejará de estar en todas",
+			"%s: no es de una cuenta: la usan todas las cuentas de %s que comparten lo del equipo y dejará de estar en todas",
 			strings.Join(shared, ", "), acc.Tool)})
 	}
 	if len(linked) > 0 {
@@ -187,5 +191,5 @@ func linkedRoot(roots []ExtRoot, x domain.Extension) bool {
 	return n > 1
 }
 
-// ExtRemovable dice si x es de las que se pueden mover a la papelera.
-func ExtRemovable(x domain.Extension) bool { return mayRemove(x) == nil }
+// ExtRemovable dice si Remove acepta x, una fila del inventario.
+func ExtRemovable(x domain.Extension) bool { return x.Removable }

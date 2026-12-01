@@ -7,6 +7,7 @@ import { LineList } from "../../../components/LineList";
 import { OpDialog } from "../../../components/op/OpDialog";
 import { PanelBar } from "../../../components/shell/PanelBar";
 import { ReloadButton } from "../../../components/shell/ReloadButton";
+import { SplitView } from "../../../components/shell/SplitView";
 import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useChats, useChatTrash } from "../../../hooks/chatQueries";
@@ -72,7 +73,7 @@ function ChatsList({ tool, account, ops, trashCount, onTrash, onNavigate }: List
     if (from) onNavigate({ screen: "send", what: "chats", via, ...from, chats: f.chosen.map((c) => c.id) });
   };
   return (
-    <div className="@container flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4 fill:min-h-0 fill:flex-1">
       <PanelBar text={list.data ? `${conversationsText(all.length)} · ${formatSize(list.data.size)} en este equipo. Lo que lleva ≈ es aproximado: «Ver» da los datos exactos.` : "Las conversaciones de este equipo."}>
         <ReloadButton query={list} label="Volver a mirar" />
         <Button disabled={busy || all.length === 0} onClick={() => setOpen({ kind: "prune" })}><Eraser aria-hidden="true" /> Limpiar las que no uso…</Button>
@@ -83,11 +84,14 @@ function ChatsList({ tool, account, ops, trashCount, onTrash, onNavigate }: List
       {list.loading && <div role="status" aria-label="Cargando conversaciones…" className="flex flex-col gap-2"><Skeleton className="h-16" /><Skeleton className="h-72" /></div>}
       {list.data && all.length === 0 && <EmptyState icon={<MessagesSquare />} title="Aún no hay conversaciones en este equipo.">Cuando uses Claude Code, Codex o Antigravity, aparecerán aquí.</EmptyState>}
       {all.length > 0 && <ChatToolbar chats={all} filter={f.filter} patch={f.patch} />}
-      {all.length > 0 && f.visible.length === 0 && <EmptyState title="Ninguna conversación con estos filtros." action={<Button onClick={f.clear}>Quitar los filtros</Button>} />}
-      {f.visible.length > 0 && <ChatTable key={JSON.stringify(f.applied)} chats={f.visible} selected={f.selected} onSelect={f.select} busy={busy} act={act} />}
-      {list.data && <OpenProcesses processes={list.data.processes} />}
-      <SelectionBar chosen={f.chosen} hidden={f.chosen.filter((c) => !seen.has(chatKey(c))).length} busy={busy} onSend={send} onRemove={ops.remove} onClear={() => f.select([])} />
-      {open?.kind === "show" && <Viewer chat={open.chat} act={act} onClose={close} />}
+      <SplitView empty="Pulsa «Ver» en una conversación para leerla aquí." className="gap-4">
+        {all.length > 0 && f.visible.length === 0 && <EmptyState title="Ninguna conversación con estos filtros." action={<Button onClick={f.clear}>Quitar los filtros</Button>} />}
+        {f.visible.length > 0 && <ChatTable key={JSON.stringify(f.applied)} chats={f.visible} selected={f.selected} onSelect={f.select} busy={busy}
+          current={open?.kind === "show" ? chatKey(open.chat) : ""} act={act} />}
+        {list.data && <OpenProcesses processes={list.data.processes} />}
+        <SelectionBar chosen={f.chosen} hidden={f.chosen.filter((c) => !seen.has(chatKey(c))).length} busy={busy} onSend={send} onRemove={ops.remove} onClear={() => f.select([])} />
+        {open?.kind === "show" && <Viewer key={chatKey(open.chat)} chat={open.chat} act={act} onClose={close} />}
+      </SplitView>
       {open?.kind === "continue" && <ContinueDialog chat={open.chat} onBack={() => act("back", open.chat)} onClose={close} />}
       {open?.kind === "prune" && <PruneDialog chats={all} account={f.filter.account} project={f.filter.project} onClose={close} onSubmit={(req) => { close(); ops.prune(req); }} />}
     </div>
@@ -102,7 +106,7 @@ export function ManageChats({ tool, account, onNavigate }: ScreenProps) {
   return (
     <>
       {trashOpen
-        ? <TrashPanel trash={trash} busy={ops.op.state.phase !== "idle"} onRestore={ops.restore} onEmpty={ops.empty} onBack={() => setTrashOpen(false)} />
+        ? <TrashPanel trash={trash} busy={ops.op.state.phase !== "idle"} onRestore={ops.restore} onRecover={ops.recover} onEmpty={ops.empty} onBack={() => setTrashOpen(false)} />
         : <ChatsList tool={tool} account={account} ops={ops} trashCount={trash.data?.entries.length ?? 0} onTrash={() => setTrashOpen(true)} onNavigate={onNavigate} />}
       <OpDialog title={CHAT_OP_TITLE[ops.kind]} op={ops.op} />
     </>

@@ -40,7 +40,7 @@ function ServerHome(props: ScreenProps) {
   const own = personalServers(servers.data) ?? [];
   const server = own.find((s) => s.name === picked) ?? defaultServer(servers.data);
   return (
-    <Page size="full">
+    <Page size="full" fill>
       <PageHeader title={server ? `Servidor: ${server.name}` : "Servidor"} description={DESCRIPTION} actions={own.length > 1 && (
         <Segmented label="Qué servidor">
           {own.map((s) => <Segment key={s.name} active={s.name === server?.name} onClick={() => setPicked(s.name)}>{s.name}</Segment>)}
@@ -49,7 +49,7 @@ function ServerHome(props: ScreenProps) {
       <ErrorNote message={servers.error} todo="vuelve a abrir esta pantalla; si sigue, mira Este equipo." />
       {servers.loading && <div role="status" aria-label="Cargando…" className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-40" /></div>}
       {servers.data?.length === 0 && <NoServer onNavigate={props.onNavigate} />}
-      {servers.data && servers.data.length > 0 && <Tabs label="Qué ver del servidor" items={tabs({ ...props, server })} initial={props.tab} />}
+      {servers.data && servers.data.length > 0 && <Tabs label="Qué ver del servidor" items={tabs({ ...props, server })} initial={props.tab} fill />}
     </Page>
   );
 }

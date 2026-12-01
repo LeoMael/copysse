@@ -88,7 +88,22 @@ func testNoPassphrase(t *testing.T, w *world, a, b *machine) {
 	} else {
 		t.Log("sin v0.3.1: se salta la prueba con un copysse antiguo")
 	}
-	expect(t, b.run("", "pull", "--account", "--accept", "account_share", "-y", "--json"), 0, "pull sin frase")
+	// M1: sin pedirlo así, por su id y aceptando que no se puede comprobar, no.
+	all := "account_share,unverified_delivery"
+	for _, args := range [][]string{{"--accept", all}, {"--delivery", id, "--accept", all}, {"--no-delivery-passphrase", "--accept", all}} {
+		if r = b.run("", append([]string{"pull", "--account", "-y", "--json"}, args...)...); r.code != 2 {
+			t.Fatalf("%v: %d %s", args, r.code, r.stdout)
+		}
+	}
+	named := []string{"pull", "--account", "--delivery", id, "--no-delivery-passphrase", "-y", "--json"}
+	if r = b.run(deliveryPass+"\n", append(named, "--passphrase-stdin", "--accept", all)...); r.code != 2 {
+		t.Fatalf("con una frase que se ignoraría: %d %s", r.code, r.stdout)
+	}
+	r = b.run("", append(named, "--accept", "account_share")...)
+	if r.code != 3 || !strings.Contains(r.stdout, `"id":"unverified_delivery","danger":true`) {
+		t.Fatalf("sin aceptar que no se puede comprobar: %d %s", r.code, r.stdout)
+	}
+	expect(t, b.run("", append(named, "--accept", all)...), 0, "pull sin frase")
 	if out := strings.TrimSpace(w.exec("ls -A " + credDir)); out != "" {
 		t.Fatalf("la usada sigue: %q", out)
 	}

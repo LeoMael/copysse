@@ -11,9 +11,9 @@ export interface ServerReceiveState {
   deliveries: Query<Delivery[]>;
   /** Las pendientes, la más reciente primero. */
   pendingList: Delivery[];
-  /** La elegida (por omisión, la pedida al llegar o la más reciente). */
+  /** La elegida (por omisión, la pedida al llegar o la más reciente, salvo que vaya sin frase: esa se elige a mano). */
   delivery: Delivery | undefined;
-  /** Se llegó pidiendo una que ya no está pendiente. */
+  /** La que se pidió o se eligió ya no está pendiente: no se pasa a otra sola. */
   gone: boolean;
   pick: (id: string) => void;
   /** Cuentas de la herramienta de la entrega (solo esas pueden recibirla). */
@@ -25,6 +25,8 @@ export interface ServerReceiveState {
   missing: boolean;
   op: Operation;
   install: () => void;
+  /** La que se instaló iba con frase. */
+  withPhrase: boolean;
 }
 
 const newestFirst = (a: Delivery, b: Delivery) => b.createdAt.localeCompare(a.createdAt);
@@ -34,23 +36,29 @@ export function useServerReceive(server: Server, initial: { tool?: string; accou
   const deliveries = useDeliveries(server.name);
   const pendingList = (deliveries.data ?? []).filter((d) => d.state === "pending").sort(newestFirst);
   const [pickedId, pick] = useState<string | null>(initial.delivery ?? null);
-  const delivery = pendingList.find((d) => d.id === pickedId) ?? pendingList[0];
+  const auto = pickedId === null && pendingList[0] && !pendingList[0].noPassphrase ? pendingList[0] : undefined;
+  // La que se enseñó como elegida se queda elegida: si desaparece, no se cambia por otra.
+  if (auto) pick(auto.id);
+  const wantedId = pickedId ?? auto?.id;
+  const delivery = pendingList.find((d) => d.id === wantedId);
   const all = useAccountChoice("auth", { tool: delivery?.tool ?? initial.tool, account: initial.account });
   const choice = { ...all, groups: all.groups.filter((g) => !delivery || g.tool.id === delivery.tool) };
   const [target, setTarget] = useState<Target>(initial.account ? "pick" : "file");
   const [missing, setMissing] = useState(false);
   const pass = useRef<HTMLInputElement>(null);
   const op = useOperation();
+  const [withPhrase, setWithPhrase] = useState(true);
   const install = () => {
     if (!delivery) return;
     const noPassphrase = delivery.noPassphrase === true;
     const secret = noPassphrase ? "" : takeSecret(pass);
     setMissing(!secret && !noPassphrase);
     if (!secret && !noPassphrase) return void pass.current?.focus();
+    setWithPhrase(!noPassphrase);
     const own = target === "pick" && choice.tool?.id === delivery.tool;
     void op.run((b) => b.StartAccountPull({ server: server.name, delivery: delivery.id, tool: own ? delivery.tool : "",
       account: own ? choice.account : "", noPassphrase }, secret));
   };
-  const gone = Boolean(initial.delivery && pickedId === initial.delivery && deliveries.data && delivery?.id !== initial.delivery);
-  return { deliveries, pendingList, delivery, gone, pick, choice, target, setTarget, pass, missing, op, install };
+  const gone = Boolean(wantedId && deliveries.data && !delivery);
+  return { deliveries, pendingList, delivery, gone, pick, choice, target, setTarget, pass, missing, op, install, withPhrase };
 }

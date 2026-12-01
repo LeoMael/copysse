@@ -13,7 +13,7 @@ export function ServerChats({ server, tool, account, team, onNavigate }: ServerT
   const choice = useAccountChoice("hub", { tool, account });
   const current = dest.current;
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4 fill:min-h-0 fill:flex-1">
       {dest.loading && <div role="status" aria-label="Cargando…"><Skeleton className="h-40" /></div>}
       {!dest.loading && dest.list.length === 0 && <NoServer onNavigate={onNavigate} />}
       {dest.teamsError && <ErrorNote message={`No se pudieron mirar tus grupos: ${dest.teamsError}`} todo="revisa el grupo en Grupos." />}

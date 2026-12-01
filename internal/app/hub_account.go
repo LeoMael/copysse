@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/text"
 )
 
 // Acciones de autenticación del servidor (docs/SERVIDOR.md §13).
@@ -65,6 +66,9 @@ func accountConfirmations(pv *HubAccountPreview, mode domain.AuthMode, keep bool
 			"pierde la segunda cerradura: quien entre en cualquiera de tus equipos conectados, o robe la llave de tu espacio, " +
 			"podrá abrir esta cuenta mientras no caduque ni se use. El servidor solo sigue sin poder abrirla. ¿Subirla sin frase?"})
 	}
+	if noPass && pv.Action == AuthHubPull {
+		out = append(out, unverifiedAsk(pv.Delivery))
+	}
 	if mode == domain.AuthCreds {
 		out = append(out, domain.Confirmation{ID: domain.ConfirmCredsShared, Danger: true, Text: "Es «Copiar mi sesión»: " +
 			"cuando uno de los dos equipos renueve la sesión, el otro se quedará fuera. La llave de acceso " +
@@ -80,6 +84,14 @@ func accountConfirmations(pv *HubAccountPreview, mode domain.AuthMode, keep bool
 			"que se te pregunte nada. ¿Dejarla así?"})
 	}
 	return out
+}
+
+// unverifiedAsk: lo que hay que saber antes de instalar una entrega sin frase.
+func unverifiedAsk(d *domain.HubDelivery) domain.Confirmation {
+	return domain.Confirmation{ID: domain.ConfirmUnverifiedDelivery, Danger: true, Text: fmt.Sprintf("La entrega %s va sin frase. "+
+		"Dice que la dejó %s el %s, pero eso no se puede comprobar: cualquiera que tenga la llave de tu espacio pudo dejarla con "+
+		"OTRA cuenta, y entonces lo que hagas aquí quedaría en la suya. ¿Instalarla?", shownDelivery(d),
+		text.Trunc(text.Sanitize(d.From.Label()), 80), d.CreatedAt.Local().Format("2006-01-02 15:04"))}
 }
 
 // PushAccount deja la sesión de una cuenta en el espacio personal, con
@@ -104,7 +116,7 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 	d := &domain.HubDelivery{ID: domain.NewDeliveryID(h.d.NewID()[:8], req.NoPassphrase), Tool: p.Tool, Account: acc.Name, Mode: p.Mode,
 		From: h.d.Me(), CreatedAt: now, ExpiresAt: now.Add(ttl), Keep: req.Keep}
 	pv := &HubAccountPreview{Action: AuthHubPush, Server: v.srv, Space: v.space, Account: acc, Payload: payloadInfo(p),
-		Delivery: d, Warnings: ws}
+		Delivery: d, Warnings: append(ws, h.deviceWarning()...)}
 	if err := gateAsk(ctx, c, pv, accountConfirmations(pv, p.Mode, req.Keep)...); err != nil {
 		return nil, err
 	}

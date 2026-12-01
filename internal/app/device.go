@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"fmt"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/text"
 )
 
 // DeviceStore guarda la identidad de este equipo (infra/device).
@@ -65,7 +67,14 @@ func (h *Hub) own(v *view, m domain.Member) bool {
 	if m.Same(me) || (v.team && v.state.Team != nil && m.Same(v.state.Team.Member)) {
 		return true
 	}
-	return h.d.Device != nil && h.d.Device().Own(me, m)
+	if h.d.Device == nil {
+		return false
+	}
+	d := h.d.Device()
+	// En el espacio personal todo es tuyo: solo se mira para no repetirse en su
+	// lista, y ahí cuenta también el nombre de fábrica («fedora») con el que se
+	// declaraba una versión anterior. En un grupo no: lo puede tener otro.
+	return d.Own(me, m) || !v.team && m.Name == me.Name && m.Device != "" && m.Device == d.FactoryName()
 }
 
 // hasMember dice si este equipo ya está en la lista de miembros del índice.
@@ -76,4 +85,18 @@ func (h *Hub) hasMember(v *view, idx *domain.HubIndex) bool {
 		}
 	}
 	return false
+}
+
+// deviceWarning avisa, antes de subir, de que la identidad de este equipo no se
+// puede leer.
+func (h *Hub) deviceWarning() []domain.Warning {
+	if h.d.Device == nil {
+		return nil
+	}
+	d := h.d.Device()
+	if d.Problem == "" {
+		return nil
+	}
+	return []domain.Warning{{Code: domain.WarnDevice, Text: fmt.Sprintf("no se puede leer el nombre guardado de este equipo (%s): esto sale "+
+		"como «%s», y lo que subiste con otro nombre no se reconoce como tuyo", text.Sanitize(d.Problem), text.Sanitize(d.Name))}}
 }

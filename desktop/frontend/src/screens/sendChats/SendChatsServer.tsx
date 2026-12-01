@@ -1,5 +1,6 @@
 import { ArrowUpFromLine } from "lucide-react";
 import { useContext } from "react";
+import { FlowStack } from "../../components/flow/FlowGrid";
 import { Skeleton } from "../../components/ui/skeleton";
 import { ActionBar } from "../../components/shell/ActionBar";
 import { Button } from "../../components/ui/button";
@@ -54,9 +55,11 @@ function PushForm({ dest, current, choice, s, onDone, chats, onNavigate }: Props
   return (
     <>
       <PickSection n={FIRST_STEP} choice={choice} s={s} folded={Boolean(chats?.length)} />
-      {tool.experimental && <ExperimentalNote toolName={name} />}
-      <WhereSection dest={dest} current={current} onGroups={() => onNavigate({ screen: "server", tab: "groups" })} />
-      <HubFailure failed={ops.failed} />
+      <FlowStack>
+        {tool.experimental && <ExperimentalNote toolName={name} />}
+        <WhereSection dest={dest} current={current} onGroups={() => onNavigate({ screen: "server", tab: "groups" })} />
+        <HubFailure failed={ops.failed} />
+      </FlowStack>
       <ActionBar hint={<ChatsHint s={s} />}>
         <Button variant="primary" disabled={n === 0 || !current.consent || ops.op.state.phase !== "idle"} onClick={() => ops.push(s.chosen.map((c) => c.id))}>
           <ArrowUpFromLine aria-hidden="true" /> {n > 0 ? `Subir ${conversationsText(n)} ${to}` : `Subir ${to}`}
@@ -79,7 +82,7 @@ function GroupedPick({ dest, to, choice, s, chats }: Props & { dest: Destination
     <>
       <PickSection n={from} choice={choice} s={s} folded={Boolean(chats?.length)} />
       {choice.tool!.experimental && <ExperimentalNote toolName={toolName(choice.tool!.id, choice.tool!.name)} />}
-      {dest.list.some((d) => d.team) && <p className="text-[13px] text-muted-foreground">Van a tu espacio personal. Para subirlas a un grupo, llévalas solas.</p>}
+      {dest.list.some((d) => d.team) && <p className="text-[0.8125rem] text-muted-foreground">Van a tu espacio personal. Para subirlas a un grupo, llévalas solas.</p>}
     </>
   );
 }

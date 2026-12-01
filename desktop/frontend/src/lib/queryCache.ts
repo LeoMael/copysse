@@ -21,6 +21,14 @@ interface Entry {
   listeners: Set<() => void>;
 }
 
+/** Lecturas que pesan (hasta varios MB de texto): solo se guardan mientras alguien las ve. */
+const HEAVY = ["chatPage", "serverChat"] as const;
+
+/** Cuántas lecturas que ya nadie ve se guardan; de más, se olvida la que se dejó de ver hace más tiempo. */
+export const MAX_IDLE = 60;
+
+const isHeavy = (key: string) => HEAVY.some((p) => key.startsWith(`${p}:`));
+
 const EMPTY: QueryState<never> = { data: undefined, error: undefined, fetching: false, updatedAt: 0 };
 
 export class QueryCache {
@@ -52,7 +60,26 @@ export class QueryCache {
   subscribe(key: string, listener: () => void): () => void {
     const e = this.entry(key);
     e.listeners.add(listener);
-    return () => e.listeners.delete(listener);
+    return () => {
+      e.listeners.delete(listener);
+      // Después: quien se vuelve a suscribir ahora mismo (otro render) no pierde el dato.
+      if (e.listeners.size === 0) queueMicrotask(() => this.release(key, e));
+    };
+  }
+
+  /** Cuántas lecturas hay guardadas. */
+  get size(): number {
+    return this.entries.size;
+  }
+
+  /** Nadie ve ya `key`: se olvida si pesa; si no, pasa a ser la última que se dejó de ver. */
+  private release(key: string, e: Entry) {
+    if (e.listeners.size > 0 || e.inflight || this.entries.get(key) !== e) return;
+    this.entries.delete(key);
+    if (isHeavy(key)) return;
+    this.entries.set(key, e);
+    const idle = [...this.entries].filter(([, x]) => x.listeners.size === 0 && !x.inflight);
+    idle.slice(0, Math.max(0, idle.length - MAX_IDLE)).forEach(([k]) => this.entries.delete(k));
   }
 
   /** ¿Hay que volver a pedirlo? Sin datos, invalidado o más viejo que `staleMs`. */
@@ -75,6 +102,7 @@ export class QueryCache {
     ).finally(() => {
       e.inflight = null;
       if (e.stale && e.fetcher && e.listeners.size > 0) void this.fetch(key, e.fetcher);
+      else if (e.listeners.size === 0) this.release(key, e);
     });
     e.inflight = run;
     return run;

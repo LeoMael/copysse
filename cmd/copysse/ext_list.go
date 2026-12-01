@@ -15,7 +15,7 @@ func (c *cli) cmdExtList(ctx context.Context, args []string) error {
 	fs := c.newFlags("ext list")
 	kinds := fs.String("kind", "", kindFlagHelp)
 	project := fs.String("project", "", "carpeta de un proyecto cuyas extensiones (.claude/skills…) también se listan")
-	allInfo := fs.Bool("all-info", false, "incluir lo que solo se muestra y no se copia (skills de plugins, de la nube…)")
+	allInfo := fs.Bool("all-info", false, "incluir lo que solo se muestra y no se copia (las skills de la nube…)")
 	tf := addTarget(fs, accountHelp)
 	hf := addJSON(fs)
 	pos, err := parse(fs, args)

@@ -16,11 +16,11 @@ func devices() app.DeviceStore { return device.Store{Known: hubstate.Store{}.Own
 
 // thisDevice es la identidad de este equipo. Si no se puede leer o guardar
 // (carpeta de solo lectura, archivo dañado), el nombre de siempre sin guardar
-// nada: no impide trabajar.
+// nada y con el motivo (Problem, que se avisa al subir): no impide trabajar.
 func thisDevice() domain.Device {
 	d, err := devices().Device(context.Background())
 	if err != nil {
-		return domain.Device{Name: domain.CleanDeviceName(hostname())}
+		return domain.Device{Name: domain.CleanDeviceName(hostname()), Problem: err.Error()}
 	}
 	return d
 }

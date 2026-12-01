@@ -128,6 +128,12 @@ func TestMoveAsideEXDEVFallback(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	old := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	for _, d := range []string{filepath.Join(src, "sub"), src} {
+		if err := os.Chtimes(d, old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
 	before := snapshot(t, src)
 	got, err := Mover{Rename: exdev}.MoveAside(src, filepath.Join(dir, "bk"), "tree")
 	if err != nil {
@@ -135,6 +141,13 @@ func TestMoveAsideEXDEVFallback(t *testing.T) {
 	}
 	sameSnapshot(t, before, snapshot(t, got))
 	missing(t, src)
+	// Las carpetas conservan su fecha: lo que las midió antes no las da por
+	// cambiadas si vuelven.
+	for _, d := range []string{got, filepath.Join(got, "sub")} {
+		if fi, err := os.Stat(d); err != nil || !fi.ModTime().Equal(old) {
+			t.Errorf("%s: %v %v", d, fi.ModTime(), err)
+		}
+	}
 }
 
 func TestMoveAsideOtherErrorKeepsOriginal(t *testing.T) {
@@ -217,5 +230,47 @@ func TestWriteAtomicUsesMover(t *testing.T) {
 	ents, _ := os.ReadDir(filepath.Dir(p))
 	if len(ents) != 0 {
 		t.Errorf("quedó el temporal: %v", ents)
+	}
+}
+
+// Entre discos, dst solo existe cuando la copia está entera, y el original
+// que cambia mientras se copia no se borra.
+func TestMoveAcrossWhole(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "tree")
+	old := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := errors.Join(os.MkdirAll(src, 0o755), os.WriteFile(filepath.Join(src, "f"), []byte("x"), 0o640),
+		os.Chtimes(filepath.Join(src, "f"), old, old)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/no/existe", filepath.Join(src, "enlace")); err != nil {
+		t.Skip(err)
+	}
+	far := Mover{Rename: exdev, Part: ".parte-"}
+	got, err := far.MoveAside(src, filepath.Join(dir, "bk"), "tree")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Stat(filepath.Join(got, "f")); err != nil || !fi.ModTime().Equal(old) || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o640 {
+		t.Errorf("%v %v", fi, err)
+	}
+	if ents, _ := os.ReadDir(filepath.Join(dir, "bk")); len(ents) != 1 {
+		t.Errorf("quedó una copia a medias: %v", ents)
+	}
+	// La copia falla: ni destino ni restos, y el original entero.
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		return
+	}
+	if err := os.Chmod(filepath.Join(got, "f"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := far.MoveAside(got, filepath.Join(dir, "bk2"), "tree"); err == nil {
+		t.Error("copió lo que no se puede leer")
+	}
+	if ents, _ := os.ReadDir(filepath.Join(dir, "bk2")); len(ents) != 0 {
+		t.Errorf("quedó %v", ents)
+	}
+	if _, err := os.Lstat(filepath.Join(got, "f")); err != nil {
+		t.Error(err)
 	}
 }

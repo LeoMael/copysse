@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"copysse/internal/domain"
 	"copysse/internal/infra/extkit"
@@ -83,7 +82,7 @@ func (s *Skills) Push(ctx context.Context, req ExtPushRequest, c Confirmer) (res
 	if err != nil {
 		return nil, err
 	}
-	pv.Warnings = pushExtWarnings(pv)
+	pv.Warnings = append(pushExtWarnings(pv), bothWarnings(src.warnings)...)
 	res = &ExtPushResult{Server: v.srv.Name, Rev: v.head.Rev, Kept: pv.Kept, Skipped: pv.Skipped, Unchanged: pv.Unchanged,
 		DryRun: req.DryRun, Preview: pv}
 	if req.DryRun || len(items) == 0 {
@@ -122,7 +121,7 @@ func (s *Skills) pushSource(ctx context.Context, req ExtPushRequest) (*extSource
 				missing = append(missing, HubExtLine{Tool: req.From.Tool, Kind: r.Kind, Name: r.Name, Status: SyncNone,
 					Note: "es favorita, pero no está en esta cuenta"})
 			default:
-				req.Select.Refs = append(req.Select.Refs, domain.ExtRef{Kind: row.Kind, Name: row.Name, Origin: domain.OriginUser})
+				req.Select.Refs = append(req.Select.Refs, row.Ref())
 			}
 		}
 		if len(req.Select.Refs) == 0 {
@@ -137,15 +136,22 @@ func (s *Skills) pushSource(ctx context.Context, req ExtPushRequest) (*extSource
 // sube.
 func (s *Skills) pushItems(ctx context.Context, v *view, src *extSource, req ExtPushRequest, pv *ExtPushPreview) ([]extPushItem, error) {
 	var out []extPushItem
-	rows := map[string]domain.Extension{}
+	rows := map[domain.ExtRef]domain.Extension{}
 	for _, x := range src.items {
-		rows[x.Key] = x
+		rows[x.Place()] = x
 	}
+	taken := map[string]bool{}
 	for _, p := range src.payloads {
-		it, err := s.pushItem(ctx, v, src, rows[p.Ext.Key], p)
+		it, err := s.pushItem(ctx, v, src, rows[p.Ext.Place()], p)
 		if err != nil {
 			return nil, err
 		}
+		if taken[it.key] {
+			it.line.Note = "ya va otra con el mismo nombre: en el servidor no pueden estar la de la cuenta y la del equipo a la vez"
+			pv.Skipped = append(pv.Skipped, it.line)
+			continue
+		}
+		taken[it.key] = true
 		switch {
 		case it.line.Status == SyncUpToDate:
 			pv.Unchanged++
@@ -177,7 +183,7 @@ func (s *Skills) pushItem(ctx context.Context, v *view, src *extSource, row doma
 		it.line.Account = src.acc.Name
 	}
 	it.line.Bytes, it.line.Files, it.line.Code = extkit.TreeSize(p.Files), len(p.Files), s.codeHints(p.Files)
-	it.line.RunsCode = row.RunsCode || len(it.line.Code) > 0
+	it.line.RunsCode, it.line.Plugin = row.RunsCode || len(it.line.Code) > 0, extkit.IsPlugin(p.Files)
 	if p.MCP != nil || p.Plugin != nil || len(p.Files) == 0 {
 		it.line.Note = "todavía no se puede llevar al servidor"
 		return it, nil
@@ -188,51 +194,19 @@ func (s *Skills) pushItem(ctx context.Context, v *view, src *extSource, row doma
 	return it, err
 }
 
-// Tipos de posible secreto que no salen del buscador de secretos.
-const (
-	secretEnvFile  = "env_file"    // un archivo .env entero
-	secretDeclared = "may_contain" // la herramienta dice que puede llevarlos
-)
-
-// payloadSecrets son los posibles secretos de los archivos de p: los que
-// reconoce el buscador (leer un .env no es llevarlo), un archivo .env y lo
-// que la herramienta marca como que puede llevarlos.
+// payloadSecrets son los de sus archivos y lo que la herramienta marca como que
+// puede llevarlos.
 func (s *Skills) payloadSecrets(ctx context.Context, p domain.ExtPayload, row domain.Extension) ([]domain.SecretCount, error) {
-	var entries []ExportEntry
-	env := 0
-	for _, f := range p.Files {
-		entries = append(entries, ExportEntry{Dst: f.Path, Data: append([]byte{}, f.Data...)})
-		base := strings.ToLower(f.Path[strings.LastIndex(f.Path, "/")+1:])
-		if base == ".env" || strings.HasPrefix(base, ".env.") && !exampleEnvFile[base] {
-			env++
-		}
-	}
-	found, err := s.d.Secrets.ScanSecrets(ctx, entries)
-	if err != nil {
-		return nil, fmt.Errorf("buscar posibles secretos en %s: %w", row.Key, err)
-	}
-	var out []domain.SecretCount
-	for _, c := range found {
-		if c.Kind != domain.SecretDotEnv {
-			out = append(out, c)
-		}
-	}
-	if env > 0 {
-		out = append(out, domain.SecretCount{Kind: secretEnvFile, Count: env})
-	}
-	if row.HasSecrets || len(p.Secrets) > 0 {
+	out, err := fileSecrets(ctx, s.d.Secrets, p)
+	if err == nil && (row.HasSecrets || len(p.Secrets) > 0) {
 		out = append(out, domain.SecretCount{Kind: secretDeclared, Count: 1})
 	}
-	return out, nil
+	return out, err
 }
-
-// exampleEnvFile son plantillas de .env, que no llevan secretos.
-var exampleEnvFile = map[string]bool{".env.example": true, ".env.sample": true, ".env.template": true, ".env.dist": true,
-	".env.defaults": true}
 
 // pushExtWarnings son los avisos de lo que no se sube.
 func pushExtWarnings(pv *ExtPushPreview) []domain.Warning {
-	out := keptWarnings(pv.Kept)
+	out := append(linePluginWarnings(pv.Items), keptWarnings(pv.Kept)...)
 	for _, l := range pv.Skipped {
 		code := domain.WarnExtSkipped
 		if l.WithSecrets {

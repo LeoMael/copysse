@@ -1,40 +1,49 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { usePortalSlot } from "../../hooks/usePortalSlot";
+import { cn } from "../../lib/cn";
 
 /**
- * Ancho de una pantalla. Todas comparten el mismo contenedor (ancho máximo, centrado en ventanas muy anchas).
- * - "full": listas y paneles, a todo el ancho del contenedor.
- * - "form": formularios y asistentes, en una columna legible (~768 px). Si la pantalla tiene panel lateral
- *   (PageAside) y hay sitio, va a la derecha de la columna; si no, la columna se centra: no queda un hueco.
+ * Cómo se reparte el ancho de una pantalla. Todas usan el de la ventana, con un margen que crece con ella (--gutter).
+ * - "full": listas y paneles; cada uno decide sus columnas.
+ * - "form": formularios y asistentes. Los apartados (FlowGrid) van en una o dos columnas y, si la pantalla tiene panel
+ *   lateral (PageAside) y hay sitio, a la derecha.
  */
 export type PageSize = "form" | "full";
 
 /**
- * El contenedor de todas las pantallas. `@container/page` mide el sitio para el panel lateral. `relative`:
- * los inputs ocultos de Radix (radio, select) se posicionan dentro de la pantalla, que se desplaza con
- * <main>; sin un antecesor posicionado desplazaban la ventana entera. Ninguna sección lo repite.
+ * El contenedor de todas las pantallas: se desplaza dentro de <main>. `@container/page` mide el sitio. `relative`: los
+ * inputs ocultos de Radix (radio, select) se posicionan dentro de lo que se desplaza; sin un antecesor posicionado
+ * desplazaban la ventana entera. El tope (240 rem) solo se nota por encima de 4K.
  */
-const PAGE_CONTAINER = "@container/page relative mx-auto w-full max-w-[1200px] px-8 pt-7 pb-8 max-sm:px-4 max-sm:pt-5";
+const SCROLL = "h-full overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]";
+const CONTAINER = "@container/page relative mx-auto w-full max-w-[240rem] px-(--gutter) pt-7 pb-8 max-sm:pt-5";
 
-// Con panel lateral (hueco no vacío) y sitio (≥ 960 px de contenido): dos columnas, formulario a la
-// izquierda y el panel fijo (sticky) a la derecha. Sin panel o sin sitio: la columna centrada.
+// Con panel lateral (hueco no vacío) y sitio (≥ 60 rem de contenido): el formulario y, a la derecha, el panel fijo.
 // (Clases enteras, sin componer: Tailwind solo genera las que ve escritas.)
 const FORM_LAYOUT = [
-  "mx-auto w-full max-w-[768px]",
-  "@min-[960px]/page:has-[[data-page-aside]:not(:empty)]:grid",
-  "@min-[960px]/page:has-[[data-page-aside]:not(:empty)]:max-w-none",
-  "@min-[960px]/page:has-[[data-page-aside]:not(:empty)]:grid-cols-[minmax(0,768px)_minmax(240px,1fr)]",
-  "@min-[960px]/page:has-[[data-page-aside]:not(:empty)]:gap-8",
+  "@min-[60rem]/page:has-[[data-page-aside]:not(:empty)]:grid",
+  "@min-[60rem]/page:has-[[data-page-aside]:not(:empty)]:grid-cols-[minmax(0,1fr)_clamp(16rem,22%,26rem)]",
+  "@min-[60rem]/page:has-[[data-page-aside]:not(:empty)]:gap-8",
 ].join(" ");
-const ASIDE_SLOT = "hidden self-start sticky top-6 @min-[960px]/page:block empty:hidden";
+const ASIDE_SLOT = "hidden self-start sticky top-6 @min-[60rem]/page:block empty:hidden";
 
 const AsideSlot = createContext<HTMLElement | null>(null);
 
-export function Page({ size, children }: { size: PageSize; children: ReactNode }) {
+interface Props {
+  size: PageSize;
+  /** Llena el alto de la ventana si lo hay: la cabecera se queda y lo de debajo se desplaza por dentro. */
+  fill?: boolean;
+  children: ReactNode;
+}
+
+export function Page({ size, fill = false, children }: Props) {
   return (
-    <div className={PAGE_CONTAINER}>
-      {size === "form" ? <FormLayout>{children}</FormLayout> : <div className="flex flex-col" data-page-size="full">{children}</div>}
+    <div data-page-scroll="" className={cn(SCROLL, fill && "fill:[scrollbar-gutter:auto]")}>
+      <div data-page="" className={cn(CONTAINER, fill && "fill:flex fill:h-full fill:flex-col fill:pt-5 fill:pb-0")}>
+        {size === "form" ? <FormLayout>{children}</FormLayout>
+          : <div className={cn("flex flex-col", fill && "fill:min-h-0 fill:flex-1")} data-page-size="full">{children}</div>}
+      </div>
     </div>
   );
 }
@@ -44,7 +53,7 @@ function FormLayout({ children }: { children: ReactNode }) {
   return (
     <div className={FORM_LAYOUT} data-page-size="form">
       <AsideSlot.Provider value={slot}>
-        <div className="flex min-w-0 flex-col">{children}</div>
+        <div className="@container/form flex min-w-0 flex-col">{children}</div>
       </AsideSlot.Provider>
       <div ref={attach} className="contents" />
     </div>

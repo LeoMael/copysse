@@ -11,7 +11,7 @@ export function remoteProc(tool: string, pid: number, cwd: string, minutes: numb
 
 function chat(id: string, title: string, project: string, extra: Partial<RemoteChat>): RemoteChat {
   return { tool: "claude", account: "default", id, title, project, cwd: `/home/copysse/${project}`, lastUsed: new Date(Date.now() - 30 * MIN).toISOString(),
-    created: new Date(Date.now() - 600 * MIN).toISOString(), size: 310_000, messages: 42, state: "idle", open: null, handoff: "", ref: `claude:${id}`, ...extra };
+    created: new Date(Date.now() - 600 * MIN).toISOString(), size: 310_000, messages: 42, state: "idle", open: null, handoff: "", ref: `claude:${extra.account ?? "default"}:${id}`, ...extra };
 }
 
 export function initialRemoteChats(): RemoteChat[] {

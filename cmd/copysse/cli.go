@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+
+	"copysse/internal/infra/sys"
 )
 
 // cli es el proceso de copysse: sus entradas y salidas. main la construye
@@ -36,16 +38,16 @@ func newCLI(out, errOut io.Writer) *cli {
 }
 
 // notifySignals cancela el contexto con SIGINT, SIGTERM, SIGHUP (se cerró
-// la terminal) o SIGQUIT (Ctrl-\). Mientras el comando no termina, las
+// la terminal; con nohup, no) o SIGQUIT (Ctrl-\). Mientras el comando no termina, las
 // señales siguientes también se capturan: un segundo Ctrl-C no corta una
 // instalación a medias, y los defer borran las carpetas temporales (los
 // paquetes en claro del servidor) antes de salir con 130. SIGPIPE (la salida
 // se cerró, como con «| head») no corta nada: el comando acaba y limpia.
 // Lo que deja un SIGKILL lo barre la siguiente ejecución
-// (compose.SweepHubScratch).
+// (compose.SweepScratch).
 func notifySignals(ctx context.Context) (context.Context, context.CancelFunc) {
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
-	return signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)
+	return signal.NotifyContext(ctx, sys.NotIgnored(os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)...)
 }
 
 // noteInterrupted avisa de que llegó Ctrl-C mientras se hacía what, que se

@@ -5,7 +5,7 @@ import { ConfirmDetails } from "./ConfirmDetails";
 const draw = (kind: string, details: OpConfirmDetails) =>
   render(<ConfirmDetails question={{ confirmId: "c1", kind, question: { kind: "danger", text: "¿Seguir?" }, danger: true, ...details }} />);
 
-const DELIVERY = { server: "vps", tool: "claude", account: "personal", mode: "token" as const, expiresAt: "2026-12-02T10:00:00Z", keep: true };
+const DELIVERY = { id: "dn-1", from: "mael@otro", createdAt: "2026-12-01T10:00:00Z", server: "vps", tool: "claude", account: "personal", mode: "token" as const, expiresAt: "2026-12-02T10:00:00Z", keep: true };
 const STOP = { handoff: "", from: "", here: false, tool: "codex", title: "", pid: 3377, started: "2026-11-30T10:00:00Z", cwd: "/home/copysse/scripts" };
 
 describe("detalles de las confirmaciones de peligro", () => {
@@ -52,13 +52,21 @@ describe("detalles de las confirmaciones de peligro", () => {
     }
   });
 
+  it("unverified_delivery: quién dice que la dejó, cuándo y que no se puede comprobar", () => {
+    draw("unverified_delivery", { delivery: DELIVERY });
+    const group = screen.getByRole("group", { name: "Entrega sin comprobar" });
+    expect(group).toHaveTextContent(/Dice que la dejó\s*mael desde otro/);
+    expect(group).toHaveTextContent(/Dice que se subió/);
+    expect(group).toHaveTextContent(/dn-1.*No se puede comprobar.*OTRA cuenta/);
+  });
+
   it("server_ext_rm usa lo mismo que borrar conversaciones del servidor", () => {
     draw("server_ext_rm", { remove: { titles: ["traducir"], onlyCopy: ["traducir"], newer: [], freed: 1_900 } });
     expect(screen.getByRole("alert")).toHaveTextContent("Puede ser la única copia");
   });
 
   it("sin detalles, o con un kind que no los tiene, no enseña nada", () => {
-    for (const kind of ["trash_empty", "runs_code", "server_stop", "no_delivery_passphrase", "session_rm"]) {
+    for (const kind of ["trash_empty", "runs_code", "server_stop", "no_delivery_passphrase", "unverified_delivery", "session_rm"]) {
       const { container, unmount } = draw(kind, kind === "session_rm" ? { trash: { titles: ["x"], size: 1 } } : {});
       expect(container).toBeEmptyDOMElement();
       unmount();

@@ -99,6 +99,8 @@ var errorCodes = []struct {
 	{app.ErrChatChanged, ExitError, "chat_changed"},
 	{app.ErrChatHandedOff, ExitError, "chat_handed_off"},
 	{app.ErrNotMine, ExitError, "not_mine"},
+	{app.ErrChatTouched, ExitError, "chat_changed"},
+	{app.ErrTrashBusy, ExitBusy, "busy"},
 	{app.ErrTrashConflict, ExitError, "trash_conflict"},
 	{app.ErrTrashMissing, ExitError, "trash_missing"},
 	{app.ErrChatUnsupported, ExitError, "unsupported"},

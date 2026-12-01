@@ -175,7 +175,9 @@ type LogStatter interface {
 // HubState guarda lo que este equipo vio de cada espacio (infra/hubstate).
 type HubState interface {
 	Load(ctx context.Context, server, space string) (domain.SyncState, error)
-	Save(ctx context.Context, server, space string, st domain.SyncState) error
+	// Update lo vuelve a leer, lo cambia y lo guarda con un candado: dos copysse
+	// a la vez no se pisan.
+	Update(ctx context.Context, server, space string, change func(*domain.SyncState)) error
 }
 
 // SpaceKeys guarda las identidades de los espacios en este equipo (0600,

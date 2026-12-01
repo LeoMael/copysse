@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 
 	"github.com/wailsapp/wails/v2"
@@ -35,6 +36,7 @@ import (
 
 	"copysse/internal/compose"
 	"copysse/internal/desktop"
+	"copysse/internal/infra/sys"
 )
 
 // Version es la versión de copysse (la fija el Makefile con -ldflags -X).
@@ -68,7 +70,7 @@ func main() {
 }
 
 func run() error {
-	compose.SweepHubScratch()
+	compose.SweepScratch()
 	// Batch: el ssh del servidor propio nunca pregunta (no hay terminal; las
 	// frases de paso llegan del puente, nunca del Prompt de la terminal).
 	g, err := compose.New(compose.Options{Version: Version, CLIBeside: true, Batch: true})
@@ -80,39 +82,59 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	quitOnSignal(api, rt)
+	clean := sync.OnceFunc(func() { shutdown(api, g) })
+	quitOnSignal(clean, rt)
 	setProgramName(programName)
 	return wails.Run(&options.App{
 		Title:       "copysse",
 		Width:       1440,
 		Height:      920,
-		MinWidth:    960,
-		MinHeight:   640,
+		MinWidth:    720,
+		MinHeight:   520,
 		AssetServer: &assetserver.Options{Assets: assets},
-		OnStartup:   rt.startup,
-		OnShutdown:  func(context.Context) { desktop.Shutdown(api) },
+		OnStartup: func(ctx context.Context) {
+			rt.startup(ctx)
+			desktop.SweepTrash(api)
+		},
+		OnDomReady:  func(context.Context) { desktop.CancelAll(api) },
+		OnShutdown:  func(context.Context) { clean() },
 		Bind:        []interface{}{api},
 		DragAndDrop: &options.DragAndDrop{EnableFileDrop: true},
 		Linux:       &linux.Options{Icon: windowIcon, ProgramName: programName},
 		// Los mensajes del runtime pueden llevar los argumentos de una
 		// llamada (un token, una frase de paso): no se registran.
-		Logger:             quietLogger{},
+		Logger:             quietLogger{clean: clean},
 		LogLevel:           logger.ERROR,
 		LogLevelProduction: logger.ERROR,
 	})
 }
 
-// quitOnSignal cierra la app con SIGTERM o SIGHUP (la sesión se cierra, un
-// kill) como si se cerrara la ventana: cancela las operaciones, espera a que
+// shutdown cancela las operaciones, espera a que terminen (con un tope: una
+// colgada no impide cerrar) y no deja ningún programa, carpeta temporal ni
+// conexión de este proceso.
+func shutdown(api *desktop.API, g *compose.Graph) {
+	if !desktop.Shutdown(api) {
+		fmt.Fprintln(os.Stderr, "copysse-desktop: se cierra con una operación que no termina")
+	}
+	g.Close()
+}
+
+// quitOnSignal cierra la app con SIGTERM, SIGHUP, SIGQUIT o SIGINT (la sesión
+// se cierra, un kill, Ctrl-C) como si se cerrara la ventana: cancela las operaciones, espera a que
 // borren sus carpetas temporales (los paquetes en claro del servidor) y
 // sale. Las señales siguientes también se capturan, para no cortar esa
-// limpieza.
-func quitOnSignal(api *desktop.API, rt *wailsRuntime) {
+// limpieza. La que ya llegó ignorada (nohup) no la cierra, y siempre queda
+// dicho por qué se cerró. SIGPIPE se captura y no hace nada: sin ello, un mensaje a una
+// salida de error que ya cerraron (la terminal o la orden que la abrió) o una
+// tubería rota en un hilo de GTK o WebKit cerraba la app en silencio, sin
+// limpiar.
+func quitOnSignal(clean func(), rt *wailsRuntime) {
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, syscall.SIGTERM, syscall.SIGHUP)
+	signal.Notify(sig, sys.NotIgnored(os.Interrupt, syscall.SIGTERM, syscall.SIGHUP, syscall.SIGQUIT)...)
 	go func() {
-		<-sig
-		desktop.Shutdown(api)
+		fmt.Fprintln(os.Stderr, "copysse-desktop: se cierra por la señal:", <-sig)
+		clean()
 		rt.quit()
 	}()
 }

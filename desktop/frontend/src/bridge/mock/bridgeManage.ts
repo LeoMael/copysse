@@ -1,8 +1,9 @@
 // Métodos simulados de la gestión (v0.4.0): conversaciones, skills, sesiones y estado del servidor, y el nombre del equipo.
+import { extImportSteps, extInspect } from "./extBundleOps";
 import type { ExtKind } from "../extTypes";
 import type { ChatMethods, ExtMethods, ManageMethods, SessionMethods } from "../manageApi";
 import { chatInfo, chatShow, chatsList, chatsPruneSteps, chatsRemoveSteps, chatTrash, trashEmptySteps, trashRestoreSteps } from "./chatOps";
-import { extCopySteps, extEmptySteps, extExportSteps, extImportSteps, extList, extMatrix, extRemoveSteps, extRestoreSteps, extShow, extTrash, setFavorite } from "./extOps";
+import { extCopySteps, extEmptySteps, extExportSteps, extList, extMatrix, extRemoveSteps, extRestoreSteps, extShow, extTrash, setFavorite } from "./extOps";
 import { extPullSteps, extPushSteps, extRemoteRemoveSteps, remoteList, remoteShow } from "./extRemoteOps";
 import { installCopysseSteps } from "./handoffOps";
 import {
@@ -23,6 +24,7 @@ function chatMethods(st: MockState, op: StartOp, later: Later): ChatMethods {
     StartChatsPrune: (req) => op(() => chatsPruneSteps(st, req)),
     ChatsTrash: () => later(() => chatTrash(st)),
     StartTrashRestore: (ids) => op(() => trashRestoreSteps(st, ids)),
+    StartTrashRecover: (ids) => op(() => trashRestoreSteps(st, ids)),
     StartTrashEmpty: (days) => op(() => trashEmptySteps(st, days)),
   };
 }
@@ -32,6 +34,7 @@ function extMethods(st: MockState, op: StartOp, later: Later): ExtMethods {
     ExtList: () => later(() => extList(st)),
     ExtMatrix: (tool) => later(() => extMatrix(st, tool)),
     ExtShow: (ref, file) => later(() => extShow(st, ref, file)),
+    ExtInspect: (path, index, file) => later(() => extInspect(path, index, file)),
     StartExtCopy: (req) => op(() => extCopySteps(st, req)),
     DefaultExtExportPath: (tool) => later(() => `/home/mael/extensiones-${tool}-20261130-1000.copysse`),
     StartExtExport: (req, pass) => op(() => extExportSteps(st, req, pass)),
@@ -39,6 +42,7 @@ function extMethods(st: MockState, op: StartOp, later: Later): ExtMethods {
     StartExtRemove: (refs) => op(() => extRemoveSteps(st, refs)),
     ExtTrash: () => later(() => extTrash(st)),
     StartExtTrashRestore: (ids) => op(() => extRestoreSteps(st, ids)),
+    StartExtTrashRecover: (ids) => op(() => extRestoreSteps(st, ids)),
     StartExtTrashEmpty: (days) => op(() => extEmptySteps(st, days)),
     ExtFavorites: () => later(() => st.manage.favorites),
     ExtFavoriteSet: (kind, name, on) => later(() => setFavorite(st, kind as ExtKind, name, on)),

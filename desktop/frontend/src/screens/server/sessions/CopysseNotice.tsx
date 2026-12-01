@@ -17,7 +17,7 @@ export function CopysseNotice({ sessions: { copysse: c, missing, server }, busy,
   return (
     <Callout tone="warn" title={title}>
       <p>{missing === "" ? "Puede que no se vea todo lo que hay allí." : absent ? "Sin él solo se ven los trabajos que pasaste desde este equipo." : "No sabe decir qué hay abierto: puede que falten sesiones de otros equipos."}</p>
-      <p className="text-[13px] text-muted-foreground">{c.version ? `Allí ${c.version}; aquí ${c.here}.` : `Aquí tienes ${c.here}.`}</p>
+      <p className="text-[0.8125rem] text-muted-foreground">{c.version ? `Allí ${c.version}; aquí ${c.here}.` : `Aquí tienes ${c.here}.`}</p>
       <div><Button size="sm" variant="primary" disabled={busy} onClick={onUpdate}><Download aria-hidden="true" /> {absent ? "Instalar copysse" : "Actualizar copysse"}</Button></div>
     </Callout>
   );

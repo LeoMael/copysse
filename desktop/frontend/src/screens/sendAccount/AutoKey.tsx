@@ -21,14 +21,14 @@ export function AutoKey({ command, who, op, onStart }: Props) {
   const failed = phase === "error" && !canceled;
   return (
     <section className="flex flex-col gap-3" aria-label="Método automático">
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-[0.8125rem] text-muted-foreground">
         copysse ejecuta <code className="text-foreground">{command}</code> por ti: autorizas en el navegador de este equipo y la llave
         se guarda sola. No la verás ni tendrás que copiarla.
       </p>
       {busy ? <AutoKeyWaiting who={who} op={op} /> : (
         <>
           {failed && <Callout tone="warn" role="alert" plain><LineList lines={result} /></Callout>}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" onClick={onStart}><Sparkles aria-hidden="true" /> {failed ? "Volver a intentarlo" : "Crear la llave automáticamente"}</Button>
             <ExperimentalBadge title="Método nuevo: si falla, puedes hacerlo a mano" />
           </div>

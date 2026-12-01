@@ -20,13 +20,15 @@ func confirmDetails(ev *ConfirmEvent, q domain.Confirmation, reviewed app.Previe
 		ev.Trash = trashDetails(reviewed)
 	case domain.ConfirmRunsCode:
 		ev.Code = codeDetails(reviewed)
+	case domain.ConfirmExtPlugin:
+		ev.Code = pluginDetails(reviewed)
 	case domain.ConfirmWithSecrets:
 		ev.Secrets = secretDetails(reviewed)
 	case domain.ConfirmServerStop, app.ConfirmHandoffStop:
 		if pv, ok := reviewed.(*app.ServerStopPreview); ok {
 			ev.Stop = stopInfoOf(pv)
 		}
-	case domain.ConfirmNoDeliveryPass, domain.ConfirmKeepNoPass:
+	case domain.ConfirmNoDeliveryPass, domain.ConfirmKeepNoPass, domain.ConfirmUnverifiedDelivery:
 		ev.Delivery = deliveryDetails(reviewed)
 	}
 }
@@ -75,13 +77,23 @@ func trashDetails(p app.Preview) *TrashEmptyInfo {
 		for _, e := range pv.Entries {
 			out.Titles = append(out.Titles, san(e.Title))
 		}
+		out.Titles = append(out.Titles, brokenTitles(pv.Broken)...)
 	case *app.ExtTrashPreview:
 		out.Size = pv.Size
 		for _, t := range pv.Items {
 			out.Titles = append(out.Titles, san(t.Key()))
 		}
+		out.Titles = append(out.Titles, brokenTitles(pv.Broken)...)
 	default:
 		return nil
+	}
+	return out
+}
+
+func brokenTitles(bs []domain.TrashBroken) []string {
+	var out []string
+	for _, b := range bs {
+		out = append(out, b.ID+" (no se puede leer)")
 	}
 	return out
 }
@@ -104,12 +116,28 @@ func codeDetails(p app.Preview) []ExtCode {
 	return out
 }
 
-// secretDetails son los nombres de las variables con secreto o, al subir, el
-// tipo y el recuento de los posibles secretos de cada una.
+// pluginDetails es lo que las que son plugins ejecutarán solas.
+func pluginDetails(p app.Preview) []ExtCode {
+	var ls []app.ExtCodeLine
+	switch pv := p.(type) {
+	case *app.ExtPreview:
+		ls = pv.Plugins
+	case *app.ExtPullPreview:
+		ls = pv.Plugins
+	}
+	var out []ExtCode
+	for _, c := range ls {
+		out = append(out, ExtCode{Key: san(c.Key), Detail: san(c.Detail)})
+	}
+	return out
+}
+
+// secretDetails son los nombres de las variables con secreto y, al guardar o al
+// subir, el tipo y el recuento de los posibles secretos de cada una.
 func secretDetails(p app.Preview) []string {
 	switch pv := p.(type) {
 	case *app.ExtPreview:
-		return sanList(pv.SecretNames)
+		return append(sanList(pv.SecretNames), sanList(pv.PlainSecrets)...)
 	case *app.ExtPushPreview:
 		var out []string
 		for _, l := range pv.Items {
@@ -128,6 +156,6 @@ func deliveryDetails(p app.Preview) *DeliveryInfo {
 		return nil
 	}
 	d := pv.Delivery
-	return &DeliveryInfo{Server: san(pv.Server.Name), Tool: string(d.Tool), Account: san(d.Account), Mode: string(d.Mode),
+	return &DeliveryInfo{ID: san(d.ID), From: san(d.From.Label()), CreatedAt: rfc3339(d.CreatedAt), Server: san(pv.Server.Name), Tool: string(d.Tool), Account: san(d.Account), Mode: string(d.Mode),
 		ExpiresAt: rfc3339(d.ExpiresAt), Keep: d.Keep}
 }

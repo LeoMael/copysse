@@ -49,7 +49,7 @@ export function SetupExplainer({ n, login, existing }: Props) {
   return (
     <FlowSection n={n} title="Qué hará copysse" status="done"
       description={existing ? "Solo registrar ese usuario y crear o abrir tu espacio." : "Antes de tocar nada verás la orden exacta y tendrás que confirmarla."}>
-      <ul className="flex list-disc flex-col gap-1.5 pl-4 text-[13px] leading-5">
+      <ul className="flex list-disc flex-col gap-1.5 pl-4 text-[0.8125rem] leading-5">
         {existing ? <UseItems login={login} /> : <CreateItems login={login} />}
       </ul>
     </FlowSection>

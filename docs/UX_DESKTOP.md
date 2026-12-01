@@ -61,12 +61,16 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a
 
 ## Anchos y barra de acciones
 
-- **`Page` tiene dos anchos**, con el mismo contenedor: máximo 1200 px, centrado.
+- **`Page` usa todo el ancho**, con un margen que crece con la ventana (`--gutter`); el tope (240 rem) solo se nota por encima de 4K. Los párrafos no pasan de unos 80-90 caracteres.
   - `full`: listas y paneles (Inicio, Gestión, Servidor, Este equipo).
-  - `form`: formularios en una columna de unos 768 px (Llevar, Traer y los asistentes de Servidor).
-- **Panel lateral** (`WizardAside`). Con ≥ 960 px de contenido, una pantalla `form` muestra a la derecha "Resumen" (lo elegido) y "Qué pasará después" o "En el otro equipo", con los mismos pasos que dirá el éxito. Repite lo del formulario, nunca añade nada imprescindible. Sin panel o sin sitio, la columna se centra.
+  - `form`: Llevar, Traer y los asistentes de Servidor. Los apartados (`FlowGrid`) van en una columna y, con ≥ 58 rem, en dos, en el orden en que se leen.
+- **Panel lateral** (`WizardAside`). Con ≥ 60 rem de contenido, una pantalla `form` muestra a la derecha "Resumen" (lo elegido) y "Qué pasará después" o "En el otro equipo", con los mismos pasos que dirá el éxito. Repite lo del formulario, nunca añade nada imprescindible.
+- **Lista y detalle** (`SplitView`, `Detail`). Gestión y Servidor abren "Ver" al lado de la lista si cabe (ventanas de ≥ 1500 px más o menos) y, si no, en un diálogo. El panel no es modal: recibe el foco, Escape lo cierra y el foco vuelve a quien lo abrió. Cambia de una cosa a otra al redimensionar.
+- **Columnas.** Inicio: una, dos o tres. Gestión → Conversaciones: con ≥ 80 rem de lista, cuenta, proyecto, último uso, mensajes, estado y tamaño en su columna. Cuentas: una columna por herramienta. Servidor → Estado y Este equipo: dos. Fichas, entregas y grupos: rejilla que se ajusta sola.
+- **Se decide con container queries** (`main`, `page`, `form`, `list`), no con el tamaño de la ventana, salvo el menú: barra abajo (< 640 px), iconos (< 1024 px) y, desde ahí, con nombres y más ancho cuanto mayor es la ventana. Todo mide en rem y la letra base crece un poco: 16 px hasta 1536 px de ancho, 16,5 a 1920, 17,3 a 2560 y 19 a 3840, sobre el tamaño del usuario.
+- **Alto** (`Page fill`, variante `fill`). Gestión y Servidor, con ≥ 50 rem de alto, llenan la ventana: la cabecera y las pestañas se quedan y se desplaza la lista o el panel. Con menos alto se desplaza la pantalla entera. Nunca hay dos barras, salvo una lista virtualizada en una ventana baja.
 - **`ActionBar`:** el botón principal va en una barra pegada abajo, siempre visible, con a la izquierda qué falta o qué va a pasar. El botón dice lo que hace: "Crear archivo con 2 conversaciones", "Subir todo a vps". Gestión la usa para lo marcado ("Con las marcadas").
-- **Desplazamiento.** Se desplaza `<main>`, no la ventana. `Page` es `relative`: los inputs ocultos de Radix se posicionan dentro y no desplazan la ventana. Nada se desplaza de lado (lo comprueban las capturas).
+- **Desplazamiento.** Se desplaza `Page`, dentro de `<main>`, no la ventana. Su contenido es `relative`: los inputs ocultos de Radix se posicionan dentro y no desplazan la ventana. Nada se desplaza de lado (lo comprueban las capturas).
 - **`PanelBar`:** cada pestaña empieza con una línea de qué se ve y sus acciones ("Volver a mirar"…).
 
 ## Apartados numerados (`FlowSection`)
@@ -83,7 +87,7 @@ Llevar, Traer y los asistentes son **una sola pantalla con apartados numerados**
 
 1. **"Pide atención":** preparar el equipo, cuentas sin sesión, avisos de Diagnóstico y del servidor, cada uno con su botón. Sin nada: "Todo en orden: nada te pide hacer algo ahora."
 2. **"Trabajando en tu servidor"** (`HandoffStatus`; sin servidor no sale): una tarjeta por trabajo pasado desde este equipo, con su estado, "Traer de vuelta" y "Copiar comando para verlo". "Ver sesiones" lleva a Servidor → Sesiones. Sin ninguno, "Pasar un trabajo".
-3. **"Seguir lo último":** las 3 conversaciones más recientes de todas las cuentas, con su estado, "Copiar comando", "Enviar" y, si se puede, "Pasar al servidor".
+3. **"Seguir lo último":** las 3 conversaciones más recientes (6 si Inicio va en tres columnas) de todas las cuentas, con su estado, "Copiar comando", "Enviar" y, si se puede, "Pasar al servidor".
 4. **Soltar un archivo:** "Suelta aquí cualquier archivo de copysse". `DetectFile` mira el contenido y abre Traer → De un archivo. Es el único "importar archivo" fuera de Traer.
 
 ## Gestión
@@ -96,19 +100,19 @@ Las de este equipo, de todas las herramientas y cuentas (`ChatsList`; no se cone
 - **Buscar, filtrar y ordenar:** título o carpeta; cuenta, proyecto, estado y antigüedad; por uso, tamaño, mensajes o creación. Lo marcado que el filtro oculta sigue marcado y se dice.
 - **Acciones:** "Ver", "Enviar ▾" (a mi servidor, a un archivo, pasar el trabajo al servidor) y, en "…", "Continuar…", "Traer el trabajo de vuelta…" y "Borrar…". Con varias marcadas, Enviar (si son de una sola cuenta) y Borrar.
 - **Ver:** los datos y **el chat**, de solo lectura y por páginas (`ChatReader`). El texto es texto, nunca HTML; las salidas de herramientas van plegadas. Si copysse no sabe leer las de esa herramienta, lo dice.
-- **Continuar:** el comando para copiar; si está traspasada o abierta, lo avisa.
+- **Continuar:** el comando para copiar; si está traspasada o abierta, lo avisa antes (también en "Seguir lo último" de Inicio).
 - **Borrar:** a la papelera (30 días), con confirmación normal. La abierta, la traspasada o la de una herramienta sin borrado salen desactivadas con el motivo. "Limpiar las que no uso…" dice antes cuántas son y cuáles se quedan.
-- **Papelera:** restaurar una o todas, y vaciar (de peligro).
+- **Papelera:** restaurar una o todas, y vaciar (de peligro). Lo que quedó incompleto o choca con algo lo dice, no caduca solo y tiene "Recuperar" (devuelve lo que falta; lo que choca queda al lado, con otro nombre). Mirarla no borra nada: lo caducado se borra al abrir la app, con al menos un día de margen (`lib/trash.ts`).
 - **"Abiertos sin conversación conocida":** agentes en marcha aquí que no se sabe qué tienen abierto. Solo se enseñan.
 
 ### Skills
 
-Skills, comandos, agentes y reglas de Claude Code, Codex y Antigravity, y sus MCP y plugins (que solo se ven). OpenCode no está soportado y se dice.
+Skills, comandos, agentes y reglas de Claude Code, Codex y Antigravity. Los MCP y los plugins todavía no se leen (EXTENSIONES.md §10). OpenCode no está soportado y se dice.
 
-- **Lista, "Comparar cuentas" y Papelera** (`Segmented`). La comparación dice en cada cuenta "Igual", "Distinta" o "Falta".
+- **Lista, "Comparar cuentas" y Papelera** (`Segmented`; una skill que no está como se guardó se devuelve con "Recuperar"). La comparación dice en cada cuenta "Igual", "Distinta" o "Falta".
 - **Fila:** favorita (estrella), nombre, descripción, tipo, origen, "ejecuta código", "lleva secretos", dónde está, tamaño y en qué otras cuentas está.
 - **Acciones:** Ver (archivos y contenido), "Copiar a…", Enviar y "Borrar…". **Solo se borra lo tuyo:** no las de plugins, de la nube, del producto ni de un proyecto; lo que no se puede dice por qué.
-- Instalar una que **ejecuta código** se confirma viendo qué ejecuta. Los secretos no viajan salvo que se marque, con su confirmación de peligro.
+- Instalar una que **ejecuta código** se confirma, como peligro, viendo qué ejecuta. Una que es también un **plugin** no se instala si no se marca "Instalar también las que son plugins" (`PluginField`, que solo sale si alguna lo es), y se confirma aparte (`ext_plugin`). Los secretos no viajan salvo que se marque, con su confirmación de peligro.
 
 ### Cuentas
 
@@ -168,7 +172,7 @@ Sin servidor se abre en "De un archivo".
 2. Según qué:
    - **Conversaciones:** las de tu espacio y tus grupos que no están aquí o allí son más nuevas; el éxito da el comando para continuar cada una (la de otra persona del grupo, como rama tuya).
    - **Skills:** cuáles (con Ver, que no instala nada, y lo que ejecuta código), dónde se instala y si se reemplaza lo distinto.
-   - **Cuenta:** "La entrega" (las pendientes; la pedida desde Servidor → Cuentas o la más reciente, ya elegida; si la pedida ya no está pendiente, se dice), "Frase de entrega" y "En qué cuenta se instala" ("Según la entrega"). **Si la entrega no lleva frase, no se pide:** el apartado sale hecho y lo dice. Una frase incorrecta deja la entrega en su sitio.
+   - **Cuenta:** "La entrega" (las pendientes; la pedida desde Servidor → Cuentas o la más reciente, ya elegida), "Frase de entrega" y "En qué cuenta se instala" ("Según la entrega"). **Una entrega sin frase nunca viene elegida**, aunque sea la más reciente: hay que marcarla, se avisa en rojo y la confirmación de peligro (`unverified_delivery`) dice de quién dice ser y que no se puede comprobar. Si la elegida deja de estar pendiente, se dice y no se pasa a otra. Una frase incorrecta deja la entrega en su sitio.
 
 ### De un archivo
 
@@ -176,7 +180,7 @@ Sin servidor se abre en "De un archivo".
 2. Lo siguiente depende del tipo, no de con qué se llegó (`ImportFlow`):
    - **Cuenta** (`.copysse-auth`): su frase de paso y en qué cuenta ("Según el archivo").
    - **Conversaciones:** "Revisa el contenido", "Dónde está el proyecto en este equipo" y "Qué más traer" (memoria, checkpoints y, en avanzadas, otra cuenta, reemplazar, no corregir rutas y solo simular).
-   - **Skills:** qué trae, dónde se instala, reemplazar y los secretos (con su frase). Antes de instalar se ve qué ejecuta cada una.
+   - **Skills:** qué trae el archivo, con lo que ejecuta cada una y "Ver" (`ExtInspect`, sin instalar nada), dónde se instala, reemplazar y los secretos (con su frase).
 
 Si la cuenta de destino ya tiene sesión, el backend pregunta con una **elección** (`op:choose`): "Reemplazar `claudeN` (email)", "Agregar como cuenta nueva" o cancelar. La recomendada es la indicada; si no, la del mismo email; si no, "nueva". Al reemplazar se pregunta si olvidar una llave que taparía las credenciales y se avisa de las sesiones abiertas. El éxito dice con quién quedó iniciada y cómo abrirla, con "Ver estado" y, si falta, `SetupNotice`.
 
@@ -188,7 +192,7 @@ Con varios servidores tuyos, un conmutador en la cabecera. Sin servidor ni grupo
 
 Se pregunta al copysse del servidor (`ServerSessions`). Si falta o es antiguo, un aviso dice qué no se ve y ofrece instalarlo o actualizarlo.
 
-- **"Trabajos pasados al servidor",** desde cualquier equipo: estado, de qué equipo, cambios y última actividad; "Traer de vuelta" (solo desde el equipo que lo pasó), "Entrar…" (la orden para la terminal), "Ver" y "Parar…" (de otro equipo, de peligro).
+- **"Trabajos pasados al servidor",** desde cualquier equipo: estado, de qué equipo, cambios y última actividad (uno cuyo estado no se puede leer lo dice, y nada suyo se para ni se borra); "Traer de vuelta" (solo desde el equipo que lo pasó), "Entrar…" (la orden para la terminal), "Ver" y "Parar…" (de otro equipo, de peligro).
 - **"Conversaciones abiertas allí"** sin copysse: Ver, "Parar…" (de peligro) y, con "Ver también las cerradas", "Borrar…" (a la papelera de allí).
 - **"Procesos sin copysse":** agentes cuya conversación no se sabe; "Parar…" si se puede nombrar.
 - **"Pasar un trabajo al servidor"**, abajo.
@@ -197,7 +201,7 @@ Se pregunta al copysse del servidor (`ServerSessions`). Si falta o es antiguo, u
 
 - **"Dónde: Mi espacio · Grupo acme"**, si hay donde elegir, y la cuenta de este equipo.
 - **"Guardadas allí"** (lo que de verdad está en el servidor) y **"Solo aquí"**, con sus recuentos.
-- **De cada una:** herramienta, proyecto, versiones, tamaño, cuándo y quién la subió, y su estado con las palabras de `present` (nunca "fork" ni "rev"). "Ver" la baja y la descifra aquí sin guardarla, también una versión anterior; "Subir" o "Traer" si toca (las dos si se separaron); "Versiones"; y **"Borrar del servidor…"**, de peligro, que avisa si puede ser la única copia o si allí hay partes que aquí faltan. La copia de este equipo no se toca.
+- **De cada una:** herramienta, proyecto, versiones, tamaño, cuándo y quién la subió, y su estado con las palabras de `present` (nunca "fork" ni "rev"). "Ver" la baja y la descifra aquí sin guardarla, también una versión anterior; "Subir" o "Traer" si toca (las dos si se separaron); "Versiones"; y **"Borrar del servidor…"**, de peligro, que avisa si puede ser la única copia o si allí hay partes que aquí faltan (no se ofrece para lo que no se puede borrar desde este equipo, como lo de otras personas de un grupo, y se dice por qué). La copia de este equipo no se toca.
 - La barra cuenta las dos pestañas: "Subir 3", "Traer 2". Una subida o bajada que falló se queda a la vista hasta volver a intentarlo.
 - **A un grupo**, antes de subir, "Compartir con el grupo acme": cada conversación con cómo empieza y sus **posibles secretos** (tipo y recuento, nunca el valor), los avisos del backend y "Subir también mis instrucciones del agente y la memoria de cada proyecto" (sin marcar; al marcarla avisa en rojo). Sin tu consentimiento, "Subir" sale desactivado con "Ir a Grupos".
 - **Antigravity** es experimental: se avisa y traerla pide confirmación de peligro.
@@ -292,6 +296,8 @@ Primero lo que falta por preparar, después el nombre del equipo y Diagnóstico.
 
 Reglas:
 
+- **El foco vuelve** al sitio desde el que se abrió, también si fue desde un menú (`components/ui/dialog.tsx`).
+- **Salir de la pantalla cancela** su operación en curso. Una pregunta sin respuesta en 30 minutos termina la operación.
 - **Cuerpo desplazable y pie fijo.** Las acciones (`DialogFooter`) van siempre abajo, a la vista, aunque el plan o la lista de opciones sean largos o la ventana baja. Se declaran junto a su pregunta, pero se pintan en el pie.
 - **Confirmación** (`op:confirm`): el foco empieza en "No". Con `danger`, el "sí" es un botón rojo ("Sí, continuar") que solo se activa tras marcar "Entiendo el riesgo".
 - **Elección** (`op:choose`): opciones grandes de tipo radio, con la recomendada preseleccionada, con el foco e insignia "Recomendado". Solo "Continuar" elige. Los ids se devuelven tal cual.
@@ -314,19 +320,20 @@ Los mensajes del backend nombran el menú de ahora (`internal/present/hints.go`)
 ## Estilo
 
 - **Sistema de diseño:** Tailwind v4 y primitivas de Radix al estilo shadcn/ui, con Inter incluida en la app y tokens en `src/styles/globals.css`.
-- Letra base de 14 px, un color de acento y tema claro y oscuro según el sistema (`prefers-color-scheme`).
+- Letra base de 14 px (0,875 rem), un color de acento y tema claro y oscuro según el sistema (`prefers-color-scheme`).
 - **Estados:**
   - vacíos con explicación y acción;
   - carga con esqueletos (nunca bloquea);
   - errores en lenguaje llano con "Qué hacer".
 - **Rendimiento:**
   - caché de lecturas que muestra lo guardado y refresca en segundo plano, y que se invalida tras cada operación;
-  - listas largas virtualizadas.
+  - listas largas virtualizadas (las de conversaciones de este equipo; las de Servidor, Traer y la papelera, todavía no);
+  - sin sondeos periódicos; las páginas de un chat se sueltan al cerrar el visor.
 - **Accesibilidad:**
   - cada región tiene nombre;
   - los botones de cada cuenta llevan la cuenta en su nombre accesible;
   - todo se puede hacer con teclado o con el ratón.
-- **Capturas de referencia:** `npm run screenshots`, en claro y en oscuro, a 1280×800, con `--size 960x640` para otros tamaños y `--only <nombre>` para algunas. Las `01`-`21` son las pantallas y sus pestañas; `30`-`39`, los asistentes, llevar varias cosas y el nombre del equipo; `40`-`51`, detalles de cada flujo; `60`-`63`, diálogos.
+- **Capturas de referencia:** `npm run screenshots`, en claro y en oscuro, a 1280×800, con `--size 960x640` para otros tamaños y `--only <nombre>` para algunas. `--sizes all` las hace de 390×844 a 3840×2160 y, además, redimensiona en vivo; falla si algo se desplaza de lado, se corta, tiene dos barras o, desde 1920, usa menos del 85 % del ancho (`scripts/layout-checks.mjs`). Las `01`-`21` son las pantallas y sus pestañas; `30`-`39`, los asistentes, llevar varias cosas y el nombre del equipo; `40`-`51`, detalles de cada flujo; `60`-`63`, diálogos.
 
 ## Reglas de backend que la app da por hechas
 

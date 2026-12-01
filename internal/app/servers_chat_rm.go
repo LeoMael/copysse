@@ -148,7 +148,7 @@ func (c *ServerContent) removable(ctx context.Context, v *view, chats []*domain.
 	for _, ch := range chats {
 		for _, r := range recs {
 			if r.Chat == ch.ID && r.Tool == ch.Tool {
-				return handedOff(ch, r)
+				return handedOff(ch.ID, r)
 			}
 		}
 		if err := c.d.Hub.mine(v, ch); err != nil {
@@ -158,12 +158,12 @@ func (c *ServerContent) removable(ctx context.Context, v *view, chats []*domain.
 	return nil
 }
 
-func handedOff(ch *domain.HubChat, r domain.HandoffRecord) error {
+func handedOff(chat string, r domain.HandoffRecord) error {
 	what := "está traspasada al servidor " + r.Server
 	if r.Kept || r.Returned {
 		what = "ya se trajo de " + r.Server + ", pero allí se quedó como estaba"
 	}
-	base := fmt.Sprintf("la conversación %s %s: no se borra hasta cerrar ese traspaso", shortID(ch.ID), what)
+	base := fmt.Sprintf("la conversación %s %s: no se borra hasta cerrar ese traspaso", shortID(chat), what)
 	return WithSteps(fmt.Errorf("%w: %s (tráelo de vuelta con «copysse handoff back --id %s»)", ErrChatHandedOff, base, r.ID),
 		base, StepHandoffs)
 }

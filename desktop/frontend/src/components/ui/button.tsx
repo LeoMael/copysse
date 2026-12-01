@@ -19,10 +19,10 @@ export const buttonVariants = cva(
         secondary: cn("border border-input bg-surface text-foreground shadow-xs hover:bg-surface-muted", FILLED_DISABLED, "disabled:border-border"),
         ghost: "text-foreground hover:bg-surface-muted disabled:text-disabled-foreground",
         danger: cn("bg-danger text-white shadow-xs hover:bg-danger-hover", FILLED_DISABLED),
-        link: "h-auto px-0 text-primary-text underline-offset-4 hover:underline disabled:text-disabled-foreground",
+        link: "h-auto! min-h-8 min-w-0 shrink whitespace-normal px-0 text-left text-primary-text underline-offset-4 hover:underline disabled:text-disabled-foreground",
       },
       size: {
-        sm: "h-8 px-3 text-[13px] [&_svg]:size-3.5",
+        sm: "h-8 px-3 text-[0.8125rem] [&_svg]:size-3.5",
         md: "h-9 px-4 text-sm [&_svg]:size-4",
         lg: "h-10 px-5 text-sm [&_svg]:size-4",
         icon: "size-8 [&_svg]:size-4",

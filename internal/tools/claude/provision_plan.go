@@ -11,6 +11,7 @@ import (
 	"copysse/internal/app"
 	"copysse/internal/domain"
 	"copysse/internal/fsplan"
+	"copysse/internal/infra/extfs"
 )
 
 // builder acumula el plan de una copia.
@@ -70,6 +71,9 @@ func (t *Tool) addProvisionWarnings(b *builder) {
 	}
 	b.pp.Warnings = append(b.pp.Warnings, settingsWithoutHooks(b.from, b.copied)...)
 	b.pp.Warnings = append(b.pp.Warnings, shHooksWarning(goos, getenv, b.from, b.copied)...)
+	if it, ok := provisionItemByKey("skills"); ok && b.copied[it.Key] {
+		b.pp.Warnings = append(b.pp.Warnings, extfs.PluginWarnings(filepath.Join(b.from, it.Path), it.Skip...)...)
+	}
 }
 
 // normalizeItems valida las claves y quita repetidas.

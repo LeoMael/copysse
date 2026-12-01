@@ -1,6 +1,7 @@
 import { Server } from "lucide-react";
 import { useId } from "react";
 import { ErrorNote } from "../../../components/ErrorNote";
+import { FlowGrid } from "../../../components/flow/FlowGrid";
 import { FlowSection } from "../../../components/flow/FlowSection";
 import { passphraseOk, passphraseProblem } from "../../../components/flow/passphrase";
 import { PassphrasePair } from "../../../components/flow/PassphrasePair";
@@ -45,7 +46,7 @@ export function ServerSetupForm({ onCancel, onDone, onNavigate }: Props) {
   const busy = op.state.phase === "starting" || op.state.phase === "running";
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <FlowGrid>
         <SetupUserSection n={1} s={s} />
         <SetupWhereSection n={2} s={s} />
         <SetupExplainer n={3} login={s.login} existing={form.existing} />
@@ -56,7 +57,7 @@ export function ServerSetupForm({ onCancel, onDone, onNavigate }: Props) {
             <ErrorNote message={phrase.error || undefined} todo="revisa los dos campos: lo que escribiste sigue ahí." />
           </form>
         </FlowSection>
-      </div>
+      </FlowGrid>
       <ActionBar hint={hintOf(s)}>
         <Button onClick={onCancel}>Cancelar</Button>
         <Button type="submit" form={formId} variant="primary" disabled={busy}>

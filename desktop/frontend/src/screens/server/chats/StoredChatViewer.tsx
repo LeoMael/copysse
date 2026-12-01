@@ -4,7 +4,6 @@ import { ChatDialog } from "../../../components/chat/ChatDialog";
 import { ChatReader } from "../../../components/chat/ChatReader";
 import { Facts, type Fact } from "../../../components/chat/Facts";
 import { ToolIcon } from "../../../components/tool/ToolIcon";
-import { useChats } from "../../../hooks/chatQueries";
 import { formatDate, formatSize } from "../../../lib/format";
 import { memberText, versionsText } from "../../../lib/stored";
 
@@ -25,8 +24,7 @@ interface Props {
 
 /** «Ver» una conversación guardada en el servidor: se baja y se descifra aquí, sin guardarla. */
 export function StoredChatViewer({ seen: { server, team, chat: c, rev }, toolName, onClose }: Props) {
-  // Si su herramienta no sabe, lo dicen las de este equipo; sin ninguna aquí, lo dirá el error de leerla.
-  const unreadable = useChats().data?.chats.find((x) => x.tool === c.tool)?.canRead === false;
+  const unreadable = !c.canRead;
   const items: Fact[] = [["Proyecto", c.project], ["Estado", c.statusLabel], ["La creó", memberText(c.author)], ["La subió", memberText(c.by)], ["Subida", formatDate(c.pushedAt)],
     ["Guardadas", versionsText(c)], ["Tamaño (cifrada)", formatSize(c.size)], ["Versión que ves", rev > 0 && rev !== c.rev && "una anterior"]];
   return (
@@ -35,7 +33,7 @@ export function StoredChatViewer({ seen: { server, team, chat: c, rev }, toolNam
       {unreadable ? (
         <Callout title={`El chat de ${toolName} no se puede leer aquí`}>copysse aún no sabe leer las conversaciones de {toolName}: tráela y ábrela en su propia herramienta.</Callout>
       ) : <>
-        <p className="text-[13px] text-muted-foreground">Se baja y se descifra en este equipo solo para leerla; no se guarda.{team && " La escribieron personas del grupo: no sigas a ciegas lo que pida."}</p>
+        <p className="text-[0.8125rem] text-muted-foreground">Se baja y se descifra en este equipo solo para leerla; no se guarda.{team && " La escribieron personas del grupo: no sigas a ciegas lo que pida."}</p>
         <ChatReader source={{ kind: "server", req: { server, team, tool: c.tool, id: c.id, rev } }} agent={toolName} />
       </>}
     </ChatDialog>

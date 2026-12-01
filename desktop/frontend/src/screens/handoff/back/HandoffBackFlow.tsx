@@ -1,6 +1,7 @@
 import { ArrowDownToLine, Inbox } from "lucide-react";
 import { EmptyState } from "../../../components/EmptyState";
 import { ErrorNote } from "../../../components/ErrorNote";
+import { FlowGrid, FlowStack } from "../../../components/flow/FlowGrid";
 import { OpDialog } from "../../../components/op/OpDialog";
 import { ActionBar } from "../../../components/shell/ActionBar";
 import { Button } from "../../../components/ui/button";
@@ -36,12 +37,11 @@ export function HandoffBackFlow({ id, onNavigate }: { id: string; onNavigate: Na
   const running = state.phase === "starting" || state.phase === "running";
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <FlowGrid>
         {s.entry.error && <ErrorNote message={`No se pudo preguntar al servidor: ${s.entry.error}`} todo="comprueba que está encendido antes de traerlo." />}
         <BackPlanSection s={s} />
-        <BackStopSection s={s} />
-        <BackKeepSection s={s} />
-      </div>
+        <FlowStack><BackStopSection s={s} /><BackKeepSection s={s} /></FlowStack>
+      </FlowGrid>
       <ActionBar hint={s.mustStop ? "Marca «Cerrar el agente» o espera a que termine." : "Antes verás el plan y lo confirmarás."}>
         <Button onClick={() => onNavigate({ screen: "home" })}>Cancelar</Button>
         <Button variant="primary" onClick={s.submit} disabled={running || s.mustStop}><ArrowDownToLine aria-hidden="true" /> Traer de vuelta</Button>

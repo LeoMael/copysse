@@ -83,7 +83,7 @@ func fileExt(acc domain.Account, kind domain.ExtKind, name, path string, files [
 	return domain.Extension{
 		Tool: domain.ToolCodex, Account: acc.Name, Kind: kind, Name: name, Key: domain.ExtKey(kind, name),
 		Origin: domain.OriginUser, Scope: domain.ScopeAccount, Hash: extkit.HashTree(files), Size: extkit.TreeSize(files), Path: path,
-		Transfer: domain.TransferFiles,
+		Transfer: domain.TransferFiles, RunsCode: kind != domain.ExtRule && extkit.RunsCode(files),
 	}
 }
 

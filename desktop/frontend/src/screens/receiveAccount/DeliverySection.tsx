@@ -19,14 +19,15 @@ export function DeliverySection({ n, s, serverName }: { n: number; s: ServerRece
       {deliveries.loading && <div role="status" aria-label="Mirando el servidor…"><Skeleton className="h-20" /></div>}
       {deliveries.data && pendingList.length === 0 && (
         <Callout tone="info" title={`No hay ninguna entrega pendiente en ${serverName}.`}>
-          <p className="text-[13px]">En el otro equipo: <strong>Llevar</strong> → <strong>Cuenta</strong> → <strong>Mi servidor</strong>. Las entregas caducan y sirven una sola vez.</p>
+          <p className="text-[0.8125rem]">En el otro equipo: <strong>Llevar</strong> → <strong>Cuenta</strong> → <strong>Mi servidor</strong>. Las entregas caducan y sirven una sola vez.</p>
         </Callout>
       )}
-      {gone && delivery && <Callout tone="warn">La entrega que elegiste ya no está pendiente: se usó, caducó o se quitó. Comprueba si quieres otra.</Callout>}
-      {delivery && (
-        <RadioGroup aria-label="Qué entrega instalar" value={delivery.id} onValueChange={s.pick}>
+      {gone && <Callout tone="warn">La entrega que elegiste ya no está pendiente: se usó, caducó o se quitó. {pendingList.length > 0 ? "Elige otra solo si la dejaste tú." : "Déjala otra vez."}</Callout>}
+      {!gone && !delivery && pendingList.length > 0 && <Callout tone="warn">La más reciente va sin frase, así que no se elige sola. Elige la que dejaste tú.</Callout>}
+      {pendingList.length > 0 && (
+        <RadioGroup aria-label="Qué entrega instalar" value={delivery?.id ?? ""} onValueChange={s.pick}>
           {pendingList.map((d, i) => (
-            <RadioCard key={d.id} value={d.id} recommended={i === 0} title={`${toolNameIn(tools, d.tool)} · cuenta ${d.account === "default" ? "principal" : d.account}`}>
+            <RadioCard key={d.id} value={d.id} recommended={i === 0 && !d.noPassphrase} title={`${toolNameIn(tools, d.tool)} · cuenta ${d.account === "default" ? "principal" : d.account}`}>
               Dejada desde {d.from} {formatRelative(d.createdAt)} · {METHOD_NAME[d.mode]} · caduca {formatRelative(d.expiresAt)}{d.noPassphrase ? " · sin frase" : ""}.
             </RadioCard>
           ))}

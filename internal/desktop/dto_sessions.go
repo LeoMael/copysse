@@ -34,6 +34,12 @@ type RemoteHandoff struct {
 	Attach       string   `json:"attach"`
 	AttachArgv   []string `json:"attachArgv"`
 	Error        string   `json:"error"`
+	// Kept y Returned (solo los de este equipo): el trabajo ya volvió y allí se
+	// quedó, o falta limpiar el servidor. Unreadable: su estado no se puede
+	// leer allí; nada suyo se borra ni se para.
+	Kept       bool `json:"kept"`
+	Returned   bool `json:"returned"`
+	Unreadable bool `json:"unreadable"`
 }
 
 // RemoteProc es un proceso del agente en el servidor. Ref lo nombra tal como
@@ -61,7 +67,7 @@ type RemoteChat struct {
 	State    string      `json:"state"`
 	Open     *RemoteProc `json:"open"`
 	Handoff  string      `json:"handoff"`
-	Ref      string      `json:"ref"` // «herramienta:id»
+	Ref      string      `json:"ref"` // «herramienta:cuenta:id»
 }
 
 // ServerSessions es lo que hay abierto en el servidor.
@@ -131,8 +137,13 @@ type ServerStopInfo struct {
 	Cwd     string `json:"cwd"`
 }
 
-// DeliveryInfo acompaña a no_delivery_passphrase y keep_no_passphrase.
+// DeliveryInfo acompaña a no_delivery_passphrase, keep_no_passphrase y
+// unverified_delivery. From y CreatedAt son lo que dice el registro: sin frase
+// no se pueden comprobar.
 type DeliveryInfo struct {
+	ID        string `json:"id"`
+	From      string `json:"from"`
+	CreatedAt string `json:"createdAt"`
 	Server    string `json:"server"`
 	Tool      string `json:"tool"`
 	Account   string `json:"account"`

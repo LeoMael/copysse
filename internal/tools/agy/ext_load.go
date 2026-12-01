@@ -46,7 +46,7 @@ func loadSkill(e extEntry) (domain.ExtPayload, []domain.Warning, error) {
 	desc, problems := checkSkill(e.name, files)
 	row.Hash, row.Size = extkit.HashTree(files), extkit.TreeSize(files)
 	row.Description = text.Sanitize(desc)
-	row.RunsCode = extkit.RunsCode(files)
+	row.RunsCode, row.Plugin = extkit.RunsCode(files), extkit.IsPlugin(files)
 	row.Warnings = append(row.Warnings, discardWarnings(fmt.Sprintf("la skill %q", e.name), problems)...)
 	return domain.ExtPayload{Ext: row, Files: files}, warns, nil
 }
@@ -72,6 +72,7 @@ func loadMarkdown(e extEntry) (domain.ExtPayload, []domain.Warning, error) {
 	case e.isInstructions():
 		row.Description = "instrucciones globales de agy (" + filepath.Base(e.path) + ")"
 	case e.kind == domain.ExtAgent:
+		row.RunsCode = extkit.RunsCode([]domain.PayloadFile{file})
 		row.Description = text.Sanitize(frontDescription(data))
 	}
 	if e.kind == domain.ExtRule {

@@ -64,12 +64,18 @@ type SSH struct {
 	Stderr io.Writer
 	// Timeout por orden (0 = DefaultTimeout).
 	Timeout time.Duration
+	// Masters, si no es nil, apunta los servidores de ExecShared para poder
+	// cerrar sus conexiones maestras (Masters.Stop).
+	Masters *Masters
 }
 
 var _ interface {
 	Exec(context.Context, domain.Server, []string, io.Reader, io.Writer) (int, error)
 	ExecShared(context.Context, domain.Server, []string, io.Reader, io.Writer) (int, error)
 } = SSH{}
+
+// multiplexes: ExecShared deja una conexión maestra.
+func (s SSH) multiplexes() bool { return s.ControlDir != "" && runtime.GOOS != "windows" }
 
 func (s SSH) bin() string {
 	if s.Bin == "" {
@@ -104,7 +110,7 @@ func (s SSH) options(shared bool) []string {
 	if s.Batch {
 		out = append(out, "-o", "BatchMode=yes")
 	}
-	if !shared || s.ControlDir == "" || runtime.GOOS == "windows" {
+	if !shared || !s.multiplexes() {
 		return append(out, noMux...)
 	}
 	return append(out, "-o", "ControlMaster=auto", "-o", "ControlPersist=60",
@@ -158,11 +164,14 @@ func (s SSH) exec(ctx context.Context, srv domain.Server, argv []string, in io.R
 	if stderr == nil {
 		stderr = &capped{buf: &errBuf, max: 16 << 10}
 	}
+	if shared && s.multiplexes() {
+		s.Masters.add(srv)
+	}
 	if in == nil {
 		in = bytes.NewReader(nil)
 	}
 	res, err := withAllowedEnv(s.Runner).Run(ctx, sys.Cmd{Bin: s.bin(), Args: s.argsFor(srv, argv, shared), Stdin: in,
-		Stdout: out, Stderr: stderr, Timeout: s.timeout()})
+		Stdout: out, Stderr: stderr, Timeout: s.timeout(), KeepChildren: true})
 	if err != nil {
 		return 0, fmt.Errorf("no se pudo ejecutar ssh: %w", err)
 	}

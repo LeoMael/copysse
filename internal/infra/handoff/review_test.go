@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"copysse/internal/app"
+	"copysse/internal/infra/scratch"
 )
 
 // Pruebas de regresión de la revisión independiente de la corrección de la
@@ -18,15 +19,17 @@ import (
 // lleve más de una hora sin cambios; cuando la orden termina, desaparece.
 func TestSweepKeepsLiveScratch(t *testing.T) {
 	s := Space{Home: t.TempDir(), touch: 10 * time.Millisecond}
-	dir, done, err := s.Scratch("", "pack")
+	dir, done, err := s.Scratch("", "h-20261124-1830-aaaa")
 	if err != nil {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-2 * time.Hour)
 	part := filepath.Join(dir, "back")
-	mustAll(t, os.WriteFile(part, []byte("foto"), 0o600), os.Chtimes(part, old, old), os.Chtimes(dir, old, old))
+	outer := scratch.Outer(dir)
+	mustAll(t, os.WriteFile(part, []byte("foto"), 0o600), os.Chtimes(part, old, old), os.Chtimes(dir, old, old), os.Chtimes(outer, old, old))
+	touched := func() bool { fi, err := os.Stat(outer); return err == nil && time.Since(fi.ModTime()) < time.Hour }
 	deadline := time.Now().Add(5 * time.Second)
-	for time.Since(newest(dir)) > time.Hour && time.Now().Before(deadline) {
+	for !touched() && time.Now().Before(deadline) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if err := s.Sweep("", time.Hour); err != nil {
@@ -37,7 +40,7 @@ func TestSweepKeepsLiveScratch(t *testing.T) {
 	}
 	done()
 	done()
-	if fileExists(dir) {
+	if fileExists(outer) {
 		t.Fatal("la carpeta temporal sigue tras terminar")
 	}
 }
@@ -121,4 +124,41 @@ func TestPurgeMatchNoLinks(t *testing.T) {
 	if _, err := (Space{Home: home}).Purge(home, app.SessionPurge{Match: []app.PurgeMatch{{Dir: todos, Prefix: "../x"}}}); err == nil {
 		t.Fatal("un nombre con / no se rechaza")
 	}
+}
+
+// Lo que deja una orden muerta (con su candado libre) se barre enseguida, sin
+// esperar a que lleve una hora sin cambios.
+func TestSweepDeadScratch(t *testing.T) {
+	s := Space{Home: t.TempDir()}
+	dir, done, err := s.Scratch("", "accept")
+	if err != nil {
+		t.Fatal(err)
+	}
+	outer := scratch.Outer(dir)
+	mustAll(t, os.WriteFile(filepath.Join(dir, "token"), []byte("llave"), 0o600), s.Sweep("", time.Hour))
+	if !fileExists(dir) {
+		t.Fatal("Sweep borró la de una orden en marcha")
+	}
+	dead := filepath.Join(filepath.Dir(outer), "in-h-20261124-1830-aaaa-7")
+	mustAll(t, os.MkdirAll(filepath.Join(dead, "d"), 0o700), os.WriteFile(filepath.Join(dead, "d", "token"), []byte("llave"), 0o600),
+		os.WriteFile(filepath.Join(dead, ".copysse-scratch"), []byte("copysse: carpeta temporal "+filepath.Base(dead)+"\n"), 0o600),
+		os.WriteFile(filepath.Join(dead, ".copysse-lock"), nil, 0o600))
+	// Lo que solo se parece no se toca, por antiguo que sea.
+	old := time.Now().Add(-48 * time.Hour)
+	var mine []string
+	for _, name := range []string{"in-accept-notas", "in-copia-1", "in-1", "in-accept-01"} {
+		p := filepath.Join(filepath.Dir(outer), name)
+		mustAll(t, os.Mkdir(p, 0o700), os.WriteFile(filepath.Join(p, "x"), nil, 0o600), os.Chtimes(filepath.Join(p, "x"), old, old), os.Chtimes(p, old, old))
+		mine = append(mine, p)
+	}
+	mustAll(t, s.Sweep("", time.Hour))
+	if fileExists(dead) {
+		t.Fatal("la de una orden muerta sigue")
+	}
+	for _, p := range mine {
+		if !fileExists(p) {
+			t.Errorf("se borró %s", p)
+		}
+	}
+	done()
 }

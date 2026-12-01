@@ -17,7 +17,8 @@ func TestServerShowJSON(t *testing.T) {
 	at := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
 	me := domain.Member{Name: "mael", Device: "pc"}
 	ch := app.HubStoredChat{Tool: "claude", ID: "x", Title: "T\x1b[2J", Project: domain.HubProject{Name: "web"}, Author: me, By: me,
-		Rev: 2, Versions: 2, Size: 1, StoredSize: 3, PushedAt: at, Status: app.SyncUpToDate, LocalAccount: "default"}
+		Rev: 2, Versions: 2, Size: 1, StoredSize: 3, PushedAt: at, Status: app.SyncUpToDate, LocalAccount: "default", CanRead: true,
+		Keep: errors.New("de otro")}
 	enc := func(data any) string {
 		var b bytes.Buffer
 		if err := Encode(&b, Envelope{OK: true, Cmd: "c", Data: data}); err != nil || strings.Contains(b.String(), "\x1b") {
@@ -26,7 +27,7 @@ func TestServerShowJSON(t *testing.T) {
 		return b.String()
 	}
 	const chat = `{"tool":"claude","id":"x","title":"T?[2J","project":{"name":"web"},"author":"mael@pc","by":"mael@pc","parent":null,` +
-		`"rev":2,"ref":"claude:x@2","versions":2,"size":1,"stored_size":3,"pushed_at":"2026-11-29T10:00:00Z","status":"up_to_date","local_account":"default"}`
+		`"rev":2,"ref":"claude:x@2","versions":2,"size":1,"stored_size":3,"pushed_at":"2026-11-29T10:00:00Z","status":"up_to_date","local_account":"default","can_read":true,"can_remove":false,"keep":"de otro"}`
 	got := enc(ServerShow(&app.ServerShowResult{Server: domain.Server{Name: "vps", Target: "u@h"}, Spaces: []app.HubSpaceContent{
 		{Server: "vps", Space: "personal", Rev: 4, Size: 3, Chats: []app.HubStoredChat{ch}},
 		{Server: "g", Space: "acme", Team: true, Err: app.ErrNotConnected}}}))

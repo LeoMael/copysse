@@ -33,7 +33,7 @@ export function PathField({ label, value, onChange, onPick, pickLabel = "Cambiar
   const Icon = kind === "folder" ? FolderOpen : FileLock2;
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={`${id}-l`} className="text-[13px] font-medium leading-5">{label}</span>
+      <span id={`${id}-l`} className="text-[0.8125rem] font-medium leading-5">{label}</span>
       <div role="group" aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined}
         className="flex min-h-12 items-center gap-3 rounded-md border border-input bg-surface-muted/50 py-1.5 pl-3 pr-1.5">
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

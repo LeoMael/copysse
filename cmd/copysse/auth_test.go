@@ -240,18 +240,20 @@ func TestAuthTokenReplaceBacksUp(t *testing.T) {
 }
 
 func TestAuthRevokeHelpAndUsage(t *testing.T) {
-	authEnv(t)
+	home, _ := authEnv(t)
+	// La carpeta personal de la prueba puede llevar «claude» en su ruta.
+	other := func(out string) bool { return strings.Contains(strings.ReplaceAll(out, home, "~"), "claude") }
 	out, err := runOut(t, "auth", "revoke-help")
 	if err != nil || !strings.Contains(out, "NO está documentado") || !strings.Contains(out, "claude auth logout") {
 		t.Errorf("revoke-help: %v\n%s", err, out)
 	}
 	// -t elige la guía de cada herramienta (antes se ignoraba).
 	out, err = runOut(t, "auth", "revoke-help", "-t", "codex")
-	if err != nil || !strings.Contains(out, "codex logout") || strings.Contains(out, "claude") {
+	if err != nil || !strings.Contains(out, "codex logout") || other(out) {
 		t.Errorf("revoke-help -t codex: %v\n%s", err, out)
 	}
 	out, err = runOut(t, "auth", "revoke-help", "--tool", "opencode")
-	if err != nil || !strings.Contains(out, "opencode auth logout") || strings.Contains(out, "claude") {
+	if err != nil || !strings.Contains(out, "opencode auth logout") || other(out) {
 		t.Errorf("revoke-help -t opencode: %v\n%s", err, out)
 	}
 	if _, err = runOut(t, "auth", "revoke-help", "-t", "agy"); err == nil {

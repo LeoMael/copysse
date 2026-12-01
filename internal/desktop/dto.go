@@ -195,13 +195,13 @@ type ConfirmEvent struct {
 	Remove *ChatRemoveInfo `json:"remove,omitempty"`
 	// Trash (trash_empty): lo que se borra para siempre de la papelera.
 	Trash *TrashEmptyInfo `json:"trash,omitempty"`
-	// Code (runs_code): qué ejecuta cada extensión.
+	// Code (runs_code y ext_plugin): qué ejecuta cada extensión.
 	Code []ExtCode `json:"code,omitempty"`
 	// Secrets (with_secrets): qué secretos viajan (nombres o tipos).
 	Secrets []string `json:"secrets,omitempty"`
 	// Stop (server_stop y handoff_stop): lo que se va a parar.
 	Stop *ServerStopInfo `json:"stop,omitempty"`
-	// Delivery (no_delivery_passphrase y keep_no_passphrase): la entrega.
+	// Delivery (no_delivery_passphrase, keep_no_passphrase y unverified_delivery): la entrega.
 	Delivery *DeliveryInfo `json:"delivery,omitempty"`
 }
 

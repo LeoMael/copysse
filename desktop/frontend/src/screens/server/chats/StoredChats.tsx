@@ -35,13 +35,13 @@ export function StoredChats({ content, space, localCount, onLocal, busy, pushDis
   if (error) return <ErrorNote message={`No se pudo leer: ${error}`} todo={team ? "revisa el grupo en Grupos." : "comprueba en Estado que el servidor responde."} />;
   if (chats.length === 0) return <HubEmpty tab="stored" otherCount={localCount} onOther={onLocal} />;
   return (
-    <section aria-label={name} className="flex flex-col gap-2">
-      <p className="text-[13px] text-muted-foreground">{name}: {conversationsText(chats.length)} · {formatSize(space.size)}</p>
-      <Card>
+    <section aria-label={name} className="flex flex-col gap-2 fill:min-h-0">
+      <p className="text-[0.8125rem] text-muted-foreground">{name}: {conversationsText(chats.length)} · {formatSize(space.size)}</p>
+      <Card className="relative fill:min-h-24 fill:overflow-y-auto">
         <ul aria-label="Guardadas allí" className="divide-y divide-border">
           {chats.map((c) => (
             <StoredChatRow key={`${c.tool}/${c.id}`} chat={c} toolName={toolNameIn(tools, c.tool)} busy={busy} pushDisabled={pushDisabled}
-              onPush={() => ops.pushStored(c)} onPull={() => ops.pullStored(c)} onRemove={() => ops.remove(c)}
+              onPush={() => ops.pushStored(c)} onPull={() => ops.pullStored(c)} onRemove={team && !c.canRemove ? undefined : () => ops.remove(c)} locked={team !== "" && !c.canRemove}
               onVersions={() => onVersions(c)} onShow={() => onShow(c)} />
           ))}
         </ul>

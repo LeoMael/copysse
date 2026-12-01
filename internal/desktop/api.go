@@ -13,6 +13,7 @@ package desktop
 import (
 	"context"
 	"sync"
+	"time"
 )
 
 // API es la estructura que Wails enlaza. Se construye con New.
@@ -24,7 +25,15 @@ type API struct {
 	mu     sync.Mutex
 	ops    map[string]*op
 	nextOp int
+	closed bool          // Shutdown: no empieza ninguna operación más
+	limit  time.Duration // answerLimit (otro en las pruebas)
+	grace  time.Duration // closeLimit (otro en las pruebas)
 }
+
+// closeLimit es lo que Shutdown espera a que terminen las operaciones. Las
+// protegidas tardan segundos; una colgada (un disco de red que no contesta) no
+// puede impedir que la app se cierre.
+const closeLimit = time.Minute
 
 // New valida las dependencias y construye el puente.
 func New(d Deps) (*API, error) {
@@ -32,13 +41,26 @@ func New(d Deps) (*API, error) {
 		return nil, err
 	}
 	base, stop := context.WithCancel(context.Background())
-	return &API{d: d, base: base, stop: stop, ops: map[string]*op{}}, nil
+	return &API{d: d, base: base, stop: stop, ops: map[string]*op{}, limit: answerLimit, grace: closeLimit}, nil
 }
 
 // Shutdown cancela todas las operaciones y espera a que terminen (las fases
-// que la app protege, como instalar una importación, acaban antes). Es una
-// función y no un método para que Wails no la publique.
-func Shutdown(a *API) {
+// que la app protege, como instalar una importación, acaban antes), como mucho
+// closeLimit: devuelve si terminaron todas. Es una función y no un método para
+// que Wails no la publique.
+func Shutdown(a *API) bool {
+	a.mu.Lock()
+	a.closed = true
+	a.mu.Unlock()
 	a.stop()
-	a.wg.Wait()
+	done := make(chan struct{})
+	go func() { a.wg.Wait(); close(done) }()
+	t := time.NewTimer(a.grace)
+	defer t.Stop()
+	select {
+	case <-done:
+		return true
+	case <-t.C:
+		return false
+	}
 }

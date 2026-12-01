@@ -57,7 +57,7 @@ export function RadioCard({ value, title, recommended, icon, disabled, autoFocus
           {title}
           {recommended && <Badge tone="accent">Recomendado</Badge>}
         </span>
-        {children && <span id={`${id}-d`} className="text-[13px] leading-5 text-muted-foreground">{children}</span>}
+        {children && <span id={`${id}-d`} className="text-[0.8125rem] leading-5 text-muted-foreground">{children}</span>}
       </span>
     </R.Item>
   );

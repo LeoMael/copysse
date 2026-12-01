@@ -193,6 +193,8 @@ type inproc struct {
 	facts func(*app.HandoffFacts)
 	// refuses es lo que responde RefusesEmptyToken.
 	refuses bool
+	// install es lo que cambia al subir copysse (nil = falla).
+	install func()
 }
 
 func (l *inproc) server(f func() error) error {
@@ -269,7 +271,13 @@ func (l *inproc) RefusesEmptyToken(context.Context, domain.Server, string) (bool
 
 func (l *inproc) Attach(s domain.Server, tmux string) []string { return handoff.Link{}.Attach(s, tmux) }
 
-func (l *inproc) Install(context.Context, domain.Server, string) (string, error) { return "", io.EOF }
+func (l *inproc) Install(context.Context, domain.Server, string, string) (string, error) {
+	if l.install == nil {
+		return "", io.EOF
+	}
+	l.install()
+	return "/home/copysse/.local/bin/copysse", nil
+}
 
 // TestHandoffRsyncForkStop: con el árbol entero (rsync) y la conversación
 // cambiada en los dos lados, --stop cierra el agente con sus teclas, lo de

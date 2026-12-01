@@ -74,7 +74,7 @@ func main() {
 	if code, ok := launcher.Main(os.Args); ok {
 		os.Exit(code)
 	}
-	compose.SweepHubScratch()
+	compose.SweepScratch()
 	os.Exit(newCLI(os.Stdout, os.Stderr).main(os.Args[1:]))
 }
 

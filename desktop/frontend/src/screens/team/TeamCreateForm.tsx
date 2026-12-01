@@ -2,6 +2,7 @@ import { UsersRound } from "lucide-react";
 import { useId } from "react";
 import type { TeamEntry } from "../../bridge/teamTypes";
 import { ErrorNote } from "../../components/ErrorNote";
+import { FlowGrid } from "../../components/flow/FlowGrid";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { passphraseOk } from "../../components/flow/passphrase";
 import { PassphrasePair } from "../../components/flow/PassphrasePair";
@@ -56,7 +57,7 @@ export function TeamCreateForm({ teams, onCancel, onDone, onNavigate }: Props) {
   const busy = op.state.phase === "starting" || op.state.phase === "running";
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <FlowGrid>
         {!s.known && <AdminSection s={s} />}
         <TeamNameSection n={first} team={s.form.team} name={s.form.name} onTeam={(team) => s.patch({ team })} onName={(name) => s.patch({ name })}
           tried={s.tried} description={s.known ? `Su servidor ya está en este equipo (${s.known.server}).` : "Cómo se llamará y cómo te verán en él."} />
@@ -68,7 +69,7 @@ export function TeamCreateForm({ teams, onCancel, onDone, onNavigate }: Props) {
             <ErrorNote message={phrase.error || undefined} todo="revisa los dos campos: lo que escribiste sigue ahí." />
           </form>
         </FlowSection>
-      </div>
+      </FlowGrid>
       <ActionBar hint={hintOf(s)}>
         <Button onClick={onCancel}>Cancelar</Button>
         <Button type="submit" form={formId} variant="primary" disabled={busy}><UsersRound aria-hidden="true" /> Crear grupo</Button>

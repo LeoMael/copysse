@@ -19,11 +19,11 @@ export function HomeWorking({ onNavigate }: { onNavigate: Navigate }) {
       <SectionHeader title={TITLE}>
         <Button size="sm" variant="link" className="px-0" onClick={() => onNavigate({ screen: "server", tab: "sessions" })}>Ver sesiones</Button>
       </SectionHeader>
-      {list.error && <p role="alert" className="text-[13px] text-warning-foreground">No se pudo mirar el trabajo que tienes en el servidor: {list.error}</p>}
+      {list.error && <p role="alert" className="text-[0.8125rem] text-warning-foreground">No se pudo mirar el trabajo que tienes en el servidor: {list.error}</p>}
       {items.length > 0 && <HandoffList items={items} onNavigate={onNavigate} />}
       {list.data && items.length === 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-input px-4 py-3">
-          <p className="text-[13px] text-muted-foreground">Ahora nada. Pásale una conversación y el agente la sigue allí aunque apagues este equipo.</p>
+          <p className="text-[0.8125rem] text-muted-foreground">Ahora nada. Pásale una conversación y el agente la sigue allí aunque apagues este equipo.</p>
           <Button size="sm" onClick={() => onNavigate({ screen: "server", tab: "sessions", handoff: NEW_HANDOFF })}><MonitorUp aria-hidden="true" /> Pasar un trabajo</Button>
         </div>
       )}

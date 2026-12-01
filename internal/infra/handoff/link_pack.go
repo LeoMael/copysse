@@ -2,6 +2,7 @@ package handoff
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -30,6 +31,8 @@ func (l Link) Pack(ctx context.Context, s domain.Server, bin, id, dir string) (*
 	if err := domain.ValidHandoffID(id); err != nil {
 		return nil, err
 	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	pr, pw := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
@@ -42,6 +45,9 @@ func (l Link) Pack(ctx context.Context, s domain.Server, bin, id, dir string) (*
 	}()
 	back, err := readPack(bufio.NewReader(pr), dir)
 	_ = pr.Close()
+	if err != nil {
+		cancel() // lo que llega no vale: no se espera a que el servidor acabe
+	}
 	if werr := <-done; err == nil && werr != nil {
 		err = werr
 	}
@@ -101,10 +107,16 @@ func readPack(br *bufio.Reader, dir string) (*domain.HandoffBackInfo, error) {
 // Si ya había un copysse, antes deja su copia en copysse.prev (cp -P: si era
 // un enlace, se copia el enlace) y, si el nuevo no arranca en su sitio, lo
 // devuelve (código 5; 6 si tampoco pudo devolverlo). Un copysse que no es un
-// archivo ni un enlace no se toca.
+// archivo ni un enlace a un archivo no se toca, ni se sigue si copysse.prev es
+// una carpeta: mv metería dentro lo que se mueve (código 7). Si el que se usa
+// ($2; «-», ninguno) está en otra carpeta, tampoco: subir aquí no cambiaría el
+// que se usa (código 8). Los copysse.new.PID y copysse.prev.PID que dejara una
+// orden cortada hace más de una hora se barren. `copysse version` tiene 20 s:
+// uno que se cuelga se mata y no arranca. Ni así, ni si cortan la orden (HUP,
+// TERM…), quedan procesos ni temporales.
 //
-// Es fijo: su único argumento es el sha256 (64 cifras hexadecimales, ya
-// validadas). El temporal se llama copysse.new.PID: con otro nombre, el
+// Es fijo: sus argumentos son el sha256 (64 cifras hexadecimales, ya validadas)
+// y la ruta del copysse que se usa (validada por la sonda). El temporal se llama copysse.new.PID: con otro nombre, el
 // binario se tomaría por el lanzador de una cuenta (launcher.Main).
 //
 // Va en una sola línea y es POSIX: la shell de entrada del servidor la cita
@@ -129,19 +141,27 @@ const installScript = `umask 077; u=$(id -un) && g=$(id -g) || exit 1; ` +
 	`for x in "$h" "$h/.local" "$d"; do [ -d "$x" ] || [ -L "$x" ] || mkdir "$x" || exit 1; ` +
 	`if [ -L "$x" ] || [ ! -O "$x" ] || [ -n "$(find "$x" -prune -perm -002)" ] || ac "$x"; then exit 3; fi; ` +
 	`if [ -n "$(find "$x" -prune -perm -020)" ] && ! pg "$x"; then exit 3; fi; done; t="$d/copysse.new.$$"; ` +
+	`c="$d/copysse"; p="$d/copysse.prev"; b=; if [ -d "$p" ] || [ -d "$c" ]; then exit 7; fi; ` +
+	`if [ "$2" != - ] && [ "$(cd -P -- "$(dirname -- "$2")" 2>/dev/null && pwd -P)" != "$d" ]; then exit 8; fi; ` +
+	`for x in "$d"/copysse.new.* "$d"/copysse.prev.*; do case "${x##*.}" in "" | *[!0-9]*) continue;; esac; ` +
+	`if [ ! -d "$x" ] || [ -L "$x" ]; then find "$x" -prune -mmin +60 -exec rm -f {} \; 2>/dev/null; fi; done; ` +
+	`q=; trap '[ -z "$q" ] || kill -9 "$q" 2>/dev/null; rm -f "$t" "$p.$$"; exit 1' HUP INT TERM PIPE; ` +
+	`v() { "$1" version >/dev/null 2>&1 </dev/null & q=$!; n=0; while kill -0 "$q" 2>/dev/null; do ` +
+	`[ "$n" -lt 200 ] || { kill -9 "$q" 2>/dev/null; break; }; n=$((n + 1)); sleep 0.1 2>/dev/null || { sleep 1; n=$((n + 9)); }; done; ` +
+	`r=0; wait "$q" 2>/dev/null || r=1; q=; return "$r"; }; ` +
 	`cat > "$t" || { rm -f "$t"; exit 1; }; ` +
 	`s=$( (sha256sum "$t" 2>/dev/null || shasum -a 256 "$t") | cut -d' ' -f1); ` +
 	`[ "$s" = "$1" ] || { rm -f "$t"; exit 4; }; ` +
-	`c="$d/copysse"; p="$d/copysse.prev"; b=; ` +
-	`chmod 700 "$t" && "$t" version >/dev/null 2>&1 </dev/null || { rm -f "$t"; exit 1; }; ` +
+	`chmod 700 "$t" && v "$t" || { rm -f "$t"; exit 1; }; ` +
 	`if [ -f "$c" ] || [ -L "$c" ]; then b=1; rm -f "$p.$$"; cp -pP "$c" "$p.$$" && mv -f "$p.$$" "$p" || ` +
 	`{ rm -f "$t" "$p.$$"; exit 1; }; elif [ -e "$c" ]; then rm -f "$t"; exit 1; fi; ` +
 	`mv -f "$t" "$c" || { rm -f "$t"; exit 1; }; ` +
-	`if "$c" version >/dev/null 2>&1 </dev/null; then printf '%s\n%s\n' '` + domain.HandoffMark + `' "$c"; exit 0; fi; ` +
+	`if v "$c"; then printf '%s\n%s\n' '` + domain.HandoffMark + `' "$c"; exit 0; fi; ` +
 	`if [ -z "$b" ]; then rm -f "$c"; exit 1; fi; cp -pP "$p" "$p.$$" && mv -f "$p.$$" "$c" || exit 6; exit 5`
 
-// Install sube binary al servidor y devuelve dónde quedó.
-func (l Link) Install(ctx context.Context, s domain.Server, binary string) (string, error) {
+// Install sube binary al servidor y devuelve dónde quedó. Con inUse (el que se
+// usa allí), solo si está donde se sube.
+func (l Link) Install(ctx context.Context, s domain.Server, binary, inUse string) (string, error) {
 	f, err := openRegular(binary)
 	if err != nil {
 		return "", err
@@ -152,7 +172,7 @@ func (l Link) Install(ctx context.Context, s domain.Server, binary string) (stri
 		return "", err
 	}
 	var out strings.Builder
-	cmd := []string{"sh", "-c", installScript, "copysse-install", sum}
+	cmd := []string{"sh", "-c", installScript, "copysse-install", sum, cmp.Or(inUse, "-")}
 	code, err := l.SSH.ExecShared(ctx, s, cmd, f, &limitedWriter{w: &out, max: 4 << 10})
 	if err != nil {
 		return "", err
@@ -188,6 +208,12 @@ func installError(code int) error {
 			app.ErrIntegrity)
 	case 5:
 		return fmt.Errorf("%w: el copysse nuevo no arranca en el servidor: se dejó el que había", app.ErrEnvIncomplete)
+	case 7:
+		return fmt.Errorf("%w: en ~/.local/bin del servidor, copysse o copysse.prev es una carpeta (o un enlace a una): quítala "+
+			"para poder instalarlo", app.ErrEnvIncomplete)
+	case 8:
+		return fmt.Errorf("%w: el copysse que se usa en el servidor no está en el ~/.local/bin de ese usuario: actualízalo allí "+
+			"(subir otro no cambiaría el que se usa)", app.ErrEnvIncomplete)
 	case 6:
 		return fmt.Errorf("%w: el copysse nuevo no arranca en el servidor y no se pudo devolver el que había: su copia está "+
 			"en ~/.local/bin/copysse.prev", app.ErrEnvIncomplete)

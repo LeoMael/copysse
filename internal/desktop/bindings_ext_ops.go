@@ -16,8 +16,9 @@ import (
 var errNoExt = errors.New("elige al menos una extensión")
 
 // StartExtCopy copia extensiones de una cuenta a otra (de la misma
-// herramienta o de otra). Lo que ejecuta código y los valores secretos son
-// confirmaciones de peligro (runs_code y with_secrets).
+// herramienta o de otra). Lo que ejecuta código, los valores secretos y, si se
+// piden, los plugins son confirmaciones de peligro (runs_code, with_secrets y
+// ext_plugin).
 func (a *API) StartExtCopy(req ExtCopyReq) (string, error) {
 	from, sel, err := extSource(req.Refs)
 	if err != nil {
@@ -30,7 +31,7 @@ func (a *API) StartExtCopy(req ExtCopyReq) (string, error) {
 	if err := a.otherAccount(from, to); err != nil {
 		return "", err
 	}
-	r := app.ExtTransferRequest{From: from, To: to, Select: sel, Install: app.ExtInstallRequest{Replace: req.Replace, WithSecrets: req.WithSecrets}}
+	r := app.ExtTransferRequest{From: from, To: to, Select: sel, Install: app.ExtInstallRequest{Replace: req.Replace, WithSecrets: req.WithSecrets, AllowPlugin: req.AllowPlugin}}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		return extInstalled(a.d.Manage.Extensions.Transfer(ctx, r, c))
 	}), nil
@@ -117,7 +118,7 @@ func (a *API) StartExtImport(req ExtImportReq, passphrase string) (string, error
 		return "", err
 	}
 	r := app.ExtImportRequest{Path: req.Path, To: target(req.ToTool, req.ToAccount),
-		Install: app.ExtInstallRequest{Replace: req.Replace, WithSecrets: req.WithSecrets}}
+		Install: app.ExtInstallRequest{Replace: req.Replace, WithSecrets: req.WithSecrets, AllowPlugin: req.AllowPlugin}}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		return extInstalled(ext.Import(ctx, r, c))
 	}), nil
@@ -173,12 +174,20 @@ func picksOf(refs []ExtRef) []app.ExtPick {
 // StartExtTrashRestore devuelve extensiones a su sitio. No pregunta: nunca
 // pisa nada.
 func (a *API) StartExtTrashRestore(ids []string) (string, error) {
+	return a.startExtRestore(ids, false)
+}
+
+// StartExtTrashRecover es StartExtTrashRestore para las que no están como se
+// guardaron (problem): vuelven tal como estén.
+func (a *API) StartExtTrashRecover(ids []string) (string, error) { return a.startExtRestore(ids, true) }
+
+func (a *API) startExtRestore(ids []string, damaged bool) (string, error) {
 	if len(ids) == 0 {
 		return "", errors.New("elige al menos una extensión de la papelera")
 	}
 	ids = append([]string(nil), ids...)
 	return a.start(func(ctx context.Context, _ app.Confirmer) (outcome, error) {
-		ts, err := a.d.Manage.Skills.TrashRestore(ctx, ids)
+		ts, err := a.d.Manage.Skills.TrashRestore(ctx, ids, damaged)
 		return outcome{lines: present.ExtRestoreResult(ts)}, err
 	}), nil
 }
@@ -221,14 +230,14 @@ func (a *API) StartExtPush(req ExtPushReq) (string, error) {
 	}), nil
 }
 
-// StartExtPull instala extensiones de tu espacio personal: runs_code si
-// alguna ejecuta código y ext_pull.
+// StartExtPull instala extensiones de tu espacio personal: runs_code (peligro)
+// si alguna ejecuta código, ext_plugin (peligro) si se piden plugins y ext_pull.
 func (a *API) StartExtPull(req ExtPullReq) (string, error) {
 	if len(req.Refs) == 0 && !req.Fav && !req.All {
 		return "", errNoExt
 	}
 	r := app.ExtPullRequest{Hub: extHub(req.Server), To: target(req.ToTool, req.ToAccount), Refs: append([]string(nil), req.Refs...),
-		Fav: req.Fav, All: req.All, Replace: req.Replace}
+		Fav: req.Fav, All: req.All, Replace: req.Replace, AllowPlugin: req.AllowPlugin}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Manage.Skills.Pull(ctx, r, c)
 		if err != nil {
@@ -256,7 +265,8 @@ func (a *API) StartExtRemoteRemove(req ExtRemoteRemoveReq) (string, error) {
 }
 
 // extSource es de qué cuenta se leen refs y cuáles son. Todas de una cuenta:
-// las del equipo valen con cualquiera de su herramienta.
+// las del equipo valen con cualquiera de su herramienta. Cada una lleva su
+// alcance: la misma puede estar en la cuenta y en el equipo.
 func extSource(refs []ExtRef) (app.Target, app.ExtSelection, error) {
 	if len(refs) == 0 {
 		return app.Target{}, app.ExtSelection{}, errNoExt

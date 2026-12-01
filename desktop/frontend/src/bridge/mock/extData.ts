@@ -12,7 +12,7 @@ function ext(tool: string, account: string, kind: ExtKind, name: string, extra: 
   const own = (extra.origin ?? "user") === "user" && kind !== "rule";
   const home = HOMES[`${tool}/${account}`] ?? "";
   return { tool, account, scope: account ? "account" : "machine", kind, name, origin: "user", project: "", key: `${kind}:${name.toLowerCase()}`, version: "",
-    description: "", path: `${home}/${DIRS[kind] ?? kind}/${name}${kind === "skill" ? "" : ".md"}`, size: 4_200, hash: name, runsCode: false, hasSecrets: false,
+    description: "", path: `${home}/${DIRS[kind] ?? kind}/${name}${kind === "skill" ? "" : ".md"}`, size: 4_200, hash: name, runsCode: false, plugin: false, hasSecrets: false,
     copyable: own || kind === "rule", removable: own && DIRS[kind] !== undefined, favorite: false, warnings: [], ...extra };
 }
 
@@ -36,7 +36,7 @@ export function initialExtItems(): ExtItem[] {
 function remote(tool: string, kind: ExtKind, name: string, rev: number, status: SyncStatus, extra: Partial<RemoteExt>): RemoteExt {
   const key = `${tool}:${kind}:${name}`;
   return { tool, kind, name, key, ref: `${key}@${rev}`, description: "", status, statusLabel: STATUS_LABEL[status], note: "", account: "", scope: "", bytes: 18_400,
-    files: 3, runsCode: false, withSecrets: false, rev, versions: 1, size: 6_200, storedSize: 6_200, author: "mael@fedora-pc", by: "mael@fedora-pc",
+    files: 3, runsCode: false, plugin: false, withSecrets: false, rev, versions: 1, size: 6_200, storedSize: 6_200, author: "mael@fedora-pc", by: "mael@fedora-pc",
     pushedAt: "2026-11-28T10:00:00Z", favorite: false, ...extra };
 }
 

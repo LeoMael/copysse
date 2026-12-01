@@ -117,6 +117,9 @@ func storedLines(c app.HubStoredChat, pad string, o PlanOptions) Lines {
 	if c.Parent != nil {
 		second += " · rama de " + shortID(san(c.Parent.ID))
 	}
+	if c.Keep != nil {
+		second += " · no se puede borrar desde este equipo"
+	}
 	return info(first, second)
 }
 

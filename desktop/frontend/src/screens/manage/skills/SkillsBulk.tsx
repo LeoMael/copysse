@@ -7,7 +7,6 @@ import { countText, formatSize } from "../../../lib/format";
 
 interface Props {
   chosen: ExtItem[];
-  clashes: Set<string>;
   onClear: () => void;
   onCopy: (list: ExtItem[]) => void;
   onSend: (list: ExtItem[]) => void;
@@ -15,8 +14,8 @@ interface Props {
 }
 
 /** Lo que se puede hacer con las marcadas; cada botón dice con cuántas (las que no pueden se quedan fuera). */
-export function SkillsBulk({ chosen, clashes, onClear, onCopy, onSend, onRemove }: Props) {
-  const copyable = chosen.filter((x) => !whyNotCopyable(x, clashes));
+export function SkillsBulk({ chosen, onClear, onCopy, onSend, onRemove }: Props) {
+  const copyable = chosen.filter((x) => !whyNotCopyable(x));
   const removable = chosen.filter((x) => !whyNotRemovable(x));
   const size = chosen.reduce((n, x) => n + x.size, 0);
   return (

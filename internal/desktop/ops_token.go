@@ -103,14 +103,7 @@ func (o *op) Input(ctx context.Context, prompt string, secret bool) (string, err
 	defer o.dropInput(id)
 	o.events.Emit(EventInput, InputEvent{OpID: o.id, InputID: id, Secret: secret,
 		Prompt: Line{Kind: kindName(present.KindInfo), Text: san(prompt)}})
-	select {
-	case v := <-reply:
-		return v, nil
-	case <-ctx.Done():
-		return "", ctx.Err()
-	case <-o.ctx.Done():
-		return "", o.ctx.Err()
-	}
+	return wait(ctx, o, reply)
 }
 
 // Progress no emite nada: el contrato no tiene eventos de progreso (el

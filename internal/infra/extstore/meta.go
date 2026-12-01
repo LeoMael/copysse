@@ -64,6 +64,7 @@ func readMeta(dir string) (domain.ExtTrashed, error) {
 	t := domain.ExtTrashed{ID: filepath.Base(dir), Tool: domain.ToolID(m.Tool), Account: m.Account, Kind: domain.ExtKind(m.Kind),
 		Name: m.Name, Scope: domain.ExtScope(m.Scope), Description: m.Description, Hash: m.Hash, Size: m.Size, Path: m.Path,
 		Link: m.Link, DeletedAt: m.DeletedAt}
+	t.Stamp = modTime(filepath.Join(dir, metaName))
 	switch {
 	case m.Format != metaFormat:
 		return t, fmt.Errorf("formato %d no soportado", m.Format)
@@ -76,6 +77,15 @@ func readMeta(dir string) (domain.ExtTrashed, error) {
 		return t, errors.New("falta el contenido")
 	}
 	return t, nil
+}
+
+// modTime es la fecha del archivo (cero si no se sabe).
+func modTime(p string) time.Time {
+	fi, err := os.Lstat(p)
+	if err != nil {
+		return time.Time{}
+	}
+	return fi.ModTime()
 }
 
 func readSmall(p string) ([]byte, error) {

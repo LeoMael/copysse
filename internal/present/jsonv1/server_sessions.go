@@ -25,7 +25,11 @@ type RemoteHandoff struct {
 	ChatSize     int64    `json:"chat_size"`
 	Kept         bool     `json:"kept,omitempty"`
 	Attach       []string `json:"attach,omitempty"`
-	Error        string   `json:"error,omitempty"`
+	Returned     bool     `json:"returned,omitempty"`
+	// Unreadable: su estado no se puede leer en el servidor (error dice por
+	// qué). Nada suyo se borra ni se para.
+	Unreadable bool   `json:"unreadable,omitempty"`
+	Error      string `json:"error,omitempty"`
 }
 
 // RemoteProc es un agente abierto en el servidor. Ref lo nombra tal como se
@@ -44,8 +48,11 @@ type RemoteProject struct {
 	Cwd  string `json:"cwd"`
 }
 
-// RemoteSession es una conversación del servidor. Handoff: el traspaso del que es.
+// RemoteSession es una conversación del servidor. Ref la nombra con su cuenta
+// (HERRAMIENTA:CUENTA:ID), para server session stop y rm; Handoff: el traspaso
+// del que es.
 type RemoteSession struct {
+	Ref      string        `json:"ref"`
 	Tool     string        `json:"tool"`
 	Account  string        `json:"account"`
 	ID       string        `json:"id"`
@@ -97,9 +104,9 @@ func remoteHandoff(h app.RemoteHandoff) RemoteHandoff {
 	out := RemoteHandoff{ID: h.ID, Tool: string(h.Tool), Chat: san(h.Chat), Project: san(h.Work), Account: san(h.Account),
 		From: san(h.From), Here: h.Here(), State: h.Live.State, ExitCode: h.Live.ExitCode, StartedAt: stamp(h.Started),
 		LastActivity: stamp(h.Live.LastActivity), Changes: h.Live.Changes, ChatSize: h.Live.ChatSize, Attach: sanAll(h.Attach),
-		Error: san(h.Err)}
+		Error: san(h.Err), Unreadable: h.Unreadable}
 	if r := h.Record; r != nil {
-		out.Project, out.Title, out.Kept = san(r.Project), san(r.Title), r.Kept
+		out.Project, out.Title, out.Kept, out.Returned = san(r.Project), san(r.Title), r.Kept, r.Returned
 	}
 	return out
 }
@@ -113,7 +120,7 @@ func remoteProc(p domain.RemoteProc) RemoteProc {
 }
 
 func remoteSession(s app.RemoteChat) RemoteSession {
-	out := RemoteSession{Tool: string(s.Tool), Account: san(s.Account), ID: s.ID, Title: san(s.Title),
+	out := RemoteSession{Ref: san(s.Ref()), Tool: string(s.Tool), Account: san(s.Account), ID: s.ID, Title: san(s.Title),
 		Project: RemoteProject{Name: san(s.Project), Cwd: san(s.Cwd)}, LastUsed: stamp(s.LastUsed), Created: stamp(s.Created), Size: s.Size,
 		Messages: s.Messages, State: san(s.State), Handoff: s.Handoff}
 	if s.Open != nil {

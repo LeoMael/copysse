@@ -1,4 +1,5 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
+import type { LocalChat } from "../../bridge/chatTypes";
 import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
 import { HomeScreen } from "./HomeScreen";
@@ -69,5 +70,26 @@ describe("Inicio", () => {
     await user.click(await region.findByRole("button", { name: `Pasar «${last!.title}» al servidor` }));
     expect(onNavigate).toHaveBeenLastCalledWith({ screen: "server", tab: "sessions", handoff: "new", ...from });
     expect(region.getAllByRole("button", { name: "Copiar comando" }).length).toBeGreaterThan(0);
+  });
+
+  it("de una traspasada no copia el comando sin avisar antes; al cerrar el aviso, el foco vuelve", async () => {
+    const onNavigate = vi.fn();
+    const mock = createMockBridge({ delayMs: 0 });
+    const list = await mock.ChatsList({ tool: "", account: "", project: "", open: false, sort: "", olderThanDays: 0 });
+    const chat: LocalChat = { ...list.chats[0]!, title: "La traspasada", state: "handed_off", open: null, resume: "claude --resume x", handoff: { id: "h-1", server: "vps" } };
+    const { user } = renderWithBridge(<HomeScreen onNavigate={onNavigate} />, { ...mock, ChatsList: async () => ({ ...list, chats: [chat] }) });
+    const region = within(await screen.findByRole("region", { name: "Seguir lo último" }));
+    const opener = await region.findByRole("button", { name: "Continuar «La traspasada»" });
+    expect(region.queryByRole("button", { name: "Copiar comando" })).toBeNull();
+    expect(screen.queryByText("claude --resume x")).toBeNull();
+    await user.click(opener);
+    const dialog = within(await screen.findByRole("dialog", { name: "Continuar la conversación" }));
+    expect(dialog.getByText(/las dos partes se separan/)).toBeInTheDocument();
+    expect(dialog.getByText("claude --resume x")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(opener).toHaveFocus());
+    await user.click(opener);
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Traer el trabajo de vuelta…" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", tab: "sessions", handoff: "h-1" });
   });
 });

@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -25,18 +26,25 @@ type fakeRemote struct {
 	open    domain.RemoteOpen
 	extra   []domain.HandoffThere
 	old     bool
+	fail    error // There falla con esto
+	fake    int   // el pid de uno que no es de verdad la herramienta
 	stopped []domain.RemoteProc
 	removed []domain.RemoteSession
 }
 
 func (r *fakeRemote) There(ctx context.Context, _ domain.Server, _ string) (out *domain.RemoteThere, err error) {
-	if r.old {
-		return nil, app.ErrRemoteOld
+	if r.old || r.fail != nil {
+		return nil, cmp.Or(r.fail, app.ErrRemoteOld)
 	}
 	err = r.hf.link.server(func() error { out, err = r.hf.server.List(ctx, ""); return err })
 	if err == nil {
 		out.Handoffs = append(out.Handoffs, r.extra...)
 		out.Agents = append(out.Agents, domain.RemoteProc{Tool: domain.ToolClaude, PID: 4321, Started: procStart})
+		for _, p := range r.open.Processes {
+			if p.PID != r.fake {
+				out.Agents = append(out.Agents, p)
+			}
+		}
 	}
 	return out, err
 }
@@ -269,5 +277,146 @@ func TestServerSessionRm(t *testing.T) {
 	r.old = true
 	if _, err := x.Remove(ctx, app.ServerSessionRmRequest{ID: closedChat}, gate(true)); !errors.Is(err, app.ErrRemoteOld) {
 		t.Fatalf("antiguo: %v", err)
+	}
+}
+
+// TestServerUnreadableHandoff (B1): un traspaso ilegible sale en la lista y
+// protege lo suyo; si no se sabe qué es lo suyo, no se borra nada ni se para lo
+// que trabaje en una carpeta de traspaso.
+func TestServerUnreadableHandoff(t *testing.T) {
+	hf := newHandoffFlow(t)
+	x, r := hf.sessions()
+	ctx := context.Background()
+	const id = "h-20261130-1200-abcd"
+	proc := domain.RemoteProc{Tool: domain.ToolClaude, PID: 90, Cwd: "/home/c/copysse-work/web-0a1b2c", Started: procStart}
+	r.open.Processes = append(r.open.Processes, proc)
+	half := domain.HandoffThere{ID: id, Unreadable: true, LiveErr: "dañado", Tool: domain.ToolClaude, Chat: closedChat, Work: "web-0a1b2c"}
+	r.extra = []domain.HandoffThere{half}
+	res, err := x.List(ctx, app.ServerSessionsRequest{})
+	if err != nil || len(res.Handoffs) != 1 || res.Handoffs[0].Err == "" || len(res.Handoffs[0].Attach) != 0 {
+		t.Fatalf("%+v %v", res, err)
+	}
+	stop := gate(true, domain.ConfirmServerStop)
+	rm := func(id string) error {
+		_, err := x.Remove(ctx, app.ServerSessionRmRequest{ID: id}, gate(true))
+		return err
+	}
+	if err := rm(closedChat); !errors.Is(err, app.ErrChatHandedOff) {
+		t.Errorf("borrar la suya: %v", err)
+	}
+	if _, err := x.Stop(ctx, app.ServerStopRequest{ID: proc.Ref()}, stop); !errors.Is(err, app.ErrHandoffUnreadable) {
+		t.Errorf("parar lo suyo: %v", err)
+	}
+	if _, err := x.Stop(ctx, app.ServerStopRequest{ID: id}, stop); err == nil {
+		t.Error("parar por su id")
+	}
+	r.extra = []domain.HandoffThere{{ID: id, Unreadable: true, LiveErr: "dañado"}}
+	if err := rm(closedChat); !errors.Is(err, app.ErrHandoffUnreadable) || !strings.Contains(err.Error(), "dañado") || !strings.Contains(err.Error(), app.UnreadableFix) {
+		t.Errorf("sin saber cuál es la suya: %v", err)
+	}
+	if _, err := x.Stop(ctx, app.ServerStopRequest{ID: proc.Ref()}, stop); !errors.Is(err, app.ErrHandoffUnreadable) {
+		t.Errorf("sin saber cuál es su carpeta: %v", err)
+	}
+	if len(r.stopped) != 0 || len(r.removed) != 0 {
+		t.Fatalf("se tocó algo: %+v %+v", r.stopped, r.removed)
+	}
+	if _, err := x.Stop(ctx, app.ServerStopRequest{ID: "claude:77@1764500000"}, stop); err != nil {
+		t.Errorf("lo de fuera sí: %v", err)
+	}
+}
+
+// TestServerStopNoHandoffs (B3): sin saber los traspasos no se para nada: lo
+// que parece suelto puede ser el agente de uno.
+func TestServerStopNoHandoffs(t *testing.T) {
+	hf := newHandoffFlow(t)
+	rec := hf.passOn()
+	x, r := hf.sessions()
+	ctx := context.Background()
+	proc := domain.RemoteProc{Tool: domain.ToolClaude, PID: 90, Cwd: "/home/c/" + domain.WorkDir(rec.Work), Started: procStart}
+	r.open.Processes = append(r.open.Processes, proc)
+	stop := gate(true, domain.ConfirmServerStop)
+	r.fail = errors.New("se cortó")
+	for _, id := range []string{proc.Ref(), "claude:77@1764500000", openChat} {
+		if _, err := x.Stop(ctx, app.ServerStopRequest{ID: id}, stop); !errors.Is(err, r.fail) {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if _, err := x.Stop(ctx, app.ServerStopRequest{ID: rec.ID}, stop); err == nil {
+		t.Error("el traspaso, sin saber cómo está")
+	}
+	r.fail = nil
+	if _, err := x.Stop(ctx, app.ServerStopRequest{ID: proc.Ref()}, stop); !errors.Is(err, app.ErrProcessChanged) {
+		t.Errorf("el de un traspaso: %v", err)
+	}
+	if len(r.stopped) != 0 {
+		t.Fatalf("%+v", r.stopped)
+	}
+}
+
+// TestServerStopSamePID (B2): si dos conversaciones dicen el mismo proceso, no
+// se para ni por una ni por otra ni por el pid.
+func TestServerStopSamePID(t *testing.T) {
+	hf := newHandoffFlow(t)
+	x, r := hf.sessions()
+	p := func() *domain.RemoteProc {
+		return &domain.RemoteProc{Tool: domain.ToolClaude, PID: 4321, Cwd: "/w", Started: procStart}
+	}
+	r.open.Sessions = []domain.RemoteSession{{Tool: domain.ToolClaude, Account: "default", ID: closedChat, Title: "vieja", Open: p()},
+		{Tool: domain.ToolClaude, Account: "work", ID: openChat, Title: "la que trabaja", Open: p()}}
+	for _, id := range []string{closedChat, openChat, p().Ref()} {
+		if _, err := x.Stop(context.Background(), app.ServerStopRequest{ID: id}, gate(true, domain.ConfirmServerStop)); !errors.Is(err, app.ErrUsage) ||
+			!strings.Contains(err.Error(), "2 conversaciones") {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if len(r.stopped) != 0 {
+		t.Fatalf("%+v", r.stopped)
+	}
+}
+
+// TestServerTwoAccounts (B4): la misma conversación en dos cuentas se nombra
+// con su cuenta, que es lo que dice el error.
+func TestServerTwoAccounts(t *testing.T) {
+	hf := newHandoffFlow(t)
+	x, r := hf.sessions()
+	ctx := context.Background()
+	r.open.Sessions = append(r.open.Sessions, domain.RemoteSession{Tool: domain.ToolClaude, Account: "work", ID: closedChat, Title: "copia"})
+	for _, id := range []string{closedChat, "claude:" + closedChat} {
+		if _, err := x.Remove(ctx, app.ServerSessionRmRequest{ID: id}, gate(true)); !errors.Is(err, app.ErrUsage) ||
+			!strings.Contains(err.Error(), "claude:work:"+closedChat) {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if _, err := x.Remove(ctx, app.ServerSessionRmRequest{ID: "claude:nadie:" + closedChat}, gate(true)); !errors.Is(err, app.ErrUsage) {
+		t.Errorf("otra cuenta: %v", err)
+	}
+	for _, id := range []string{"claude:work:" + closedChat, "claude:default:" + closedChat[:8]} {
+		if _, err := x.Remove(ctx, app.ServerSessionRmRequest{ID: id}, gate(true)); err != nil {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if len(r.removed) != 2 || r.removed[0].Account != "work" || r.removed[1].Account != "default" {
+		t.Fatalf("%+v", r.removed)
+	}
+}
+
+// TestServerStopFake (B5): lo que el servidor no confirma como de verdad de la
+// herramienta se ve, pero no se puede parar.
+func TestServerStopFake(t *testing.T) {
+	hf := newHandoffFlow(t)
+	x, r := hf.sessions()
+	r.fake = 77
+	ctx := context.Background()
+	res, err := x.List(ctx, app.ServerSessionsRequest{})
+	if err != nil || len(res.Processes) != 2 || res.Processes[0].PID != 77 || !res.Processes[0].Started.IsZero() {
+		t.Fatalf("%+v %v", res, err)
+	}
+	for _, id := range []string{"claude:77", "claude:77@1764500000"} {
+		if _, err := x.Stop(ctx, app.ServerStopRequest{ID: id}, gate(true, domain.ConfirmServerStop)); err == nil {
+			t.Errorf("%s: se paró", id)
+		}
+	}
+	if len(r.stopped) != 0 {
+		t.Fatalf("%+v", r.stopped)
 	}
 }

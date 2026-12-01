@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 
@@ -11,7 +12,7 @@ import (
 // ServerSessionRmRequest es `server session rm`.
 type ServerSessionRmRequest struct {
 	Server string
-	ID     string // id, principio de su id o «herramienta:id»
+	ID     string // id, principio de su id, «herramienta:id» o «herramienta:cuenta:id»
 	DryRun bool
 }
 
@@ -56,7 +57,7 @@ func (x *ServerSessions) Remove(ctx context.Context, req ServerSessionRmRequest,
 	if err != nil {
 		return nil, err
 	}
-	if err := x.removable(ctx, p.srv, chat); err != nil {
+	if err := x.removable(ctx, res, chat); err != nil {
 		return nil, err
 	}
 	pv := &ServerSessionRmPreview{Server: p.srv, Chat: *chat, DryRun: req.DryRun}
@@ -73,10 +74,18 @@ func (x *ServerSessions) Remove(ctx context.Context, req ServerSessionRmRequest,
 }
 
 // removable rechaza la abierta y la que es de un traspaso, también de uno de
-// este equipo que el servidor no diga.
-func (x *ServerSessions) removable(ctx context.Context, srv domain.Server, chat *RemoteChat) error {
+// este equipo que el servidor no diga. Si de algún traspaso no se sabe qué
+// conversación es, ninguna.
+func (x *ServerSessions) removable(ctx context.Context, res *ServerSessionsResult, chat *RemoteChat) error {
+	srv := res.Server
 	if chat.Open != nil || chat.State == domain.ChatOpen {
 		return fmt.Errorf("%w en %s: ciérrala antes de borrarla", ErrChatOpen, srv.Name)
+	}
+	for _, h := range res.Handoffs {
+		if h.Unreadable && h.Chat == "" {
+			return fmt.Errorf("%w (%s) y puede ser el de esta conversación: no se borra nada en %s hasta arreglarlo; %s", ErrHandoffUnreadable,
+				cmp.Or(text.Sanitize(h.LiveErr), h.ID), srv.Name, UnreadableFix)
+		}
 	}
 	id := chat.Handoff
 	recs, err := x.records(ctx, srv)

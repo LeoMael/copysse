@@ -19,7 +19,7 @@ function BlockedItem({ item: s }: { item: SetupItem }) {
         <p className="text-sm font-medium leading-5 text-muted-foreground">{s.title}</p>
         <p className="text-xs leading-5 text-muted-foreground">{s.detail}</p>
         <Disclosure label="Por qué no se puede" className="mt-1">
-          <p className="max-w-prose text-[13px] leading-5 text-muted-foreground">{s.blocked}</p>
+          <p className="max-w-prose text-[0.8125rem] leading-5 text-muted-foreground">{s.blocked}</p>
         </Disclosure>
       </div>
     </div>

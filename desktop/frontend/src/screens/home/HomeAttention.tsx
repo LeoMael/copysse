@@ -19,7 +19,7 @@ function Item({ item, onGo }: { item: Attention; onGo: () => void }) {
       </span>
       <span className="flex min-w-48 flex-1 flex-col">
         <span className="flex items-center gap-2 text-sm font-semibold leading-5"><StatusDot tone={item.tone} />{item.title}</span>
-        <span className="text-[13px] leading-5 text-muted-foreground">{item.detail}</span>
+        <span className="text-[0.8125rem] leading-5 text-muted-foreground">{item.detail}</span>
       </span>
       <Button size="sm" onClick={onGo} aria-label={`${item.action}: ${item.title}`}>{item.action}</Button>
     </li>

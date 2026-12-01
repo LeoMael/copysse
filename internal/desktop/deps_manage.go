@@ -20,7 +20,8 @@ type ChatsService interface {
 	Remove(ctx context.Context, req app.TrashRequest, c app.Confirmer) (*app.TrashResult, error)
 	Prune(ctx context.Context, req app.PruneRequest, c app.Confirmer) (*app.TrashResult, error)
 	Trash(ctx context.Context) (*app.TrashList, error)
-	Restore(ctx context.Context, ref string) (*app.TrashRestored, error)
+	SweepTrash(ctx context.Context) (int, error)
+	Restore(ctx context.Context, req app.RestoreRequest) (*app.TrashRestored, error)
 	EmptyTrash(ctx context.Context, req app.EmptyTrashRequest, c app.Confirmer) (*app.EmptyTrashResult, error)
 }
 
@@ -37,8 +38,9 @@ type ExtensionsService interface {
 type SkillsService interface {
 	Show(ctx context.Context, req app.ExtShowRequest) (*app.ExtDetail, error)
 	Remove(ctx context.Context, req app.ExtRemoveRequest, c app.Confirmer) (*app.ExtRemoveResult, error)
-	TrashList(ctx context.Context) ([]domain.ExtTrashed, []domain.Warning, error)
-	TrashRestore(ctx context.Context, ids []string) ([]domain.ExtTrashed, error)
+	TrashList(ctx context.Context) (*app.ExtTrashList, error)
+	SweepTrash(ctx context.Context) (int, error)
+	TrashRestore(ctx context.Context, ids []string, damaged bool) ([]domain.ExtTrashed, error)
 	TrashEmpty(ctx context.Context, req app.ExtTrashEmptyRequest, c app.Confirmer) (*app.ExtTrashEmptyResult, error)
 	FavoriteList(ctx context.Context) ([]domain.ExtRef, error)
 	FavoriteAdd(ctx context.Context, refs []domain.ExtRef) ([]domain.ExtRef, error)
@@ -47,6 +49,7 @@ type SkillsService interface {
 	Pull(ctx context.Context, req app.ExtPullRequest, c app.Confirmer) (*app.ExtPullResult, error)
 	RemoteList(ctx context.Context, tg app.HubTarget) (*app.HubExtList, error)
 	RemoteShow(ctx context.Context, tg app.HubTarget, ref, file string) (*app.ExtDetail, error)
+	Inspect(ctx context.Context, req app.ExtInspectRequest) (*app.ExtBundle, error)
 	RemoteRemove(ctx context.Context, req app.ExtRemoteRemoveRequest, c app.Confirmer) (*app.ExtRemoteRemoveResult, error)
 }
 

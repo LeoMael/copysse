@@ -103,3 +103,40 @@ func TestHandoffInstallUpdates(t *testing.T) {
 		t.Fatalf("sin -y: %v", err)
 	}
 }
+
+// B6: un copysse que dice ser igual o más nuevo, pero no se comporta como tal,
+// se cambia con --install-copysse y su propia confirmación de peligro.
+func TestHandoffReplacesLiar(t *testing.T) {
+	hf := newHandoffFlow(t)
+	hf.a.chat(hoID, "x")
+	ctx := context.Background()
+	installed := false
+	hf.link.refuses = false
+	hf.link.facts = func(f *app.HandoffFacts) {
+		if f.Version = "v9.9.9"; !installed {
+			f.Features = nil
+		}
+	}
+	hf.link.install = func() { installed = true }
+	h := hf.withVersion("v0.4.0", "v9.9.9")
+	req := app.HandoffRequest{Server: "vps", ProjectDir: hf.a.proj, Auth: "none", InstallCopysse: true, DryRun: true}
+	hf.a.use()
+	if res, err := h.Start(ctx, req, gate(true)); err != nil || installed {
+		t.Fatalf("--dry-run: %+v %v", res, err)
+	}
+	req.DryRun = false
+	var nc *app.NeedsConfirmation
+	if _, err := h.Start(ctx, req, gate(true)); !errorsAs(err, &nc) || nc.Missing[0].ID != app.ConfirmReinstallCopysse || !nc.Missing[0].Danger ||
+		!strings.Contains(nc.Missing[0].Text, "no se comporta como tal") || installed {
+		t.Fatalf("-y no basta: %v", err)
+	}
+	req.InstallCopysse = false
+	var cf *app.CheckFailed
+	if _, err := h.Start(ctx, req, gate(true, app.ConfirmReinstallCopysse)); !errorsAs(err, &cf) || installed {
+		t.Fatalf("sin --install-copysse: %v", err)
+	}
+	req.InstallCopysse = true
+	if _, err := h.Start(ctx, req, gate(true, app.ConfirmReinstallCopysse)); err != nil || !installed {
+		t.Fatalf("cambiarlo: %v", err)
+	}
+}

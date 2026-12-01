@@ -38,6 +38,9 @@ type pidFile struct {
 	PID       int    `json:"pid"`
 	SessionID string `json:"sessionId"`
 	Cwd       string `json:"cwd"`
+	// StartedAt es cuándo se escribió: milisegundos unix o una fecha (que
+	// falte o no se entienda no invalida lo demás).
+	StartedAt json.RawMessage `json:"startedAt"`
 }
 
 // readPidFile lee un sessions/<pid>.json; vacío si no se puede leer o no

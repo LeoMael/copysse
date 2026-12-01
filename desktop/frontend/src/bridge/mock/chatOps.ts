@@ -96,7 +96,7 @@ function toTrash(st: MockState, chats: LocalChat[]): void {
     const session = st.sessions[key]!.find((s) => s.id === c.id)!;
     st.sessions[key] = st.sessions[key]!.filter((s) => s !== session);
     st.manage.chatTrash.unshift({ key, session, entry: { id: st.manage.trashId("t"), tool: c.tool, account: c.account, chat: c.id, title: c.title,
-      project: c.project, cwd: c.cwd, lastUsed: c.lastUsed, trashedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 30 * DAY).toISOString(), size: c.size } });
+      project: c.project, cwd: c.cwd, lastUsed: c.lastUsed, trashedAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 30 * DAY).toISOString(), size: c.size, problem: "" } });
   }
 }
 
@@ -107,7 +107,7 @@ function trashSteps(st: MockState, chats: LocalChat[], kept: { chat: LocalChat; 
   const only = chats.filter((c) => !c.hub).length;
   return [
     { kind: "review", lines: [info("A la papelera de copysse:"), ...chats.map((c) => info(`  • ${c.tool} ${c.id.slice(0, 8)}  «${c.title}»  ${formatSize(c.size)}`)), ...keptLines,
-      info("La memoria del proyecto no se toca. El espacio se libera al vaciar la papelera o a los 30 días."),
+      info("La memoria del proyecto no se toca. El espacio se libera al vaciar la papelera; pasados 30 días se borra al borrar otras o al abrir la app."),
       ...(only ? [{ kind: "warn" as const, text: `! de ${conversationsText(only)} no se sabe que haya otra copia: al vaciar la papelera se pierde para siempre` }] : [])] },
     { kind: "confirm", id: "session_rm", danger: false,
       question: info(`Se mueve a la papelera de copysse ${conversationsText(chats.length)} (${formatSize(size)}), y se puede restaurar durante 30 días. ¿Seguir?`) },
@@ -131,7 +131,7 @@ export function chatsPruneSteps(st: MockState, req: ChatListReq): Step[] {
 
 export function chatTrash(st: MockState): ChatTrash {
   const entries = st.manage.chatTrash.map((t) => t.entry);
-  return { entries, size: entries.reduce((n, e) => n + e.size, 0), expired: 0, warnings: [] };
+  return { entries, size: entries.reduce((n, e) => n + e.size, 0), expired: 0, broken: 0, warnings: [] };
 }
 
 export function trashRestoreSteps(st: MockState, ids: string[]): Step[] {

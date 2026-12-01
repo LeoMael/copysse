@@ -38,6 +38,9 @@ type Preview struct {
 	Sessions []LocalSession `json:"sessions,omitempty"`
 	Kept     []KeptSession  `json:"kept,omitempty"`
 	Trash    []TrashLine    `json:"trash,omitempty"`
+	// TrashBroken: lo que borra trash empty (de conversaciones o de
+	// extensiones) sin poder leerlo.
+	TrashBroken []TrashBroken `json:"trash_broken,omitempty"`
 	// Handoff es el detalle de `handoff` y `handoff back`.
 	Handoff *HandoffPlan `json:"handoff,omitempty"`
 	// ServerSession es el detalle de `server session stop` y `rm`.

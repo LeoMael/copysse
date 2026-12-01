@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"copysse/internal/domain"
+	"copysse/internal/infra/scratch"
 )
 
 func payload() domain.SecretPayload {
@@ -93,32 +94,59 @@ func TestScratchDirIsPrivateAndRemovable(t *testing.T) {
 	}
 }
 
-// TestSweepHubScratch (R8): al arrancar se barren las carpetas del servidor
-// que dejó un copysse que no pudo borrarlas, y solo las antiguas.
-func TestSweepHubScratch(t *testing.T) {
+// TestSweepScratch (R8): al arrancar se barren las carpetas que dejó un
+// copysse que no pudo borrarlas, y solo esas.
+func TestSweepScratch(t *testing.T) {
 	tmp := t.TempDir()
 	for _, v := range []string{"TMPDIR", "TMP", "TEMP"} {
 		t.Setenv(v, tmp)
 	}
-	old, done, err := hubScratch("")()
-	if err != nil || filepath.Dir(old) != tmp {
-		t.Fatalf("hubScratch: %q %v", old, err)
+	live, done, err := hubScratch("")()
+	if err != nil || filepath.Dir(scratch.Outer(live)) != tmp {
+		t.Fatalf("hubScratch: %q %v", live, err)
 	}
 	t.Cleanup(func() { _ = done() })
-	fresh, done2, err := hubScratch("")()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = done2() })
 	past := time.Now().Add(-2 * staleScratch)
-	if err := os.Chtimes(old, past, past); err != nil {
+	mk := func(name string, marked bool) string {
+		p := filepath.Join(tmp, name)
+		if err := os.Mkdir(p, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if marked {
+			for f, text := range map[string]string{".copysse-scratch": "copysse: carpeta temporal " + name + "\n", ".copysse-lock": ""} {
+				if err := os.WriteFile(filepath.Join(p, f), []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		if err := os.Chtimes(p, past, past); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	var gone, kept []string
+	for _, prefix := range []string{"copysse-hub-", "copysse-import-", "copysse-ext-", "copysse-ext-import-", "copysse-ignorados-"} {
+		gone = append(gone, mk(prefix+"1", true))
+		kept = append(kept, mk(prefix+"mi-copia", true), mk(prefix+"notas", false))
+	}
+	// De una versión anterior, sin marca: solo las que v0.3.1 ya barría.
+	gone = append(gone, mk("copysse-hub-2", false))
+	kept = append(kept, mk("copysse-import-2", false), mk("copysse-ext-2", false), mk("copysse-ignorados-2", false))
+	if err := os.Chtimes(scratch.Outer(live), past, past); err != nil {
 		t.Fatal(err)
 	}
-	SweepHubScratch()
-	if _, err := os.Stat(old); !os.IsNotExist(err) {
-		t.Fatal("la antigua sigue")
+	SweepScratch()
+	for _, p := range gone {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Errorf("sigue: %s", p)
+		}
 	}
-	if _, err := os.Stat(fresh); err != nil {
-		t.Fatalf("la nueva se borró: %v", err)
+	for _, p := range kept {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("se borró: %s", p)
+		}
+	}
+	if _, err := os.Stat(live); err != nil {
+		t.Fatalf("la que se usa se borró: %v", err)
 	}
 }

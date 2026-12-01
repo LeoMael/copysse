@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ErrorNote } from "../../components/ErrorNote";
+import { FlowStack } from "../../components/flow/FlowGrid";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { OpDialog } from "../../components/op/OpDialog";
 import { Skeleton } from "../../components/ui/skeleton";
@@ -30,7 +31,7 @@ export function ChatsImportPanel({ path, onHome }: { path: string; onHome: { lab
   if (op.state.phase === "done") return <ReceiveChatsDone state={op.state} dryRun={form.dryRun} onHome={onHome} onReal={() => { patch({ dryRun: false }); op.reset(); }} />;
   if (!s) {
     return (
-      <FlowSection n={2} title={REVIEW_TITLE!} status="active">
+      <FlowSection n={2} wide title={REVIEW_TITLE!} status="active">
         {bundle.error ? <ErrorNote message={bundle.error} todo="pide que te vuelvan a enviar el archivo o elige otro." />
           : <div role="status" aria-label="Revisando el archivo…"><Skeleton className="h-40" /></div>}
       </FlowSection>
@@ -42,8 +43,10 @@ export function ChatsImportPanel({ path, onHome }: { path: string; onHome: { lab
   return (
     <>
       <FlowSection n={2} title={REVIEW_TITLE!} status="done" description="Lo que trae el archivo, antes de traer nada."><BundleSummaryView summary={s} /></FlowSection>
-      <ProjectSection n={3} form={form} patch={patch} toolName={toolNameIn(tools, s.tool)} />
-      <ExtrasSection n={4} form={form} patch={patch} s={s} target={target} />
+      <FlowStack>
+        <ProjectSection n={3} form={form} patch={patch} toolName={toolNameIn(tools, s.tool)} />
+        <ExtrasSection n={4} form={form} patch={patch} s={s} target={target} />
+      </FlowStack>
       <ChatsImportActions form={form} count={s.sessions.length} disabled={op.state.phase !== "idle"} onStart={start} />
       <ImportAside path={path} kind="conversations" contents={<BundleContents summary={s} />} />
       <OpDialog title="Traer conversaciones" op={op} inlineDone />

@@ -8,6 +8,7 @@ import { OpDialog } from "../op/OpDialog";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogFooter } from "../ui/dialog";
 import { bySource, codeText, type ExtSource } from "./extView";
+import { PluginField } from "./PluginField";
 import { SecretsField } from "./SecretsField";
 import { useExtDest } from "./useExtDest";
 import { usePlaces } from "./usePlaces";
@@ -25,18 +26,20 @@ function CopyForm({ source, left, op, onClose }: FormProps) {
   const dest = useExtDest(source);
   const [replace, setReplace] = useState(false);
   const [withSecrets, setSecrets] = useState(false);
+  const [allowPlugin, setPlugin] = useState(false);
   const { items } = source;
   const code = codeText(items);
-  const copy = () => dest.value && void op.run((b) => b.StartExtCopy({ refs: items, toTool: dest.value!.tool, toAccount: dest.value!.account, replace, withSecrets }));
+  const copy = () => dest.value && void op.run((b) => b.StartExtCopy({ refs: items, toTool: dest.value!.tool, toAccount: dest.value!.account, replace, withSecrets, allowPlugin }));
   return (
     <Dialog open>
       <DialogContent title={`Copiar ${items.length === 1 ? `«${items[0]!.name}»` : `${items.length} skills`} a otra cuenta`} description={`De ${place(source)}`} onEscape={onClose} closable size="lg">
         {left > 0 && <Callout>Se copian por cuentas, una cada vez. Después {left === 1 ? "queda otra cuenta" : `quedan otras ${left} cuentas`} de origen.</Callout>}
         {dest.value ? <AccountPicker groups={dest.groups} value={dest.value} onChange={dest.set} label="A qué cuenta" />
-          : <p className="text-[13px]">No hay otra cuenta a la que copiarla.</p>}
+          : <p className="text-[0.8125rem]">No hay otra cuenta a la que copiarla.</p>}
         {code && <Callout tone="warn" title={code}><p>Antes de instalar verás qué y lo confirmarás.</p></Callout>}
         <CheckField label="Reemplazar lo que ya hay con otro contenido" checked={replace} onChange={setReplace} hint="Lo de antes se guarda en un respaldo. Sin marcar, no se toca." />
-        <SecretsField checked={withSecrets} onChange={setSecrets} hint="Sin marcar, los valores secretos de un servidor MCP no se copian." />
+        <PluginField exts={items} checked={allowPlugin} onChange={setPlugin} />
+        <SecretsField checked={withSecrets} onChange={setSecrets} hint="Los archivos se copian tal cual, con lo que lleven escrito; los servidores MCP y los plugins todavía no se copian." />
         <DialogFooter>
           <Button autoFocus data-autofocus onClick={onClose}>Cancelar</Button>
           <Button variant="primary" disabled={!dest.value} onClick={copy}>Copiar…</Button>

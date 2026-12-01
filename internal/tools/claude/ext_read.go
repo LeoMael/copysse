@@ -42,6 +42,9 @@ func readExtRef(acc domain.Account, r domain.ExtRef) (extItem, []domain.Warning,
 	if err != nil {
 		return extItem{}, nil, err
 	}
+	if r.Scope != "" && r.Scope != base.scope {
+		return extItem{}, nil, errExtNotFound // Claude Code no tiene otro alcance de ese origen
+	}
 	key := r.Key()
 	if r.Kind == domain.ExtRule {
 		key = domain.ExtKey(domain.ExtRule, domain.ExtNameInstructions) // un solo CLAUDE.md, se pida como se pida

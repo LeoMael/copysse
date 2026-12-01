@@ -105,8 +105,10 @@ func (a *API) StartHandoffBack(req HandoffBackReq) (string, error) {
 }
 
 // StartInstallCopysse sube al servidor el copysse que va junto a la app si
-// allí falta o es más antiguo (server check --install-copysse), con la
-// confirmación normal install_copysse. Si ya estaba al día, no sube nada.
+// allí falta, es más antiguo o no se puede saber (server check
+// --install-copysse), con la confirmación normal install_copysse (o la de
+// peligro reinstall_copysse: StartCopysseUpdate). Si ya estaba al día, no sube
+// nada.
 func (a *API) StartInstallCopysse(server string) (string, error) {
 	name := strings.TrimSpace(server)
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {

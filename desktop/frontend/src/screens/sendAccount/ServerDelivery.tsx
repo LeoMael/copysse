@@ -37,7 +37,7 @@ function PhraseOption({ on, serverName, onChange }: { on: boolean; serverName: s
         hint="El otro equipo la pedirá para instalar la cuenta. Es una segunda cerradura, además de la llave de tu espacio." />
       {!on && (
         <Callout tone="danger" title="Sin la frase se pierde la segunda cerradura">
-          <p className="text-[13px]">
+          <p className="text-[0.8125rem]">
             Quien entre en cualquiera de tus equipos conectados, o robe la llave de tu espacio, y llegue a {serverName} podrá usar esta
             cuenta mientras no caduque ni se instale. El servidor por sí solo sigue sin poder abrirla. Antes de subirla te lo
             volveremos a preguntar.
@@ -58,7 +58,7 @@ export function ServerDelivery({ form, patch, mode, modes, serverName, onPhrase 
       <PhraseOption on={form.phrase} serverName={serverName} onChange={onPhrase} />
       <SelectField label="Caduca en" value={String(form.ttl)} onChange={(v) => patch({ ttl: Number(v) })} options={TTL_OPTIONS} className="sm:max-w-60" />
       <Callout tone="info" title="Un solo uso">
-        <p className="text-[13px]">
+        <p className="text-[0.8125rem]">
           La entrega se guarda en {serverName} y se borra en cuanto la instalas en otro equipo (o al caducar). {form.phrase
             ? "Va cifrada dos veces: con la llave de tu espacio y con la frase de entrega, que no se guarda en ningún sitio."
             : "Va cifrada con la llave de tu espacio."}
@@ -66,7 +66,7 @@ export function ServerDelivery({ form, patch, mode, modes, serverName, onPhrase 
       </Callout>
       {mode === "creds" ? (
         <Callout tone="warn" title="Te recomendamos la llave de acceso">
-          <p className="text-[13px]">{ROTATION_NOTE}</p>
+          <p className="text-[0.8125rem]">{ROTATION_NOTE}</p>
           {modes.includes("token") && (
             <Button size="sm" className="w-fit" onClick={() => patch({ method: "token" satisfies Method })}><KeyRound aria-hidden="true" /> Usar la llave de acceso</Button>
           )}

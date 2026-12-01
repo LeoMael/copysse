@@ -49,6 +49,9 @@ func (d *HubDelivery) Sealed(p SecretPayload, s DeliverySeal) bool {
 const (
 	// ConfirmNoDeliveryPass: la entrega va sin frase (peligro).
 	ConfirmNoDeliveryPass = "no_delivery_passphrase"
+	// ConfirmUnverifiedDelivery: al traer una entrega sin frase, nada prueba
+	// quién la dejó ni de qué cuenta es (peligro).
+	ConfirmUnverifiedDelivery = "unverified_delivery"
 	// ConfirmKeepNoPass: sin frase y, además, para varios equipos (peligro).
 	ConfirmKeepNoPass = "keep_no_passphrase"
 	// ConfirmServerAccountRm: borrar una entrega del servidor (normal).

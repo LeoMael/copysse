@@ -1,9 +1,14 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import type { Bridge } from "../../bridge/api";
+import { BridgeProvider, useQueryCache } from "../../bridge/context";
 import type { ChatMessage, ChatPage } from "../../bridge/chatTypes";
 import { createMockBridge } from "../../bridge/mock";
+import type { QueryCache } from "../../lib/queryCache";
 import { renderWithBridge } from "../../test/render";
+import { ToastProvider } from "../toasts/ToastProvider";
 import { ChatReader } from "./ChatReader";
+import type { ChatSource } from "./chatSource";
 
 const REF = { tool: "claude", account: "personal", id: "7f3c2a10-1b2c-4d5e-8f90-a1b2c3d4e5f6" };
 const EVIL = '<img src=x onerror="alert(1)"> https://malo.example/pulsa [pulsa](javascript:alert(1))';
@@ -19,6 +24,32 @@ function showing(page: Partial<ChatPage>): Bridge {
 
 const reader = (bridge?: Bridge) => renderWithBridge(<ChatReader source={{ kind: "local", ref: REF }} agent="Claude Code" />, bridge);
 const box = () => screen.getByRole("region", { name: "Mensajes del chat" });
+
+function Opener({ source, open, onCache }: { source: ChatSource; open: boolean; onCache: (c: QueryCache) => void }) {
+  const cache = useQueryCache();
+  useEffect(() => onCache(cache), [cache, onCache]);
+  return open ? <ChatReader source={source} agent="Claude Code" /> : null;
+}
+
+describe("ChatReader: memoria", () => {
+  it("al cerrarlo no queda guardada ninguna página leída, ni al abrir y cerrar muchas veces", async () => {
+    const bridge = createMockBridge({ delayMs: 0 });
+    let cache!: QueryCache;
+    const view = (open: boolean) => (
+      <BridgeProvider bridge={bridge}><ToastProvider><Opener source={{ kind: "local", ref: REF }} open={open} onCache={(c) => { cache = c; }} /></ToastProvider></BridgeProvider>
+    );
+    const { rerender, container } = render(view(true));
+    for (let i = 0; i < 5; i++) {
+      rerender(view(true));
+      fireEvent.click(await screen.findByRole("button", { name: "Ver anteriores" }));
+      await screen.findByText(/se ven desde la 66/);
+      await waitFor(() => expect(cache.size).toBe(2));
+      rerender(view(false));
+      await waitFor(() => expect(cache.size).toBe(0));
+      expect(container.querySelector("li")).toBeNull();
+    }
+  });
+});
 
 describe("ChatReader: leer un chat", () => {
   it("empieza por los últimos y «Ver anteriores» trae el resto por páginas, sin repetir ninguno", async () => {

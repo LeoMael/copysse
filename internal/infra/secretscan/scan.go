@@ -15,6 +15,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/secretname"
 )
 
 // segment es el trozo más largo que se mira de una vez: una línea más larga
@@ -23,7 +24,10 @@ import (
 const segment = 1 << 20
 
 // Scanner es app.SecretScanner.
-type Scanner struct{}
+type Scanner struct {
+	// SkipExamples no cuenta los ejemplos evidentes («API_KEY=tu-clave-aqui»).
+	SkipExamples bool
+}
 
 var _ app.SecretScanner = Scanner{}
 
@@ -33,9 +37,10 @@ var _ app.SecretScanner = Scanner{}
 // empaqueta infra/bundle (B2 de la fase 2): una entrada que es un enlace a
 // un archivo se sigue, y dentro de una carpeta los enlaces se saltan. Nunca
 // devuelve el texto.
-func (Scanner) ScanSecrets(ctx context.Context, entries []app.ExportEntry) ([]domain.SecretCount, error) {
-	c := counter{}
+func (s Scanner) ScanSecrets(ctx context.Context, entries []app.ExportEntry) ([]domain.SecretCount, error) {
+	c := counter{lines: map[string]int{}, skip: s.SkipExamples}
 	for _, e := range entries {
+		c.named = secretname.Sensitive(e.Dst)
 		if err := c.entry(ctx, e); err != nil {
 			return nil, err
 		}
@@ -63,8 +68,22 @@ func (c counter) entry(ctx context.Context, e app.ExportEntry) error {
 // Redact (app.SecretScanner) tapa los posibles secretos de un texto.
 func (Scanner) Redact(s string) string { return Redact(s) }
 
-// counter suma las líneas de cada tipo.
-type counter map[string]int
+// counter suma las líneas de cada tipo. named: lo que se mira tiene nombre de
+// llevar secretos.
+type counter struct {
+	lines map[string]int
+	skip  bool
+	named bool
+}
+
+// look apunta en line los tipos que hay en text.
+func (c counter) look(text []byte, line map[string]bool) {
+	add := func(k string) { line[k] = true }
+	kinds(text, c.skip, add)
+	if c.named {
+		namedKinds(text, c.skip, add)
+	}
+}
 
 // walk mira los archivos normales de root; filter solo se aplica a los
 // *.jsonl, como al empaquetar.
@@ -109,7 +128,7 @@ func (c counter) read(ctx context.Context, r io.Reader, filter func([]byte) []by
 			return err
 		}
 		chunk, err := br.ReadSlice('\n')
-		kinds(chunk, func(k string) { line[k] = true })
+		c.look(chunk, line)
 		if !errors.Is(err, bufio.ErrBufferFull) {
 			c.close(line)
 		}
@@ -134,7 +153,7 @@ func (c counter) readFiltered(ctx context.Context, r io.Reader, filter func([]by
 		}
 		raw, err := br.ReadBytes('\n')
 		if len(raw) > 0 {
-			kinds(filter(bytes.TrimRight(raw, "\r\n")), func(k string) { line[k] = true })
+			c.look(filter(bytes.TrimRight(raw, "\r\n")), line)
 			c.close(line)
 		}
 		if errors.Is(err, io.EOF) {
@@ -149,14 +168,14 @@ func (c counter) readFiltered(ctx context.Context, r io.Reader, filter func([]by
 // close cuenta la línea que acaba de terminar y la deja vacía.
 func (c counter) close(line map[string]bool) {
 	for k := range line {
-		c[k]++
+		c.lines[k]++
 		delete(line, k)
 	}
 }
 
 func (c counter) result() []domain.SecretCount {
-	out := make([]domain.SecretCount, 0, len(c))
-	for k, n := range c {
+	out := make([]domain.SecretCount, 0, len(c.lines))
+	for k, n := range c.lines {
 		out = append(out, domain.SecretCount{Kind: k, Count: n})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Kind < out[j].Kind })

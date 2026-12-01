@@ -26,7 +26,7 @@ export function DeviceName() {
           <Laptop className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <div className="flex min-w-60 flex-1 flex-col">
             <p className="text-sm font-medium">{d.name}</p>
-            <p className="text-[13px] text-muted-foreground">
+            <p className="text-[0.8125rem] text-muted-foreground">
               Así aparece este equipo en lo que subes a tu servidor, aunque cambie su nombre de red.
               {d.aliases.length > 0 && ` También es tuyo lo que pone ${listText(d.aliases, "o")}: sus nombres de antes.`}
             </p>

@@ -12,7 +12,7 @@ import (
 // (app.ExtensionReader). No escribe nada. Una skill es su carpeta entera
 // (incluido agents/openai.yaml, que se conserva); un prompt (Kind command) y
 // una regla son un archivo. Una skill de origen user se busca primero en la
-// cuenta y luego en ~/.agents/skills. Una extensión que no existe es un error.
+// cuenta y luego en ~/.agents/skills, o solo donde diga ref.Scope. Una extensión que no existe es un error.
 func (t *Tool) ReadExtensions(ctx context.Context, acc domain.Account, refs []domain.ExtRef) ([]domain.ExtPayload, []domain.Warning, error) {
 	if err := checkAccountHome(acc); err != nil {
 		return nil, nil, err
@@ -92,8 +92,11 @@ func (t *Tool) refRoots(acc domain.Account, ref domain.ExtRef) ([]skillRoot, err
 		p, err := projectSkills(ref.Project)
 		return []skillRoot{p}, err
 	}
-	roots := []skillRoot{accountSkills(acc)}
-	if m, err := t.machineSkills(); err == nil {
+	var roots []skillRoot
+	if ref.Scope != domain.ScopeMachine {
+		roots = append(roots, accountSkills(acc))
+	}
+	if m, err := t.machineSkills(); err == nil && ref.Scope != domain.ScopeAccount {
 		roots = append(roots, m)
 	}
 	return roots, nil
@@ -105,7 +108,7 @@ func pickByKey(rows []loadedExt, ref domain.ExtRef, err error) (loadedExt, error
 		return loadedExt{}, err
 	}
 	for _, r := range rows {
-		if r.ext.Key == ref.Key() {
+		if r.ext.Key == ref.Key() && (ref.Scope == "" || ref.Scope == r.ext.Scope) {
 			return r, nil
 		}
 	}

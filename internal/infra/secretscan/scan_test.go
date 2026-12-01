@@ -22,6 +22,9 @@ var fixtureSecrets = map[string]string{
 	domain.SecretPrivateKey: "-----BEGIN OPENSSH PRIVATE KEY-----",
 	domain.SecretSlack:      "xoxb-PRUEBA-no-es-real-0123",
 	domain.SecretAssignment: "DEPLOY_TOKEN=valorDePruebaNoReal99",
+	domain.SecretGoogle:     "AIzaPRUEBAxNOxESxUNAxCLAVExREALx0123456",
+	domain.SecretNPM:        "npm_PRUEBAxNOxESxUNxTOKENxREALx0123456789",
+	domain.SecretGitLab:     "glpat-PRUEBAxNOxESxREAL0123",
 	domain.SecretDotEnv:     `{"type":"tool_use","name":"Read","input":{"file_path":"/home/ana/web/.env"}}`,
 }
 
@@ -66,7 +69,8 @@ func TestScanFindsWithoutValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]int{domain.SecretAnthropic: 2, domain.SecretOpenAI: 1, domain.SecretGitHub: 2, domain.SecretAWS: 2,
-		domain.SecretPrivateKey: 1, domain.SecretSlack: 2, domain.SecretAssignment: 2, domain.SecretDotEnv: 1}
+		domain.SecretPrivateKey: 1, domain.SecretSlack: 2, domain.SecretAssignment: 2, domain.SecretDotEnv: 1, domain.SecretGoogle: 1, domain.SecretNPM: 1,
+		domain.SecretGitLab: 1}
 	counts := map[string]int{}
 	for _, c := range got {
 		counts[c.Kind] = c.Count
@@ -147,5 +151,20 @@ func TestRedactIdempotent(t *testing.T) {
 	once := Redact("lee el .env: ANTHROPIC_API_KEY=sk-ant-api03-PRUEBAxNOxESxREALx0123456789")
 	if twice := Redact(once); twice != once || strings.Count(once, hidden) != 1 {
 		t.Fatalf("una vez %q, dos %q", once, twice)
+	}
+}
+
+// Lo de un JSON o un YAML con un valor escrito, y nada más.
+func TestSecretField(t *testing.T) {
+	for in, want := range map[string]bool{`{"password": "valorDePrueba"}`: true, `api_key: 'valorDePrueba'`: true, `"accessToken":"valorDePrueba"`: true,
+		`//r/:_authToken=valorDePrueba`: true, `password: ${PASS}`: false, `{"password": "$PASSWORD"}`: false, `{"input_tokens": 12}`: false,
+		`"password": ""`: false, `la password: cámbiala`: false} {
+		got, err := Scanner{}.ScanSecrets(context.Background(), []app.ExportEntry{{Data: []byte(in)}})
+		if err != nil || (len(got) > 0) != want {
+			t.Errorf("%s: %v %v", in, got, err)
+		}
+		if want && strings.Contains(Redact(in), "valorDePrueba") {
+			t.Errorf("%s: sin tapar: %s", in, Redact(in))
+		}
 	}
 }

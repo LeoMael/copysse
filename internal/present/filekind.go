@@ -52,7 +52,7 @@ func extensionsFile(d *app.FileDetection) Lines {
 	if m == nil {
 		return info("Paquete de extensiones.")
 	}
-	out := info(fmt.Sprintf("Paquete de extensiones de %s (skills, MCP…).", san(string(m.Tool))))
+	out := info(fmt.Sprintf("Paquete de extensiones de %s (skills, commands, agents o reglas).", san(string(m.Tool))))
 	if src := san(m.Source.Hostname); src != "" {
 		out = out.add(KindInfo, fmt.Sprintf("Creado en %s el %s.", src, m.CreatedAt.Local().Format("2006-01-02 15:04")))
 	}

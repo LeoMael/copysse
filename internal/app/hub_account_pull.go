@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"copysse/internal/domain"
 )
@@ -19,6 +18,10 @@ type AccountPullRequest struct {
 	Local    Target // herramienta (filtro; "" = cualquiera) y cuenta de destino
 	Delivery string // id de la entrega ("" = la más reciente pendiente)
 	Team     string // siempre es un error
+	// NoPassphrase: se acepta una entrega sin frase, que se nombra por su id
+	// (peligro unverified_delivery). Sin él, una así es un error: quien robe
+	// la llave del espacio podría cambiar la que espera una frase por otra.
+	NoPassphrase bool
 }
 
 // AccountPullResult es el resultado de PullAccount.
@@ -32,8 +35,9 @@ type AccountPullResult struct {
 
 // PullAccount toma una entrega de cuenta, la descifra con la identidad del
 // espacio y con la frase de entrega, e instala la sesión con el flujo de
-// siempre (Auth). Una que se subió sin frase (lo dice el registro) no la pide,
-// y nunca vale como «sin frase» una que se subió con ella, ni al revés. Sin
+// siempre (Auth). Una que se subió sin frase (lo dice el registro) solo se toma
+// si se pidió así (req.NoPassphrase y su id), y nunca vale como «sin frase» una
+// que se subió con ella, ni al revés. Sin
 // --keep la entrega se aparta en el servidor antes de
 // bajarla (ningún otro equipo puede tomarla) y se borra al instalarla bien;
 // si algo falla, vuelve a su sitio. Una frase incorrecta no revela nada.
@@ -93,34 +97,6 @@ func (h *Hub) openInner(v *view, d *domain.HubDelivery, inner []byte, pass strin
 		return h.d.Pass.UnwrapDelivery(v.identity, inner)
 	}
 	return h.d.Pass.UnlockDelivery(inner, pass)
-}
-
-// pickDelivery elige la entrega pendiente pedida o la más reciente.
-func pickDelivery(idx *domain.HubIndex, req AccountPullRequest, now time.Time) (*domain.HubDelivery, error) {
-	var pick *domain.HubDelivery
-	expired := false
-	for _, d := range idx.Accounts {
-		if (req.Delivery != "" && d.ID != req.Delivery) || (req.Local.Tool != "" && d.Tool != req.Local.Tool) {
-			continue
-		}
-		switch d.State(now) {
-		case domain.DeliveryPending:
-			if pick == nil || d.CreatedAt.After(pick.CreatedAt) {
-				pick = d
-			}
-		case domain.DeliveryExpired:
-			expired = true
-		}
-	}
-	switch {
-	case pick != nil:
-		return pick, nil
-	case expired:
-		base := fmt.Sprintf("%v: caducó (y el servidor ya la borró); sube otra", ErrDeliveryGone)
-		return nil, WithSteps(fmt.Errorf("%w: caducó (y el servidor ya la borró); sube otra con «copysse push --account»",
-			ErrDeliveryGone), base)
-	}
-	return nil, fmt.Errorf("%w: no hay entregas de cuenta pendientes en el servidor", ErrDeliveryGone)
 }
 
 // takeAndInstall baja la entrega, la abre e instala la sesión. Cualquier

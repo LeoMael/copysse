@@ -52,6 +52,16 @@ func extImportFailure(err error, file string) error {
 	return extFailure(err, app.Target{})
 }
 
+// extStopped es un fallo sin --json: lo que faltó por confirmar (código 3), un
+// uso incorrecto (código 2), la cancelación o el error.
+func (c *cli) extStopped(name string, hf *hubFlags, conf *cliConfirmer, err error) error {
+	var nc *app.NeedsConfirmation
+	if errors.As(err, &nc) || errors.Is(err, app.ErrUsage) {
+		return c.hubFail(name, hf, err)
+	}
+	return c.extCanceled(conf, err)
+}
+
 // extCanceled traduce la cancelación: dice que no se escribió nada (o que no
 // hay terminal para preguntar).
 func (c *cli) extCanceled(conf *cliConfirmer, err error) error {

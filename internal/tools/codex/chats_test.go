@@ -70,7 +70,7 @@ func TestChatTrash(t *testing.T) {
 		t.Fatalf("%+v %v", files, err)
 	}
 	store := trash.Store{Dir: t.TempDir()}
-	e, err := store.Put(ctx, app.TrashPut{Files: files[0], Check: func(context.Context) error { return nil },
+	es, err := store.Put(ctx, app.TrashPut{Files: files[0], Check: func(context.Context) error { return nil },
 		Entry: domain.TrashEntry{ID: "t-20261130-000000-00000001", Base: home, Chat: idMain}})
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +88,7 @@ func TestChatTrash(t *testing.T) {
 	if read(t, filepath.Join(home, "state_5.sqlite")) == "" {
 		t.Error("se tocó la base de Codex")
 	}
-	if _, err := store.Restore(ctx, e.ID, home); err != nil {
+	if _, err := store.Restore(ctx, es[0].ID, home, false); err != nil {
 		t.Fatal(err)
 	}
 	if c := findChat(t, acc, idMain); c.Title != "Arreglar tests" || !strings.Contains(read(t, filepath.Join(home, historyFile)), idMain) {
@@ -131,7 +131,10 @@ func TestOpenChats(t *testing.T) {
 	if err != nil || len(got) != 2 || got[0] != (domain.OpenChat{ID: idMain, PID: 7, Cwd: "/w"}) || got[1].PID != 9 {
 		t.Errorf("%+v %v", got, err)
 	}
-	if !(&Tool{}).AgentProcess(domain.Process{Argv: []string{"/x/codex", "resume"}}) || (&Tool{}).AgentProcess(domain.Process{Argv: []string{"codexx"}}) {
+	if !(&Tool{}).AgentProcess(domain.Process{Argv: []string{"/x/codex", "resume"}}) || (&Tool{}).AgentProcess(domain.Process{Argv: []string{"codexx"}}) ||
+		(&Tool{}).AgentProcess(domain.Process{Argv: []string{"node", "/n/@openai/codex/bin/codex.js", "mcp", "list"}}) ||
+		(&Tool{}).GenuineAgent(domain.Process{Argv: []string{"codex"}, Exe: "/usr/bin/sleep"}) ||
+		!(&Tool{}).AgentProcess(domain.Process{Argv: []string{"codex", "mcp-server"}, Exe: "/n/codex-x86_64-unknown-linux-musl"}) {
 		t.Error("AgentProcess")
 	}
 }

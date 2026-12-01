@@ -26,6 +26,7 @@ type HubExtLine struct {
 	Bytes       int64
 	Files       int
 	RunsCode    bool
+	Plugin      bool // es también un plugin: ejecuta código al abrir una sesión
 	WithSecrets bool
 	// Del servidor: la última versión (Rev 0 = no está), las que se guardan y
 	// lo que ocupan, cifradas.
@@ -69,7 +70,7 @@ type HubExtList struct {
 func extLine(x *domain.HubExt) HubExtLine {
 	head := x.Head()
 	return HubExtLine{Tool: x.Tool, Kind: x.Kind, Name: x.Name, Description: x.Description, Bytes: head.Bytes, Files: head.Files,
-		RunsCode: head.RunsCode, WithSecrets: head.WithSecrets, Rev: head.N, Versions: len(x.Revs), Size: head.Size,
+		RunsCode: head.RunsCode, Plugin: head.Plugin, WithSecrets: head.WithSecrets, Rev: head.N, Versions: len(x.Revs), Size: head.Size,
 		StoredSize: x.StoredSize(), Author: x.Author, By: head.By, PushedAt: head.PushedAt}
 }
 

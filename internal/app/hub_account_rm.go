@@ -77,6 +77,15 @@ func findDelivery(idx *domain.HubIndex, id string) *domain.HubDelivery {
 	return nil
 }
 
+// deliveryObjects son los archivos de una entrega, en el orden en que se
+// borran: otro equipo puede devolver a su sitio a la vez la que apartó (pasa de
+// X.taken a X), así que primero X.taken, y otra vez al final por si la apartó
+// en medio.
+func deliveryObjects(d domain.HubDelivery) []string {
+	obj := "credenciales/" + d.Object
+	return []string{obj + ".taken", obj, obj + ".taken"}
+}
+
 // dropDelivery publica el índice sin la entrega y borra su objeto (también el
 // que otro equipo esté tomando).
 func (h *Hub) dropDelivery(ctx context.Context, v *view, d domain.HubDelivery) (int, error) {
@@ -88,16 +97,22 @@ func (h *Hub) dropDelivery(ctx context.Context, v *view, d domain.HubDelivery) (
 			}
 		}
 		next.Accounts = keep
-		return HubCommit{Drop: []string{"credenciales/" + d.Object, "credenciales/" + d.Object + ".taken"}}
+		return HubCommit{Drop: deliveryObjects(d)}
 	})
 	if err == nil || surelyNotCommitted(err) {
 		return rev, err
 	}
 	// Se perdió la respuesta: se vuelve a mirar, como al borrar conversaciones.
-	if ctx.Err() == nil && h.reload(ctx, v) == nil && findDelivery(v.index, d.ID) == nil {
-		return v.head.Rev, h.saveState(ctx, v)
+	if ctx.Err() != nil || h.reload(ctx, v) != nil || findDelivery(v.index, d.ID) != nil {
+		return 0, unknownRemoval(err)
 	}
-	return 0, unknownRemoval(err)
+	// Ya no está en el registro, pero la orden pudo morir antes de borrar el
+	// objeto: se borra otra vez (si ya no estaba, no pasa nada).
+	rev, derr := h.retryCommit(ctx, v, func(*domain.HubIndex) HubCommit { return HubCommit{Drop: deliveryObjects(d)} })
+	if derr != nil {
+		return 0, unknownRemoval(errors.Join(err, derr))
+	}
+	return rev, nil
 }
 
 // surelyNotCommitted: el fallo dice seguro que el servidor no confirmó nada.
