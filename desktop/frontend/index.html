@@ -6,6 +6,20 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>copysse</title>
+    <script>
+      // Ajustes antes del primer pintado, para que la app no destelle en claro al abrirse en oscuro. Mismas claves y
+      // valores que src/lib/appearance.ts (lo comprueba appearance.test.ts); lo que no vale, lo de por defecto.
+      (function () {
+        var root = document.documentElement;
+        function get(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+        var theme = get("copysse.theme");
+        var systemDark = typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        root.dataset.theme = theme === "dark" || (theme !== "light" && systemDark) ? "dark" : "light";
+        var text = get("copysse.textSize");
+        root.dataset.text = text === "large" || text === "larger" ? text : "normal";
+        root.dataset.density = get("copysse.density") === "compact" ? "compact" : "comfortable";
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

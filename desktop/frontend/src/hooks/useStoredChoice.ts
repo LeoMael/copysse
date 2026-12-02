@@ -1,6 +1,7 @@
 import { useState } from "react";
 
-function read<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+/** Lo guardado con `key` si es uno de `allowed`; si no (o sin almacenamiento), `fallback`. */
+export function readChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
   try {
     const v = localStorage.getItem(key);
     return allowed.find((a) => a === v) ?? fallback;
@@ -14,7 +15,7 @@ function read<T extends string>(key: string, allowed: readonly T[], fallback: T)
  * almacenamiento no está disponible o guarda algo que ya no vale, se usa `fallback`; nunca falla.
  */
 export function useStoredChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
-  const [value, setValue] = useState(() => read(key, allowed, fallback));
+  const [value, setValue] = useState(() => readChoice(key, allowed, fallback));
   const set = (v: T) => {
     setValue(v);
     try {

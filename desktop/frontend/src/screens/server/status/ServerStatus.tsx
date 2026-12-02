@@ -27,13 +27,11 @@ function Status({ server, onNavigate }: { server: Server; onNavigate: Navigate }
           <ReloadButton query={status} label="Volver a comprobar" />
           <Button onClick={() => onNavigate({ screen: "server", flow: "setup" })}><ServerCog aria-hidden="true" /> Añadir servidor</Button>
         </PanelBar>
-        <div className="grid items-start gap-5 @min-[76rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-          <div className="flex min-w-0 flex-col gap-5">
-            <ServerCard server={server} onRemove={a.askRemove} busy={busy} />
-            {status.data && <StatusGrid status={status.data} busy={busy} onUpdate={a.update} />}
-          </div>
-          <ServerHealth server={server} checks={status.data?.checks} error={status.error} loading={status.loading} onFix={a.fix} busy={busy} />
-        </div>
+        {/* De arriba abajo y a todo el ancho: cuál es, qué hay allí y cómo está. En columnas, la de los avisos dejaba un
+            hueco a un lado u otro según cuántos hubiera. */}
+        <ServerCard server={server} onRemove={a.askRemove} busy={busy} />
+        {status.data && <StatusGrid status={status.data} busy={busy} onUpdate={a.update} />}
+        <ServerHealth server={server} checks={status.data?.checks} error={status.error} loading={status.loading} onFix={a.fix} busy={busy} />
       </div>
       {a.removing && <RemoveServerDialog server={server} onSubmit={a.remove} onClose={a.closeRemove} />}
       <OpDialog title={a.kind ? OP_TITLE[a.kind] : "Servidor"} op={a.op} />

@@ -23,7 +23,7 @@ const CONTAINER = "@container/page relative mx-auto w-full max-w-[240rem] px-(--
 // (Clases enteras, sin componer: Tailwind solo genera las que ve escritas.)
 const FORM_LAYOUT = [
   "@min-[60rem]/page:has-[[data-page-aside]:not(:empty)]:grid",
-  "@min-[60rem]/page:has-[[data-page-aside]:not(:empty)]:grid-cols-[minmax(0,1fr)_clamp(16rem,22%,26rem)]",
+  "@min-[60rem]/page:has-[[data-page-aside]:not(:empty)]:grid-cols-[minmax(0,1fr)_clamp(16rem,24%,28rem)]",
   "@min-[60rem]/page:has-[[data-page-aside]:not(:empty)]:gap-8",
 ].join(" ");
 const ASIDE_SLOT = "hidden self-start sticky top-6 @min-[60rem]/page:block empty:hidden";

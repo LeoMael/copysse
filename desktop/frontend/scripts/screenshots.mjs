@@ -83,6 +83,7 @@ const SHOTS = [
   ["19-servidor-estado", serverTab("Estado"), { full: true }],
   ["20-servidor-grupos", serverTab("Grupos"), { full: true }],
   ["21-este-equipo", [nav("Este equipo"), wait(400)], { full: true }],
+  ["22-ajustes", [nav("Ajustes"), wait(300)], { full: true }],
   // Las acciones que ocupan la pantalla: pasar y traer trabajo, preparar un servidor, grupos.
   ["30-pasar-trabajo", [nav("Servidor"), wait(500), click("button", "Pasar un trabajo al servidor"), wait(700)], { full: true }],
   ["31-traer-trabajo", [nav("Servidor"), wait(500), click("button", /^Traer de vuelta/), wait(500)], { full: true }],

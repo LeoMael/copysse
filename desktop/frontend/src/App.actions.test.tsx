@@ -181,11 +181,12 @@ const STARTS = ["StartExport", "StartImport", "StartAddAccount", "StartRemoveAcc
   "StartInstallCopysse"];
 
 describe("Menú de 6: las acciones de la v0.3.1 siguen todas", () => {
-  it("el menú tiene seis entradas, ni una más", () => {
+  it("el menú tiene seis entradas, ni una más, y Ajustes aparte, al final", () => {
     renderWithBridge(<App />);
     const nav = within(screen.getByRole("navigation", { name: "Secciones" }));
-    expect(nav.getAllByRole("button").map((b) => b.textContent)).toEqual(["Inicio", "Gestión", "Llevar", "Traer", "Servidor", "Este equipo"]);
+    expect(within(nav.getByRole("list")).getAllByRole("button").map((b) => b.textContent)).toEqual(["Inicio", "Gestión", "Llevar", "Traer", "Servidor", "Este equipo"]);
     expect(NAV_ITEMS).toHaveLength(6);
+    expect(nav.getAllByRole("button").map((b) => b.textContent).at(-1)).toBe("Ajustes");
   });
 
   it.each(ACTIONS.map((x) => [x.was, x] as const))("%s", async (_was, { steps, role, name, options }) => {

@@ -20,7 +20,7 @@ export const ROW_REM = 4;
 
 /** Con sitio (lista de ≥ 80 rem), cada dato en su columna; las de la derecha miden siempre lo mismo. */
 export const COLUMNS = {
-  main: "@min-[80rem]/list:grid @min-[80rem]/list:grid-cols-[auto_auto_minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1fr)_7rem_7.5rem]",
+  main: "@min-[80rem]/list:grid @min-[80rem]/list:grid-cols-[auto_auto_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,0.8fr)_7rem_7.5rem]",
   status: "@min-[80rem]/list:w-34 @min-[80rem]/list:shrink-0",
   actions: "@min-[80rem]/list:w-[14.5rem] @min-[80rem]/list:justify-end",
 };

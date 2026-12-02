@@ -1,7 +1,7 @@
 /*
  * Identidad de cada herramienta: un color de acento propio (sin logotipos ni marcas).
  * Cada herramienta define tres tonos: el acento (--tool-<id>), un fondo suave (-soft) y el texto sobre
- * ese fondo (-fg), con contraste AA (≥ 4.5:1) en claro y en oscuro. Un elemento con
+ * ese fondo (-fg), con contraste AA (≥ 4.5:1) en claro y en oscuro (<html data-theme>, como globals.css). Un elemento con
  * data-tool-tone="<id>" recibe los suyos en --tool, --tool-soft y --tool-fg (bg-tool-soft, text-tool-fg…).
  * Sin tono, o con uno desconocido, se usan los neutros.
  */
@@ -21,21 +21,19 @@
   --tool-opencode-fg: oklch(0.47 0.11 235);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --tool-claude: oklch(0.72 0.13 48);
-    --tool-claude-soft: oklch(0.3 0.06 45);
-    --tool-claude-fg: oklch(0.84 0.1 50);
-    --tool-codex: oklch(0.72 0.1 170);
-    --tool-codex-soft: oklch(0.3 0.05 170);
-    --tool-codex-fg: oklch(0.84 0.09 170);
-    --tool-agy: oklch(0.72 0.13 305);
-    --tool-agy-soft: oklch(0.3 0.07 305);
-    --tool-agy-fg: oklch(0.84 0.1 305);
-    --tool-opencode: oklch(0.72 0.1 235);
-    --tool-opencode-soft: oklch(0.3 0.05 235);
-    --tool-opencode-fg: oklch(0.84 0.08 235);
-  }
+:root[data-theme="dark"] {
+  --tool-claude: oklch(0.72 0.13 48);
+  --tool-claude-soft: oklch(0.3 0.06 45);
+  --tool-claude-fg: oklch(0.84 0.1 50);
+  --tool-codex: oklch(0.72 0.1 170);
+  --tool-codex-soft: oklch(0.3 0.05 170);
+  --tool-codex-fg: oklch(0.84 0.09 170);
+  --tool-agy: oklch(0.72 0.13 305);
+  --tool-agy-soft: oklch(0.3 0.07 305);
+  --tool-agy-fg: oklch(0.84 0.1 305);
+  --tool-opencode: oklch(0.72 0.1 235);
+  --tool-opencode-soft: oklch(0.3 0.05 235);
+  --tool-opencode-fg: oklch(0.84 0.08 235);
 }
 
 /* Neutros: herramienta desconocida. */

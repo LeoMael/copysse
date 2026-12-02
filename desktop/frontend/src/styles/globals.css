@@ -10,7 +10,9 @@
 
 /*
  * Sistema de diseño de copysse: paleta neutra + un acento, rejilla de 8 px, radios y sombras coherentes.
- * Los colores son variables: el tema oscuro solo las redefine (prefers-color-scheme), sin variantes dark:.
+ * Los colores son variables: el tema oscuro solo las redefine, sin variantes dark:. Qué tema se pinta lo dice
+ * <html data-theme> (light | dark), que pone el script de index.html antes del primer pintado y cambia Ajustes
+ * (src/lib/appearance.ts): «Sistema» sigue a prefers-color-scheme, también con la app abierta.
  */
 
 :root {
@@ -48,39 +50,54 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: oklch(0.17 0.006 265);
-    --surface: oklch(0.205 0.007 265);
-    --surface-muted: oklch(0.235 0.008 265);
-    --sidebar: oklch(0.185 0.007 265);
-    --foreground: oklch(0.95 0.004 265);
-    --muted-foreground: oklch(0.7 0.012 265);
-    --border: oklch(0.28 0.008 265);
-    --input: oklch(0.34 0.01 265);
-    --ring: oklch(0.7 0.15 276);
-    /* Primario de marca (#5658EE, cerca de #5B4BFF). 0.55 y no más claro: el texto blanco encima necesita 4.5:1 (5.1:1; hover 6.4:1).
-       primary-text 7.6:1 o más sobre fondo, superficies y barra lateral; 6.5:1 sobre primary-soft. */
-    --primary: oklch(0.55 0.22 276);
-    --primary-hover: oklch(0.5 0.22 276);
-    --primary-text: oklch(0.76 0.12 276);
-    --primary-foreground: oklch(0.99 0 0);
-    --primary-soft: oklch(0.29 0.07 276);
-    --primary-soft-foreground: oklch(0.84 0.075 276);
-    --success: oklch(0.72 0.14 155);
-    --success-soft: oklch(0.25 0.035 155);
-    --warning: oklch(0.8 0.13 80);
-    --warning-soft: oklch(0.255 0.03 75);
-    --warning-foreground: oklch(0.85 0.11 80);
-    --danger: oklch(0.66 0.19 25);
-    --danger-hover: oklch(0.6 0.2 25);
-    --danger-soft: oklch(0.26 0.045 25);
-    --disabled: oklch(0.27 0.008 265);
-    --disabled-foreground: oklch(0.6 0.01 265);
-    --overlay: oklch(0.05 0 0 / 0.6);
-    --shadow-color: 0 0% 0%;
-    color-scheme: dark;
-  }
+:root[data-theme="dark"] {
+  --background: oklch(0.17 0.006 265);
+  --surface: oklch(0.205 0.007 265);
+  --surface-muted: oklch(0.235 0.008 265);
+  --sidebar: oklch(0.185 0.007 265);
+  --foreground: oklch(0.95 0.004 265);
+  --muted-foreground: oklch(0.7 0.012 265);
+  --border: oklch(0.28 0.008 265);
+  --input: oklch(0.34 0.01 265);
+  --ring: oklch(0.7 0.15 276);
+  /* Primario de marca (#5658EE, cerca de #5B4BFF). 0.55 y no más claro: el texto blanco encima necesita 4.5:1 (5.1:1; hover 6.4:1).
+     primary-text 7.6:1 o más sobre fondo, superficies y barra lateral; 6.5:1 sobre primary-soft. */
+  --primary: oklch(0.55 0.22 276);
+  --primary-hover: oklch(0.5 0.22 276);
+  --primary-text: oklch(0.76 0.12 276);
+  --primary-foreground: oklch(0.99 0 0);
+  --primary-soft: oklch(0.29 0.07 276);
+  --primary-soft-foreground: oklch(0.84 0.075 276);
+  --success: oklch(0.72 0.14 155);
+  --success-soft: oklch(0.25 0.035 155);
+  --warning: oklch(0.8 0.13 80);
+  --warning-soft: oklch(0.255 0.03 75);
+  --warning-foreground: oklch(0.85 0.11 80);
+  --danger: oklch(0.66 0.19 25);
+  --danger-hover: oklch(0.6 0.2 25);
+  --danger-soft: oklch(0.26 0.045 25);
+  --disabled: oklch(0.27 0.008 265);
+  --disabled-foreground: oklch(0.6 0.01 265);
+  --overlay: oklch(0.05 0 0 / 0.6);
+  --shadow-color: 0 0% 0%;
+  color-scheme: dark;
+}
+
+/*
+ * Ajustes: el tamaño del texto escala toda la interfaz (todo mide en rem) y la densidad, los espacios (la unidad de
+ * Tailwind, --spacing). Los valores salen de <html data-text> y <html data-density>.
+ */
+:root {
+  --ui-scale: 1;
+}
+:root[data-text="large"] {
+  --ui-scale: 1.125;
+}
+:root[data-text="larger"] {
+  --ui-scale: 1.25;
+}
+:root[data-density="compact"] {
+  --spacing: 0.22rem;
 }
 
 @theme inline {
@@ -151,10 +168,11 @@
   #root {
     height: 100%;
   }
-  /* Todo lo demás va en rem: letra y espacios crecen un poco en ventanas grandes (16 px hasta 1536, 16,5 a 1920, 17,3 a
-     2560 y 19 a 3840). En porcentaje: respeta el tamaño de letra y el zoom del usuario. */
+  /* Todo lo demás va en rem: letra y espacios crecen en ventanas grandes (16 px hasta 1440, 17,6 a 1920, 19,7 a 2560
+     y 20,8 desde 3200), por el tamaño del texto de Ajustes (--ui-scale). En porcentaje: respeta el tamaño de letra y
+     el zoom del usuario. */
   html {
-    font-size: clamp(100%, calc(87.5% + 0.13vw), 125%);
+    font-size: calc(clamp(100%, 70% + 0.3333vw, 130%) * var(--ui-scale));
   }
   body {
     margin: 0;
@@ -197,8 +215,10 @@
 }
 
 /*
- * Apartados de un formulario (FlowGrid): una columna y, con ≥ 58 rem (@container form), dos. Es flex y no grid para que la
- * barra de acciones, que va dentro, pueda pegarse abajo. Lo que no es un apartado ocupa todo el ancho.
+ * Apartados de un formulario (FlowGrid): una columna, de arriba abajo en el orden en que se leen, y solo con ≥ 84 rem
+ * (@container form: una pantalla sin panel lateral en una ventana grande, o 4K) dos. Una columna con el resumen a la
+ * derecha no deja huecos: dos columnas de apartados de distinto alto, sí. Es flex y no grid para que la barra de
+ * acciones, que va dentro, pueda pegarse abajo. Lo que no es un apartado ocupa todo el ancho.
  */
 @utility flow-grid {
   display: flex;
@@ -209,7 +229,7 @@
     width: 100%;
     min-width: 0;
   }
-  @container form (min-width: 58rem) {
+  @container form (min-width: 84rem) {
     > :is(section, form):not([data-wide]),
     > [data-flow-stack] {
       width: calc(50% - var(--spacing) * 1.5);

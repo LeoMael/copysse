@@ -22,7 +22,7 @@ import { ContinueDialog } from "../manage/chats/ContinueDialog";
 import { goTo } from "../manage/chats/goTo";
 import { NEW_HANDOFF, type Navigate } from "../types";
 
-/** Cuántas: las que pasan de tres, solo si Inicio va en tres columnas (hay alto de sobra). */
+/** Cuántas: las que pasan de tres, solo si Inicio va en dos columnas (lo último tiene su propia columna). */
 const SHOWN = 6;
 
 interface RowProps {
@@ -48,7 +48,7 @@ function Row({ chat: c, toolName, account, onSend, onContinue, onHandoff }: RowP
   const title = sessionTitle(c.title);
   const status = chatStatus(c);
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 @max-[92rem]/page:nth-[n+4]:hidden">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 @max-[62rem]/page:nth-[n+4]:hidden">
       <ToolIcon tool={c.tool} name={toolName} size="sm" />
       <span className="flex min-w-48 flex-1 flex-col">
         <span className="truncate text-sm font-medium" title={title}>{title}</span>

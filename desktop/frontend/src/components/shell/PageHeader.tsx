@@ -20,7 +20,7 @@ export function PageHeader({ title, description, actions, back }: Props) {
             <ArrowLeft className="size-3.5" aria-hidden="true" /> {back.label}
           </button>
         )}
-        <h1 className="text-[1.375rem] font-semibold leading-8 tracking-[-0.02em]">{title}</h1>
+        <h1 className="text-[1.5rem] font-semibold leading-8 tracking-[-0.02em]">{title}</h1>
         {description && <p className="max-w-[90ch] text-sm text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

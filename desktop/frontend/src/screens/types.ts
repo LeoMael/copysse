@@ -1,5 +1,8 @@
-/** Las seis pantallas del menú. Lo demás son pestañas (tab) o acciones (handoff, flow) dentro de ellas. */
-export type ScreenId = "home" | "manage" | "send" | "receive" | "server" | "device";
+/**
+ * Las seis pantallas del menú y Ajustes (aparte, abajo del todo). Lo demás son pestañas (tab) o acciones (handoff, flow)
+ * dentro de ellas.
+ */
+export type ScreenId = "home" | "manage" | "send" | "receive" | "server" | "device" | "settings";
 
 export type ManageTab = "chats" | "skills" | "accounts";
 export type ReceiveTab = "server" | "file";

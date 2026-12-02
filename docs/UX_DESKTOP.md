@@ -1,6 +1,6 @@
 # UX de la app de escritorio
 
-Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-12-01 (v0.4.0, menú de 6, cuentas por su comando; diseño en [DISENO_v0.4.0.md](DISENO_v0.4.0.md)).
+Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-12-01 (v0.4.0, menú de 6 y Ajustes, cuentas por su comando, pantalla completa; diseño en [DISENO_v0.4.0.md](DISENO_v0.4.0.md)).
 
 Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a otro equipo y "Sesiones" se entendía como inicio de sesión. Después vio la app "poco profesional, con demasiados pasos y lenta" y, en la 0.3, con 14 entradas de menú que se repetían. De ahí salen los principios.
 
@@ -23,11 +23,11 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a
    - confirmación de peligro;
    - secretos solo en campos de contraseña no controlados;
    - texto nunca como HTML;
-   - nada de la cuenta ni ningún secreto en `localStorage`. La única excepción son las preferencias de la interfaz con valores de una lista cerrada, como la vista de Gestión → Cuentas (`useStoredChoice`).
+   - nada de la cuenta ni ningún secreto en `localStorage`. La única excepción son las preferencias de la interfaz con valores de una lista cerrada, como la vista de Gestión → Cuentas y los de Ajustes (`useStoredChoice`).
 
 ## Estructura de la ventana
 
-- **Menú lateral, seis entradas** (`NAV_ITEMS`; en una ventana estrecha pasa abajo). Lo demás son pestañas, apartados o acciones dentro de ellas:
+- **Menú lateral, seis entradas** (`NAV_ITEMS`; en una ventana estrecha pasa abajo) y, aparte y abajo del todo, **Ajustes** (engranaje, `SETTINGS_ITEM`; en la barra de abajo, el último). Lo demás son pestañas, apartados o acciones dentro de ellas:
 
   | Menú | Qué es |
   |---|---|
@@ -37,6 +37,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a
   | **Traer** | Pestañas *De mi servidor* y *De un archivo* |
   | **Servidor** | Pestañas *Sesiones*, *Conversaciones*, *Skills*, *Cuentas*, *Estado* y *Grupos* |
   | **Este equipo** | Preparar, el nombre del equipo y Diagnóstico |
+  | *Ajustes* (aparte) | Tema, tamaño del texto, densidad y Acerca de |
 
 - **No se pierde nada:** `App.actions.test.tsx` recorre cada acción de la v0.3.1 y comprueba que sigue accesible.
 - **Barra superior:** dónde estás y, a la derecha, el botón de Diagnóstico con su estado ("Todo bien" / "3 avisos"), que lleva a Este equipo. **No hay selector global de herramienta.**
@@ -64,11 +65,11 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a
 
 - **`Page` usa todo el ancho**, con un margen que crece con la ventana (`--gutter`); el tope (240 rem) solo se nota por encima de 4K. Los párrafos no pasan de unos 80-90 caracteres.
   - `full`: listas y paneles (Inicio, Gestión, Servidor, Este equipo).
-  - `form`: Llevar, Traer y los asistentes de Servidor. Los apartados (`FlowGrid`) van en una columna y, con ≥ 58 rem, en dos, en el orden en que se leen.
-- **Panel lateral** (`WizardAside`). Con ≥ 60 rem de contenido, una pantalla `form` muestra a la derecha "Resumen" (lo elegido) y "Qué pasará después" o "En el otro equipo", con los mismos pasos que dirá el éxito. Repite lo del formulario, nunca añade nada imprescindible.
+  - `form`: Llevar, Traer y los asistentes de Servidor. Los apartados (`FlowGrid`) van en una columna, en el orden en que se leen, con el panel lateral a la derecha: así no quedan huecos (dos columnas de apartados de distinto alto los dejaban). Solo con ≥ 84 rem de formulario (sin panel lateral en una ventana grande, o en 4K) van en dos. Las opciones grandes (`ChoiceRow`) van en fila con ≥ 42 rem y, si no, una debajo de otra.
+- **Panel lateral** (`WizardAside`). Con ≥ 60 rem de contenido, una pantalla `form` muestra a la derecha, fijo y de `clamp(16rem, 24 %, 28rem)`, "Resumen" (lo elegido) y "Qué pasará después" o "En el otro equipo", con los mismos pasos que dirá el éxito. Repite lo del formulario, nunca añade nada imprescindible.
 - **Lista y detalle** (`SplitView`, `Detail`). Gestión y Servidor abren "Ver" al lado de la lista si la zona de la lista mide ≥ 74 rem (ventanas de unos 1500 px) y, si no, en un diálogo. El detalle mide `clamp(35rem, 45 %, 76rem)`; con ≥ 160 rem el hueco está siempre, con un aviso de qué pulsar, para que la lista no cambie de forma al abrir uno. Lo que el CSS no puede decidir (dónde se abre un diálogo o un panel) lo mide `useWide`, que deja de mirar al desmontarse. El panel no es modal: recibe el foco, Escape lo cierra y el foco vuelve a quien lo abrió. Cambia de una cosa a otra al redimensionar.
-- **Columnas.** Inicio: una; dos con ≥ 62 rem de pantalla ("Seguir lo último" debajo, a todo el ancho) y tres con ≥ 92 rem (entonces enseña 6 conversaciones en vez de 3). Gestión → Conversaciones: con ≥ 80 rem de lista, cuenta, proyecto, último uso, mensajes, estado y tamaño en su columna. Cuentas: una columna por herramienta. Servidor → Estado y Este equipo: dos. Fichas, entregas y grupos: rejilla que se ajusta sola.
-- **Se decide con container queries** (`main`, `page`, `form`, `list`), no con el tamaño de la ventana, salvo el menú: barra abajo (< 640 px), iconos (< 1024 px) y, desde ahí, con nombres y más ancho cuanto mayor es la ventana. Todo mide en rem y la letra base crece un poco: 16 px hasta 1536 px de ancho, 16,5 a 1920, 17,3 a 2560 y 19 a 3840, sobre el tamaño del usuario.
+- **Columnas.** Inicio: una; dos con ≥ 62 rem de pantalla, que se llenan por separado: a la izquierda "Pide atención" y "Trabajando en tu servidor"; a la derecha "Seguir lo último" (6 conversaciones en vez de 3) y soltar un archivo. Gestión → Conversaciones: con ≥ 80 rem de lista, cuenta, proyecto, último uso, mensajes, estado y tamaño en su columna. Cuentas: una columna por herramienta. Servidor → Estado: una, a todo el ancho (el servidor, la franja "De un vistazo" y su estado). Este equipo: dos con ≥ 66 rem, la del diagnóstico algo más ancha (1 : 1,3). Entregas y grupos: rejilla que se ajusta sola; las celdas de una franja crecen hasta llenar su fila, sin huecos al final.
+- **Se decide con container queries** (`main`, `page`, `form`, `list`), no con el tamaño de la ventana, salvo el menú: barra abajo (< 640 px), iconos (< 1024 px) y, desde ahí, con nombres y más ancho cuanto mayor es la ventana (`clamp(14rem, 8rem + 6.5vw, 20rem)`: unos 266 px a 1920); desde 1280 px sus entradas son más altas y con letra e icono algo mayores. Todo mide en rem y la letra base crece con la ventana: 16 px hasta 1440 px de ancho, 17,6 a 1920 (texto de 15,4 px y títulos de 26 px), 19,7 a 2560 y 20,8 desde unos 2900, sobre el tamaño del usuario y multiplicado por el tamaño del texto de Ajustes.
 - **Diálogos.** Miden en rem y crecen algo con la ventana: los normales `clamp(32.5rem, 28vw, 42rem)`, los grandes `clamp(40rem, 36vw, 54rem)`, el visor de un chat `clamp(57.5rem, 72vw, 88rem)` y el de una skill `clamp(54rem, 66vw, 84rem)`; en un móvil, casi todo el ancho.
 - **Alto** (`Page fill`, variante `fill`). Gestión y Servidor, con ≥ 50 rem de alto, llenan la ventana: la cabecera y las pestañas se quedan y se desplaza la lista o el panel. Con menos alto se desplaza la pantalla entera. Nunca hay dos barras, salvo una lista virtualizada en una ventana baja.
 - **`ActionBar`:** el botón principal va en una barra pegada abajo, siempre visible, con a la izquierda qué falta o qué va a pasar. El botón dice lo que hace: "Crear archivo con 2 conversaciones", "Subir todo a vps". Gestión la usa para lo marcado ("Con las marcadas").
@@ -89,7 +90,7 @@ Llevar, Traer y los asistentes son **una sola pantalla con apartados numerados**
 
 1. **"Pide atención":** preparar el equipo, cuentas sin sesión, avisos de Diagnóstico y del servidor, cada uno con su botón. Sin nada: "Todo en orden: nada te pide hacer algo ahora."
 2. **"Trabajando en tu servidor"** (`HandoffStatus`; sin servidor no sale): una tarjeta por trabajo pasado desde este equipo, con su estado, "Traer de vuelta" y "Copiar comando para verlo". "Ver sesiones" lleva a Servidor → Sesiones. Sin ninguno, "Pasar un trabajo".
-3. **"Seguir lo último":** las 3 conversaciones más recientes (6 si Inicio va en tres columnas) de todas las cuentas, con su estado, "Copiar comando", "Enviar" y, si se puede, "Pasar al servidor". Si su herramienta tiene varias cuentas, dice de cuál es (`AccountName`).
+3. **"Seguir lo último":** las 3 conversaciones más recientes (6 si Inicio va en dos columnas) de todas las cuentas, con su estado, "Copiar comando", "Enviar" y, si se puede, "Pasar al servidor". Si su herramienta tiene varias cuentas, dice de cuál es (`AccountName`).
 4. **Soltar un archivo:** "Suelta aquí cualquier archivo de copysse". `DetectFile` mira el contenido y abre Traer → De un archivo. Es el único "importar archivo" fuera de Traer.
 
 ## Gestión
@@ -223,7 +224,7 @@ Las entregas de cuenta (`Deliveries`, sin secretos), las pendientes primero:
 ### Estado
 
 - La tarjeta del servidor ("Quitar de este equipo…", con "Borrar también todo lo que hay en el servidor", de peligro) y "Añadir servidor".
-- **De un vistazo:** copysse (allí y aquí, con "Instalar" o "Actualizar"), usuario (dedicado, sudo), claude, codex, tmux, git y espacio.
+- **De un vistazo:** copysse (allí y aquí, con "Instalar" o "Actualizar"), usuario (dedicado, sudo), claude, codex, tmux, git y espacio, en una sola caja con las celdas separadas por una línea (`StatusGrid`).
 - `server check` con los componentes de Diagnóstico: lo que pide atención (el sudo, en rojo) con su arreglo y lo correcto plegado.
 
 **Preparar mi servidor** (asistente): "Con qué usuario entrará copysse" (uno que ya tengo, o crear el dedicado con un administrador, que se usa una vez), "Dónde está tu servidor", "Qué hará copysse" y "Frase de tu espacio" dos veces. Con el dedicado, el diálogo enseña la orden como root y su confirmación de peligro; la contraseña de sudo llega como dato secreto. La huella del servidor la acepta el usuario en una terminal, nunca copysse.
@@ -288,6 +289,17 @@ Primero lo que falta por preparar, después el nombre del equipo y Diagnóstico.
 - **Lo correcto, plegado** por herramienta ("✓ 8 comprobaciones correctas").
 - **Iconos y color, no palabras repetidas.** Nada de "Correcto:" o "Aviso:" encima de cada línea. El nivel va en `aria-label`. Los iconos de nivel son los mismos en las líneas, los avisos y los toasts (`LevelIcon`).
 
+## Ajustes
+
+Abajo del todo en el menú, aparte de las seis tareas. Se aplica al momento, sin recargar, y se recuerda en este equipo (`useAppearance`, `useStoredChoice`, valores de lista cerrada; nada de cuentas ni secretos). Cada ajuste es una fila con qué es a la izquierda y sus opciones como tarjetas a la derecha, alineadas en tres columnas.
+
+- **Tema:** *Sistema* (por defecto; sigue el modo claro u oscuro del equipo, también si cambia con la app abierta), *Claro* u *Oscuro*.
+- **Tamaño del texto:** *Normal*, *Grande* (× 1,125) o *Más grande* (× 1,25). Escala toda la interfaz (todo mide en rem), así que las disposiciones pasan antes a las de una ventana más pequeña.
+- **Densidad:** *Cómoda* o *Compacta* (la unidad de espacio de Tailwind, `--spacing`, baja de 0,25 a 0,22 rem).
+- **Acerca de:** la versión (`productVersion` de `desktop/wails.json`), la licencia (MIT) y el enlace al código con "Copiar enlace": copysse no abre el navegador.
+
+Se aplican como atributos de `<html>` (`data-theme` = light | dark, `data-text`, `data-density`; `lib/appearance.ts`) que lee `globals.css`. Un script en `index.html` hace lo mismo **antes del primer pintado**, para que la app no destelle en claro al abrirse en oscuro; `appearance.test.ts` comprueba que decide lo mismo que la app.
+
 ## Diálogos de operación
 
 `OpDialog` muestra cada operación larga:
@@ -322,7 +334,7 @@ Los mensajes del backend nombran el menú de ahora (`internal/present/hints.go`)
 ## Estilo
 
 - **Sistema de diseño:** Tailwind v4 y primitivas de Radix al estilo shadcn/ui, con Inter incluida en la app y tokens en `src/styles/globals.css`.
-- Letra base de 14 px (0,875 rem), un color de acento y tema claro y oscuro según el sistema (`prefers-color-scheme`).
+- Letra base de 0,875 rem (14 px en una ventana normal, 15,4 a 1920), títulos de pantalla de 1,5 rem, un color de acento y tema claro u oscuro: el del sistema (`prefers-color-scheme`) o el elegido en Ajustes.
 - **Estados:**
   - vacíos con explicación y acción;
   - carga con esqueletos (nunca bloquea);
@@ -335,7 +347,7 @@ Los mensajes del backend nombran el menú de ahora (`internal/present/hints.go`)
   - cada región tiene nombre;
   - los botones de cada cuenta llevan la cuenta en su nombre accesible;
   - todo se puede hacer con teclado o con el ratón.
-- **Capturas de referencia:** `npm run screenshots`, en claro y en oscuro, a 1280×800, con `--size 960x640` para otros tamaños y `--only <nombre>` para algunas. `--sizes all` las hace de 390×844 a 3840×2160 y, además, redimensiona en vivo; falla si algo se desplaza de lado, se corta, tiene dos barras o, desde 1920, usa menos del 85 % del ancho (`scripts/layout-checks.mjs`). Las `01`-`21` son las pantallas y sus pestañas; `30`-`39`, los asistentes, llevar varias cosas y el nombre del equipo; `40`-`51`, detalles de cada flujo; `60`-`63`, diálogos.
+- **Capturas de referencia:** `npm run screenshots`, en claro y en oscuro, a 1280×800, con `--size 960x640` para otros tamaños y `--only <nombre>` para algunas. `--sizes all` las hace de 390×844 a 3840×2160 y, además, redimensiona en vivo; falla si algo se desplaza de lado, se corta, tiene dos barras o, desde 1920, usa menos del 85 % del ancho (`scripts/layout-checks.mjs`). Las `01`-`22` son las pantallas, sus pestañas y Ajustes; `30`-`39`, los asistentes, llevar varias cosas y el nombre del equipo; `40`-`51`, detalles de cada flujo; `60`-`63`, diálogos.
 
 ## Reglas de backend que la app da por hechas
 
