@@ -20,6 +20,10 @@ Todo en un sitio: **ver, leer, limpiar, llevar y traer** tus conversaciones, tus
 
 En la CLI: `session list|info|show|rm|prune|trash`, `ext show|inspect|rm|trash|fav|push|pull|remote`, `server sessions|session|account|chat show`, `device`, y `--json` en todo `ext`.
 
+- **Cada cuenta se nombra por su comando** (`claude`, `claude2`, `codex2`…) con el correo al lado: dos cuentas con el mismo correo ya no se confunden.
+- **Ajustes:** tema Sistema, Claro u Oscuro; tamaño del texto; densidad; y Acerca de.
+- **La ventana se adapta a su tamaño:** del portátil pequeño a pantallas 4K, con el detalle de una conversación o skill al lado de la lista en pantallas anchas.
+
 ## Consumo y fugas
 
 Con 150 conversaciones (767 MB), listar usa **15 MB** de memoria de Go como mucho (antes, 105), y el motor sin ventana, 39 MB (antes, 133). La app abierta 10 minutos con operaciones seguidas: de 255 a 269 MB en su proceso, casi todos bibliotecas de GTK y WebKit, y WebKit se estabiliza tras el arranque. Al cerrarla no queda nada: ni procesos, ni temporales, ni conexiones.
