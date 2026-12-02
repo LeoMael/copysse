@@ -16,11 +16,7 @@ La v0.3.1 es la última versión publicada ([NOTAS_v0.3.1.md](NOTAS_v0.3.1.md)).
 
 ### v0.4.0: hecha, falta publicar (2026-12-01). Retomar desde aquí
 
-> **Punto exacto (2026-12-01, 12:25). EN PAUSA por el usuario: no seguir hasta que diga «continúa con la v0.4.0».** Todo está en la rama `dev-0.4.0` (GitHub). Motor, CLI, app, tres rondas de revisión (`docs/revisiones-v0.4.0/`, `AUDITORIA_v0.4.0.md`), fugas y documentación: hechos. **App responsiva: casi terminada y sin cerrar** (el usuario paró al agente y canceló las capturas). Compila y pasan tsc, eslint y build; **no se ha pasado vitest sobre ella** ni terminado de revisar los tamaños (solo se han visto bien Inicio y Gestión con el chat a 1920×1080; capturas en `/var/tmp/copysse-responsivo`). El agente retocaba `sendAccount/AutoKey.tsx` y `ManualKey.tsx` al pararlo.
->
-> **Al retomar, en este orden:** (1) vitest completo una vez (`maxWorkers: 2`) y corregir; (2) sin volver a lanzar todas las capturas, mirar unas pocas pantallas a 1280, 1920 y 2560; (3) anchos en `UX_DESKTOP.md`; (4) textos: `mock/detect.ts` («skills, MCP…»), descripción de `SkillsOptions`, y matizar en la auditoría que no todos los arreglos de F8 se vieron fallar; (5) `make test-full`; (6) unir a `master`, CI a mano en los tres sistemas, etiqueta, release e instalar; (7) prueba en el VPS, avisando antes.
->
-> **Reglas del usuario:** nada de fugas; pocos agentes a la vez; no tomar capturas en masa.
+> **v0.4.0 publicada el 2026-12-01** (CI en Linux, Windows y macOS; instalada en el PC del usuario). Pendiente: probar en el VPS (actualizar allí copysse, avisando antes), límites de uso de cada cuenta, E7-E10, Windows/macOS reales y la v0.5.0.
 
 
 Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](diseno-v0.4.0.html). API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Rama **`dev-0.4.0`** (no se llama `v0.4.0` para no chocar con la etiqueta).
