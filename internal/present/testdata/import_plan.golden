@@ -1,7 +1,7 @@
 Paquete de mac?[2Jhola?mal (darwin), claude, creado 2026-11-13 10:30
 Proyecto original: /Users/u/repo
 Proyecto aquí:     /home/u/repo
-Cuenta:            trabajo (/home/u/.claude-trabajo)
+Cuenta:            trabajo (`claude-trabajo`, carpeta /home/u/.claude-trabajo)
   • aaaa-1111  2 KB  Arreglar el login
   • memoria del proyecto: OMITIDA (el paquete la trae; usa --with-memory solo si confías en su origen)
   • checkpoints → /home/u/.claude-trabajo/file-history

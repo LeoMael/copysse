@@ -25,7 +25,7 @@ export function SelectContent({ className, children, ...props }: ComponentProps<
   return (
     <S.Portal>
       <S.Content position="popper" sideOffset={4} className={cn(
-        "relative z-50 max-h-[min(var(--radix-select-content-available-height),360px)] min-w-[var(--radix-select-trigger-width)]",
+        "relative z-50 max-h-[min(var(--radix-select-content-available-height),22.5rem)] min-w-[var(--radix-select-trigger-width)]",
         "overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-md animate-in",
         className,
       )} {...props}>

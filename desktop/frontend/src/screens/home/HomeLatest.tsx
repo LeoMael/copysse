@@ -1,6 +1,7 @@
 import { ArrowUpFromLine, Copy, MessagesSquare, MonitorUp } from "lucide-react";
 import { useState } from "react";
 import type { LocalChat } from "../../bridge/chatTypes";
+import { AccountName } from "../../components/account/AccountName";
 import { CopyButton } from "../../components/CopyButton";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorNote } from "../../components/ErrorNote";
@@ -11,8 +12,9 @@ import { Button } from "../../components/ui/button";
 import { Card } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
 import { useChats } from "../../hooks/chatQueries";
-import { useTools } from "../../hooks/queries";
+import { useAllAccounts, useTools } from "../../hooks/queries";
 import { defaultServer, useServers } from "../../hooks/serverQueries";
+import { accountOf, toolsWithManyAccounts, type AccountNamed } from "../../lib/accounts";
 import { formatRelative, sessionTitle } from "../../lib/format";
 import { toolNameIn, usable } from "../../lib/tools";
 import { chatStatus } from "../manage/chats/chatStatus";
@@ -26,6 +28,8 @@ const SHOWN = 6;
 interface RowProps {
   chat: LocalChat;
   toolName: string;
+  /** Su cuenta, si su herramienta tiene varias (null = no hace falta decirla). */
+  account: AccountNamed | null;
   onSend: () => void;
   /** Está traspasada: antes de dar la orden para continuarla hay que avisar. */
   onContinue: () => void;
@@ -40,7 +44,7 @@ function ResumeButton({ chat: c, title, onContinue }: { chat: LocalChat; title: 
   return <Button size="sm" onClick={onContinue} aria-label={`Continuar «${title}»`}><Copy aria-hidden="true" /> Copiar comando…</Button>;
 }
 
-function Row({ chat: c, toolName, onSend, onContinue, onHandoff }: RowProps) {
+function Row({ chat: c, toolName, account, onSend, onContinue, onHandoff }: RowProps) {
   const title = sessionTitle(c.title);
   const status = chatStatus(c);
   return (
@@ -48,7 +52,10 @@ function Row({ chat: c, toolName, onSend, onContinue, onHandoff }: RowProps) {
       <ToolIcon tool={c.tool} name={toolName} size="sm" />
       <span className="flex min-w-48 flex-1 flex-col">
         <span className="truncate text-sm font-medium" title={title}>{title}</span>
-        <span className="truncate text-xs text-muted-foreground">{[toolName, c.project, formatRelative(c.lastUsed)].filter(Boolean).join(" · ")}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {toolName}{account && <> · <AccountName account={account} /></>}
+          {[c.project, formatRelative(c.lastUsed)].filter(Boolean).map((t) => ` · ${t}`)}
+        </span>
       </span>
       <Badge tone={status.tone}>{status.label}</Badge>
       <span className="flex flex-wrap gap-1.5">
@@ -64,6 +71,8 @@ function Row({ chat: c, toolName, onSend, onContinue, onHandoff }: RowProps) {
 export function HomeLatest({ onNavigate }: { onNavigate: Navigate }) {
   const chats = useChats();
   const tools = useTools().data;
+  const accounts = useAllAccounts().data;
+  const many = toolsWithManyAccounts(accounts);
   const server = defaultServer(useServers().data);
   const [asking, setAsking] = useState<LocalChat | null>(null);
   const list = (chats.data?.chats ?? []).filter((c) => !c.archived).slice(0, SHOWN);
@@ -81,6 +90,7 @@ export function HomeLatest({ onNavigate }: { onNavigate: Navigate }) {
           {list.map((c) => {
             const from = { tool: c.tool, account: c.account, chats: [c.id] };
             return <Row key={`${c.tool}/${c.account}/${c.id}`} chat={c} toolName={toolNameIn(tools, c.tool)}
+              account={many.has(c.tool) ? accountOf(accounts, c.tool, c.account) : null}
               onSend={() => onNavigate({ screen: "send", what: "chats", ...from })}
               onContinue={() => setAsking(c)}
               onHandoff={canHandoff(c) ? () => onNavigate({ screen: "server", tab: "sessions", handoff: NEW_HANDOFF, ...from }) : null} />;

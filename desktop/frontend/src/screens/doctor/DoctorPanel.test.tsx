@@ -11,7 +11,9 @@ describe("Diagnóstico", () => {
     expect(within(attention).getByText(/Otros usuarios pueden leer la carpeta/)).toBeInTheDocument();
     expect(within(attention).getByText(/Se arregla dejando la carpeta solo para ti/)).toBeInTheDocument();
     // Los nombres de las herramientas llegan con Tools(), que puede resolver después de DoctorChecks().
-    expect(await within(attention).findByText("Claude Code · cuenta trabajo")).toBeInTheDocument();
+    expect(await within(attention).findByText("Claude Code")).toBeInTheDocument();
+    // La cuenta, por su comando (con su correo al lado).
+    expect(within(attention).getByText("claude-trabajo", { selector: "code" })).toBeInTheDocument();
     expect(within(attention).getAllByRole("img", { name: /Aviso|Error/ }).length).toBe(3);
     const optional = screen.getByRole("region", { name: "Opcional" });
     expect(within(optional).getByText(/Si quieres usar copysse desde la terminal/)).toBeInTheDocument();

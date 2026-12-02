@@ -71,7 +71,7 @@ describe("Llave de acceso en línea: método automático", () => {
     await toKey(user);
     await user.click(screen.getByRole("button", { name: "Crear la llave automáticamente" }));
     const auto = screen.getByRole("region", { name: "Método automático" });
-    expect(await within(auto).findByRole("status")).toHaveTextContent("Esperando al navegador… autoriza el acceso con la cuenta mael@example.com.");
+    expect(await within(auto).findByRole("status")).toHaveTextContent("Esperando al navegador… autoriza el acceso con la cuenta claude · mael@example.com.");
     await screen.findByLabelText("Pega el código que muestra el navegador");
     await user.click(screen.getByRole("button", { name: "Prefiero hacerlo a mano" }));
     expect(cancel).toHaveBeenCalledWith("op-1");

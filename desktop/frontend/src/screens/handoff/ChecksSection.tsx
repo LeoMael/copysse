@@ -24,7 +24,7 @@ export function ChecksSection({ n, s }: { n: number; s: HandoffState }) {
     <FlowSection n={n} wide title="Comprobación" status={pending ? "pending" : plan.data?.ready ? "done" : "active"}
       description="copysse revisa el servidor con lo que has elegido, sin cambiar nada.">
       <ErrorNote message={plan.error} todo="comprueba que el servidor está encendido; después, «Volver a comprobar»." />
-      {plan.loading && <div role="status" aria-label="Comprobando el servidor…" className="flex flex-col gap-3"><Skeleton className="h-[74px]" /><Skeleton className="h-24" /></div>}
+      {plan.loading && <div role="status" aria-label="Comprobando el servidor…" className="flex flex-col gap-3"><Skeleton className="h-[4.625rem]" /><Skeleton className="h-24" /></div>}
       {plan.data && <DoctorSummary checks={list} where="en tu servidor" />}
       <CheckSection title="Requiere atención" checks={list.filter(isProblem)} onFix={s.onFix} busy={busy} />
       {plan.data && <OkGroups checks={list} nameOf={() => s.server} />}

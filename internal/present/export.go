@@ -17,7 +17,7 @@ func ExportPlanWith(pv *app.ExportPreview, o PlanOptions) Lines {
 	p := pv.Plan
 	out := info("Proyecto: " + san(p.Project.Cwd))
 	if !pv.Account.IsMain() {
-		out = out.add(KindInfo, "Cuenta:   "+san(pv.Account.Name)+" ("+san(pv.Account.Home)+")")
+		out = out.add(KindInfo, "Cuenta:   "+accountWho(pv.Account))
 	}
 	for _, s := range p.Sessions {
 		out = out.add(KindInfo, sessionLine(s))

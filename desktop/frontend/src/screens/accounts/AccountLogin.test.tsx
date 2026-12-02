@@ -18,11 +18,11 @@ function withoutSession() {
 describe("Gestión → Cuentas: iniciar sesión y comprobar con el servicio", () => {
   it("sin sesión la acción a la vista es «Iniciar sesión» y no se ofrece «Comprobar»", async () => {
     const { user } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />, withoutSession());
-    const clientes = await card("mael@clientes.example");
+    const clientes = await card("claude-clientes · mael@example.com");
     expect(clientes).toHaveTextContent("Sin iniciar");
-    expect(within(clientes).getByRole("button", { name: "Iniciar sesión en mael@clientes.example" })).toHaveAttribute("data-variant", "secondary");
+    expect(within(clientes).getByRole("button", { name: "Iniciar sesión en claude-clientes · mael@example.com" })).toHaveAttribute("data-variant", "secondary");
     expect(within(clientes).queryByRole("button", { name: /Comprobar/ })).toBeNull();
-    await user.click(within(clientes).getByRole("button", { name: "Más acciones para mael@clientes.example" }));
+    await user.click(within(clientes).getByRole("button", { name: "Más acciones para claude-clientes · mael@example.com" }));
     expect(screen.queryByRole("menuitem", { name: /Comprobar/ })).toBeNull();
   });
 
@@ -31,9 +31,9 @@ describe("Gestión → Cuentas: iniciar sesión y comprobar con el servicio", ()
     const start = vi.spyOn(bridge, "StartAccountLogin");
     const open = vi.spyOn(bridge, "openURL");
     const input = vi.spyOn(bridge, "Input");
-    await menuAction(user, "Más acciones para mael@clientes.example", "Iniciar sesión de nuevo");
+    await menuAction(user, "Más acciones para claude-clientes · mael@example.com", "Iniciar sesión de nuevo");
     expect(start).toHaveBeenCalledWith("claude", "clientes");
-    const dialog = await screen.findByRole("dialog", { name: "Iniciar sesión en mael@clientes.example" });
+    const dialog = await screen.findByRole("dialog", { name: "Iniciar sesión en claude-clientes · mael@example.com" });
     const link = await within(dialog).findByRole("group", { name: "Enlace" });
     expect(link).toHaveTextContent(URL);
     expect(open).not.toHaveBeenCalled();
@@ -49,13 +49,13 @@ describe("Gestión → Cuentas: iniciar sesión y comprobar con el servicio", ()
     expect(await within(dialog).findByText("Sesión iniciada en la cuenta claude-clientes.")).toBeInTheDocument();
     expectNowhere(CODE);
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
-    await waitFor(async () => expect(await card("mael@clientes.example")).toHaveTextContent("Sesión iniciada"));
+    await waitFor(async () => expect(await card("claude-clientes · mael@example.com")).toHaveTextContent("Sesión iniciada"));
   });
 
   it("si no se puede iniciar sesión desde la app (fallback), explica cómo hacerlo en una terminal", async () => {
     const { user } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />, withoutSession());
-    await user.click(await screen.findByRole("button", { name: "Iniciar sesión en mael@clientes.example" }));
-    const dialog = await screen.findByRole("dialog", { name: "Iniciar sesión en mael@clientes.example" });
+    await user.click(await screen.findByRole("button", { name: "Iniciar sesión en claude-clientes · mael@example.com" }));
+    const dialog = await screen.findByRole("dialog", { name: "Iniciar sesión en claude-clientes · mael@example.com" });
     await user.type(await within(dialog).findByLabelText("Pega el código que muestra el navegador"), "fallo-123");
     await user.click(within(dialog).getByRole("button", { name: "Enviar" }));
     expect(await within(dialog).findByText(/^No se pudo iniciar sesión desde la app\. Ve a Gestión → Cuentas → Iniciar sesión/)).toBeInTheDocument();
@@ -66,14 +66,14 @@ describe("Gestión → Cuentas: iniciar sesión y comprobar con el servicio", ()
   it("«Comprobar» explica que gasta cuota y no hace nada sin confirmar; luego enseña las líneas tal cual", async () => {
     const { user, bridge } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />);
     const live = vi.spyOn(bridge, "StartLiveCheck");
-    await user.click(await screen.findByRole("button", { name: "Comprobar mael@empresa.example" }));
-    let confirm = screen.getByRole("dialog", { name: "Comprobar mael@empresa.example" });
+    await user.click(await screen.findByRole("button", { name: "Comprobar claude-trabajo · mael@empresa.example" }));
+    let confirm = screen.getByRole("dialog", { name: "Comprobar claude-trabajo · mael@empresa.example" });
     expect(confirm).toHaveTextContent(/Gasta un poco de la cuota/);
     await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
     expect(live).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Comprobar mael@empresa.example" }));
-    confirm = screen.getByRole("dialog", { name: "Comprobar mael@empresa.example" });
+    await user.click(screen.getByRole("button", { name: "Comprobar claude-trabajo · mael@empresa.example" }));
+    confirm = screen.getByRole("dialog", { name: "Comprobar claude-trabajo · mael@empresa.example" });
     await user.click(within(confirm).getByRole("button", { name: "Comprobar" }));
     expect(live).toHaveBeenCalledWith("claude", "trabajo");
     const result = await screen.findByRole("dialog", { name: "Comprobar con el servicio" });
@@ -84,7 +84,7 @@ describe("Gestión → Cuentas: iniciar sesión y comprobar con el servicio", ()
   it("una cuenta con sesión de verdad tiene «Comprobar con el servicio» en el menú «…»", async () => {
     const { user, bridge } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={() => {}} />);
     const live = vi.spyOn(bridge, "StartLiveCheck");
-    await menuAction(user, "Más acciones para mael@clientes.example", "Comprobar con el servicio");
+    await menuAction(user, "Más acciones para claude-clientes · mael@example.com", "Comprobar con el servicio");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Comprobar" }));
     expect(live).toHaveBeenCalledWith("claude", "clientes");
   });

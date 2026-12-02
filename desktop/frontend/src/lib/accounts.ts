@@ -2,9 +2,50 @@
 import type { Account } from "../bridge/types";
 import type { Status } from "./status";
 
-/** Cada cuenta se muestra por su correo cuando se conoce y, si no, por su comando. */
-export function accountLabel(a: Pick<Account, "email" | "command" | "name">): string {
-  return a.email || a.command || a.name;
+/** Lo que hace falta para nombrar una cuenta. Una de otro equipo (el servidor) no tiene comando aquí: `command = ""`. */
+export type AccountNamed = Pick<Account, "email" | "command" | "name">;
+
+/** El nombre de una cuenta en palabras: «cuenta principal» (`""` o `default`) o «cuenta 2». */
+export function accountNameText(name: string): string {
+  return name === "" || name === "default" ? "cuenta principal" : `cuenta ${name}`;
+}
+
+/**
+ * Las dos partes con las que se muestra una cuenta. Lo que la distingue es su comando (`claude2`): varias cuentas pueden
+ * tener el mismo correo. Al lado, en secundario, el correo o, sin él, su nombre. Una cuenta de otro equipo (`device`), sin
+ * comando aquí, se nombra por su nombre y el equipo.
+ */
+export function accountParts(a: AccountNamed, device = ""): { command: string; detail: string } {
+  if (!a.command && device) return { command: "", detail: `${accountNameText(a.name)} de ${device}` };
+  return { command: a.command, detail: a.email || accountNameText(a.name) };
+}
+
+/** La cuenta en una línea de texto: «claude2 · ana@x.es», «claude2 · cuenta 2» o «cuenta 2 de servidor». */
+export function accountLabel(a: AccountNamed, device = ""): string {
+  const { command, detail } = accountParts(a, device);
+  return command ? `${command} · ${detail}` : detail;
+}
+
+/** La cuenta `name` de `tool` en este equipo (`""` o `default`: la principal); undefined si no se conoce. */
+export function findAccount<T extends Pick<Account, "tool" | "name" | "main">>(accounts: T[] | undefined, tool: string, name: string): T | undefined {
+  const mine = accounts?.filter((a) => a.tool === tool) ?? [];
+  return mine.find((a) => a.name === name) ?? (name === "" || name === "default" ? mine.find((a) => a.main) : undefined);
+}
+
+/** Una cuenta de la que solo se sabe el nombre (la de otro equipo, o una que aquí no está): sin comando ni correo. */
+export function namedOnly(name: string): AccountNamed {
+  return { command: "", email: "", name };
+}
+
+/** Para nombrar una cuenta de la que solo se sabe herramienta y nombre: la de este equipo si se conoce y, si no, su nombre. */
+export function accountOf(accounts: Account[] | undefined, tool: string, name: string): AccountNamed {
+  return findAccount(accounts, tool, name) ?? namedOnly(name);
+}
+
+/** Las herramientas con más de una cuenta: solo en ellas hace falta decir de cuál es algo. */
+export function toolsWithManyAccounts(accounts: Pick<Account, "tool">[] | undefined): Set<string> {
+  const seen = new Set<string>();
+  return new Set((accounts ?? []).filter((a) => seen.has(a.tool) || !seen.add(a.tool)).map((a) => a.tool));
 }
 
 /** Pista junto al correo cuando no lo dio la llave de acceso con la que entra la cuenta. */

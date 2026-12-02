@@ -3,6 +3,7 @@ import type { ExtTrash } from "../../../bridge/extTypes";
 import { EmptyState } from "../../../components/EmptyState";
 import { ErrorNote } from "../../../components/ErrorNote";
 import { ExtBadges } from "../../../components/ext/ExtBadges";
+import { PlaceName } from "../../../components/ext/PlaceName";
 import { usePlaces } from "../../../components/ext/usePlaces";
 import { LineList } from "../../../components/LineList";
 import { OpDialog } from "../../../components/op/OpDialog";
@@ -17,7 +18,7 @@ import { TRASH_RULE, trashExpiry } from "../../../lib/trash";
 
 /** La papelera de skills: 30 días para recuperarlas; vaciarla es para siempre (acción de peligro). */
 export function SkillsTrash({ trash }: { trash: Query<ExtTrash> }) {
-  const { place } = usePlaces();
+  const { tool, who } = usePlaces();
   const op = useOperation();
   const busy = op.state.phase !== "idle";
   const t = trash.data;
@@ -37,7 +38,7 @@ export function SkillsTrash({ trash }: { trash: Query<ExtTrash> }) {
                 <ToolIcon tool={e.tool} size="sm" />
                 <span className="flex min-w-52 flex-1 flex-col gap-0.5">
                   <span className="flex flex-wrap items-center gap-1.5"><span className="text-sm font-medium break-all">{e.name}</span><ExtBadges kind={e.kind} runsCode={false} secrets={false} /></span>
-                  <span className="text-xs text-muted-foreground">{place(e)} · {formatSize(e.size)} · borrada {formatRelative(e.deletedAt)}, {trashExpiry(e)}</span>
+                  <span className="text-xs text-muted-foreground"><PlaceName tool={tool(e.tool)} who={who(e)} /> · {formatSize(e.size)} · borrada {formatRelative(e.deletedAt)}, {trashExpiry(e)}</span>
                   {e.problem && <span className="break-words text-xs text-warning">{e.problem}</span>}
                 </span>
                 <Button size="sm" disabled={busy} onClick={() => void op.run((b) => (e.problem ? b.StartExtTrashRecover([e.id]) : b.StartExtTrashRestore([e.id])))} aria-label={`${e.problem ? "Recuperar" : "Restaurar"} «${e.name}»`}><RotateCcw aria-hidden="true" /> {e.problem ? "Recuperar" : "Restaurar"}</Button>

@@ -65,7 +65,7 @@ func importHeader(pv *app.ImportPreview) Lines {
 			san(string(m.Tool)), m.CreatedAt.Local().Format("2006-01-02 15:04")),
 		"Proyecto original: "+san(firstNonEmpty(pv.Plan.Summary.Source.Cwd, m.Project.Cwd)),
 		"Proyecto aquí:     "+san(pv.Plan.Summary.DestCwd),
-		"Cuenta:            "+san(pv.Account.Name)+" ("+san(pv.Account.Home)+")",
+		"Cuenta:            "+accountWho(pv.Account),
 	)
 	if pv.Native != nil {
 		out = out.add(KindWarn, "Importación con la propia herramienta (su CLI): --dry-run no puede simularla.")

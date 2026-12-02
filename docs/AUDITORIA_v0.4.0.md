@@ -137,7 +137,7 @@ Windows y macOS reales; NFS de verdad; la ventana real de Wails en todos los flu
 
 ## Revisión final
 
-Sobre el árbol de las 11:33 del 2026-12-01 (lo posterior a la segunda revisión). 0 altos, 1 medio y 9 bajos; nada bloqueaba publicar. Cada arreglo lleva su prueba, y se comprobó que falla sin él (menos en F8, que son pruebas, y F10).
+Sobre el árbol de las 11:33 del 2026-12-01 (lo posterior a la segunda revisión). 0 altos, 1 medio y 9 bajos; nada bloqueaba publicar. Cada arreglo lleva su prueba, pero no de todos se vio la prueba fallar sin él: en F5, F8 (son arreglos de las propias pruebas) y F9 (`extFail`, el código 2 en las órdenes de `ext`) no todos los casos se vieron fallar antes de arreglarlos; F10 no se toca.
 
 | Id | Hallazgo | Cómo quedó |
 |---|---|---|

@@ -4,6 +4,7 @@ import { FlowSection } from "../../components/flow/FlowSection";
 import { RadioCard, RadioGroup } from "../../components/ui/radio-group";
 import { Skeleton } from "../../components/ui/skeleton";
 import { useTools } from "../../hooks/queries";
+import { accountNameText } from "../../lib/accounts";
 import { formatRelative } from "../../lib/format";
 import { toolNameIn } from "../../lib/tools";
 import { METHOD_NAME } from "../sendAccount/sendForm";
@@ -27,7 +28,7 @@ export function DeliverySection({ n, s, serverName }: { n: number; s: ServerRece
       {pendingList.length > 0 && (
         <RadioGroup aria-label="Qué entrega instalar" value={delivery?.id ?? ""} onValueChange={s.pick}>
           {pendingList.map((d, i) => (
-            <RadioCard key={d.id} value={d.id} recommended={i === 0 && !d.noPassphrase} title={`${toolNameIn(tools, d.tool)} · cuenta ${d.account === "default" ? "principal" : d.account}`}>
+            <RadioCard key={d.id} value={d.id} recommended={i === 0 && !d.noPassphrase} title={`${toolNameIn(tools, d.tool)} · ${accountNameText(d.account)}`}>
               Dejada desde {d.from} {formatRelative(d.createdAt)} · {METHOD_NAME[d.mode]} · caduca {formatRelative(d.expiresAt)}{d.noPassphrase ? " · sin frase" : ""}.
             </RadioCard>
           ))}

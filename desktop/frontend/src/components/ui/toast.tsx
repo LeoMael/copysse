@@ -7,7 +7,7 @@ import { LevelIcon } from "../lines/LevelIcon";
 export const ToastProviderRoot = T.Provider;
 
 export function ToastViewport() {
-  return <T.Viewport className="fixed bottom-4 right-4 z-[60] flex w-[360px] max-w-[calc(100vw-32px)] flex-col gap-2 outline-none" />;
+  return <T.Viewport className="fixed bottom-4 right-4 z-[60] flex w-[22.5rem] max-w-[calc(100vw-2rem)] flex-col gap-2 outline-none" />;
 }
 
 interface Props {

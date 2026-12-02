@@ -10,7 +10,7 @@ export function detectFile(path: string): FileKind {
     return { kind: "account", detail: [{ kind: "info", text: "Archivo cifrado con una cuenta (inicio de sesión)." }] };
   }
   if (name.startsWith("extensiones-")) {
-    return { kind: "extensions", detail: [{ kind: "info", text: "Paquete de extensiones de claude (skills, MCP…)." }, { kind: "info", text: "Creado en portatil-ana el 2026-11-28 10:00." }] };
+    return { kind: "extensions", detail: [{ kind: "info", text: "Paquete de extensiones de claude (skills, commands, agents o reglas)." }, { kind: "info", text: "Creado en portatil-ana el 2026-11-28 10:00." }] };
   }
   if (name.endsWith(".copysse") || name.startsWith("conversaciones-")) {
     return { kind: "conversations", detail: [{ kind: "info", text: "Paquete de conversaciones de copysse." }] };

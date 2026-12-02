@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Bridge } from "../../../bridge/api";
 import { createMockBridge } from "../../../bridge/mock";
 import { renderWithBridge } from "../../../test/render";
+import { sameEmailBridge } from "../../../test/sameEmail";
 import { menuAction, selectOption } from "../../../test/ui";
 import { ManageScreen } from "../ManageScreen";
 
@@ -12,10 +13,21 @@ const row = async (title: string) => (await rows()).find((r) => r.textContent?.i
 const PAGOS = "1a2b3c4d-0000-4000-8000-000000000002";
 
 describe("Gestión → Conversaciones: la lista", () => {
+  it("dos cuentas con el mismo correo se distinguen por su comando, en la fila y en el filtro", async () => {
+    const { user } = open(sameEmailBridge());
+    const l = within(await list());
+    expect((await l.findAllByText("claude", { selector: "code" })).length).toBeGreaterThan(0);
+    expect(l.getAllByText("claude-trabajo", { selector: "code" }).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole("combobox", { name: "Cuenta" }));
+    const listbox = within(await screen.findByRole("listbox"));
+    expect(listbox.getByRole("option", { name: "Claude Code · claude · mael@example.com" })).toBeInTheDocument();
+    expect(listbox.getByRole("option", { name: "Claude Code · claude-trabajo · mael@example.com" })).toBeInTheDocument();
+  });
+
   it("cada una con su herramienta, cuenta, proyecto, último uso, mensajes, estado y tamaño; lo aproximado, con ≈", async () => {
     open();
     const r = await row("Migrar el login a OAuth");
-    expect(r).toHaveTextContent(/Claude Code · mael@example\.com · api · .+ · ≈ 174 mensajes/);
+    expect(r).toHaveTextContent(/Claude Code · claude · mael@example\.com · api · .+ · ≈ 174 mensajes/);
     expect(r).toHaveTextContent("Abierta ahora");
     expect(r).toHaveTextContent("2.5 MB");
     expect(await row("Refactor del router")).toHaveTextContent("Trabajando en vps");

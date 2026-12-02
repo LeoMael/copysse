@@ -1,3 +1,4 @@
+import type { Account } from "../../../bridge/types";
 import type { LocalChat } from "../../../bridge/chatTypes";
 import { accountOptions, canTrash, commonAccount, messagesText, NO_FILTER, projectOptions, sizeText, statusOptions, visibleChats, whyNoTrash } from "./chatRows";
 import { chatStatus } from "./chatStatus";
@@ -32,8 +33,12 @@ describe("La lista de conversaciones", () => {
   });
 
   it("las opciones salen de lo que hay", () => {
-    expect(accountOptions(CHATS, undefined, undefined).map((o) => [o.value, o.label])).toEqual([["claude", "Claude Code"], ["claude/default", "Claude Code · principal"],
-      ["claude/2", "Claude Code · 2"], ["codex", "Codex"]]);
+    expect(accountOptions(CHATS, undefined, undefined).map((o) => [o.value, o.label])).toEqual([["claude", "Claude Code"], ["claude/default", "Claude Code · cuenta principal"],
+      ["claude/2", "Claude Code · cuenta 2"], ["codex", "Codex"]]);
+    // Con las cuentas de este equipo, por su comando: dos con el mismo correo se distinguen.
+    const same = (name: string, command: string) => ({ tool: "claude", name, command, email: "ana@x.es", main: name === "default" }) as Account;
+    expect(accountOptions(CHATS, undefined, [same("default", "claude"), same("2", "claude2")]).map((o) => o.label).slice(1, 3))
+      .toEqual(["Claude Code · claude · ana@x.es", "Claude Code · claude2 · ana@x.es"]);
     expect(projectOptions(CHATS).map((o) => o.label)).toEqual(["api", "web"]);
     expect(statusOptions(CHATS).map((o) => o.value)).toEqual(["open", "up_to_date", "local_only"]);
   });

@@ -1,4 +1,4 @@
-import { accountLabel, accountStatus, defaultCommand, emailViaToken, previewAccounts, suggestAccount } from "./accounts";
+import { accountLabel, accountParts, accountStatus, defaultCommand, findAccount, toolsWithManyAccounts, emailViaToken, previewAccounts, suggestAccount } from "./accounts";
 
 const acc = (tool: string, name: string, command: string) => ({ tool, name, command });
 
@@ -16,9 +16,27 @@ describe("nombres de cuenta", () => {
     expect(defaultCommand("codex", "trabajo")).toBe("codex-trabajo");
   });
 
-  it("se muestran por el correo y, si no se conoce, por el comando", () => {
-    expect(accountLabel({ email: "ana@x.es", command: "claude2", name: "2" })).toBe("ana@x.es");
-    expect(accountLabel({ email: "", command: "claude2", name: "2" })).toBe("claude2");
+  it("se nombran por su comando y, al lado, el correo o su nombre: dos con el mismo correo se distinguen", () => {
+    expect(accountLabel({ email: "ana@x.es", command: "claude", name: "default" })).toBe("claude · ana@x.es");
+    expect(accountLabel({ email: "ana@x.es", command: "claude2", name: "2" })).toBe("claude2 · ana@x.es");
+    expect(accountLabel({ email: "", command: "claude2", name: "2" })).toBe("claude2 · cuenta 2");
+    expect(accountLabel({ email: "", command: "claude", name: "default" })).toBe("claude · cuenta principal");
+    expect(accountParts({ email: "ana@x.es", command: "codex2", name: "2" })).toEqual({ command: "codex2", detail: "ana@x.es" });
+  });
+
+  it("una cuenta de otro equipo, sin comando aquí, por su nombre y el equipo", () => {
+    expect(accountLabel({ email: "", command: "", name: "2" }, "vps")).toBe("cuenta 2 de vps");
+    expect(accountLabel({ email: "", command: "", name: "default" }, "mael@pc")).toBe("cuenta principal de mael@pc");
+    expect(accountLabel({ email: "", command: "", name: "2" })).toBe("cuenta 2");
+  });
+
+  it("busca la cuenta de este equipo; «default» o vacío es la principal", () => {
+    const all = [{ tool: "claude", name: "personal", main: true, command: "claude", email: "a@x.es" }, { tool: "claude", name: "2", main: false, command: "claude2", email: "a@x.es" }];
+    expect(findAccount(all, "claude", "2")?.command).toBe("claude2");
+    expect(findAccount(all, "claude", "default")?.command).toBe("claude");
+    expect(findAccount(all, "claude", "")?.command).toBe("claude");
+    expect(findAccount(all, "codex", "2")).toBeUndefined();
+    expect([...toolsWithManyAccounts([...all, { tool: "codex" }])]).toEqual(["claude"]);
   });
 
   it("«vía llave de acceso» solo si el correo no lo dio la sesión en uso", () => {

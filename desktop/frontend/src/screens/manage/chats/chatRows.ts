@@ -2,7 +2,7 @@
 import type { ChatApprox, ChatRef, LocalChat } from "../../../bridge/chatTypes";
 import type { Account, Tool } from "../../../bridge/types";
 import type { Option } from "../../../components/form/SelectField";
-import { accountLabel } from "../../../lib/accounts";
+import { accountLabel, accountOf } from "../../../lib/accounts";
 import { countText, formatSize } from "../../../lib/format";
 import { toolNameIn } from "../../../lib/tools";
 import { STATUS_NAMES, statusId, type ChatStatusId } from "./chatStatus";
@@ -78,12 +78,6 @@ export function messagesText(c: LocalChat): string {
 export const sizeText = (c: LocalChat) => mark(c, "size", formatSize(c.size));
 export const totalSize = (chats: LocalChat[]) => formatSize(chats.reduce((n, c) => n + c.size, 0));
 
-export function accountName(accounts: Account[] | undefined, c: Pick<ChatRef, "tool" | "account">): string {
-  const a = accounts?.find((x) => x.tool === c.tool && x.name === c.account);
-  if (a) return accountLabel(a);
-  return c.account === "default" || c.account === "" ? "principal" : c.account;
-}
-
 const pairs = (chats: LocalChat[]) => [...new Map(chats.map((c) => [`${c.tool}/${c.account}`, c])).entries()];
 
 /** Cada herramienta y, si tiene conversaciones en varias cuentas, cada cuenta. */
@@ -93,7 +87,7 @@ export function accountOptions(chats: LocalChat[], tools: Tool[] | undefined, ac
   for (const tool of new Set(chats.map((c) => c.tool))) {
     const mine = all.filter(([, c]) => c.tool === tool);
     out.push({ value: tool, label: toolNameIn(tools, tool) });
-    if (mine.length > 1) for (const [value, c] of mine) out.push({ value, label: `${toolNameIn(tools, tool)} · ${accountName(accounts, c)}` });
+    if (mine.length > 1) for (const [value, c] of mine) out.push({ value, label: `${toolNameIn(tools, tool)} · ${accountLabel(accountOf(accounts, c.tool, c.account))}` });
   }
   return out;
 }

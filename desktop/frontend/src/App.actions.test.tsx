@@ -21,7 +21,7 @@ const item = (name: string): Step => async (u) => u.click(await screen.findByRol
 const drop = (name: string): Step => async () => fireEvent.drop((await screen.findAllByTestId("dropzone"))[0]!, { dataTransfer: { files: [new File(["x"], name)] } });
 
 const ACCOUNTS = [menu("Gestión"), tab("Cuentas")];
-const accountMenu = [...ACCOUNTS, button("Más acciones para mael@empresa.example")];
+const accountMenu = [...ACCOUNTS, button("Más acciones para claude-trabajo · mael@empresa.example")];
 // «Qué» son casillas (se pueden llevar varias cosas); conversaciones llega marcada.
 const SEND_ACCOUNT = [menu("Llevar"), checkbox("Cuenta"), checkbox("Conversaciones")];
 const SEND_FILE = [...SEND_ACCOUNT, radio(/^Archivo/)];
@@ -112,7 +112,7 @@ const ACTIONS: Action[] = [
   a("Mis cuentas → Ponerle un nombre propio", [...ACCOUNTS, button("Añadir cuentas")], "button", "Ponerle un nombre propio"),
   a("Mis cuentas → Usar por defecto", accountMenu, "menuitem", "Usar por defecto", ["StartUseAccount"]),
   a("Mis cuentas → Iniciar sesión", accountMenu, "menuitem", /^Iniciar sesión/, ["StartAccountLogin"]),
-  a("Mis cuentas → Comprobar con el servicio", ACCOUNTS, "button", "Comprobar mael@empresa.example", ["StartLiveCheck"]),
+  a("Mis cuentas → Comprobar con el servicio", ACCOUNTS, "button", "Comprobar claude-trabajo · mael@empresa.example", ["StartLiveCheck"]),
   a("Mis cuentas → Llevar a otro equipo", accountMenu, "menuitem", "Llevar a otro equipo"),
   a("Mis cuentas → Traer de un archivo", accountMenu, "menuitem", "Traer de un archivo"),
   a("Mis cuentas → Volver a copiar mi sesión", ACCOUNTS, "button", /^Volver a copiar mi sesión en/),

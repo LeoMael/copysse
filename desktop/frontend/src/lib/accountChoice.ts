@@ -1,7 +1,7 @@
 // Elegir una cuenta de cualquier herramienta: la herramienta se deduce de la cuenta elegida.
 // Lógica pura (sin React): agrupar, elegir la de por defecto y codificar la elección para un desplegable.
 import type { Account, Caps, Tool } from "../bridge/types";
-import { accountLabel, accountStatus } from "./accounts";
+import { accountLabel, accountNameText, accountParts, accountStatus } from "./accounts";
 import { usable } from "./tools";
 
 /** Una cuenta concreta. `account = ""` es la principal (contrato del puente). */
@@ -12,7 +12,7 @@ export interface AccountRef {
 
 export interface AccountOption {
   ref: AccountRef;
-  /** Cómo se llama para el usuario: el correo o el comando, y «(principal)». */
+  /** Cómo se llama para el usuario, en texto: el comando y el correo, y «(principal)». */
   label: string;
   /** El estado en pocas palabras ("Sesión iniciada"); "" si no se sabe. */
   hint: string;
@@ -25,8 +25,13 @@ export interface AccountGroup {
   options: AccountOption[];
 }
 
+/** Se añade «(principal)» a la principal, salvo si su nombre ya lo dice («cuenta principal»). */
+export function saysMain(a: Pick<Account, "email" | "command" | "name" | "main">): boolean {
+  return a.main && accountParts(a).detail !== accountNameText("");
+}
+
 function optionOf(a: Account): AccountOption {
-  return { ref: { tool: a.tool, account: a.name }, label: `${accountLabel(a)}${a.main ? " (principal)" : ""}`, hint: accountStatus(a).label, account: a };
+  return { ref: { tool: a.tool, account: a.name }, label: `${accountLabel(a)}${saysMain(a) ? " (principal)" : ""}`, hint: accountStatus(a).label, account: a };
 }
 
 /** La herramienta no enumera cuentas: se ofrece su principal, que el backend resuelve con "". */

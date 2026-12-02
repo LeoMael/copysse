@@ -10,7 +10,7 @@ Se ejecutará: ssh pc -- copysse auth receive
 El secreto viaja cifrado por ssh, por la entrada estándar: no aparece en la línea de comandos ni en archivos temporales.
 ----
 Credenciales recibidas de la cuenta trabajo en ?[2Jhola?mal (creadas 2026-11-13 10:30).
-Destino: cuenta trabajo (/home/u/.claude-trabajo)
+Destino: cuenta trabajo (`claude-trabajo`, carpeta /home/u/.claude-trabajo)
 ----
 Listo: t.copysse-auth (permisos 600).
 En el otro equipo: copysse auth import t.copysse-auth --account trabajo

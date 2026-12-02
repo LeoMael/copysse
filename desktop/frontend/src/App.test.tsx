@@ -52,12 +52,12 @@ describe("El menú, las pestañas y la barra superior", () => {
     await user.click(nav().getByRole("button", { name: "Llevar" }));
     await user.click(await screen.findByRole("radio", { name: /^Archivo/ }));
     const picker = await screen.findByRole("combobox", { name: "Cuenta" });
-    expect(picker).toHaveTextContent("mael@example.com (principal)");
+    expect(picker).toHaveTextContent("claude · mael@example.com (principal)");
     await user.click(picker);
     const listbox = await screen.findByRole("listbox");
     const groups = within(listbox).getAllByRole("group").map((g) => g.textContent);
     expect(groups).toEqual([expect.stringMatching(/^CCClaude Code/), expect.stringMatching(/^CXCodex/), expect.stringMatching(/^AGAntigravity.*experimental/)]);
-    await user.click(within(listbox).getByRole("option", { name: "agy2, Antigravity" }));
+    await user.click(within(listbox).getByRole("option", { name: "agy2 · cuenta 2, Antigravity" }));
     expect(screen.getByRole("combobox", { name: "Cuenta" })).toHaveTextContent("Antigravity");
   });
 
@@ -66,9 +66,9 @@ describe("El menú, las pestañas y la barra superior", () => {
     await user.click(nav().getByRole("button", { name: "Gestión" }));
     await user.click(screen.getByRole("tab", { name: "Cuentas" }));
     const claude = within(await screen.findByRole("region", { name: "Claude Code" }));
-    await user.click(claude.getByRole("button", { name: "Más acciones para mael@empresa.example" }));
+    await user.click(claude.getByRole("button", { name: "Más acciones para claude-trabajo · mael@empresa.example" }));
     await user.click(await screen.findByRole("menuitem", { name: "Llevar a otro equipo" }));
-    expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("mael@empresa.example");
+    expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("claude-trabajo · mael@empresa.example");
     expect(screen.getByRole("checkbox", { name: "Cuenta" })).toBeChecked();
   });
 
@@ -91,11 +91,11 @@ describe("El menú, las pestañas y la barra superior", () => {
       await user.click(screen.getByRole("tab", { name: "Cuentas" }));
     };
     await openAccounts();
-    await within(await screen.findByRole("region", { name: "Claude Code" })).findByRole("listitem", { name: "mael@example.com" });
+    await within(await screen.findByRole("region", { name: "Claude Code" })).findByRole("listitem", { name: "claude · mael@example.com" });
     const calls = accounts.mock.calls.length;
     await user.click(nav().getByRole("button", { name: "Inicio" }));
     await openAccounts();
-    expect(within(screen.getByRole("region", { name: "Claude Code" })).getByRole("listitem", { name: "mael@example.com" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Claude Code" })).getByRole("listitem", { name: "claude · mael@example.com" })).toBeInTheDocument();
     await user.click(nav().getByRole("button", { name: "Llevar" }));
     await user.click(await screen.findByRole("checkbox", { name: "Cuenta" }));
     expect(await screen.findAllByRole("combobox", { name: "Cuenta" })).not.toHaveLength(0);

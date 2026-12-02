@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { createMockBridge } from "../../../bridge/mock";
 import { renderWithBridge } from "../../../test/render";
+import { sameEmailBridge } from "../../../test/sameEmail";
 import { selectOption } from "../../../test/ui";
 import { ManageSkills } from "./ManageSkills";
 
@@ -10,16 +11,24 @@ function setup() {
 }
 const list = async () => within(await screen.findByRole("list", { name: "Skills" }));
 const names = async () => (await list()).getAllByRole("checkbox").map((c) => c.getAttribute("aria-label"));
-const PERSONAL = "Claude Code (mael@example.com)";
+const PERSONAL = "Claude Code (claude · mael@example.com)";
 
 describe("Gestión → Skills", () => {
   it("cada fila dice qué es, si ejecuta código, si lleva secretos y en qué otras cuentas está", async () => {
     setup();
     const row = (await (await list()).findByRole("checkbox", { name: `Marcar «desplegar» de ${PERSONAL}` })).closest("li")!;
-    await waitFor(() => expect(row).toHaveTextContent("Distinta en Claude Code (mael@empresa.example)"));
+    await waitFor(() => expect(row).toHaveTextContent("Distinta en Claude Code (claude-trabajo · mael@empresa.example)"));
     for (const t of ["Skill", "Ejecuta código", "Lleva secretos", "52 KB", "Despliega el proyecto en el VPS"]) expect(row).toHaveTextContent(t);
     expect(screen.getByRole("list", { name: "Notas" })).toHaveTextContent("OpenCode: copysse no puede ver, copiar ni borrar sus skills.");
     expect(screen.getByText(/<b>no es HTML<\/b>/)).toBeInTheDocument();
+  });
+
+  it("dos cuentas con el mismo correo se distinguen por su comando en cada fila", async () => {
+    renderWithBridge(<ManageSkills onNavigate={() => {}} />, sameEmailBridge());
+    const l = await list();
+    expect(await l.findByRole("checkbox", { name: "Marcar «desplegar» de Claude Code (claude · mael@example.com)" })).toBeInTheDocument();
+    expect(l.getByRole("checkbox", { name: "Marcar «desplegar» de Claude Code (claude-trabajo · mael@example.com)" })).toBeInTheDocument();
+    expect(l.getAllByText("claude-trabajo", { selector: "code" }).length).toBeGreaterThan(0);
   });
 
   it("busca y filtra por tipo, herramienta y favoritas", async () => {

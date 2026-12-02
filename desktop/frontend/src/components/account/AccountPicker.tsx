@@ -4,7 +4,7 @@ import { findOption, parseRefKey, refKey, type AccountGroup, type AccountOption,
 import { cn } from "../../lib/cn";
 import { toolName } from "../../lib/tools";
 import { ToolLabel } from "../tool/ToolLabel";
-import { AccountChip } from "./AccountChip";
+import { AccountChip, OptionName } from "./AccountChip";
 import { Hint, Label } from "../ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "../ui/select";
 
@@ -24,7 +24,7 @@ export interface AccountPickerProps {
 function OnlyAccount({ option, tool, labelledBy }: { option: AccountOption; tool: Tool; labelledBy: string }) {
   return (
     <div role="group" aria-labelledby={labelledBy} className="flex h-9 items-center justify-between gap-3 rounded-md border border-border bg-surface-muted/60 px-3 text-sm">
-      <AccountChip label={option.label} tool={tool} />
+      <AccountChip option={option} tool={tool} />
       {option.hint && <span className="shrink-0 text-xs text-muted-foreground">{option.hint}</span>}
     </div>
   );
@@ -34,7 +34,7 @@ function Options({ groups }: { groups: AccountGroup[] }) {
   const multi = groups.length > 1;
   const items = (g: AccountGroup) => g.options.map((o) => (
     <SelectItem key={refKey(o.ref)} value={refKey(o.ref)} hint={o.hint} textValue={o.label}>
-      {o.label}
+      <OptionName option={o} />
       {multi && <span className="sr-only">, {toolName(g.tool.id, g.tool.name)}</span>}
     </SelectItem>
   ));
@@ -64,7 +64,7 @@ export function AccountPicker({ groups, value, onChange, label = "Cuenta", hideL
       {total <= 1 ? <OnlyAccount option={current} tool={tool} labelledBy={`${id}-l`} /> : (
         <Select value={refKey(current.ref)} onValueChange={(k) => onChange(parseRefKey(k))}>
           <SelectTrigger aria-labelledby={`${id}-l`} aria-describedby={hint ? `${id}-h` : undefined}>
-            <SelectValue><AccountChip label={current.label} tool={tool} showTool={groups.length > 1} /></SelectValue>
+            <SelectValue><AccountChip option={current} tool={tool} showTool={groups.length > 1} /></SelectValue>
           </SelectTrigger>
           <SelectContent><Options groups={groups} /></SelectContent>
         </Select>

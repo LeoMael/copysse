@@ -1,18 +1,26 @@
 import { useAllAccounts, useTools } from "../../hooks/queries";
-import { accountLabel } from "../../lib/accounts";
+import { accountLabel, accountOf, type AccountNamed } from "../../lib/accounts";
 import { toolNameIn } from "../../lib/tools";
 
-interface Place { tool: string; account: string }
+export interface Place { tool: string; account: string }
 
-/** Cómo se dice dónde está una extensión: «Claude Code (mael@example.com)»; sin cuenta, es del equipo. */
-export function usePlaces(): { tool: (id: string) => string; place: (p: Place) => string } {
+export interface Places {
+  tool: (id: string) => string;
+  /** La cuenta de este equipo donde está; null si es del equipo (sin cuenta). */
+  who: (p: Place) => AccountNamed | null;
+  /** Dónde está, en texto: «Claude Code (claude2 · mael@example.com)» o «Claude Code (del equipo)». */
+  place: (p: Place) => string;
+}
+
+/** Cómo se dice dónde está una extensión. Para mostrarlo, PlaceName con `tool` y `who`. */
+export function usePlaces(): Places {
   const tools = useTools().data;
   const accounts = useAllAccounts().data;
   const tool = (id: string) => toolNameIn(tools, id);
-  const place = ({ tool: id, account }: Place) => {
-    if (!account) return `${tool(id)} (del equipo)`;
-    const a = accounts?.find((x) => x.tool === id && x.name === account);
-    return `${tool(id)} (${a ? accountLabel(a) : account})`;
+  const who = ({ tool: id, account }: Place) => (account ? accountOf(accounts, id, account) : null);
+  const place = (p: Place) => {
+    const a = who(p);
+    return `${tool(p.tool)} (${a ? accountLabel(a) : "del equipo"})`;
   };
-  return { tool, place };
+  return { tool, who, place };
 }

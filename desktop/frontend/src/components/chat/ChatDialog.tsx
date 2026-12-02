@@ -21,7 +21,7 @@ interface Props {
 export function ChatDialog({ title, description, icon, children, actions, tall = true, onClose }: Props) {
   return (
     <Detail title={sessionTitle(title)} description={description} icon={icon} actions={actions} footer={<>{actions}<Button onClick={onClose}>Cerrar</Button></>}
-      className={cn("max-w-[clamp(57.5rem,72vw,88rem)] max-sm:w-[calc(100vw-16px)]", tall && "h-[calc(100vh-4rem)]")} onClose={onClose}>
+      className={cn("max-w-[clamp(57.5rem,72vw,88rem)] max-sm:w-[calc(100vw-1rem)]", tall && "h-[calc(100vh-4rem)]")} onClose={onClose}>
       {children}
     </Detail>
   );

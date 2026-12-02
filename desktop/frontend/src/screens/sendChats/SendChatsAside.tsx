@@ -16,11 +16,11 @@ interface Props {
 
 /** Lo elegido en Llevar → Conversaciones (cuenta, cuántas y cuánto ocupan, destino) y los pasos allí. */
 export function SendChatsAside({ choice, s, where }: Props) {
-  const label = findOption(choice.groups, choice.value)?.label;
+  const option = findOption(choice.groups, choice.value);
   const n = s.chosen.length;
   return (
     <WizardAside nextTitle="En el otro equipo" next={where ? CHATS_SERVER_NEXT : CHATS_NEXT} items={[
-      { label: "Cuenta", value: label && choice.tool ? <AccountChip label={label} tool={choice.tool} /> : null },
+      { label: "Cuenta", value: option && choice.tool ? <AccountChip option={option} tool={choice.tool} /> : null },
       { label: "Conversaciones", value: n > 0 ? <span className="tabular-nums">{conversationsText(n)} · {totalSize(s.chosen)}</span> : null },
       where ? { label: "Servidor", value: where } : { label: "Archivo", value: baseName(s.out) || null },
     ]} />

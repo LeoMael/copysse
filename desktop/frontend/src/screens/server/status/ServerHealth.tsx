@@ -25,7 +25,7 @@ export function ServerHealth({ server, checks, error, loading, onFix, busy }: Pr
     <section aria-label="Estado del servidor" className="flex flex-col gap-4">
       <ErrorNote message={error}
         todo={`comprueba que el servidor está encendido y que «ssh ${server.target}» funciona en una terminal; después, «Volver a comprobar».`} />
-      {loading && <div role="status" aria-label="Comprobando el servidor…" className="flex flex-col gap-3"><Skeleton className="h-[74px]" /><Skeleton className="h-32" /></div>}
+      {loading && <div role="status" aria-label="Comprobando el servidor…" className="flex flex-col gap-3"><Skeleton className="h-[4.625rem]" /><Skeleton className="h-32" /></div>}
       {checks && <DoctorSummary checks={list} where="en tu servidor" />}
       <CheckSection title="Requiere atención" checks={list.filter(isProblem)} onFix={onFix} busy={busy} />
       {checks && <OkGroups checks={list} nameOf={() => server.name} />}

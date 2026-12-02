@@ -11,10 +11,9 @@ import (
 // existe (avisando si ya tiene sesión) o la nueva que se va a crear.
 func authDestLines(pv *app.AuthPreview) Lines {
 	if n := pv.NewAccount; n != nil {
-		return info(fmt.Sprintf("Destino: cuenta nueva %s (`%s`, carpeta %s)", san(n.Account.Name),
-			san(n.Account.Launcher()), san(n.Account.Home)))
+		return info("Destino: cuenta nueva " + accountWho(n.Account))
 	}
-	out := info(fmt.Sprintf("Destino: cuenta %s (%s)", san(pv.Account.Name), san(pv.Account.Home)))
+	out := info("Destino: cuenta " + accountWho(pv.Account))
 	if ex := pv.Existing; ex != nil {
 		who := ""
 		if ex.Email != "" {

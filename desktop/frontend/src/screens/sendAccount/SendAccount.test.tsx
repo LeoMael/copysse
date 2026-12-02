@@ -40,7 +40,7 @@ describe("Llevar mi cuenta: apartados numerados, «Copiar mi sesión» elegido, 
   it("la cuenta principal y «Copiar mi sesión» (recomendado) ya elegidos y resumidos; lo que requiere navegador, aparte", async () => {
     const { user, bridge } = renderWithBridge(<SendScreen what="account" via="file" tool="claude" onNavigate={() => {}} />);
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("mael@example.com (principal)");
+    expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("claude · mael@example.com (principal)");
     expect(screen.queryByRole("radiogroup", { name: /seguir usando/ })).toBeNull();
     // «Cómo llevarla» ya está hecho: plegado con su resumen y el aviso honesto.
     const how = screen.getByRole("region", { name: "Cómo llevarla, paso 4, hecho" });
@@ -58,7 +58,7 @@ describe("Llevar mi cuenta: apartados numerados, «Copiar mi sesión» elegido, 
     expect(await screen.findByText(OUT_NAME)).toBeInTheDocument();
     expect(screen.getByLabelText("Frase de paso")).toBeInTheDocument();
     expect(screen.getByRole("complementary", { name: "Resumen" })).toHaveTextContent(
-      /Cuenta.*mael@example\.com \(principal\).*Cómo.*Copiar mi sesión.*Archivo.*claude-personal-creds-2026-11-14\.copysse-auth.*En el otro equipo.*Traer → De un archivo/);
+      /Cuenta.*claude · mael@example\.com \(principal\).*Cómo.*Copiar mi sesión.*Archivo.*claude-personal-creds-2026-11-14\.copysse-auth.*En el otro equipo.*Traer → De un archivo/);
     expect(screen.queryByText(/uno de los dos equipos se cerrará/)).toBeNull();
     expect(exp).not.toHaveBeenCalled();
   });
@@ -176,7 +176,7 @@ describe("Llevar mi cuenta: apartados numerados, «Copiar mi sesión» elegido, 
   it("otra cuenta con llave guardada: lo dice y envía por SSH (plegado)", async () => {
     const { user, bridge } = renderWithBridge(<SendScreen what="account" via="file" tool="claude" onNavigate={() => {}} />);
     const send = vi.spyOn(bridge, "StartAuthSend");
-    await selectOption(user, "Cuenta", "mael@empresa.example, Claude Code");
+    await selectOption(user, "Cuenta", "claude-trabajo · mael@empresa.example, Claude Code");
     await advanced(user, /Llave de acceso/);
     expect(await screen.findByText("Llave guardada.")).toBeInTheDocument();
     await to(user, /SSH/);
@@ -221,7 +221,7 @@ describe("Llevar mi cuenta: apartados numerados, «Copiar mi sesión» elegido, 
   it("al llegar con una herramienta que no lo permite (Antigravity), empieza con la principal de la primera que sí", async () => {
     renderWithBridge(<SendScreen what="account" via="file" tool="agy" onNavigate={() => {}} />);
     const picker = await screen.findByRole("combobox", { name: "Cuenta" });
-    expect(picker).toHaveTextContent("mael@example.com (principal)");
+    expect(picker).toHaveTextContent("claude · mael@example.com (principal)");
     expect(picker).toHaveTextContent("Claude Code");
   });
 
@@ -229,7 +229,7 @@ describe("Llevar mi cuenta: apartados numerados, «Copiar mi sesión» elegido, 
     const { user, bridge } = renderWithBridge(<SendScreen what="account" via="file" onNavigate={() => {}} />);
     const setup = vi.spyOn(bridge, "TokenSetupInfo");
     const exp = vi.spyOn(bridge, "StartAuthExport");
-    await selectOption(user, "Cuenta", "mael@example.com (principal), Codex");
+    await selectOption(user, "Cuenta", "codex · mael@example.com (principal), Codex");
     expect(screen.getByRole("combobox", { name: "Cuenta" })).toHaveTextContent("Codex");
     expect(await screen.findByText(/codex-principal-creds/)).toBeInTheDocument();
     await typePass(user, PASS);
@@ -248,7 +248,7 @@ describe("Llevar mi cuenta: apartados numerados, «Copiar mi sesión» elegido, 
     await to(user, /^Archivo/);
     expect(screen.getByLabelText("Frase de paso")).toHaveValue(PASS);
     expect(actions()).toHaveTextContent("Todo listo para crear el archivo cifrado.");
-    await selectOption(user, "Cuenta", "mael@empresa.example, Claude Code");
+    await selectOption(user, "Cuenta", "claude-trabajo · mael@empresa.example, Claude Code");
     expect(screen.getByLabelText("Frase de paso")).toHaveValue(PASS);
     expect(await screen.findByText("claude-trabajo-creds-2026-11-14.copysse-auth")).toBeInTheDocument();
   });

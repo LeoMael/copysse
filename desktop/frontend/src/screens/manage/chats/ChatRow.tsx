@@ -1,11 +1,13 @@
 import { ArrowDownToLine, Eye, MoreHorizontal, Play, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import type { LocalChat } from "../../../bridge/chatTypes";
+import { AccountName } from "../../../components/account/AccountName";
 import { ToolIcon } from "../../../components/tool/ToolIcon";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "../../../components/ui/dropdown-menu";
+import type { AccountNamed } from "../../../lib/accounts";
 import { cn } from "../../../lib/cn";
 import { formatDate, formatRelative, sessionTitle } from "../../../lib/format";
 import type { Act, SendOptions } from "./chatActions";
@@ -27,8 +29,8 @@ export const COLUMNS = {
 interface Props {
   chat: LocalChat;
   toolName: string;
-  /** La cuenta, si su herramienta tiene varias ("" = no hace falta decirla). */
-  account: string;
+  /** La cuenta, si su herramienta tiene varias (null = no hace falta decirla). */
+  account: AccountNamed | null;
   send: SendOptions;
   handoff: boolean;
   checked: boolean;
@@ -81,7 +83,7 @@ function Meta({ chat: c, toolName, account }: Pick<Props, "chat" | "toolName" | 
   return (
     <span className="truncate text-xs text-muted-foreground @min-[80rem]/list:contents" title={`${c.cwd}\nÚltimo uso: ${formatDate(c.lastUsed)}`}>
       <span className="sm:hidden">{chatStatus(c).label} · </span>
-      <Cell first><span className={LINE}>{toolName}</span>{account && <>{dot}<span className={cn(LINE, "@min-[80rem]/list:text-xs")}>{account}</span></>}</Cell>
+      <Cell first><span className={LINE}>{toolName}</span>{account && <>{dot}<AccountName account={account} className="@min-[80rem]/list:block @min-[80rem]/list:text-xs" /></>}</Cell>
       <Cell>{c.project}</Cell>
       <Cell>{mark(c, "last_used", formatRelative(c.lastUsed))}</Cell>
       <Cell>{(messages || c.archived) && <><span className={LINE}>{messages}</span>{c.archived && <>{messages && dot}<span className={cn(LINE, "@min-[80rem]/list:text-xs")}>archivada</span></>}</>}</Cell>

@@ -4,6 +4,7 @@ import type { RemoteChat, RemoteProc } from "../../../bridge/sessionTypes";
 import { ToolIcon } from "../../../components/tool/ToolIcon";
 import { Badge } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
+import { accountNameText } from "../../../lib/accounts";
 import { countText, formatRelative, formatSize, sessionTitle } from "../../../lib/format";
 import { toolName } from "../../../lib/tools";
 import { procLine } from "./sessionText";
@@ -36,7 +37,7 @@ interface ChatProps {
 export function RemoteChatRow({ chat: c, busy, onShow, onStop, onRemove }: ChatProps) {
   const title = sessionTitle(c.title);
   const open = c.state === "open";
-  const meta = [toolName(c.tool), c.account !== "default" && `cuenta ${c.account}`, c.project, c.open?.started ? `abierta ${formatRelative(c.open.started)}` : c.lastUsed && formatRelative(c.lastUsed),
+  const meta = [toolName(c.tool), c.account !== "default" && accountNameText(c.account), c.project, c.open?.started ? `abierta ${formatRelative(c.open.started)}` : c.lastUsed && formatRelative(c.lastUsed),
     c.messages > 0 && countText(c.messages, "mensaje", "mensajes"), formatSize(c.size)].filter(Boolean).join(" · ");
   return (
     <Row tool={c.tool} title={title} meta={meta} badge={open ? <Badge tone="warn">Abierta sin copysse</Badge> : <Badge>Cerrada</Badge>}>

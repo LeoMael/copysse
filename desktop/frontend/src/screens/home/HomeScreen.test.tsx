@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import type { LocalChat } from "../../bridge/chatTypes";
 import { createMockBridge } from "../../bridge/mock";
 import { renderWithBridge } from "../../test/render";
+import { sameEmailBridge } from "../../test/sameEmail";
 import { HomeScreen } from "./HomeScreen";
 
 describe("Inicio", () => {
@@ -70,6 +71,13 @@ describe("Inicio", () => {
     await user.click(await region.findByRole("button", { name: `Pasar «${last!.title}» al servidor` }));
     expect(onNavigate).toHaveBeenLastCalledWith({ screen: "server", tab: "sessions", handoff: "new", ...from });
     expect(region.getAllByRole("button", { name: "Copiar comando" }).length).toBeGreaterThan(0);
+  });
+
+  it("con varias cuentas de una herramienta, cada conversación dice la suya por su comando, aunque compartan correo", async () => {
+    renderWithBridge(<HomeScreen onNavigate={() => {}} />, sameEmailBridge());
+    const region = within(await screen.findByRole("region", { name: "Seguir lo último" }));
+    expect((await region.findAllByText("claude", { selector: "code" })).length).toBeGreaterThan(0);
+    expect(region.getAllByText("claude-trabajo", { selector: "code" }).length).toBeGreaterThan(0);
   });
 
   it("de una traspasada no copia el comando sin avisar antes; al cerrar el aviso, el foco vuelve", async () => {

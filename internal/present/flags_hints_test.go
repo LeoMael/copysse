@@ -65,6 +65,24 @@ func TestOverviewEmailAndActive(t *testing.T) {
 	}
 }
 
+// Dos cuentas con el mismo email se distinguen por su comando, en la tabla de
+// `account list` y en el destino de una instalación.
+func TestSameEmailByCommand(t *testing.T) {
+	st := &domain.AuthStatus{Verified: true, LoggedIn: true, Email: "ana@x.es"}
+	rows := []app.OverviewRow{
+		{Account: domain.Account{Tool: domain.ToolClaude, Name: domain.DefaultAccount, IsDefault: true}, HomeExists: true, Status: st},
+		{Account: domain.Account{Tool: domain.ToolClaude, Name: "2", Command: "claude2"}, HomeExists: true, Status: st},
+	}
+	lines := strings.Split(joined(AccountsOverview(rows)), "\n")
+	if len(lines) < 3 || !strings.Contains(lines[1], "claude ") || !strings.Contains(lines[2], "claude2") ||
+		!strings.Contains(lines[1], "ana@x.es") || !strings.Contains(lines[2], "ana@x.es") {
+		t.Errorf("cada fila, con su comando y su email:\n%s", strings.Join(lines, "\n"))
+	}
+	if got := accountWho(rows[1].Account); !strings.Contains(got, "`claude2`") {
+		t.Errorf("accountWho = %q", got)
+	}
+}
+
 // `account list` dice «sesión cerrada» en AUTH cuando la sesión copiada
 // (creds) ya no vale aquí, con la explicación debajo.
 func TestOverviewSessionClosed(t *testing.T) {

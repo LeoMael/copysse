@@ -14,7 +14,7 @@ import { OkGroups } from "./OkGroups";
 function Loading() {
   return (
     <div className="flex flex-col gap-4" role="status" aria-label="Comprobando…">
-      <Skeleton className="h-[74px]" /><Skeleton className="h-40" /><Skeleton className="h-24" />
+      <Skeleton className="h-[4.625rem]" /><Skeleton className="h-40" /><Skeleton className="h-24" />
     </div>
   );
 }

@@ -2,10 +2,12 @@ import { Copy, Eye, Send, Trash2 } from "lucide-react";
 import type { ExtItem } from "../../../bridge/extTypes";
 import { ExtBadges } from "../../../components/ext/ExtBadges";
 import { FavoriteButton } from "../../../components/ext/FavoriteButton";
+import { PlaceName } from "../../../components/ext/PlaceName";
 import { limitsText, whyNotCopyable, whyNotRemovable } from "../../../components/ext/extView";
 import { ToolIcon } from "../../../components/tool/ToolIcon";
 import { Button } from "../../../components/ui/button";
 import { Checkbox } from "../../../components/ui/checkbox";
+import type { AccountNamed } from "../../../lib/accounts";
 import { cn } from "../../../lib/cn";
 import { formatSize } from "../../../lib/format";
 
@@ -14,7 +16,10 @@ const TEXT = "@max-[60rem]/list:sr-only";
 
 interface Props {
   x: ExtItem;
+  /** Dónde está, en texto (para los nombres de los botones) y para mostrarlo (PlaceName). */
   place: string;
+  toolName: string;
+  who: AccountNamed | null;
   /** En qué otras cuentas está ("" si no se compara). */
   presence: string;
   checked: boolean;
@@ -29,7 +34,7 @@ interface Props {
 }
 
 /** Una skill: qué es, dónde está, lo que hay que saber de ella, en qué otras cuentas está y sus acciones. */
-export function SkillRow({ x, place, presence, checked, current, busy, onToggle, onView, onCopy, onSend, onRemove }: Props) {
+export function SkillRow({ x, place, toolName, who, presence, checked, current, busy, onToggle, onView, onCopy, onSend, onRemove }: Props) {
   const label = `«${x.name}» de ${place}`;
   const copyable = !whyNotCopyable(x);
   const no = limitsText(x);
@@ -48,7 +53,7 @@ export function SkillRow({ x, place, presence, checked, current, busy, onToggle,
           {x.description && <span className="line-clamp-2 max-w-[90ch] text-[0.8125rem] text-muted-foreground">{x.description}</span>}
         </span>
         <span className="flex min-w-0 flex-col gap-0.5 text-xs text-muted-foreground">
-          <span>{[place, x.size > 0 && formatSize(x.size), x.version && `versión ${x.version}`].filter(Boolean).join(" · ")}</span>
+          <span><PlaceName tool={toolName} who={who} />{[x.size > 0 && formatSize(x.size), x.version && `versión ${x.version}`].filter(Boolean).map((t) => ` · ${t}`)}</span>
           {presence && <span>{presence}</span>}
           {no && <span>{no}</span>}
         </span>

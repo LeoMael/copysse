@@ -24,7 +24,8 @@ export function initialAccounts(): Account[] {
     account("agy", "2", { command: "agy2", home: "/home/mael/.gemini-copysse-2" }),
     account("claude", "personal", { email: "mael@example.com", emailSource: "status", home: "/home/mael/.claude", auth: "OAuth (Pro)", loggedIn: true, main: true, active: true }),
     account("claude", "trabajo", { command: "claude-trabajo", email: "mael@empresa.example", emailSource: "stored", home: "/home/mael/.claude-trabajo", auth: "token", loggedIn: true, formatOnly: true }),
-    account("claude", "clientes", { command: "claude-clientes", email: "mael@clientes.example", emailSource: "status", home: "/home/mael/.claude-clientes", auth: "OAuth (Max)", loggedIn: true }),
+    // El mismo correo que la principal: solo el comando las distingue.
+    account("claude", "clientes", { command: "claude-clientes", email: "mael@example.com", emailSource: "status", home: "/home/mael/.claude-clientes", auth: "OAuth (Max)", loggedIn: true }),
     account("codex", "principal", { email: "mael@example.com", emailSource: "status", home: "/home/mael/.codex", auth: "ChatGPT", loggedIn: true, main: true, active: true }),
     // Sesión copiada que el otro equipo renovó: aquí se cerró (Gestión → Cuentas ofrece volver a copiarla).
     account("codex", "trabajo", { command: "codex-trabajo", email: "mael@empresa.example", emailSource: "remembered", home: "/home/mael/.codex-trabajo", auth: "sesión cerrada", sessionClosed: true }),

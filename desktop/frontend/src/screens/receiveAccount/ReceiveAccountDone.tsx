@@ -3,6 +3,7 @@ import { LineList } from "../../components/LineList";
 import { SuccessPanel } from "../../components/SuccessPanel";
 import { Button } from "../../components/ui/button";
 import { useAllAccounts } from "../../hooks/queries";
+import { accountLabel, findAccount } from "../../lib/accounts";
 import { SetupNotice } from "../setup/SetupNotice";
 import { AuthStatusView } from "./AuthStatusView";
 import { useAuthStatus } from "./useAuthStatus";
@@ -30,10 +31,10 @@ interface Props {
  */
 export function ReceiveAccountDone({ dest, result, onHome, homeLabel = "Volver al inicio",
   description = "Sin navegador ni iniciar sesión: solo con el archivo y su frase de paso." }: Props) {
-  const accounts = useAllAccounts().data?.filter((a) => a.tool === dest?.tool);
-  const acc = dest ? accounts?.find((a) => a.name === dest.account) ?? accounts?.find((a) => a.main) : undefined;
+  const accounts = useAllAccounts().data;
+  const acc = dest ? findAccount(accounts, dest.tool, dest.account) ?? findAccount(accounts, dest.tool, "") : undefined;
   const auth = useAuthStatus(dest?.tool ?? "", dest?.account ?? "");
-  const title = !dest ? "Tu cuenta ya está en este equipo" : acc?.email ? `${dest.toolName} ya está iniciado con ${acc.email}` : `${dest.toolName} ya tiene tu cuenta`;
+  const title = !dest ? "Tu cuenta ya está en este equipo" : acc?.email ? `${dest.toolName} ya está iniciado en ${accountLabel(acc)}` : `${dest.toolName} ya tiene tu cuenta`;
   const open = acc ? <>Abre una terminal nueva y escribe <code className="rounded bg-surface-muted px-1 py-0.5">{acc.command}</code>, como siempre.</>
     : "Abre una terminal nueva y usa la herramienta como siempre (arriba dice con qué comando).";
   return (

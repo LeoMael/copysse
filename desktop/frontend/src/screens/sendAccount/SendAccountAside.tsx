@@ -14,13 +14,13 @@ const DEST_LABEL = { file: "Archivo", server: "Servidor", ssh: "Equipo de destin
 /** Lo elegido en Llevar → Cuenta (cuenta, método y destino) y los pasos en el otro equipo. */
 export function SendAccountAside({ choice, s, via }: { choice: AccountChoice; s: SendAccountState; via: Via }) {
   const { tool, form, method } = s;
-  const label = findOption(choice.groups, choice.value)?.label;
+  const option = findOption(choice.groups, choice.value);
   const ssh = via === "ssh";
   const dest = method === "login" ? "Nada: inicia sesión allí" : ssh ? form.host.trim() || null
     : via === "server" ? s.server?.name ?? null : baseName(s.out) || null;
   return (
     <WizardAside nextTitle="En el otro equipo" next={elsewhereSteps(method, via, toolName(tool.id, tool.name), form.phrase)} items={[
-      { label: "Cuenta", value: label ? <AccountChip label={label} tool={tool} /> : null },
+      { label: "Cuenta", value: option ? <AccountChip option={option} tool={tool} /> : null },
       { label: "Cómo", value: METHOD_NAME[method] },
       { label: method === "login" ? "Archivo" : DEST_LABEL[via], value: dest },
     ]} />

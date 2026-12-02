@@ -11,7 +11,7 @@ describe("Servidor → Skills", () => {
     open();
     expect(await row("traducir")).toHaveTextContent(/Codex.*1 versión.*mael desde macbook/);
     expect(await row("desplegar")).toHaveTextContent("Ejecuta código");
-    expect(await row("revisar-pr")).toHaveTextContent("aquí en Claude Code (mael@example.com)");
+    expect(await row("revisar-pr")).toHaveTextContent("aquí en Claude Code (claude · mael@example.com)");
   });
 
   it("Ver no instala nada y pide la versión vista", async () => {

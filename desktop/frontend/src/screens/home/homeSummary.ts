@@ -37,7 +37,7 @@ function setupItem(items: SetupItem[]): Attention | null {
 function accountsItem(accounts: Account[]): Attention | null {
   const bad = accounts.filter((a) => accountStatus(a).tone === "warn");
   if (bad.length === 0) return null;
-  return { id: "accounts", title: countText(bad.length, "cuenta sin sesión", "cuentas sin sesión"), detail: some(bad.map(accountLabel)), tone: "warn",
+  return { id: "accounts", title: countText(bad.length, "cuenta sin sesión", "cuentas sin sesión"), detail: some(bad.map((a) => accountLabel(a))), tone: "warn",
     action: "Ver cuentas", to: { screen: "manage", tab: "accounts" } };
 }
 

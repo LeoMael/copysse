@@ -1,6 +1,6 @@
 # UX de la app de escritorio
 
-Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-12-01 (v0.4.0, menú de 6; diseño en [DISENO_v0.4.0.md](DISENO_v0.4.0.md)).
+Normativo para `desktop/frontend`. Describe la app tal como es: una revisión que lo contradiga se rechaza o actualiza este documento en el mismo cambio. Última revisión: 2026-12-01 (v0.4.0, menú de 6, cuentas por su comando; diseño en [DISENO_v0.4.0.md](DISENO_v0.4.0.md)).
 
 Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a otro equipo y "Sesiones" se entendía como inicio de sesión. Después vio la app "poco profesional, con demasiados pasos y lenta" y, en la 0.3, con 14 entradas de menú que se repetían. De ahí salen los principios.
 
@@ -48,6 +48,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a
   - con una sola herramienta no hay grupos;
   - con una sola cuenta, se muestra sin desplegable;
   - por defecto, la cuenta con la que se llegó (p. ej., desde Gestión → Cuentas) o la principal de la primera herramienta.
+- **Cómo se nombra una cuenta, en toda la app:** por su **comando** (`claude`, `claude2`, `codex2`, `agy2`…), en monoespaciada y resaltado, y al lado, en gris, su correo; sin correo, su nombre ("cuenta 2", "cuenta principal"). El comando es lo que la distingue: varias cuentas pueden tener el mismo correo. Un solo sitio lo decide: `accountLabel` (texto: "claude2 · ana@x.es", para títulos de diálogos, nombres accesibles y opciones) y `AccountName` (lo mismo con el comando resaltado), en `lib/accounts.ts` y `components/account/AccountName.tsx`. Se usa en Gestión → Cuentas (filas, tarjetas, menú «…» y sus diálogos), el `AccountPicker` y los resúmenes laterales, Inicio, las filas de conversaciones y su visor, Skills (filas, comparación y papelera), Diagnóstico y las pantallas de éxito. Una cuenta de otro equipo, sin comando aquí, se nombra por su nombre y su equipo ("cuenta 2 de mael@portatil"; en Servidor → Cuentas y al traer una cuenta, "cuenta 2" y "dejada desde mael@portatil"). La CLI hace lo mismo donde nombra una cuenta (`account list` con su columna COMANDO; los planes de exportar, importar e instalar dicen "trabajo (`claude-trabajo`, carpeta …)"), sin cambiar el JSON.
 - **Identidad de cada herramienta:** un monograma de dos letras sobre su color (`ToolIcon`; tonos en `src/styles/tools.css`, claro y oscuro). Sin logotipos ni marcas registradas.
 
   | Herramienta | Nombre visible | Monograma |
@@ -65,9 +66,10 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a
   - `full`: listas y paneles (Inicio, Gestión, Servidor, Este equipo).
   - `form`: Llevar, Traer y los asistentes de Servidor. Los apartados (`FlowGrid`) van en una columna y, con ≥ 58 rem, en dos, en el orden en que se leen.
 - **Panel lateral** (`WizardAside`). Con ≥ 60 rem de contenido, una pantalla `form` muestra a la derecha "Resumen" (lo elegido) y "Qué pasará después" o "En el otro equipo", con los mismos pasos que dirá el éxito. Repite lo del formulario, nunca añade nada imprescindible.
-- **Lista y detalle** (`SplitView`, `Detail`). Gestión y Servidor abren "Ver" al lado de la lista si cabe (ventanas de ≥ 1500 px más o menos) y, si no, en un diálogo. El panel no es modal: recibe el foco, Escape lo cierra y el foco vuelve a quien lo abrió. Cambia de una cosa a otra al redimensionar.
-- **Columnas.** Inicio: una, dos o tres. Gestión → Conversaciones: con ≥ 80 rem de lista, cuenta, proyecto, último uso, mensajes, estado y tamaño en su columna. Cuentas: una columna por herramienta. Servidor → Estado y Este equipo: dos. Fichas, entregas y grupos: rejilla que se ajusta sola.
+- **Lista y detalle** (`SplitView`, `Detail`). Gestión y Servidor abren "Ver" al lado de la lista si la zona de la lista mide ≥ 74 rem (ventanas de unos 1500 px) y, si no, en un diálogo. El detalle mide `clamp(35rem, 45 %, 76rem)`; con ≥ 160 rem el hueco está siempre, con un aviso de qué pulsar, para que la lista no cambie de forma al abrir uno. Lo que el CSS no puede decidir (dónde se abre un diálogo o un panel) lo mide `useWide`, que deja de mirar al desmontarse. El panel no es modal: recibe el foco, Escape lo cierra y el foco vuelve a quien lo abrió. Cambia de una cosa a otra al redimensionar.
+- **Columnas.** Inicio: una; dos con ≥ 62 rem de pantalla ("Seguir lo último" debajo, a todo el ancho) y tres con ≥ 92 rem (entonces enseña 6 conversaciones en vez de 3). Gestión → Conversaciones: con ≥ 80 rem de lista, cuenta, proyecto, último uso, mensajes, estado y tamaño en su columna. Cuentas: una columna por herramienta. Servidor → Estado y Este equipo: dos. Fichas, entregas y grupos: rejilla que se ajusta sola.
 - **Se decide con container queries** (`main`, `page`, `form`, `list`), no con el tamaño de la ventana, salvo el menú: barra abajo (< 640 px), iconos (< 1024 px) y, desde ahí, con nombres y más ancho cuanto mayor es la ventana. Todo mide en rem y la letra base crece un poco: 16 px hasta 1536 px de ancho, 16,5 a 1920, 17,3 a 2560 y 19 a 3840, sobre el tamaño del usuario.
+- **Diálogos.** Miden en rem y crecen algo con la ventana: los normales `clamp(32.5rem, 28vw, 42rem)`, los grandes `clamp(40rem, 36vw, 54rem)`, el visor de un chat `clamp(57.5rem, 72vw, 88rem)` y el de una skill `clamp(54rem, 66vw, 84rem)`; en un móvil, casi todo el ancho.
 - **Alto** (`Page fill`, variante `fill`). Gestión y Servidor, con ≥ 50 rem de alto, llenan la ventana: la cabecera y las pestañas se quedan y se desplaza la lista o el panel. Con menos alto se desplaza la pantalla entera. Nunca hay dos barras, salvo una lista virtualizada en una ventana baja.
 - **`ActionBar`:** el botón principal va en una barra pegada abajo, siempre visible, con a la izquierda qué falta o qué va a pasar. El botón dice lo que hace: "Crear archivo con 2 conversaciones", "Subir todo a vps". Gestión la usa para lo marcado ("Con las marcadas").
 - **Desplazamiento.** Se desplaza `Page`, dentro de `<main>`, no la ventana. Su contenido es `relative`: los inputs ocultos de Radix se posicionan dentro y no desplazan la ventana. Nada se desplaza de lado (lo comprueban las capturas).
@@ -87,7 +89,7 @@ Llevar, Traer y los asistentes son **una sola pantalla con apartados numerados**
 
 1. **"Pide atención":** preparar el equipo, cuentas sin sesión, avisos de Diagnóstico y del servidor, cada uno con su botón. Sin nada: "Todo en orden: nada te pide hacer algo ahora."
 2. **"Trabajando en tu servidor"** (`HandoffStatus`; sin servidor no sale): una tarjeta por trabajo pasado desde este equipo, con su estado, "Traer de vuelta" y "Copiar comando para verlo". "Ver sesiones" lleva a Servidor → Sesiones. Sin ninguno, "Pasar un trabajo".
-3. **"Seguir lo último":** las 3 conversaciones más recientes (6 si Inicio va en tres columnas) de todas las cuentas, con su estado, "Copiar comando", "Enviar" y, si se puede, "Pasar al servidor".
+3. **"Seguir lo último":** las 3 conversaciones más recientes (6 si Inicio va en tres columnas) de todas las cuentas, con su estado, "Copiar comando", "Enviar" y, si se puede, "Pasar al servidor". Si su herramienta tiene varias cuentas, dice de cuál es (`AccountName`).
 4. **Soltar un archivo:** "Suelta aquí cualquier archivo de copysse". `DetectFile` mira el contenido y abre Traer → De un archivo. Es el único "importar archivo" fuera de Traer.
 
 ## Gestión
@@ -96,7 +98,7 @@ Llevar, Traer y los asistentes son **una sola pantalla con apartados numerados**
 
 Las de este equipo, de todas las herramientas y cuentas (`ChatsList`; no se conecta).
 
-- **Fila:** título, herramienta, cuenta, proyecto, último uso, mensajes, tamaño y estado: abierta ahora, trabajando en el servidor, al día, solo aquí, cambió aquí / allí o se separaron. Lo que lleva **≈** es aproximado; "Ver" da los datos exactos. Con muchas, solo se pintan las visibles.
+- **Fila:** título, herramienta, cuenta (por su comando, si su herramienta tiene varias), proyecto, último uso, mensajes, tamaño y estado: abierta ahora, trabajando en el servidor, al día, solo aquí, cambió aquí / allí o se separaron. Lo que lleva **≈** es aproximado; "Ver" da los datos exactos. Con muchas, solo se pintan las visibles.
 - **Buscar, filtrar y ordenar:** título o carpeta; cuenta, proyecto, estado y antigüedad; por uso, tamaño, mensajes o creación. Lo marcado que el filtro oculta sigue marcado y se dice.
 - **Acciones:** "Ver", "Enviar ▾" (a mi servidor, a un archivo, pasar el trabajo al servidor) y, en "…", "Continuar…", "Traer el trabajo de vuelta…" y "Borrar…". Con varias marcadas, Enviar (si son de una sola cuenta) y Borrar.
 - **Ver:** los datos y **el chat**, de solo lectura y por páginas (`ChatReader`). El texto es texto, nunca HTML; las salidas de herramientas van plegadas. Si copysse no sabe leer las de esa herramienta, lo dice.
@@ -118,7 +120,7 @@ Skills, comandos, agentes y reglas de Claude Code, Codex y Antigravity. Los MCP 
 
 - **Todas las herramientas con cuentas a la vez**, una sección por herramienta: icono, nombre, "experimental" si lo es, cuántas tiene y "Añadir".
 - **Filtro rápido** "Todas · Claude Code · Codex · Antigravity" y conmutador **"Lista / Tarjetas"**, que se recuerda (`localStorage` con try/catch). Las dos vistas comparten la lógica (`useAccountItem`, `accountView`, `PrimaryAction`, `AccountMenu`).
-- **De cada cuenta:** avatar, correo (o comando), "Principal" o "Por defecto" (como mucho una), comando, conversaciones, "vía llave de acceso" si el correo no lo dio la llave, y su estado: "Sesión iniciada", "Sin iniciar", "Llave guardada (sin comprobar)" o "Sesión cerrada en este equipo".
+- **De cada cuenta:** avatar, su comando y su correo (`AccountName`; sin correo, su nombre y "Sin correo conocido"), "Principal" o "Por defecto" (como mucho una), conversaciones, "vía llave de acceso" si el correo no lo dio la llave, y su estado: "Sesión iniciada", "Sin iniciar", "Llave guardada (sin comprobar)" o "Sesión cerrada en este equipo".
 - **Una acción visible, siempre secundaria**, según el estado: "Volver a copiar mi sesión", "Iniciar sesión" (o "Traer mi cuenta"), "Comprobar", "Usar por defecto" o "Llevar a otro equipo". Lo demás, en "…", con "Detalles" y, salvo en la principal, "Quitar…" (con "Cerrar también la sesión en el servicio" y la confirmación de peligro).
 - **"¿Qué hago?"** despliega una línea concreta; p. ej., con la sesión cerrada: "En el otro equipo: Llevar → Cuenta → Copiar mi sesión. Aquí: Traer → De un archivo, con ese archivo."
 - **Comprobar con el servicio:** antes se explica que gasta un poco de la cuota. Nunca se dice "Verificado".

@@ -31,7 +31,7 @@ function sendTo(onNavigate: Navigate, list: ExtItem[]) {
 
 /** La lista con sus acciones: ver, copiar, enviar, favorita y borrar (a la papelera), una a una o varias. */
 export function SkillsList({ items, shown, matrix, onNavigate }: Props) {
-  const { place } = usePlaces();
+  const { place, tool, who } = usePlaces();
   const op = useOperation();
   const selection = useSelection("skills");
   const [viewing, setViewing] = useState<ExtItem | null>(null);
@@ -49,7 +49,7 @@ export function SkillsList({ items, shown, matrix, onNavigate }: Props) {
           {shown.map((x) => {
             const presence = presenceOf(x, matrix);
             return (
-              <SkillRow key={extId(x)} x={x} place={place(x)} presence={presence ? presenceText(presence, place) : ""} checked={selection.has(extId(x))} current={viewing !== null && extId(viewing) === extId(x)}
+              <SkillRow key={extId(x)} x={x} place={place(x)} toolName={tool(x.tool)} who={who(x)} presence={presence ? presenceText(presence, place) : ""} checked={selection.has(extId(x))} current={viewing !== null && extId(viewing) === extId(x)}
                 busy={op.state.phase !== "idle"} onToggle={() => selection.toggle(extId(x))} onView={() => setViewing(x)} onCopy={() => setCopying([x])}
                 onSend={() => send([x])} onRemove={() => remove([x])} />
             );

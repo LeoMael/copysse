@@ -2,7 +2,8 @@ import { Check, Eye, Minus, TriangleAlert } from "lucide-react";
 import type { ExtCellState, ExtColumn, ExtItem, ExtMatrix } from "../../../bridge/extTypes";
 import { ErrorNote } from "../../../components/ErrorNote";
 import { ExtBadges } from "../../../components/ext/ExtBadges";
-import { usePlaces } from "../../../components/ext/usePlaces";
+import { PlaceName } from "../../../components/ext/PlaceName";
+import { usePlaces, type Places } from "../../../components/ext/usePlaces";
 import { LineList } from "../../../components/LineList";
 import { ToolIcon } from "../../../components/tool/ToolIcon";
 import { Skeleton } from "../../../components/ui/skeleton";
@@ -21,14 +22,14 @@ function Cell({ state }: { state: ExtCellState }) {
   return <span className={cn("inline-flex items-center gap-1.5 text-[0.8125rem]", className)}><Icon className="size-3.5" aria-hidden="true" /> {label}</span>;
 }
 
-function Head({ columns, place }: { columns: ExtColumn[]; place: (c: ExtColumn) => string }) {
+function Head({ columns, places }: { columns: ExtColumn[]; places: Places }) {
   return (
     <thead className="border-b border-border bg-surface-muted fill:sticky fill:top-0 fill:z-20">
       <tr>
         <th scope="col" className="sticky left-0 z-10 bg-surface-muted px-4 py-2 font-medium">Skill</th>
         {columns.map((c) => (
           <th key={`${c.tool}/${c.account}/${c.scope}`} scope="col" className="px-3 py-2 font-medium">
-            <span className="flex min-w-28 items-center gap-2"><ToolIcon tool={c.tool} size="sm" /><span className="text-xs break-words">{place(c)}</span></span>
+            <span className="flex min-w-28 items-center gap-2"><ToolIcon tool={c.tool} size="sm" /><PlaceName className="text-xs break-words" tool={places.tool(c.tool)} who={places.who(c)} /></span>
           </th>
         ))}
       </tr>
@@ -38,7 +39,7 @@ function Head({ columns, place }: { columns: ExtColumn[]; place: (c: ExtColumn) 
 
 /** Cada skill en cada cuenta: igual, distinta o falta. Se compara con la primera cuenta donde está. */
 export function SkillsMatrix({ matrix, shown }: { matrix: Query<ExtMatrix>; shown: ExtItem[] }) {
-  const { place } = usePlaces();
+  const places = usePlaces();
   const m = matrix.data;
   if (!m) return matrix.error ? <ErrorNote message={matrix.error} todo="pulsa «Volver a mirar»." /> : <div role="status" aria-label="Comparando…"><Skeleton className="h-64" /></div>;
   const rows = m.rows.filter((r) => shown.some((x) => x.key === r.key && x.origin === r.origin && x.project === r.project));
@@ -48,7 +49,7 @@ export function SkillsMatrix({ matrix, shown }: { matrix: Query<ExtMatrix>; show
       <LineList lines={m.warnings} label="Avisos de la comparación" />
       <div className="overflow-x-auto rounded-lg relative fill:min-h-24 fill:overflow-y-auto border border-border bg-surface" tabIndex={0} role="region" aria-label="Comparación entre cuentas">
         <table className="w-full text-left text-sm">
-          <Head columns={m.columns} place={place} />
+          <Head columns={m.columns} places={places} />
           <tbody className="divide-y divide-border">
             {rows.map((r) => {
               const items = r.cells.flatMap((c) => c.item ?? []);

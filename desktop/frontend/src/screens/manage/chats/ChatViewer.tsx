@@ -1,5 +1,6 @@
 import { Play, Trash2 } from "lucide-react";
 import type { ChatInfo, LocalChat } from "../../../bridge/chatTypes";
+import { AccountName } from "../../../components/account/AccountName";
 import { Callout } from "../../../components/Callout";
 import { ChatDialog } from "../../../components/chat/ChatDialog";
 import { ChatReader } from "../../../components/chat/ChatReader";
@@ -11,9 +12,10 @@ import { Button } from "../../../components/ui/button";
 import { Disclosure } from "../../../components/ui/collapsible";
 import { useChatInfo } from "../../../hooks/chatQueries";
 import { useAllAccounts } from "../../../hooks/queries";
+import { accountOf } from "../../../lib/accounts";
 import { formatDate, formatRelative, formatSize, listText } from "../../../lib/format";
 import type { Act, SendOptions } from "./chatActions";
-import { accountName, canTrash, mark, messagesText, sizeText, whyNoTrash } from "./chatRows";
+import { canTrash, mark, messagesText, sizeText, whyNoTrash } from "./chatRows";
 import { chatStatus } from "./chatStatus";
 import { SendMenu } from "./SendMenu";
 
@@ -45,7 +47,7 @@ function Details({ info: i }: { info: ChatInfo }) {
 /** Los datos: primero los de la lista (≈ si son aproximados) y, en cuanto llegan, los exactos. */
 function ChatFacts({ chat }: { chat: LocalChat }) {
   const info = useChatInfo(chat);
-  const account = accountName(useAllAccounts().data, chat);
+  const account = <AccountName account={accountOf(useAllAccounts().data, chat.tool, chat.account)} className="whitespace-normal" />;
   const c = info.data?.chat ?? chat;
   const items: Fact[] = [["Estado", chatStatus(c).label], ["Cuenta", account], ["Proyecto", c.project], ["Rama de git", info.data?.branch ?? ""],
     ["Último uso", mark(c, "last_used", formatRelative(c.lastUsed))], ["Creada", c.created && mark(c, "created", formatDate(c.created))],

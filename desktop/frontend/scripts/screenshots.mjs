@@ -56,7 +56,7 @@ const chats = [nav("Gestión"), wait(500)];
 const serverTab = (name) => [nav("Servidor"), wait(300), tab(name), wait(700)];
 
 const skills = [nav("Gestión"), tab("Skills"), wait(600)];
-const sendSkill = [...skills, click("button", /^Enviar «desplegar» de Claude Code \(mael@example/), wait(500)];
+const sendSkill = [...skills, click("button", /^Enviar «desplegar» de Claude Code \(claude · mael@example/), wait(500)];
 
 /** Cada captura: nombre y pasos desde Inicio. `full`: la pantalla entera, aunque no quepa en la ventana. */
 const SHOTS = [
@@ -97,7 +97,7 @@ const SHOTS = [
   ["39-equipo-nombre", [nav("Este equipo"), wait(400), click("button", "Cambiar el nombre…")]],
   // Detalles de cada flujo.
   ["40-cuentas-anadir", [...accounts, click("button", "Añadir cuentas"), click("button", "Una más")]],
-  ["41-cuentas-menu", [...accounts, click("button", "Más acciones para mael@empresa.example")]],
+  ["41-cuentas-menu", [...accounts, click("button", "Más acciones para claude-trabajo · mael@empresa.example")]],
   ["42-cuentas-tarjetas", [...accounts, click("button", "Tarjetas"), wait(300)]],
   ["43-cuentas-sesion-cerrada", [...accounts, click("button", /^Codex/), wait(400), click("button", "¿Qué hago?")]],
   ["44-cuenta-llave", [...accountFile, click("button", "Cambiar (Cómo llevarla)"), click("radio", /Llave de acceso/)], { full: true }],
@@ -109,7 +109,7 @@ const SHOTS = [
   ["50-archivo-otra-carpeta", [...fromFile, click("radio", /En otra carpeta/)], { full: true }],
   ["51-archivo-exito", [...fromFile, click("button", /^Traer \d/), wait(1500), click("button", "Sí"), wait(1500)], { full: true }],
   // Diálogos de operación.
-  ["60-dialogo-peligro", [...accounts, click("button", "Más acciones para mael@empresa.example"), click("menuitem", "Quitar…"),
+  ["60-dialogo-peligro", [...accounts, click("button", "Más acciones para claude-trabajo · mael@empresa.example"), click("menuitem", "Quitar…"),
     click("button", "Continuar…"), wait(1400)]],
   ["61-dialogo-plan", [...chatsFile, click("checkbox", /Migrar el login/), click("button", /^Crear archivo con/), wait(1500)]],
   // Soltar un archivo (el simulado lo lee por su nombre): destino tomado del paquete → pregunta de peligro.
@@ -130,8 +130,8 @@ const SHOTS = [
   ["129-sesion-parar", [...serverTab("Sesiones"), click("button", "Parar tienda"), wait(1200)]],
   ["130-sesion-entrar", [...serverTab("Sesiones"), click("button", "Entrar en tienda")]],
   ["70-skills-comparar", [...skills, click("button", "Comparar cuentas")]],
-  ["71-skills-ver", [...skills, click("button", /^Ver «desplegar» de Claude Code \(mael@example/), wait(500)]],
-  ["72-skills-copiar", [...skills, click("button", /^Copiar «desplegar» de Claude Code \(mael@example/), wait(400)]],
+  ["71-skills-ver", [...skills, click("button", /^Ver «desplegar» de Claude Code \(claude · mael@example/), wait(500)]],
+  ["72-skills-copiar", [...skills, click("button", /^Copiar «desplegar» de Claude Code \(claude · mael@example/), wait(400)]],
   ["73-skills-marcadas", [...skills, click("checkbox", /^Marcar «resumen»/), click("checkbox", /^Marcar «pdf»/), click("checkbox", /^Marcar «migraciones»/)]],
   ["74-skills-papelera", [...skills, click("button", /^Borrar «resumen»/), wait(900), click("button", "Sí"), wait(900), click("button", "Cerrar"), click("button", /^Papelera/)]],
   ["75-skills-archivo-secretos", [...sendSkill, pick("A dónde llevarlo", /^Archivo/), click("checkbox", "Con los secretos")], { full: true }],

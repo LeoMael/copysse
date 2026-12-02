@@ -64,7 +64,7 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     expect(screen.getByRole("radio", { name: /^Según el archivo.*Recomendado/ })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: /^Elegir la cuenta/ }));
     // Las cuentas de todas las herramientas, agrupadas: el mismo correo en Codex es otra opción.
-    await selectOption(user, "Cuenta", "mael@empresa.example, Claude Code");
+    await selectOption(user, "Cuenta", "claude-trabajo · mael@empresa.example, Claude Code");
     await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     expect(imp).toHaveBeenCalledWith(FILE, "claude", "trabajo", PASS);
     const dialog = await screen.findByRole("dialog", { name: "Traer mi cuenta" });
@@ -73,7 +73,7 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     expect(choose).toHaveBeenCalledWith("op-1", "ch2", "replace:trabajo");
     await within(dialog).findByText(`¿Borrar ${FILE} ahora?`);
     await user.click(within(dialog).getByRole("button", { name: "Sí" }));
-    expect(await screen.findByText("Claude Code ya está iniciado con mael@empresa.example")).toBeInTheDocument();
+    expect(await screen.findByText("Claude Code ya está iniciado en claude-trabajo · mael@empresa.example")).toBeInTheDocument();
     expect(screen.getByText(/^Borrado /)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Ver estado" }));
     expect(await within(screen.getByRole("region", { name: "Estado" })).findByText(/Sesión iniciada/)).toBeInTheDocument();
@@ -84,7 +84,7 @@ describe("Traer mi cuenta: soltar → frase de paso → Instalar", () => {
     const { user, bridge } = renderWithBridge(<ReceiveScreen what="account" tab="file" tool="claude" account="clientes" onNavigate={() => {}} />);
     const imp = vi.spyOn(bridge, "StartAuthImport");
     await pickAndType(user);
-    expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("mael@clientes.example");
+    expect(await screen.findByRole("combobox", { name: "Cuenta" })).toHaveTextContent("claude-clientes · mael@example.com");
     expect(screen.getByRole("radio", { name: /^Elegir la cuenta/ })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
     expect(imp).toHaveBeenCalledWith(FILE, "claude", "clientes", PASS);

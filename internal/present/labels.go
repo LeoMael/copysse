@@ -1,6 +1,10 @@
 package present
 
-import "copysse/internal/domain"
+import (
+	"fmt"
+
+	"copysse/internal/domain"
+)
 
 // Dash es s saneado o "-" si está vacío (celdas de tablas, CLI y TUI).
 func Dash(s string) string {
@@ -26,4 +30,11 @@ func AuthLabel(st *domain.AuthStatus, err error) string {
 		return "con sesión"
 	}
 	return san(st.Method)
+}
+
+// accountWho nombra una cuenta de este equipo por su nombre y su comando, que
+// es lo que la distingue (varias pueden tener el mismo email), con su
+// carpeta: «trabajo (`claude-trabajo`, carpeta /home/u/.claude-trabajo)».
+func accountWho(acc domain.Account) string {
+	return fmt.Sprintf("%s (`%s`, carpeta %s)", san(acc.Name), san(acc.Launcher()), san(acc.Home))
 }

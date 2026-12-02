@@ -8,8 +8,8 @@ describe("elegir una cuenta (y con ella la herramienta)", () => {
   it("agrupa por herramienta: solo las detectadas con la capacidad, la principal primero", () => {
     const groups = groupAccounts(tools, accounts, "export");
     expect(groups.map((g) => g.tool.id)).toEqual(["claude", "codex", "agy"]);
-    expect(groups[2]!.options.map((o) => o.label)).toEqual(["agy (principal)", "agy2"]);
-    expect(groups[0]!.options[0]).toMatchObject({ ref: { tool: "claude", account: "personal" }, label: "mael@example.com (principal)", hint: "Sesión iniciada" });
+    expect(groups[2]!.options.map((o) => o.label)).toEqual(["agy · cuenta principal", "agy2 · cuenta 2"]);
+    expect(groups[0]!.options[0]).toMatchObject({ ref: { tool: "claude", account: "personal" }, label: "claude · mael@example.com (principal)", hint: "Sesión iniciada" });
     expect(groupAccounts(tools, accounts, "auth").map((g) => g.tool.id)).toEqual(["claude", "codex"]);
   });
 

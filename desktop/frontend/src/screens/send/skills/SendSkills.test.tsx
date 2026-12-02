@@ -90,7 +90,7 @@ describe("Llevar → Skills", () => {
   it("elegir otra cuenta de origen y copiar a otra cuenta de este equipo", async () => {
     const { user, bridge } = setup(PERSONAL);
     const copy = vi.spyOn(bridge, "StartExtCopy");
-    await selectOption(user, "De qué cuenta", "Codex (mael@example.com)");
+    await selectOption(user, "De qué cuenta", "Codex (codex · mael@example.com)");
     await user.click(await screen.findByRole("checkbox", { name: "migraciones" }));
     await user.click(screen.getByRole("button", { name: /Copiar a otra cuenta de este equipo/ }));
     const dialog = within(await screen.findByRole("dialog", { name: /Copiar «migraciones»/ }));

@@ -3,6 +3,7 @@ import type { Delivery, DeliveryState } from "../../../bridge/serverTypes";
 import { ToolIcon } from "../../../components/tool/ToolIcon";
 import { Badge, type BadgeTone } from "../../../components/ui/badge";
 import { Button } from "../../../components/ui/button";
+import { accountNameText } from "../../../lib/accounts";
 import { formatDate, formatRelative } from "../../../lib/format";
 import { METHOD_NAME } from "../../sendAccount/sendForm";
 
@@ -32,7 +33,7 @@ function Expiry({ delivery: { state, expiresAt } }: { delivery: Delivery }) {
 
 /** Una cuenta subida: qué es, de qué equipo vino, hasta cuándo vale, si lleva frase y en qué quedó. */
 export function DeliveryRow({ delivery: d, toolName, busy, onPull, onRemove }: Props) {
-  const what = `${toolName} · cuenta ${d.account === "default" ? "principal" : d.account}`;
+  const what = `${toolName} · ${accountNameText(d.account)}`;
   const name = `${what}, de ${d.from}`;
   const { label, tone } = STATE[d.state];
   return (

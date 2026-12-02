@@ -19,7 +19,7 @@ describe("AccountPicker: una cuenta de cualquier herramienta", () => {
     const onPick = vi.fn();
     render(<Harness groups={groupsFor("export")} onPick={onPick} />);
     const picker = screen.getByRole("combobox", { name: "Cuenta" });
-    expect(picker).toHaveTextContent("mael@example.com (principal)");
+    expect(picker).toHaveTextContent("claude · mael@example.com (principal)");
     expect(picker).toHaveTextContent("· Claude Code");
     await user.click(picker);
     const listbox = await screen.findByRole("listbox");
@@ -27,11 +27,14 @@ describe("AccountPicker: una cuenta de cualquier herramienta", () => {
     expect(groups.map((g) => within(g).getAllByRole("option").length)).toEqual([3, 2, 2]);
     expect(within(groups[2]!).getByText("experimental")).toBeInTheDocument();
     expect(groups[2]!.querySelector("[data-tool-tone=agy]")).toHaveTextContent("AG");
-    // El mismo correo en dos herramientas son dos opciones distintas, cada una con el nombre de la suya.
-    expect(within(listbox).getByRole("option", { name: "mael@empresa.example, Claude Code" })).toBeInTheDocument();
-    await user.click(within(listbox).getByRole("option", { name: "mael@empresa.example, Codex" }));
+    // Cada cuenta por su comando: el mismo correo en dos cuentas (o en dos herramientas) son opciones distintas.
+    expect(within(listbox).getByRole("option", { name: "claude · mael@example.com (principal), Claude Code" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("option", { name: "claude-clientes · mael@example.com, Claude Code" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("option", { name: "claude-trabajo · mael@empresa.example, Claude Code" })).toBeInTheDocument();
+    expect(within(listbox).getByText("claude-clientes", { selector: "code" })).toBeInTheDocument();
+    await user.click(within(listbox).getByRole("option", { name: "codex-trabajo · mael@empresa.example, Codex" }));
     expect(onPick).toHaveBeenCalledWith({ tool: "codex", account: "trabajo" });
-    expect(screen.getByRole("combobox", { name: "Cuenta" })).toHaveTextContent("mael@empresa.example· Codex");
+    expect(screen.getByRole("combobox", { name: "Cuenta" })).toHaveTextContent("codex-trabajo · mael@empresa.example· Codex");
   });
 
   it("con una sola herramienta se ve igual, sin grupos ni nombre de herramienta", async () => {
@@ -43,7 +46,7 @@ describe("AccountPicker: una cuenta de cualquier herramienta", () => {
     await user.click(picker);
     const listbox = await screen.findByRole("listbox");
     expect(within(listbox).queryByRole("group")).toBeNull();
-    expect(within(listbox).getByRole("option", { name: "mael@empresa.example" })).toBeInTheDocument();
+    expect(within(listbox).getByRole("option", { name: "claude-trabajo · mael@empresa.example" })).toBeInTheDocument();
   });
 
   it("con una sola cuenta posible solo la muestra (no hay nada que elegir)", () => {
@@ -52,7 +55,7 @@ describe("AccountPicker: una cuenta de cualquier herramienta", () => {
     render(<Harness groups={groups} onPick={() => {}} />);
     expect(screen.queryByRole("combobox")).toBeNull();
     const only = screen.getByRole("group", { name: "Cuenta" });
-    expect(only).toHaveTextContent("mael@example.com (principal)");
+    expect(only).toHaveTextContent("codex · mael@example.com (principal)");
     expect(only).toHaveTextContent("Sesión iniciada");
   });
 

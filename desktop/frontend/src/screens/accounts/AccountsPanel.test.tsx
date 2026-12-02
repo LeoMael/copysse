@@ -20,9 +20,9 @@ async function confirm(user: User, name: string) {
 describe("Gestión → Cuentas: todas las herramientas a la vista", () => {
   it("muestra Claude Code, Codex y Antigravity a la vez, cada una con su icono, y permite filtrar con un clic", async () => {
     const { user } = render();
-    expect(await cardIn("Claude Code", "mael@example.com")).toBeInTheDocument();
-    expect(await cardIn("Codex", "mael@empresa.example")).toBeInTheDocument();
-    expect(await cardIn("Antigravity", "agy2")).toBeInTheDocument();
+    expect(await cardIn("Claude Code", "claude · mael@example.com")).toBeInTheDocument();
+    expect(await cardIn("Codex", "codex-trabajo · mael@empresa.example")).toBeInTheDocument();
+    expect(await cardIn("Antigravity", "agy2 · cuenta 2")).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /^agy/ })).toBeNull();
     // Cada herramienta con su monograma y su tono (sin logotipos).
     const header = (name: string) => screen.getByRole("heading", { name, level: 2 }).parentElement!;
@@ -61,12 +61,12 @@ describe("Gestión → Cuentas: vista «Lista» o «Tarjetas»", () => {
     expect(views.getByRole("button", { name: "Lista" })).toHaveAttribute("aria-pressed", "true");
     await user.click(views.getByRole("button", { name: "Tarjetas" }));
     expect(views.getByRole("button", { name: "Tarjetas" })).toHaveAttribute("aria-pressed", "true");
-    const trabajo = await cardIn("Claude Code", "mael@empresa.example");
+    const trabajo = await cardIn("Claude Code", "claude-trabajo · mael@empresa.example");
     expect(trabajo).toHaveTextContent(/claude-trabajo.*Llave guardada \(sin comprobar\)/);
-    expect(within(trabajo).getByRole("button", { name: "Comprobar mael@empresa.example" })).toHaveAttribute("data-variant", "secondary");
-    await user.click(within(trabajo).getByRole("button", { name: "Más acciones para mael@empresa.example" }));
+    expect(within(trabajo).getByRole("button", { name: "Comprobar claude-trabajo · mael@empresa.example" })).toHaveAttribute("data-variant", "secondary");
+    await user.click(within(trabajo).getByRole("button", { name: "Más acciones para claude-trabajo · mael@empresa.example" }));
     await user.click(await screen.findByRole("menuitem", { name: "Detalles" }));
-    expect(await screen.findByRole("dialog", { name: "mael@empresa.example" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "claude-trabajo · mael@empresa.example" })).toBeInTheDocument();
     unmount();
     render();
     expect(within(await screen.findByRole("group", { name: "Vista" })).getByRole("button", { name: "Tarjetas" })).toHaveAttribute("aria-pressed", "true");
@@ -98,16 +98,20 @@ describe("Gestión → Cuentas: vista «Lista» o «Tarjetas»", () => {
 describe("Gestión → Cuentas: una fila por cuenta con la acción que toca", () => {
   it("cada cuenta por su correo (o su comando), con su comando, estado, conversaciones y si es la principal", async () => {
     render();
-    const personal = await cardIn("Claude Code", "mael@example.com");
+    const personal = await cardIn("Claude Code", "claude · mael@example.com");
     expect(within(personal).getByText("claude", { selector: "code" })).toBeInTheDocument();
     expect(personal).toHaveTextContent("Sesión iniciada");
     expect(personal).toHaveTextContent("4 conversaciones");
     expect(personal).toHaveTextContent("Principal");
     expect(personal).not.toHaveTextContent("Por defecto");
-    expect(within(personal).queryByRole("button", { name: /Usar mael@example\.com/ })).toBeNull();
-    const trabajo = await cardIn("Claude Code", "mael@empresa.example");
+    expect(within(personal).queryByRole("button", { name: /Usar claude · mael@example\.com/ })).toBeNull();
+    const trabajo = await cardIn("Claude Code", "claude-trabajo · mael@empresa.example");
     expect(within(trabajo).getByText("claude-trabajo", { selector: "code" })).toBeInTheDocument();
     expect(trabajo).not.toHaveTextContent("Principal");
+    // El mismo correo que la principal: se distingue por su comando.
+    const clientes = await cardIn("Claude Code", "claude-clientes · mael@example.com");
+    expect(within(clientes).getByText("claude-clientes", { selector: "code" })).toBeInTheDocument();
+    expect(within(clientes).getByText("mael@example.com")).toBeInTheDocument();
   });
 
   it("cada fila tiene como mucho una acción a la vista, siempre secundaria, y el resto en «…»", async () => {
@@ -122,33 +126,33 @@ describe("Gestión → Cuentas: una fila por cuenta con la acción que toca", ()
 
   it("con llave guardada: «Llave guardada (sin comprobar)» (no «Sesión iniciada»), «vía llave de acceso» y «Comprobar» a la vista", async () => {
     const { user } = render();
-    const trabajo = await cardIn("Claude Code", "mael@empresa.example");
+    const trabajo = await cardIn("Claude Code", "claude-trabajo · mael@empresa.example");
     expect(trabajo).toHaveTextContent("Llave guardada (sin comprobar)");
     expect(trabajo).not.toHaveTextContent("Sesión iniciada");
     expect(within(trabajo).getByText(/vía llave de acceso/)).toBeInTheDocument();
-    expect(within(trabajo).getByRole("button", { name: "Comprobar mael@empresa.example" })).toBeInTheDocument();
+    expect(within(trabajo).getByRole("button", { name: "Comprobar claude-trabajo · mael@empresa.example" })).toBeInTheDocument();
     const help = within(trabajo).getByRole("button", { name: "¿Qué hago?" });
     expect(help).toHaveAttribute("aria-expanded", "false");
     expect(within(trabajo).getByText(/Solo se comprobó la forma de la llave/)).not.toBeVisible();
     await user.click(help);
     expect(help).toHaveAttribute("aria-expanded", "true");
     expect(within(trabajo).getByText(/Solo se comprobó la forma de la llave/)).toBeVisible();
-    const personal = await cardIn("Claude Code", "mael@example.com");
+    const personal = await cardIn("Claude Code", "claude · mael@example.com");
     expect(within(personal).queryByText(/vía llave de acceso/)).toBeNull();
     expect(within(personal).queryByRole("button", { name: "¿Qué hago?" })).toBeNull();
-    expect(within(personal).getByRole("button", { name: "Llevar mael@example.com a otro equipo" })).toBeInTheDocument();
+    expect(within(personal).getByRole("button", { name: "Llevar claude · mael@example.com a otro equipo" })).toBeInTheDocument();
     expect(within(personal).queryByRole("button", { name: /^Comprobar/ })).toBeNull();
     expect(document.body).not.toHaveTextContent(/Verificad/);
   });
 
   it("acción principal «Usar por defecto» cambia la cuenta activa (y la vista se actualiza sola)", async () => {
     const { user } = render();
-    await user.click(await screen.findByRole("button", { name: "Usar mael@clientes.example por defecto" }));
-    const dialog = await screen.findByRole("dialog", { name: "Usar mael@clientes.example por defecto" });
+    await user.click(await screen.findByRole("button", { name: "Usar claude-clientes · mael@example.com por defecto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Usar claude-clientes · mael@example.com por defecto" });
     await user.click(await within(dialog).findByRole("button", { name: "Cerrar" }));
-    await waitFor(async () => expect(await cardIn("Claude Code", "mael@clientes.example")).toHaveTextContent("Por defecto"));
-    expect(await cardIn("Claude Code", "mael@example.com")).not.toHaveTextContent("Por defecto");
-    expect(within(await cardIn("Claude Code", "mael@example.com")).getByRole("button", { name: "Usar mael@example.com por defecto" })).toBeInTheDocument();
+    await waitFor(async () => expect(await cardIn("Claude Code", "claude-clientes · mael@example.com")).toHaveTextContent("Por defecto"));
+    expect(await cardIn("Claude Code", "claude · mael@example.com")).not.toHaveTextContent("Por defecto");
+    expect(within(await cardIn("Claude Code", "claude · mael@example.com")).getByRole("button", { name: "Usar claude · mael@example.com por defecto" })).toBeInTheDocument();
   });
 
   it("«Añadir cuentas»: cuántas en línea (1 por omisión), una confirmación y luego «Iniciar sesión» en cada tarjeta", async () => {
@@ -164,9 +168,9 @@ describe("Gestión → Cuentas: una fila por cuenta con la acción que toca", ()
     expect(add).toHaveBeenCalledWith("claude", 3);
     await confirm(user, "Añadir cuentas");
     expect(await screen.findByRole("status", { name: "Cuentas creadas" })).toHaveTextContent("Cuenta creada: claude4");
-    const c3 = await cardIn("Claude Code", "claude3");
+    const c3 = await cardIn("Claude Code", "claude3 · cuenta 3");
     expect(c3).toHaveTextContent("Sin iniciar");
-    expect(within(c3).getByRole("button", { name: "Iniciar sesión en claude3" })).toBeInTheDocument();
+    expect(within(c3).getByRole("button", { name: "Iniciar sesión en claude3 · cuenta 3" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Listo" }));
     expect(screen.queryByRole("status", { name: "Cuentas creadas" })).toBeNull();
   });
@@ -181,19 +185,19 @@ describe("Gestión → Cuentas: una fila por cuenta con la acción que toca", ()
     await user.click(screen.getByRole("button", { name: "Crear la cuenta" }));
     expect(add).toHaveBeenCalledWith({ tool: "claude", name: "pruebas", command: "", copy: ["settings.json", "CLAUDE.md", "agents", "commands"] });
     await confirm(user, "Añadir cuentas");
-    expect(await cardIn("Claude Code", "claude-pruebas")).toHaveTextContent("Sin iniciar");
+    expect(await cardIn("Claude Code", "claude-pruebas · cuenta pruebas")).toHaveTextContent("Sin iniciar");
   });
 
   it("quitar (menú «…») pasa la casilla de logout y exige confirmar el peligro", async () => {
     const { user, bridge } = render();
     const rm = vi.spyOn(bridge, "StartRemoveAccount");
     const claude = await section("Claude Code");
-    await user.click(claude.getByRole("button", { name: "Más acciones para mael@empresa.example" }));
+    await user.click(claude.getByRole("button", { name: "Más acciones para claude-trabajo · mael@empresa.example" }));
     await user.click(await screen.findByRole("menuitem", { name: "Quitar…" }));
     await user.click(screen.getByRole("checkbox", { name: /logout/ }));
     await user.click(screen.getByRole("button", { name: "Continuar…" }));
     expect(rm).toHaveBeenCalledWith("claude", "trabajo", true);
-    const dialog = await screen.findByRole("dialog", { name: "Quitar mael@empresa.example" });
+    const dialog = await screen.findByRole("dialog", { name: "Quitar claude-trabajo · mael@empresa.example" });
     const yes = await within(dialog).findByRole("button", { name: "Sí, continuar" });
     expect(yes).toBeDisabled();
     await user.click(within(dialog).getByRole("checkbox", { name: "Entiendo el riesgo" }));
@@ -204,10 +208,10 @@ describe("Gestión → Cuentas: una fila por cuenta con la acción que toca", ()
   it("la principal no se puede quitar; «Detalles» enseña la carpeta fuera de la tarjeta", async () => {
     const { user } = render();
     const claude = await section("Claude Code");
-    await user.click(claude.getByRole("button", { name: "Más acciones para mael@example.com" }));
+    await user.click(claude.getByRole("button", { name: "Más acciones para claude · mael@example.com" }));
     expect(screen.queryByRole("menuitem", { name: "Quitar…" })).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Detalles" }));
-    const dialog = await screen.findByRole("dialog", { name: "mael@example.com" });
+    const dialog = await screen.findByRole("dialog", { name: "claude · mael@example.com" });
     expect(dialog).toHaveTextContent("/home/mael/.claude");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -217,10 +221,10 @@ describe("Gestión → Cuentas: una fila por cuenta con la acción que toca", ()
     const onNavigate = vi.fn();
     const { user } = renderWithBridge(<AccountsPanel tool="claude" onNavigate={onNavigate} />);
     const claude = await section("Claude Code");
-    await user.click(claude.getByRole("button", { name: "Más acciones para mael@empresa.example" }));
+    await user.click(claude.getByRole("button", { name: "Más acciones para claude-trabajo · mael@empresa.example" }));
     await user.click(await screen.findByRole("menuitem", { name: "Llevar a otro equipo" }));
     expect(onNavigate).toHaveBeenCalledWith({ screen: "send", what: "account", tool: "claude", account: "trabajo" });
-    await menuAction(user, "Más acciones para mael@clientes.example", "Traer de un archivo");
+    await menuAction(user, "Más acciones para claude-clientes · mael@example.com", "Traer de un archivo");
     expect(onNavigate).toHaveBeenCalledWith({ screen: "receive", tab: "file", what: "account", tool: "claude", account: "clientes" });
   });
 });
@@ -231,13 +235,13 @@ describe("Gestión → Cuentas: sesión copiada que se cerró en este equipo (cu
     const bridge = createMockBridge({ delayMs: 0 });
     const pick = vi.spyOn(bridge, "PickFile");
     const { user } = renderWithBridge(<AccountsPanel tool="codex" onNavigate={onNavigate} />, bridge);
-    const closed = await cardIn("Codex", "mael@empresa.example");
+    const closed = await cardIn("Codex", "codex-trabajo · mael@empresa.example");
     expect(closed).toHaveTextContent("Sesión cerrada en este equipo");
     await user.click(within(closed).getByRole("button", { name: "¿Qué hago?" }));
     expect(within(closed).getByText(/^En el otro equipo: Llevar → Cuenta → Copiar mi sesión\. Aquí: Traer → De un archivo/)).toBeVisible();
     expect(closed).not.toHaveTextContent(/vía llave de acceso/);
     expect(within(closed).queryByRole("button", { name: /Iniciar sesión/ })).toBeNull();
-    const cta = within(closed).getByRole("button", { name: "Volver a copiar mi sesión en mael@empresa.example" });
+    const cta = within(closed).getByRole("button", { name: "Volver a copiar mi sesión en codex-trabajo · mael@empresa.example" });
     expect(cta).toHaveAttribute("data-variant", "secondary");
     await user.click(cta);
     expect(pick).toHaveBeenCalledWith(expect.any(String), "*.copysse-auth");
@@ -249,7 +253,7 @@ describe("Gestión → Cuentas: sesión copiada que se cerró en este equipo (cu
     const bridge = { ...createMockBridge({ delayMs: 0 }), PickFile: async () => "" };
     const { user } = renderWithBridge(<AccountsPanel tool="codex" onNavigate={onNavigate} />, bridge);
     const codex = await section("Codex");
-    await user.click(codex.getByRole("button", { name: "Volver a copiar mi sesión en mael@empresa.example" }));
+    await user.click(codex.getByRole("button", { name: "Volver a copiar mi sesión en codex-trabajo · mael@empresa.example" }));
     await waitFor(() => expect(onNavigate).toHaveBeenCalledWith({ screen: "receive", tab: "file", what: "account", tool: "codex", account: "trabajo" }));
   });
 
@@ -258,12 +262,12 @@ describe("Gestión → Cuentas: sesión copiada que se cerró en este equipo (cu
     const base = createMockBridge({ delayMs: 0 });
     const bridge = { ...base, Accounts: async (t: string) => (await base.Accounts(t)).map((a) => (a.tool === "codex" && a.name === "trabajo" ? { ...a, sessionClosed: false, auth: "sin sesión" } : a)) };
     const { user } = renderWithBridge(<AccountsPanel tool="codex" onNavigate={onNavigate} />, bridge);
-    const c = await cardIn("Codex", "mael@empresa.example");
+    const c = await cardIn("Codex", "codex-trabajo · mael@empresa.example");
     expect(c).toHaveTextContent("Sin iniciar");
     expect(within(c).queryByRole("button", { name: /Iniciar sesión/ })).toBeNull();
-    await user.click(within(c).getByRole("button", { name: "Traer mael@empresa.example de un archivo" }));
+    await user.click(within(c).getByRole("button", { name: "Traer codex-trabajo · mael@empresa.example de un archivo" }));
     expect(onNavigate).toHaveBeenCalledWith({ screen: "receive", tab: "file", what: "account", tool: "codex", account: "trabajo" });
-    await user.click(within(await cardIn("Codex", "mael@example.com")).getByRole("button", { name: "Más acciones para mael@example.com" }));
+    await user.click(within(await cardIn("Codex", "codex · mael@example.com")).getByRole("button", { name: "Más acciones para codex · mael@example.com" }));
     expect(screen.queryByRole("menuitem", { name: /Iniciar sesión/ })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: /Comprobar/ })).toBeNull();
   });

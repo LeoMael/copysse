@@ -15,7 +15,7 @@ export function SkillsOptions({ n, s, file }: { n: number; s: SendSkillsState; f
   const { form, patch } = s;
   return (
     <FlowSection n={n} title={file ? "Archivo y secretos" : "Qué más"} status={s.chosen.length > 0 ? "done" : "pending"}
-      description={file ? "El archivo no va cifrado, salvo los valores secretos." : "Ya elegido lo habitual."}>
+      description={file ? "El archivo no va cifrado. Los secretos no van, salvo que lo marques abajo." : "Ya elegido lo habitual."}>
       {file ? (
         <PathField label="Archivo de skills" value={s.out} onChange={(out) => patch({ out })}
           onPick={() => bridge.SaveFile("Guardar skills", baseName(s.out) || "extensiones.copysse")} />
