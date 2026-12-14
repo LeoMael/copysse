@@ -32,7 +32,7 @@ export function HomeUsage({ onNavigate }: { onNavigate: Navigate }) {
       <ErrorNote message={usage.error} todo="mira el diagnóstico en Este equipo." />
       {usage.loading && <Skeleton className="h-24" role="status" aria-label="Cargando lo que queda…" />}
       {shown.length > 0 && (
-        <ul className="grid gap-3 grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
+        <ul className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(17rem,1fr))]">
           {shown.map((u) => {
             const toolName = toolNameIn(tools, u.tool);
             const account = accountOf(accounts, u.tool, u.name);

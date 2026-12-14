@@ -15,14 +15,14 @@ function Meter({ w, now }: { w: UsageWindow; now: number }) {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2 text-xs leading-4">
-        <span className="truncate font-medium text-foreground">{windowLabel(w)}</span>
+        <span className="min-w-0 break-words font-medium text-foreground">{windowLabel(w)}</span>
         <span className={cn("shrink-0 font-semibold tabular-nums", TEXT[tone])}>{left} %</span>
       </div>
       <div role="meter" aria-label={`Lo que queda: ${windowLabel(w)}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={left}
         aria-valuetext={windowSentence(w, now)} className="h-1.5 overflow-hidden rounded-full bg-surface-muted ring-1 ring-inset ring-border">
         <div className={cn("h-full rounded-full transition-[width] duration-300", BAR[tone])} style={{ width: `${left}%` }} />
       </div>
-      {reset && <span className="truncate text-[0.71875rem] leading-4 text-muted-foreground" title={reset}>{reset}</span>}
+      {reset && <span className="text-[0.71875rem] leading-4 text-muted-foreground">{reset}</span>}
     </div>
   );
 }
