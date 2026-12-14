@@ -13,8 +13,12 @@ type UsageRow struct {
 	// Supported: la herramienta sabe dónde apunta sus límites (UsageReader).
 	Supported bool
 	// Live: no los apunta, pero se le pueden preguntar en vivo (UsageProber;
-	// solo cuando se pide: ProbeUsage y ProbeRows).
+	// solo cuando se pide: ProbeUsage y ProbeRows). Tras preguntar, Usage es
+	// de ahora mismo.
 	Live bool
+	// Probe: se le puede preguntar en vivo (UsageProber), aunque también
+	// los apunte en disco: lo apuntado puede estar atrasado.
+	Probe bool
 	// Usage es nil si no hay dato (la cuenta aún no lo apuntó o no se pudo leer).
 	Usage *domain.Usage
 	Err   error
@@ -42,7 +46,7 @@ func (a *AccountOverview) Usage(ctx context.Context, tool domain.ToolID) ([]Usag
 				return nil, err
 			}
 			row := a.usage(ctx, reader, ok, acc)
-			row.Live = !ok && live
+			row.Live, row.Probe = !ok && live, live
 			rows = append(rows, row)
 		}
 	}
@@ -116,22 +120,24 @@ func (a *AccountOverview) ProbeUsage(ctx context.Context, tool domain.ToolID, na
 	return UsageRow{}, fmt.Errorf("%w: %s no tiene la cuenta %s", ErrUnknownAccount, toolName(a.tools, tool), name)
 }
 
-// ProbeRows pregunta en vivo, de una en una, por las filas Live de rows.
+// ProbeRows pregunta en vivo, de una en una, por las filas de rows que lo
+// admiten (Probe): también las que lo apuntan en disco, que puede ir atrasado.
 func (a *AccountOverview) ProbeRows(ctx context.Context, rows []UsageRow) {
 	for i, r := range rows {
-		if !r.Live || ctx.Err() != nil {
+		if !r.Probe || ctx.Err() != nil {
 			continue
 		}
 		if t, err := lookupTool(a.tools, r.Account.Tool); err == nil {
 			if p, ok := As[UsageProber](t); ok {
 				rows[i] = probeRow(ctx, p, r.Account)
+				rows[i].Supported = r.Supported
 			}
 		}
 	}
 }
 
 func probeRow(ctx context.Context, p UsageProber, acc domain.Account) UsageRow {
-	row := UsageRow{Account: acc, Live: true}
+	row := UsageRow{Account: acc, Live: true, Probe: true}
 	u, err := p.ProbeUsage(ctx, acc)
 	if err != nil {
 		row.Err = fmt.Errorf("lo que queda en %s: %w", acc.Name, err)

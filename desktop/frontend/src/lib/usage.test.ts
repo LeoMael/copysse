@@ -38,7 +38,7 @@ describe("límites de uso", () => {
 
   it("frase para el lector de pantalla y lo más justo de una cuenta", () => {
     expect(windowSentence(win({ leftPercent: 40, usedPercent: 60 }), NOW)).toBe("5 h: queda el 40 %.");
-    const u: AccountUsage = { tool: "claude", name: "2", state: "ok", live: false, readAt: "", plan: "", error: "",
+    const u: AccountUsage = { tool: "claude", name: "2", state: "ok", live: false, canProbe: false, readAt: "", plan: "", error: "",
       windows: [win({ leftPercent: 80 }), win({ kind: "week", leftPercent: 7 })] };
     expect(tightest(u)).toBe(7);
     expect(tightest({ ...u, state: "no_data", windows: [] })).toBeNull();

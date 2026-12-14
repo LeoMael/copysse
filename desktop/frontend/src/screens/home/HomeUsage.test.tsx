@@ -64,9 +64,39 @@ describe("Lo que les queda a las cuentas", () => {
     expect(screen.queryByRole("button", { name: /^Consultar lo que le queda/ })).toBeNull();
   });
 
+  it("Claude: lo apuntado puede ir atrasado; «Consultar ahora» enseña lo real y, si falla, deja lo apuntado", async () => {
+    const base = createMockBridge({ delayMs: 0 });
+    const probe = vi.fn(base.AccountUsageProbe);
+    const { user } = renderWithBridge(<HomeUsage onNavigate={() => {}} />, { ...base, AccountUsageProbe: probe });
+    const ask = await screen.findByRole("button", { name: "Consultar lo que le queda a claude-clientes · mael@example.com" });
+    const card = ask.closest("li") as HTMLElement;
+    // Lo apuntado: aún le quedaba un 36 % de las 5 h.
+    expect(within(card).getAllByRole("meter").map((m) => m.getAttribute("aria-valuenow"))).toEqual(["36", "7", "0"]);
+    expect(probe).not.toHaveBeenCalled();
+    await user.click(ask);
+    await within(card).findByRole("button", { name: /^Volver a consultar/ });
+    expect(probe).toHaveBeenCalledWith("claude", "clientes");
+    // Lo real: ya no queda nada.
+    expect(within(card).getAllByRole("meter").map((m) => m.getAttribute("aria-valuenow"))).toEqual(["0", "3", "0"]);
+    expect(within(card).getByText(/^Preguntado /)).toBeInTheDocument();
+    expect(within(card).queryByText(/^Dato de /)).toBeNull();
+    // «trabajo»: la sesión caducó; lo dice y sigue lo apuntado.
+    await user.click(screen.getByRole("button", { name: /^Consultar lo que le queda a claude-trabajo/ }));
+    expect(await screen.findByText(/^No se pudo preguntar: La sesión guardada de Claude caducó/)).toBeInTheDocument();
+  });
+
+  it("«Consultar todas» pregunta a cada cuenta que se puede consultar", async () => {
+    const base = createMockBridge({ delayMs: 0 });
+    const probe = vi.fn(base.AccountUsageProbe);
+    const { user } = renderWithBridge(<HomeUsage onNavigate={() => {}} />, { ...base, AccountUsageProbe: probe });
+    await user.click(await screen.findByRole("button", { name: "Consultar ahora lo que le queda a cada cuenta" }));
+    await waitFor(() => expect(probe).toHaveBeenCalledTimes(7));
+    expect(new Set(probe.mock.calls.map(([tool]) => tool))).toEqual(new Set(["claude", "codex", "agy"]));
+  });
+
   it("Inicio: si ninguna herramienta lo apunta, la sección no sale", async () => {
     const base = createMockBridge({ delayMs: 0 });
-    const usage = vi.fn(async () => [{ tool: "agy", name: "default", state: "unsupported" as const, live: false, readAt: "", plan: "", windows: [], error: "" }]);
+    const usage = vi.fn(async () => [{ tool: "agy", name: "default", state: "unsupported" as const, live: false, canProbe: false, readAt: "", plan: "", windows: [], error: "" }]);
     const bridge: Bridge = { ...base, AccountsUsage: usage };
     renderWithBridge(<HomeUsage onNavigate={() => {}} />, bridge);
     await waitFor(() => expect(usage).toHaveBeenCalled());

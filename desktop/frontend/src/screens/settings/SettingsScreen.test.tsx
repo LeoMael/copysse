@@ -64,9 +64,9 @@ describe("Ajustes", () => {
     expect(await navigator.clipboard.readText()).toBe("https://github.com/LeoMael/copysse");
   });
 
-  it("Lo que te queda: Antigravity se consulta al pulsar (por defecto) o solo, y se recuerda", async () => {
+  it("Lo que te queda: lo real se consulta al pulsar (por defecto) o solo, y se recuerda", async () => {
     const { user } = await openSettings();
-    const group = screen.getByRole("radiogroup", { name: "Consultar Antigravity" });
+    const group = screen.getByRole("radiogroup", { name: "Consultar lo real" });
     expect(within(group).getByRole("radio", { name: /^Al pulsar/ })).toBeChecked();
     await user.click(within(group).getByRole("radio", { name: /^Automático/ }));
     expect(localStorage.getItem(LIVE_USAGE_KEY)).toBe("auto");

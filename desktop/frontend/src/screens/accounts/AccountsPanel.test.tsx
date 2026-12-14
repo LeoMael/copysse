@@ -118,7 +118,8 @@ describe("Gestión → Cuentas: una fila por cuenta con la acción que toca", ()
     render();
     const rows = await (await section("Claude Code")).findAllByRole("listitem");
     for (const row of rows) {
-      const visible = within(row).getAllByRole("button").filter((b) => !/^Más acciones|¿Qué hago\?/.test(b.getAttribute("aria-label") ?? b.textContent ?? ""));
+      // «Consultar lo que le queda» es de las barras de uso (un enlace), no una acción de la cuenta.
+      const visible = within(row).getAllByRole("button").filter((b) => !/^Más acciones|¿Qué hago\?|lo que le queda a /.test(b.getAttribute("aria-label") ?? b.textContent ?? ""));
       expect(visible.length).toBeLessThanOrEqual(1);
       visible.forEach((b) => expect(b).toHaveAttribute("data-variant", "secondary"));
     }

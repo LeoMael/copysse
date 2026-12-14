@@ -38,6 +38,7 @@ func New(w secretwrite.Writer) *Tool { return &Tool{Secrets: w} }
 
 var (
 	_ app.Tool               = (*Tool)(nil)
+	_ app.UsageProber        = (*Tool)(nil)
 	_ app.SessionCatalog     = (*Tool)(nil)
 	_ app.SessionExporter    = (*Tool)(nil)
 	_ app.SessionImporter    = (*Tool)(nil)

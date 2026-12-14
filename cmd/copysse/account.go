@@ -138,12 +138,12 @@ func (c *cli) cmdAccountList(ctx context.Context, args []string) error {
 // accountUsageCmd es el nombre de account usage en --json.
 const accountUsageCmd = "account usage"
 
-// cmdAccountUsage enseña los límites de uso de cada cuenta. Solo lee lo que
-// cada herramienta dejó en disco: no pregunta a ningún servidor.
+// cmdAccountUsage enseña los límites de uso de cada cuenta: lo que cada
+// herramienta dejó en disco o, con --live, lo que digan sus servidores ahora.
 func (c *cli) cmdAccountUsage(ctx context.Context, args []string) error {
 	fs := c.newFlags("account usage")
 	tf := addTargetOptional(fs, "")
-	live := fs.Bool("live", false, "preguntar en vivo a las herramientas que no lo apuntan (Antigravity); usa la sesión de cada cuenta, sin gastar turnos")
+	live := fs.Bool("live", false, "preguntar en vivo lo que queda de verdad (Claude, Codex, Antigravity) en vez de lo último apuntado; usa la sesión de cada cuenta, sin gastar turnos")
 	hf := addJSON(fs)
 	if _, err := parse(fs, args); err != nil {
 		return c.optionErr(accountUsageCmd, args, err)

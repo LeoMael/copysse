@@ -38,11 +38,14 @@ type AccountUsage struct {
 	Command string `json:"command"`
 	State   string `json:"state"`
 	// Live: la herramienta no lo apunta y se le pregunta en vivo (--live).
-	Live    bool          `json:"live"`
-	ReadAt  string        `json:"read_at,omitempty"` // cuándo lo apuntó la herramienta (RFC 3339)
-	Plan    string        `json:"plan,omitempty"`
-	Windows []UsageWindow `json:"windows"`
-	Error   string        `json:"error,omitempty"`
+	Live bool `json:"live"`
+	// CanProbe: se le puede preguntar en vivo con --live aunque lo apunte en
+	// disco (lo apuntado puede ir atrasado).
+	CanProbe bool          `json:"can_probe"`
+	ReadAt   string        `json:"read_at,omitempty"` // cuándo lo apuntó la herramienta (RFC 3339)
+	Plan     string        `json:"plan,omitempty"`
+	Windows  []UsageWindow `json:"windows"`
+	Error    string        `json:"error,omitempty"`
 }
 
 // AccountUsageData es `account usage`.
@@ -62,7 +65,7 @@ func AccountUsageList(rows []app.UsageRow, now time.Time) AccountUsageData {
 func accountUsageOf(r app.UsageRow, now time.Time) AccountUsage {
 	a := r.Account
 	out := AccountUsage{Tool: string(a.Tool), Name: san(a.Name), Number: accountNumber(a.Name), Main: a.IsMain(),
-		Command: san(a.Launcher()), State: UsageNoData, Live: r.Live, Windows: []UsageWindow{}}
+		Command: san(a.Launcher()), State: UsageNoData, Live: r.Live, CanProbe: r.Probe, Windows: []UsageWindow{}}
 	switch {
 	case !r.Supported && !r.Live:
 		out.State = UsageUnsupported

@@ -29,7 +29,7 @@ func AccountsUsage(rows []app.UsageRow, now time.Time) Lines {
 	}
 	_ = tw.Flush()
 	out := infoLines(splitLines(b.String())).add(KindInfo, "(* = cuenta principal. Es lo que apuntó la herramienta la "+
-		"última vez que habló con su servidor: se pone al día al usar la cuenta)")
+		"última vez que habló con su servidor: se pone al día al usar la cuenta o, para saber lo real, con --live)")
 	for _, r := range rows {
 		if r.Live && r.Usage != nil {
 			return out.add(KindInfo, "(ahora = preguntado en vivo a la herramienta: sin gastar turnos ni dejar nada en la cuenta)")

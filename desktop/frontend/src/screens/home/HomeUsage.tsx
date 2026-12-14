@@ -1,3 +1,4 @@
+import { RefreshCw } from "lucide-react";
 import { AccountName } from "../../components/account/AccountName";
 import { AccountUsageView } from "../../components/account/AccountUsageView";
 import { ErrorNote } from "../../components/ErrorNote";
@@ -7,11 +8,13 @@ import { Button } from "../../components/ui/button";
 import { Skeleton } from "../../components/ui/skeleton";
 import { useAccountsUsage, useAllAccounts, useTools } from "../../hooks/queries";
 import { accountLabel, accountOf } from "../../lib/accounts";
+import { askAllLive } from "../../lib/liveUsage";
 import { toolNameIn } from "../../lib/tools";
 import type { Navigate } from "../types";
 
 /**
- * «Lo que te queda»: cuánto le queda a cada cuenta en sus límites (5 h, semana…) y cuándo se renueva. Primero las que
+ * «Lo que te queda»: cuánto le queda a cada cuenta en sus límites (5 h, semana…) y cuándo se renueva. «Consultar todas»
+ * pregunta lo real a las que se puede (Claude, Codex, Antigravity). Primero las que
  * tienen dato y luego las que se preguntan en vivo (Antigravity); las de herramientas que ni lo apuntan ni se les puede
  * preguntar no salen. Si no queda ninguna, la sección no aparece.
  */
@@ -23,10 +26,16 @@ export function HomeUsage({ onNavigate }: { onNavigate: Navigate }) {
   // Primero las que tienen dato, luego las que se preguntan en vivo y al final las que aún no tienen.
   const rank = { ok: 0, live: 1 } as Record<string, number>;
   const shown = [...list].sort((a, b) => (rank[a.state] ?? 2) - (rank[b.state] ?? 2));
+  const canAsk = shown.some((u) => u.state === "live" || u.canProbe);
   if (usage.data && shown.length === 0) return null;
   return (
     <section aria-label="Lo que te queda" className="flex flex-col gap-3">
-      <SectionHeader title="Lo que te queda" description="De cada cuenta: lo último que apuntó su herramienta o, en Antigravity, lo que diga al preguntarle.">
+      <SectionHeader title="Lo que te queda" description="De cada cuenta: lo último que apuntó su herramienta (puede ir atrasado) o lo que diga su servidor al consultarle.">
+        {canAsk && (
+          <Button size="sm" variant="secondary" onClick={askAllLive} aria-label="Consultar ahora lo que le queda a cada cuenta">
+            <RefreshCw aria-hidden="true" /> Consultar todas
+          </Button>
+        )}
         <Button size="sm" variant="link" className="px-0" onClick={() => onNavigate({ screen: "manage", tab: "accounts" })}>Ir a Cuentas</Button>
       </SectionHeader>
       <ErrorNote message={usage.error} todo="mira el diagnóstico en Este equipo." />

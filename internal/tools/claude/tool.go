@@ -46,10 +46,15 @@ type Tool struct {
 	cache  *statusCache // nil = sin caché
 	// homeDir es la carpeta personal (nil = os.UserHomeDir).
 	homeDir func() (string, error)
+	// usageHTTP pregunta los límites en vivo (nil = defaultUsageHTTP) y
+	// clock da la hora (nil = time.Now); las pruebas los cambian.
+	usageHTTP usageHTTP
+	clock     func() time.Time
 }
 
 var (
 	_ app.Tool               = (*Tool)(nil)
+	_ app.UsageProber        = (*Tool)(nil)
 	_ app.SessionCatalog     = (*Tool)(nil)
 	_ app.SessionExporter    = (*Tool)(nil)
 	_ app.SessionImporter    = (*Tool)(nil)

@@ -157,3 +157,42 @@ func TestAccountUsageLive(t *testing.T) {
 		t.Errorf("sin UsageProber: %v", err)
 	}
 }
+
+// bothTool lo apunta en disco y también se le puede preguntar (Claude, Codex).
+type bothTool struct {
+	*usageTool
+	live *liveTool
+}
+
+func (b *bothTool) ProbeUsage(ctx context.Context, acc domain.Account) (domain.Usage, error) {
+	return b.live.ProbeUsage(ctx, acc)
+}
+
+func TestAccountUsageDiskAndLive(t *testing.T) {
+	e := newAccountsEnv()
+	e.homes.existing["/home/u/.fake-alfa"] = true
+	disk := domain.Usage{ReadAt: time.Unix(1000, 0), Windows: []domain.UsageWindow{{Kind: domain.UsageWeek, UsedPercent: 5}}}
+	bt := &bothTool{usageTool: &usageTool{fullTool: e.tool, data: map[string]domain.Usage{"default": disk, "alfa": disk}},
+		live: &liveTool{fullTool: e.tool}}
+	e.build(apptest.Source[Tool]{bt}, e.shell)
+	ctx := context.Background()
+	rows, err := e.ov.Usage(ctx, domain.ToolClaude)
+	if err != nil || bt.live.calls != 0 {
+		t.Fatalf("Usage no pregunta en vivo: %v, %d llamadas", err, bt.live.calls)
+	}
+	for _, r := range rows {
+		if r.Live || !r.Probe || !r.Supported {
+			t.Errorf("fila de disco que se puede preguntar = %+v", r)
+		}
+	}
+	// --live: lo apuntado puede ir atrasado, así que también se preguntan estas.
+	e.ov.ProbeRows(ctx, rows)
+	for _, r := range rows {
+		if !r.Live || !r.Supported || r.Usage == nil || r.Usage.Windows[0].UsedPercent != 30 {
+			t.Errorf("tras preguntar = %+v", r)
+		}
+	}
+	if bt.live.calls != len(rows) {
+		t.Errorf("%d llamadas para %d filas", bt.live.calls, len(rows))
+	}
+}

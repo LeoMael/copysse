@@ -29,11 +29,14 @@ type AccountUsage struct {
 	Name  string `json:"name"`
 	State string `json:"state"`
 	// Live: no lo apunta en disco y se pregunta en vivo (AccountUsageProbe); state "live" hasta preguntar.
-	Live    bool          `json:"live"`
-	ReadAt  string        `json:"readAt"` // cuándo lo apuntó la herramienta (RFC 3339; "" = no se sabe)
-	Plan    string        `json:"plan"`
-	Windows []UsageWindow `json:"windows"`
-	Error   string        `json:"error"`
+	Live bool `json:"live"`
+	// CanProbe: se le puede preguntar en vivo (AccountUsageProbe) aunque lo
+	// apunte en disco (Claude, Codex): lo apuntado puede ir atrasado.
+	CanProbe bool          `json:"canProbe"`
+	ReadAt   string        `json:"readAt"` // cuándo lo apuntó la herramienta (RFC 3339; "" = no se sabe)
+	Plan     string        `json:"plan"`
+	Windows  []UsageWindow `json:"windows"`
+	Error    string        `json:"error"`
 }
 
 // AccountsUsage son los límites de uso de las cuentas de tool ("" = de
@@ -52,7 +55,7 @@ func (a *API) AccountsUsage(tool string) ([]AccountUsage, error) {
 }
 
 // AccountUsageProbe pregunta en vivo lo que le queda a la cuenta name de
-// tool (Antigravity): usa su sesión, sin gastar turnos ni dejar nada en su
+// tool (Antigravity, Claude, Codex): usa su sesión, sin gastar turnos ni dejar nada en su
 // carpeta. Solo cuando el usuario lo pide o lo eligió en Ajustes.
 func (a *API) AccountUsageProbe(tool, name string) (AccountUsage, error) {
 	row, err := a.d.Overview.ProbeUsage(a.base, domain.ToolID(tool), name)
@@ -70,7 +73,7 @@ func (a *API) AccountUsageProbe(tool, name string) (AccountUsage, error) {
 }
 
 func accountUsageOf(r app.UsageRow, now int64) AccountUsage {
-	out := AccountUsage{Tool: string(r.Account.Tool), Name: san(r.Account.Name), State: "no_data", Live: r.Live,
+	out := AccountUsage{Tool: string(r.Account.Tool), Name: san(r.Account.Name), State: "no_data", Live: r.Live, CanProbe: r.Probe,
 		Windows: []UsageWindow{}}
 	switch {
 	case !r.Supported && !r.Live:

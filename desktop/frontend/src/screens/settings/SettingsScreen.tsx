@@ -26,7 +26,7 @@ export function SettingsScreen() {
         <section aria-label="Lo que te queda" className="flex flex-col gap-3">
           <SectionHeader title="Lo que te queda" />
           <div className="flex flex-col border-b border-border">
-            <SettingRow title="Consultar Antigravity" description="Antigravity no apunta lo que le queda: hay que preguntárselo, con la sesión de la cuenta. No gasta cuota y no deja nada en tu carpeta ni en tu historial."
+            <SettingRow title="Consultar lo real" description="Lo que apuntan Claude y Codex puede ir atrasado, y Antigravity no lo apunta: se le pregunta a su servidor con la sesión de la cuenta. No gasta cuota."
               value={liveUsage} options={LIVE_USAGE_OPTIONS} onChange={setLiveUsage} />
           </div>
         </section>

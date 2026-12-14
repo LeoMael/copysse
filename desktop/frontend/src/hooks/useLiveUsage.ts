@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useBridge, useQueryCache } from "../bridge/context";
 import type { AccountUsage } from "../bridge/usageTypes";
-import { LIVE_USAGE_DEFAULT, LIVE_USAGE_EVERY_MS, LIVE_USAGE_KEY, LIVE_USAGE_MODES, type LiveUsageMode } from "../lib/liveUsage";
+import { LIVE_USAGE_DEFAULT, LIVE_USAGE_EVERY_MS, LIVE_USAGE_KEY, LIVE_USAGE_MODES, onAskAllLive, type LiveUsageMode } from "../lib/liveUsage";
 import { useQuery, type Query } from "./useQuery";
 import { useStoredChoice } from "./useStoredChoice";
 
@@ -30,5 +30,8 @@ export function useLiveUsage(tool: string, name: string, mode: LiveUsageMode): L
   const asked = mode === "auto" || clicked;
   const q = useQuery(asked ? key : null, () => bridge.AccountUsageProbe(tool, name), mode === "auto" ? LIVE_USAGE_EVERY_MS : Infinity);
   const ask = () => (asked ? q.reload() : setClicked(true));
+  // «Consultar todas» en Inicio.
+  const onAskAll = useEffectEvent(() => { if (!q.fetching) ask(); });
+  useEffect(() => onAskAllLive(onAskAll), []);
   return { ...q, asked, ask };
 }
