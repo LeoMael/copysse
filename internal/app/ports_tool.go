@@ -30,6 +30,15 @@ type UsageReader interface {
 	Usage(ctx context.Context, acc domain.Account) (u domain.Usage, ok bool, err error)
 }
 
+// UsageProber es opcional, para herramientas que no dejan sus límites en
+// disco: los pregunta en vivo, con la sesión de la cuenta y sin gastar
+// turnos. No deja nada en la carpeta de la cuenta (ni logs ni historial):
+// el adaptador aísla la consulta y borra lo que crea. Solo se llama cuando el
+// usuario lo pide (o lo elige en Ajustes).
+type UsageProber interface {
+	ProbeUsage(ctx context.Context, acc domain.Account) (domain.Usage, error)
+}
+
 // Puertos opcionales del Tool con el conocimiento propio de cada
 // herramienta que necesitan la integración de shell, el registro de cuentas
 // y Doctor. Se descubren con As; una herramienta implementa solo los que

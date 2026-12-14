@@ -31,8 +31,9 @@ const accountSynopsis = `  copysse account add    [NOMBRE] [--command HERRAMIENT
   copysse account add    --count N [-t HERRAMIENTA] [-y]   las N siguientes numeradas, con una sola confirmación
   copysse account login  [NOMBRE] [-t HERRAMIENTA]  inicia sesión en la cuenta (abre el navegador; sin llave)
   copysse account list   [-t HERRAMIENTA] [--json]  sin -t: las cuentas de todas las herramientas
-  copysse account usage  [-t HERRAMIENTA] [--json]  lo que le queda a cada cuenta (5 h y semana) y cuándo se
-                                                    renueva, según lo último que apuntó la herramienta
+  copysse account usage  [-t HERRAMIENTA] [--live] [--json]  lo que le queda a cada cuenta (5 h y semana) y
+                         cuándo se renueva, según lo último que apuntó la herramienta; --live pregunta
+                         en vivo a Antigravity, que no lo apunta (sin gastar turnos ni dejar nada)
   copysse account remove NOMBRE [--logout] [-t HERRAMIENTA] [-y]
   copysse account use    [NOMBRE] [-t HERRAMIENTA]  el comando de la herramienta a secas abre NOMBRE
                                                     ("default" vuelve a la principal)

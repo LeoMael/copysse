@@ -18,6 +18,7 @@ import (
 	"copysse/internal/infra/secretscan"
 	"copysse/internal/infra/serverrepo"
 	"copysse/internal/infra/sys"
+	"copysse/internal/tools/agy"
 )
 
 // wireHub construye Servers y Hub (docs/SERVIDOR.md §6): el ssh del sistema
@@ -143,7 +144,8 @@ func SweepScratch() {
 		return scratch.Rule{Prefix: prefix, MaxAge: staleScratch, Unmarked: unmarked, Mine: sys.OwnedByMe}
 	}
 	scratch.Sweep(os.TempDir(), time.Now(), rule(hubScratchPrefix, staleHub), rule("copysse-import-", 0),
-		rule("copysse-ext-import-", 0), rule("copysse-ext-", 0), rule("copysse-ignorados-", 0))
+		rule("copysse-ext-import-", 0), rule("copysse-ext-", 0), rule("copysse-ignorados-", 0),
+		rule(agy.UsageScratchPrefix, 0))
 }
 
 // hubScratch crea carpetas temporales privadas (0700) para los paquetes del

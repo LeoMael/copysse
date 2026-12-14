@@ -28,6 +28,11 @@ export interface BridgeMethods extends ManageMethods {
   Accounts(tool: string): Promise<Account[]>;
   /** Límites de uso de las cuentas de tool ("" = de todas): solo lo que cada herramienta dejó en disco. */
   AccountsUsage(tool: string): Promise<AccountUsage[]>;
+  /**
+   * Pregunta en vivo lo que le queda a una cuenta que no lo apunta (state "live", Antigravity): usa su sesión, sin gastar
+   * turnos ni dejar nada en su carpeta. Solo al pulsar «Consultar» o si en Ajustes se eligió «Automático».
+   */
+  AccountUsageProbe(tool: string, name: string): Promise<AccountUsage>;
   Sessions(tool: string, account: string, project: string, all: boolean): Promise<SessionList>;
   DefaultExportPath(tool: string, account: string, project: string): Promise<string>;
   DefaultAuthExportPath(tool: string, account: string, mode: AuthExportMode): Promise<string>;

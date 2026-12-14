@@ -18,12 +18,15 @@ export interface UsageWindow {
 /**
  * Los límites de una cuenta, tal como la herramienta los dejó en disco la última vez que habló con su servidor
  * (copysse no pregunta a nadie). state: "ok" (hay dato), "no_data" (aún no lo apuntó), "unsupported" (la
- * herramienta no lo deja en disco) o "error" (con el texto en `error`).
+ * herramienta no lo deja en disco), "live" (no lo apunta, pero se le pregunta en vivo con AccountUsageProbe) o
+ * "error" (con el texto en `error`).
  */
 export interface AccountUsage {
   tool: string;
   name: string;
-  state: "ok" | "no_data" | "unsupported" | "error";
+  state: "ok" | "no_data" | "unsupported" | "live" | "error";
+  /** Se pregunta en vivo (Antigravity): la respuesta de AccountUsageProbe es de ahora mismo. */
+  live: boolean;
   /** Cuándo lo apuntó la herramienta (RFC 3339; "" = no se sabe). */
   readAt: string;
   plan: string;

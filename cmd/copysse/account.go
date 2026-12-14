@@ -143,6 +143,7 @@ const accountUsageCmd = "account usage"
 func (c *cli) cmdAccountUsage(ctx context.Context, args []string) error {
 	fs := c.newFlags("account usage")
 	tf := addTargetOptional(fs, "")
+	live := fs.Bool("live", false, "preguntar en vivo a las herramientas que no lo apuntan (Antigravity); usa la sesión de cada cuenta, sin gastar turnos")
 	hf := addJSON(fs)
 	if _, err := parse(fs, args); err != nil {
 		return c.optionErr(accountUsageCmd, args, err)
@@ -155,6 +156,9 @@ func (c *cli) cmdAccountUsage(ctx context.Context, args []string) error {
 		rows, err := e.overview.Usage(ctx, tg.Tool)
 		if err != nil {
 			return nil, err
+		}
+		if *live {
+			e.overview.ProbeRows(ctx, rows)
 		}
 		now := time.Now()
 		return &hubOutput{data: jsonv1.AccountUsageList(rows, now), lines: present.AccountsUsage(rows, now)}, nil

@@ -10,7 +10,7 @@ type AnyFn = (...args: unknown[]) => Promise<unknown>;
 
 // Lista exhaustiva: si el contrato añade un método, tsc obliga a ponerlo aquí.
 const METHODS = {
-  Tools: true, Accounts: true, AccountsUsage: true, Sessions: true, DefaultExportPath: true, DefaultAuthExportPath: true,
+  Tools: true, Accounts: true, AccountsUsage: true, AccountUsageProbe: true, Sessions: true, DefaultExportPath: true, DefaultAuthExportPath: true,
   InspectBundle: true, DetectFile: true, Doctor: true, DoctorChecks: true, TokenSetupInfo: true,
   AuthStatus: true, ProvisionItems: true, PickFile: true, PickDir: true, SaveFile: true,
   SetupPlan: true, FirstRun: true,

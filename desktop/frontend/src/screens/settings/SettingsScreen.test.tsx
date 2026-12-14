@@ -1,6 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { App } from "../../App";
 import { APPEARANCE_KEYS } from "../../lib/appearance";
+import { LIVE_USAGE_KEY } from "../../lib/liveUsage";
 import { renderWithBridge } from "../../test/render";
 
 const root = document.documentElement;
@@ -61,5 +62,13 @@ describe("Ajustes", () => {
     expect(within(about).queryByRole("link")).toBeNull();
     await user.click(within(about).getByRole("button", { name: "Copiar enlace" }));
     expect(await navigator.clipboard.readText()).toBe("https://github.com/LeoMael/copysse");
+  });
+
+  it("Lo que te queda: Antigravity se consulta al pulsar (por defecto) o solo, y se recuerda", async () => {
+    const { user } = await openSettings();
+    const group = screen.getByRole("radiogroup", { name: "Consultar Antigravity" });
+    expect(within(group).getByRole("radio", { name: /^Al pulsar/ })).toBeChecked();
+    await user.click(within(group).getByRole("radio", { name: /^Automático/ }));
+    expect(localStorage.getItem(LIVE_USAGE_KEY)).toBe("auto");
   });
 });

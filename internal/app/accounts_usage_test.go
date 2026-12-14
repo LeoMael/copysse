@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -100,5 +101,59 @@ func TestUsageWindowMath(t *testing.T) {
 		if c.w.LeftPercent() != c.left || c.w.Renewed(now) != c.renewed {
 			t.Errorf("%+v: left %v renewed %v", c.w, c.w.LeftPercent(), c.w.Renewed(now))
 		}
+	}
+}
+
+// liveTool es fullTool con UsageProber (como agy: no lo apunta en disco).
+type liveTool struct {
+	*fullTool
+	calls int
+	err   error
+}
+
+func (l *liveTool) ProbeUsage(_ context.Context, acc domain.Account) (domain.Usage, error) {
+	l.calls++
+	if l.err != nil {
+		return domain.Usage{}, l.err
+	}
+	return domain.Usage{Owner: acc.Name, Windows: []domain.UsageWindow{{Kind: domain.UsageWeek, UsedPercent: 30}}}, nil
+}
+
+func TestAccountUsageLive(t *testing.T) {
+	e := newAccountsEnv()
+	e.homes.existing["/home/u/.fake-alfa"] = true
+	lt := &liveTool{fullTool: e.tool}
+	e.build(apptest.Source[Tool]{lt}, e.shell)
+	ctx := context.Background()
+	rows, err := e.ov.Usage(ctx, domain.ToolClaude)
+	if err != nil || lt.calls != 0 {
+		t.Fatalf("Usage no pregunta en vivo: %v, %d llamadas", err, lt.calls)
+	}
+	for _, r := range rows {
+		if !r.Live || r.Supported || r.Usage != nil {
+			t.Errorf("fila en vivo sin preguntar = %+v", r)
+		}
+	}
+	e.ov.ProbeRows(ctx, rows)
+	if lt.calls != len(rows) || rows[0].Usage == nil || rows[0].Usage.Windows[0].UsedPercent != 30 {
+		t.Fatalf("ProbeRows = %+v (%d llamadas)", rows, lt.calls)
+	}
+	row, err := e.ov.ProbeUsage(ctx, domain.ToolClaude, "alfa")
+	if err != nil || !row.Live || row.Usage == nil || row.Account.Name != "alfa" {
+		t.Errorf("ProbeUsage = %+v, %v", row, err)
+	}
+	if row, err := e.ov.ProbeUsage(ctx, domain.ToolClaude, ""); err != nil || !row.Account.IsMain() {
+		t.Errorf("sin nombre, la principal: %+v, %v", row, err)
+	}
+	if _, err := e.ov.ProbeUsage(ctx, domain.ToolClaude, "nadie"); !errors.Is(err, ErrUnknownAccount) {
+		t.Errorf("cuenta desconocida: %v", err)
+	}
+	lt.err = errFake
+	if row, err := e.ov.ProbeUsage(ctx, domain.ToolClaude, "alfa"); err != nil || !errors.Is(row.Err, errFake) {
+		t.Errorf("fallo al preguntar: %+v, %v", row, err)
+	}
+	e.build(apptest.Source[Tool]{e.tool}, e.shell)
+	if _, err := e.ov.ProbeUsage(ctx, domain.ToolClaude, "alfa"); !errors.Is(err, ErrUnsupported) {
+		t.Errorf("sin UsageProber: %v", err)
 	}
 }

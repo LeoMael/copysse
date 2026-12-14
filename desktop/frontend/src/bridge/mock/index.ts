@@ -11,7 +11,7 @@
 // Gestión (v0.4.0): conversaciones, chatOps.ts; skills, extOps.ts y extRemoteOps.ts; sesiones y estado del servidor, remoteSessionOps.ts.
 import type { Bridge } from "../api";
 import { accountOpsFor } from "./bridgeAccounts";
-import { usageOf } from "./usageData";
+import { probeUsage, usageOf } from "./usageData";
 import { PICKS, PROVISION, DOCTOR_LINES } from "./data";
 import { detectFile } from "./detect";
 import { OpEmitter } from "./emitter";
@@ -110,6 +110,9 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     Tools: () => later(() => st.tools),
     Accounts: (tool) => later(() => st.accountsOf(tool)),
     AccountsUsage: (tool) => later(() => usageOf(st.accountsOf(tool))),
+    AccountUsageProbe: (tool, name) => new Promise((resolve, reject) => setTimeout(() => {
+      try { resolve(probeUsage(tool, name)); } catch (e) { reject(e); }
+    }, delayMs)),
     Sessions: (tool, account, project, all) => later(() => st.listSessions(tool, account, project, all)),
     DefaultExportPath: (tool, account) =>
       later(() => `/home/mael/copysse/${tool}-${st.resolveAccount(tool, account) || "sesiones"}-2026-11-14.copysse`),

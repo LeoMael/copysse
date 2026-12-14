@@ -1,6 +1,7 @@
 package present
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -27,16 +28,26 @@ func AccountsUsage(rows []app.UsageRow, now time.Time) Lines {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", san(string(a.Tool)), name, san(a.Launcher()), limits, read)
 	}
 	_ = tw.Flush()
-	return infoLines(splitLines(b.String())).add(KindInfo, "(* = cuenta principal. Es lo que apuntó la herramienta la "+
+	out := infoLines(splitLines(b.String())).add(KindInfo, "(* = cuenta principal. Es lo que apuntó la herramienta la "+
 		"última vez que habló con su servidor: se pone al día al usar la cuenta)")
+	for _, r := range rows {
+		if r.Live && r.Usage != nil {
+			return out.add(KindInfo, "(ahora = preguntado en vivo a la herramienta: sin gastar turnos ni dejar nada en la cuenta)")
+		}
+	}
+	return out
 }
 
 func usageCells(r app.UsageRow, now time.Time) (limits, read string) {
 	switch {
-	case !r.Supported:
+	case !r.Supported && !r.Live:
 		return "no lo apunta en disco", "-"
+	case r.Err != nil && r.Live:
+		return "no se pudo preguntar: " + san(innerErr(r.Err).Error()), "-"
 	case r.Err != nil:
 		return "no se pudo leer", "-"
+	case r.Usage == nil && r.Live:
+		return "se pregunta en vivo: copysse account usage --live", "-"
 	case r.Usage == nil:
 		return "sin dato todavía", "-"
 	}
@@ -45,7 +56,10 @@ func usageCells(r app.UsageRow, now time.Time) (limits, read string) {
 		parts = append(parts, UsageWindowLabel(w)+": "+UsageLeftText(w, now))
 	}
 	read = "-"
-	if !r.Usage.ReadAt.IsZero() {
+	switch {
+	case r.Live:
+		read = "ahora"
+	case !r.Usage.ReadAt.IsZero():
 		read = "hace " + sinceLong(r.Usage.ReadAt, now)
 	}
 	return strings.Join(parts, " · "), read
@@ -102,4 +116,12 @@ func sinceLong(t, now time.Time) string {
 		return "0 min"
 	}
 	return since(t, now)
+}
+
+// innerErr es el error sin el contexto «lo que queda en NOMBRE» (ya está en la fila).
+func innerErr(err error) error {
+	if in := errors.Unwrap(err); in != nil {
+		return in
+	}
+	return err
 }

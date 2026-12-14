@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -40,5 +41,30 @@ func TestAccountsUsage(t *testing.T) {
 	}
 	if got[2].Error == "" || got[2].Error != san(got[2].Error) {
 		t.Errorf("error sin sanear: %q", got[2].Error)
+	}
+}
+
+func TestAccountUsageProbe(t *testing.T) {
+	h := newHarness(t)
+	agy := func(name string) domain.Account { return domain.Account{Tool: domain.ToolAgy, Name: name} }
+	h.api.d.Overview = fakeOverview{usage: []app.UsageRow{
+		{Account: agy("default"), Live: true},
+		{Account: agy("2"), Live: true, Usage: &domain.Usage{ReadAt: h.api.d.Clock(),
+			Windows: []domain.UsageWindow{{Kind: domain.UsageWeek, Scope: "Gemini", UsedPercent: 38}}}},
+		{Account: agy("3"), Live: true, Err: fmt.Errorf("lo que queda en 3: %w", errors.New("agy no responde"))},
+	}}
+	list, err := h.api.AccountsUsage("agy")
+	if err != nil || list[0].State != "live" || !list[0].Live {
+		t.Fatalf("sin preguntar = %+v, %v", list, err)
+	}
+	got, err := h.api.AccountUsageProbe("agy", "2")
+	if err != nil || got.State != "ok" || !got.Live || got.Windows[0].Scope != "Gemini" || got.Windows[0].LeftPercent != 62 {
+		t.Errorf("preguntado = %+v, %v", got, err)
+	}
+	if _, err := h.api.AccountUsageProbe("agy", "3"); err == nil || err.Error() != "agy no responde" {
+		t.Errorf("fallo = %v", err)
+	}
+	if _, err := h.api.AccountUsageProbe("agy", "nadie"); err == nil {
+		t.Error("cuenta desconocida debería fallar")
 	}
 }

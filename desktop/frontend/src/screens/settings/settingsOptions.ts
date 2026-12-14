@@ -1,5 +1,6 @@
-import { ALargeSmall, AlignJustify, Monitor, Moon, Rows3, Sun, Type, ZoomIn, type LucideIcon } from "lucide-react";
+import { ALargeSmall, AlignJustify, Monitor, Moon, MousePointerClick, RefreshCw, Rows3, Sun, Type, ZoomIn, type LucideIcon } from "lucide-react";
 import type { Density, TextSize, Theme } from "../../lib/appearance";
+import type { LiveUsageMode } from "../../lib/liveUsage";
 
 export interface SettingOption<T extends string> {
   value: T;
@@ -23,6 +24,11 @@ export const TEXT_OPTIONS: SettingOption<TextSize>[] = [
 export const DENSITY_OPTIONS: SettingOption<Density>[] = [
   { value: "comfortable", label: "Cómoda", description: "Más aire entre filas y apartados.", icon: Rows3 },
   { value: "compact", label: "Compacta", description: "Menos espacio: cabe más en la pantalla.", icon: AlignJustify },
+];
+
+export const LIVE_USAGE_OPTIONS: SettingOption<LiveUsageMode>[] = [
+  { value: "manual", label: "Al pulsar", description: "Solo cuando pulses «Consultar ahora» en su cuenta.", icon: MousePointerClick },
+  { value: "auto", label: "Automático", description: "Al abrir Inicio o Cuentas, y como mucho cada 5 minutos.", icon: RefreshCw },
 ];
 
 /** Dónde está el código de copysse (Acerca de). Se copia, no se abre: copysse nunca abre el navegador solo. */

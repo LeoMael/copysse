@@ -12,6 +12,9 @@ type UsageRow struct {
 	Account domain.Account
 	// Supported: la herramienta sabe dónde apunta sus límites (UsageReader).
 	Supported bool
+	// Live: no los apunta, pero se le pueden preguntar en vivo (UsageProber;
+	// solo cuando se pide: ProbeUsage y ProbeRows).
+	Live bool
 	// Usage es nil si no hay dato (la cuenta aún no lo apuntó o no se pudo leer).
 	Usage *domain.Usage
 	Err   error
@@ -33,11 +36,14 @@ func (a *AccountOverview) Usage(ctx context.Context, tool domain.ToolID) ([]Usag
 			return nil, err
 		}
 		reader, ok := As[UsageReader](t)
+		_, live := As[UsageProber](t)
 		for _, acc := range list {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			rows = append(rows, a.usage(ctx, reader, ok, acc))
+			row := a.usage(ctx, reader, ok, acc)
+			row.Live = !ok && live
+			rows = append(rows, row)
 		}
 	}
 	shareFreshest(rows)
@@ -85,4 +91,52 @@ func shareFreshest(rows []UsageRow) {
 			rows[i].Usage = &u
 		}
 	}
+}
+
+// ProbeUsage pregunta en vivo lo que le queda a la cuenta name ("" = la
+// principal) de tool (UsageProber). Usa la sesión de la cuenta: solo se
+// llama cuando el usuario lo pide.
+func (a *AccountOverview) ProbeUsage(ctx context.Context, tool domain.ToolID, name string) (UsageRow, error) {
+	t, prober, err := port[UsageProber](a.tools, tool, "preguntar lo que queda")
+	if err != nil {
+		return UsageRow{}, err
+	}
+	list, err := a.accounts.ListAccounts(ctx, t.ID())
+	if err != nil {
+		return UsageRow{}, err
+	}
+	if name == "" {
+		name = domain.DefaultAccount
+	}
+	for _, acc := range list {
+		if acc.Name == name {
+			return probeRow(ctx, prober, acc), nil
+		}
+	}
+	return UsageRow{}, fmt.Errorf("%w: %s no tiene la cuenta %s", ErrUnknownAccount, toolName(a.tools, tool), name)
+}
+
+// ProbeRows pregunta en vivo, de una en una, por las filas Live de rows.
+func (a *AccountOverview) ProbeRows(ctx context.Context, rows []UsageRow) {
+	for i, r := range rows {
+		if !r.Live || ctx.Err() != nil {
+			continue
+		}
+		if t, err := lookupTool(a.tools, r.Account.Tool); err == nil {
+			if p, ok := As[UsageProber](t); ok {
+				rows[i] = probeRow(ctx, p, r.Account)
+			}
+		}
+	}
+}
+
+func probeRow(ctx context.Context, p UsageProber, acc domain.Account) UsageRow {
+	row := UsageRow{Account: acc, Live: true}
+	u, err := p.ProbeUsage(ctx, acc)
+	if err != nil {
+		row.Err = fmt.Errorf("lo que queda en %s: %w", acc.Name, err)
+		return row
+	}
+	row.Usage = &u
+	return row
 }

@@ -156,6 +156,15 @@ func (f fakeOverview) Usage(context.Context, domain.ToolID) ([]app.UsageRow, err
 	return f.usage, nil
 }
 
+func (f fakeOverview) ProbeUsage(_ context.Context, tool domain.ToolID, name string) (app.UsageRow, error) {
+	for _, r := range f.usage {
+		if r.Account.Tool == tool && r.Account.Name == name {
+			return r, nil
+		}
+	}
+	return app.UsageRow{}, app.ErrUnknownAccount
+}
+
 type fakeResolver struct{}
 
 func (fakeResolver) Resolve(_ context.Context, tool domain.ToolID, name string) (domain.Account, error) {

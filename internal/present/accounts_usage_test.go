@@ -2,6 +2,7 @@ package present
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -12,7 +13,9 @@ import (
 )
 
 func usageRows(now time.Time) []app.UsageRow {
-	acc := func(name string) domain.Account { return domain.Account{Tool: domain.ToolClaude, Name: name, Command: "claude" + name} }
+	acc := func(name string) domain.Account {
+		return domain.Account{Tool: domain.ToolClaude, Name: name, Command: "claude" + name}
+	}
 	return []app.UsageRow{
 		{Account: acc("default"), Supported: true, Usage: &domain.Usage{ReadAt: now.Add(-3 * time.Minute), Windows: []domain.UsageWindow{
 			{Kind: domain.UsageFiveHours, UsedPercent: 1.6, ResetsAt: now.Add(time.Hour)},
@@ -62,4 +65,26 @@ func texts(ls Lines) []string {
 		out[i] = l.Text
 	}
 	return out
+}
+
+func TestAccountsUsageLive(t *testing.T) {
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.Local)
+	agy := func(name string) domain.Account { return domain.Account{Tool: domain.ToolAgy, Name: name} }
+	rows := []app.UsageRow{
+		{Account: agy("default"), Live: true},
+		{Account: agy("2"), Live: true, Usage: &domain.Usage{ReadAt: now, Windows: []domain.UsageWindow{
+			{Kind: domain.UsageFiveHours, Scope: "Gemini", UsedPercent: 23, ResetsAt: now.Add(time.Hour)}}}},
+		{Account: agy("3"), Live: true, Err: fmt.Errorf("lo que queda en 3: %w", errors.New("agy no responde"))},
+	}
+	text := strings.Join(texts(AccountsUsage(rows, now)), "\n")
+	for _, want := range []string{"se pregunta en vivo: copysse account usage --live", "5 h (Gemini): queda 77 %", "ahora",
+		"no se pudo preguntar: agy no responde", "(ahora = preguntado en vivo"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("falta %q en:\n%s", want, text)
+		}
+	}
+	got := jsonv1.AccountUsageList(rows, now).Accounts
+	if got[0].State != jsonv1.UsageLive || !got[0].Live || got[1].State != jsonv1.UsageOK || got[2].State != jsonv1.UsageError {
+		t.Errorf("JSON = %+v", got)
+	}
 }

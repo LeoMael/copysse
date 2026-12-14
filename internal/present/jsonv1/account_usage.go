@@ -14,6 +14,7 @@ const (
 	UsageNoData      = "no_data"     // la cuenta aún no lo apuntó
 	UsageUnsupported = "unsupported" // la herramienta no lo deja en disco
 	UsageError       = "error"       // no se pudo leer
+	UsageLive        = "live"        // no lo apunta: se pregunta en vivo (--live)
 )
 
 // UsageWindow es un límite de uso. Los porcentajes van de 0 a 100.
@@ -30,12 +31,14 @@ type UsageWindow struct {
 
 // AccountUsage son los límites de una cuenta (`account usage`).
 type AccountUsage struct {
-	Tool    string        `json:"tool"`
-	Name    string        `json:"name"`
-	Number  int           `json:"number,omitempty"`
-	Main    bool          `json:"main"`
-	Command string        `json:"command"`
-	State   string        `json:"state"`
+	Tool    string `json:"tool"`
+	Name    string `json:"name"`
+	Number  int    `json:"number,omitempty"`
+	Main    bool   `json:"main"`
+	Command string `json:"command"`
+	State   string `json:"state"`
+	// Live: la herramienta no lo apunta y se le pregunta en vivo (--live).
+	Live    bool          `json:"live"`
 	ReadAt  string        `json:"read_at,omitempty"` // cuándo lo apuntó la herramienta (RFC 3339)
 	Plan    string        `json:"plan,omitempty"`
 	Windows []UsageWindow `json:"windows"`
@@ -59,9 +62,9 @@ func AccountUsageList(rows []app.UsageRow, now time.Time) AccountUsageData {
 func accountUsageOf(r app.UsageRow, now time.Time) AccountUsage {
 	a := r.Account
 	out := AccountUsage{Tool: string(a.Tool), Name: san(a.Name), Number: accountNumber(a.Name), Main: a.IsMain(),
-		Command: san(a.Launcher()), State: UsageNoData, Windows: []UsageWindow{}}
+		Command: san(a.Launcher()), State: UsageNoData, Live: r.Live, Windows: []UsageWindow{}}
 	switch {
-	case !r.Supported:
+	case !r.Supported && !r.Live:
 		out.State = UsageUnsupported
 	case r.Err != nil:
 		out.State, out.Error = UsageError, san(r.Err.Error())
@@ -70,6 +73,8 @@ func accountUsageOf(r app.UsageRow, now time.Time) AccountUsage {
 		for _, w := range r.Usage.Windows {
 			out.Windows = append(out.Windows, usageWindowOf(w, now))
 		}
+	case r.Live:
+		out.State = UsageLive
 	}
 	return out
 }

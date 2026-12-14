@@ -36,6 +36,7 @@ type AccountsService interface {
 type OverviewService interface {
 	Overview(ctx context.Context, tool domain.ToolID) ([]app.OverviewRow, error)
 	Usage(ctx context.Context, tool domain.ToolID) ([]app.UsageRow, error)
+	ProbeUsage(ctx context.Context, tool domain.ToolID, name string) (app.UsageRow, error)
 }
 
 // AuthService es app.Auth.

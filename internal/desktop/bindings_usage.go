@@ -1,6 +1,7 @@
 package desktop
 
 import (
+	"errors"
 	"math"
 
 	"copysse/internal/app"
@@ -24,9 +25,11 @@ type UsageWindow struct {
 // herramienta en disco (app.UsageRow). state: "ok", "no_data",
 // "unsupported" o "error" (el texto, en error).
 type AccountUsage struct {
-	Tool    string        `json:"tool"`
-	Name    string        `json:"name"`
-	State   string        `json:"state"`
+	Tool  string `json:"tool"`
+	Name  string `json:"name"`
+	State string `json:"state"`
+	// Live: no lo apunta en disco y se pregunta en vivo (AccountUsageProbe); state "live" hasta preguntar.
+	Live    bool          `json:"live"`
 	ReadAt  string        `json:"readAt"` // cuándo lo apuntó la herramienta (RFC 3339; "" = no se sabe)
 	Plan    string        `json:"plan"`
 	Windows []UsageWindow `json:"windows"`
@@ -48,10 +51,29 @@ func (a *API) AccountsUsage(tool string) ([]AccountUsage, error) {
 	return out, nil
 }
 
+// AccountUsageProbe pregunta en vivo lo que le queda a la cuenta name de
+// tool (Antigravity): usa su sesión, sin gastar turnos ni dejar nada en su
+// carpeta. Solo cuando el usuario lo pide o lo eligió en Ajustes.
+func (a *API) AccountUsageProbe(tool, name string) (AccountUsage, error) {
+	row, err := a.d.Overview.ProbeUsage(a.base, domain.ToolID(tool), name)
+	if err != nil {
+		return AccountUsage{}, userError(err)
+	}
+	if row.Err != nil {
+		inner := errors.Unwrap(row.Err)
+		if inner == nil {
+			inner = row.Err
+		}
+		return AccountUsage{}, userError(inner)
+	}
+	return accountUsageOf(row, a.d.Clock().Unix()), nil
+}
+
 func accountUsageOf(r app.UsageRow, now int64) AccountUsage {
-	out := AccountUsage{Tool: string(r.Account.Tool), Name: san(r.Account.Name), State: "no_data", Windows: []UsageWindow{}}
+	out := AccountUsage{Tool: string(r.Account.Tool), Name: san(r.Account.Name), State: "no_data", Live: r.Live,
+		Windows: []UsageWindow{}}
 	switch {
-	case !r.Supported:
+	case !r.Supported && !r.Live:
 		out.State = "unsupported"
 	case r.Err != nil:
 		out.State, out.Error = "error", userMessage(r.Err)
@@ -62,6 +84,8 @@ func accountUsageOf(r app.UsageRow, now int64) AccountUsage {
 				UsedPercent: round1(w.UsedPercent), LeftPercent: round1(w.LeftPercent()), ResetsAt: rfc3339(w.ResetsAt),
 				Renewed: !w.ResetsAt.IsZero() && w.ResetsAt.Unix() <= now})
 		}
+	case r.Live:
+		out.State = "live"
 	}
 	return out
 }
