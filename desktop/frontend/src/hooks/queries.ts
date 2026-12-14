@@ -3,6 +3,7 @@
 import { useBridge } from "../bridge/context";
 import type { Account, AuthExportMode, BundleSummary, Check, FileKind, ProvisionItems, SessionList, TokenSetup, Tool } from "../bridge/types";
 import type { SetupItem } from "../bridge/setupTypes";
+import type { AccountUsage } from "../bridge/usageTypes";
 import { useQuery, type Query } from "./useQuery";
 
 const MINUTE = 60_000;
@@ -20,6 +21,15 @@ export function useTools(): Query<Tool[]> {
 export function useAllAccounts(): Query<Account[]> {
   const bridge = useBridge();
   return useQuery("accounts", () => bridge.Accounts(""), MINUTE);
+}
+
+/**
+ * Los límites de uso de todas las cuentas: solo lo que cada herramienta dejó en disco, así que es barato. Empieza por
+ * "accounts" para que cualquier operación con cuentas lo vuelva a leer.
+ */
+export function useAccountsUsage(): Query<AccountUsage[]> {
+  const bridge = useBridge();
+  return useQuery("accounts:usage", () => bridge.AccountsUsage(""), MINUTE);
 }
 
 export function useSessions(tool: string, account: string): Query<SessionList> {

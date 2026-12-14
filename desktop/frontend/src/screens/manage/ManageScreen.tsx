@@ -7,12 +7,12 @@ import type { ManageTab, ScreenProps } from "../types";
 import { ManageChats } from "./chats/ManageChats";
 import { ManageSkills } from "./skills/ManageSkills";
 
-/** Gestión: las conversaciones, las skills y las cuentas de este equipo, cada una con sus acciones. */
+/** Gestión: las cuentas, las skills y las conversaciones de este equipo, cada una con sus acciones. Abre en Cuentas. */
 export function ManageScreen(props: ScreenProps) {
   const items: TabItem<ManageTab>[] = [
-    { id: "chats", label: "Conversaciones", icon: MessagesSquare, content: <ManageChats {...props} /> },
-    { id: "skills", label: "Skills", icon: Puzzle, content: <ManageSkills {...props} /> },
     { id: "accounts", label: "Cuentas", icon: Users, content: <AccountsPanel {...props} /> },
+    { id: "skills", label: "Skills", icon: Puzzle, content: <ManageSkills {...props} /> },
+    { id: "chats", label: "Conversaciones", icon: MessagesSquare, content: <ManageChats {...props} /> },
   ];
   return (
     <Page size="full" fill>

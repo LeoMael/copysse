@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
@@ -14,7 +15,7 @@ import (
 
 func (c *cli) cmdAccount(ctx context.Context, args []string) error {
 	if len(args) == 0 {
-		return errors.New("falta la acción: add, login, list, remove, use o creds (mira «copysse account help»)")
+		return errors.New("falta la acción: add, login, list, usage, remove, use o creds (mira «copysse account help»)")
 	}
 	if isHelp(args[0]) {
 		return c.showHelp(accountUsage)
@@ -26,6 +27,8 @@ func (c *cli) cmdAccount(ctx context.Context, args []string) error {
 		return c.cmdAccountLogin(ctx, args[1:])
 	case "list", "ls":
 		return c.cmdAccountList(ctx, args[1:])
+	case "usage":
+		return c.cmdAccountUsage(ctx, args[1:])
 	case "remove", "rm":
 		return c.cmdAccountRemove(ctx, args[1:])
 	case "use":
@@ -129,6 +132,32 @@ func (c *cli) cmdAccountList(ctx context.Context, args []string) error {
 			return nil, err
 		}
 		return &hubOutput{data: jsonv1.AccountList(rows), lines: present.AccountsOverview(rows)}, nil
+	})
+}
+
+// accountUsageCmd es el nombre de account usage en --json.
+const accountUsageCmd = "account usage"
+
+// cmdAccountUsage enseña los límites de uso de cada cuenta. Solo lee lo que
+// cada herramienta dejó en disco: no pregunta a ningún servidor.
+func (c *cli) cmdAccountUsage(ctx context.Context, args []string) error {
+	fs := c.newFlags("account usage")
+	tf := addTargetOptional(fs, "")
+	hf := addJSON(fs)
+	if _, err := parse(fs, args); err != nil {
+		return c.optionErr(accountUsageCmd, args, err)
+	}
+	tg, err := tf.target()
+	if err != nil {
+		return c.optionErr(accountUsageCmd, args, err)
+	}
+	return c.hubRun(ctx, accountUsageCmd, hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
+		rows, err := e.overview.Usage(ctx, tg.Tool)
+		if err != nil {
+			return nil, err
+		}
+		now := time.Now()
+		return &hubOutput{data: jsonv1.AccountUsageList(rows, now), lines: present.AccountsUsage(rows, now)}, nil
 	})
 }
 

@@ -32,7 +32,7 @@ Origen: en la primera versión el usuario no encontraba cómo llevar su cuenta a
   | Menú | Qué es |
   |---|---|
   | **Inicio** | Lo que pide atención, lo que trabaja en el servidor, seguir lo último y soltar un archivo |
-  | **Gestión** | Pestañas *Conversaciones*, *Skills* y *Cuentas* de este equipo |
+  | **Gestión** | Pestañas *Cuentas* (la que abre), *Skills* y *Conversaciones* de este equipo |
   | **Llevar** | Qué (una o varias cosas) y a dónde |
   | **Traer** | Pestañas *De mi servidor* y *De un archivo* |
   | **Servidor** | Pestañas *Sesiones*, *Conversaciones*, *Skills*, *Cuentas*, *Estado* y *Grupos* |
@@ -88,12 +88,15 @@ Llevar, Traer y los asistentes son **una sola pantalla con apartados numerados**
 
 ## Inicio
 
+0. **"Lo que te queda"** (a todo el ancho, arriba): una tarjeta por cuenta con lo que le queda en cada límite (5 h, semana…), cuándo se renueva y de cuándo es el dato (`UsageMeters`, `AccountsUsage`). Primero las que tienen dato; las de herramientas que no lo apuntan no salen, y si ninguna lo apunta no sale la sección. "Ir a Cuentas" lleva a Gestión → Cuentas.
 1. **"Pide atención":** preparar el equipo, cuentas sin sesión, avisos de Diagnóstico y del servidor, cada uno con su botón. Sin nada: "Todo en orden: nada te pide hacer algo ahora."
 2. **"Trabajando en tu servidor"** (`HandoffStatus`; sin servidor no sale): una tarjeta por trabajo pasado desde este equipo, con su estado, "Traer de vuelta" y "Copiar comando para verlo". "Ver sesiones" lleva a Servidor → Sesiones. Sin ninguno, "Pasar un trabajo".
 3. **"Seguir lo último":** las 3 conversaciones más recientes (6 si Inicio va en dos columnas) de todas las cuentas, con su estado, "Copiar comando", "Enviar" y, si se puede, "Pasar al servidor". Si su herramienta tiene varias cuentas, dice de cuál es (`AccountName`).
 4. **Soltar un archivo:** "Suelta aquí cualquier archivo de copysse". `DetectFile` mira el contenido y abre Traer → De un archivo. Es el único "importar archivo" fuera de Traer.
 
 ## Gestión
+
+Pestañas, en este orden: **Cuentas** (la que abre si no se pide otra), **Skills** y **Conversaciones** (pedido del usuario, 2026-12-14).
 
 ### Conversaciones
 
@@ -122,6 +125,7 @@ Skills, comandos, agentes y reglas de Claude Code, Codex y Antigravity. Los MCP 
 - **Todas las herramientas con cuentas a la vez**, una sección por herramienta: icono, nombre, "experimental" si lo es, cuántas tiene y "Añadir".
 - **Filtro rápido** "Todas · Claude Code · Codex · Antigravity" y conmutador **"Lista / Tarjetas"**, que se recuerda (`localStorage` con try/catch). Las dos vistas comparten la lógica (`useAccountItem`, `accountView`, `PrimaryAction`, `AccountMenu`).
 - **De cada cuenta:** avatar, su comando y su correo (`AccountName`; sin correo, su nombre y "Sin correo conocido"), "Principal" o "Por defecto" (como mucho una), conversaciones, "vía llave de acceso" si el correo no lo dio la llave, y su estado: "Sesión iniciada", "Sin iniciar", "Llave guardada (sin comprobar)" o "Sesión cerrada en este equipo".
+- **Lo que le queda** (`UsageMeters`): una barra por límite (5 h, semana y, si los hay, los de un modelo), en verde, ámbar por debajo del 30 % y rojo por debajo del 10 %, con cuándo se renueva y de cuándo es el dato. Es lo que apuntó la herramienta la última vez que habló con su servidor: copysse no pregunta a nadie. Sin dato todavía, una línea; en las herramientas que no lo apuntan (Antigravity, OpenCode), nada.
 - **Una acción visible, siempre secundaria**, según el estado: "Volver a copiar mi sesión", "Iniciar sesión" (o "Traer mi cuenta"), "Comprobar", "Usar por defecto" o "Llevar a otro equipo". Lo demás, en "…", con "Detalles" y, salvo en la principal, "Quitar…" (con "Cerrar también la sesión en el servicio" y la confirmación de peligro).
 - **"¿Qué hago?"** despliega una línea concreta; p. ej., con la sesión cerrada: "En el otro equipo: Llevar → Cuenta → Copiar mi sesión. Aquí: Traer → De un archivo, con ese archivo."
 - **Comprobar con el servicio:** antes se explica que gasta un poco de la cuota. Nunca se dice "Verificado".

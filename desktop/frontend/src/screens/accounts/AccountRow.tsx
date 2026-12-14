@@ -4,6 +4,7 @@ import { AccountHelp } from "./AccountHelp";
 import { AccountIdentity } from "./AccountIdentity";
 import { AccountMenu } from "./AccountMenu";
 import { AccountStatusLine } from "./AccountStatusLine";
+import { AccountUsageLine } from "./AccountUsageLine";
 import type { AccountCaps } from "./accountView";
 import { PrimaryAction } from "./PrimaryAction";
 import { useAccountItem, type AccountHandlers } from "./useAccountItem";
@@ -38,6 +39,7 @@ export function AccountRow({ account: a, caps, handlers }: AccountViewProps) {
         <div className="flex justify-end [grid-area:act] max-sm:mt-1.5 max-sm:justify-start @3xl:w-[13.5rem]">{primary && <PrimaryAction kind={primary.kind} who={title} onClick={primary.run} />}</div>
         <div className="[grid-area:menu]"><AccountMenu title={title} loggedIn={a.loggedIn} a={item.menu} /></div>
       </div>
+      <AccountUsageLine tool={a.tool} name={a.name} className="ml-12 mt-2.5 max-w-xl" />
       <AccountHelp help={help} className="ml-12 mt-2.5" />
     </li>
   );

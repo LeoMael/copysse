@@ -4,6 +4,7 @@ import { AccountIdentity } from "./AccountIdentity";
 import { AccountMenu } from "./AccountMenu";
 import type { AccountViewProps } from "./AccountRow";
 import { AccountStatusLine } from "./AccountStatusLine";
+import { AccountUsageLine } from "./AccountUsageLine";
 import { PrimaryAction } from "./PrimaryAction";
 import { useAccountItem } from "./useAccountItem";
 
@@ -22,6 +23,7 @@ export function AccountCard({ account: a, caps, handlers }: AccountViewProps) {
         <div className="-mr-1.5 -mt-1"><AccountMenu title={title} loggedIn={a.loggedIn} a={item.menu} /></div>
       </div>
       <AccountStatusLine status={item.status} helpId={help?.id} helpOpen={help?.open} onHelp={help?.toggle} />
+      <AccountUsageLine tool={a.tool} name={a.name} />
       <AccountHelp help={help} />
       {primary && <div className="mt-auto flex border-t border-border pt-3"><PrimaryAction kind={primary.kind} who={title} onClick={primary.run} /></div>}
     </li>

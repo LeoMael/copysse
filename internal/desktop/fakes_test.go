@@ -143,10 +143,17 @@ func (fakeAccounts) Use(context.Context, app.Target, domain.Shell, bool) (*app.U
 	return nil, app.ErrUnsupported
 }
 
-type fakeOverview struct{ rows []app.OverviewRow }
+type fakeOverview struct {
+	rows  []app.OverviewRow
+	usage []app.UsageRow
+}
 
 func (f fakeOverview) Overview(context.Context, domain.ToolID) ([]app.OverviewRow, error) {
 	return f.rows, nil
+}
+
+func (f fakeOverview) Usage(context.Context, domain.ToolID) ([]app.UsageRow, error) {
+	return f.usage, nil
 }
 
 type fakeResolver struct{}

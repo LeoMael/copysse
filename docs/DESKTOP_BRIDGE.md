@@ -32,6 +32,7 @@ interface AddAccountReq { tool: string; name: string; command: string; copy: str
 |---|---|
 | `Tools()` | `Tool[]` |
 | `Accounts(tool: string /* "" = todas */)` | `Account[]` |
+| `AccountsUsage(tool: string /* "" = todas */)` | `AccountUsage[]` (límites de uso; ver «Ampliación: límites de uso de cada cuenta») |
 | `Sessions(tool, account, project: string, all: boolean)` | `SessionList` |
 | `DefaultExportPath(tool, account, project)` | `string` |
 | `Doctor()` | `Line[]` |
@@ -387,3 +388,15 @@ Sobre `compose.Graph.Chats`, `Extensions`, `Skills`, `ServerSessions`, `Content`
 - `RemoteHandoff` lleva `kept`, `returned` y `unreadable`.
 - **Operaciones:** una pregunta sin respuesta termina a los 30 minutos; recargar la ventana cancela todas; salir de una pantalla cancela la suya; al cerrar no empieza ninguna y se espera a las lecturas. Un pánico es un `op:error` sin su texto.
 - **SIGHUP y SIGTERM** cierran la app limpia (dicen qué señal fue; con `nohup`, SIGHUP no). Un stderr roto ya no la mata.
+
+## Ampliación: límites de uso de cada cuenta (2026-12-14)
+
+`AccountsUsage(tool)` devuelve lo que le queda a cada cuenta, tal como lo dejó la herramienta en disco la última vez que habló con su servidor. No usa la red, ni la sesión de la cuenta, ni lanza procesos. Se lee con `useAccountsUsage` (clave `accounts:usage`: cualquier operación con cuentas la vuelve a leer).
+
+- `AccountUsage {tool, name, state, readAt, plan, windows: UsageWindow[], error}`, con `state` = `ok`, `no_data` (aún no lo apuntó), `unsupported` (la herramienta no lo deja en disco) o `error` (el texto, en `error`).
+- `UsageWindow {kind: "5h"|"week"|"other", scope, minutes, usedPercent, leftPercent, resetsAt, renewed}`. Los porcentajes van de 0 a 100. `scope` acota a unos modelos («Opus», «Sonnet»). `renewed` dice que la ventana se renovó después de apuntarse el dato: lo gastado ya no cuenta, y la app enseña «Ya se renovó» con la barra llena.
+- **De dónde sale.** Claude Code: `cachedUsageUtilization` del `.claude.json` de la cuenta (`five_hour`, `seven_day` y, si los hay, `seven_day_opus` y `seven_day_sonnet`). Codex: el último `rate_limits` de sus rollouts más recientes (`primary` y `secondary`, por `window_minutes`). Antigravity y OpenCode: `unsupported` (agy solo lo da preguntando en vivo con `/usage`, que no se hace por defecto). Los dos formatos son internos y sin documentar: si cambian, no hay dato (nunca un error).
+- **La misma cuenta en dos carpetas** (mismo `accountUuid` de Claude) comparte límites: las dos enseñan el dato más reciente.
+- **En la app:** Inicio abre con «Lo que te queda» (una tarjeta por cuenta con dato o sin él todavía; las de herramientas que no lo apuntan no salen, y si ninguna lo apunta, la sección tampoco). En Gestión → Cuentas, cada fila y cada tarjeta lleva sus barras (`UsageMeters`): lo que **queda**, en verde, ámbar por debajo del 30 % y rojo por debajo del 10 %, cuándo se renueva y de cuándo es el dato.
+- La CLI hace lo mismo con `copysse account usage [-t HERRAMIENTA] [--json]` (docs/SERVIDOR.md §18.5).
+

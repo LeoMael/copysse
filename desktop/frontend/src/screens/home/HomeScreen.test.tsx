@@ -6,10 +6,10 @@ import { sameEmailBridge } from "../../test/sameEmail";
 import { HomeScreen } from "./HomeScreen";
 
 describe("Inicio", () => {
-  it("cuatro cosas y en este orden: pide atención, trabajando en tu servidor, seguir lo último y soltar un archivo", async () => {
+  it("cinco cosas y en este orden: lo que te queda, pide atención, trabajando en tu servidor, seguir lo último y soltar un archivo", async () => {
     renderWithBridge(<HomeScreen onNavigate={() => {}} />);
     await screen.findByRole("group", { name: "web en vps" });
-    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label")).filter((l) => !l?.startsWith("Notifications"))).toEqual(["Pide atención", "Trabajando en tu servidor", "Seguir lo último", "Traer un archivo"]);
+    expect(screen.getAllByRole("region").map((r) => r.getAttribute("aria-label")).filter((l) => !l?.startsWith("Notifications"))).toEqual(["Lo que te queda", "Pide atención", "Trabajando en tu servidor", "Seguir lo último", "Traer un archivo"]);
     expect(screen.getAllByTestId("dropzone")).toHaveLength(1);
   });
 

@@ -23,6 +23,13 @@ type AuthStatusProvider interface {
 	Status(ctx context.Context, acc domain.Account) (domain.AuthStatus, error)
 }
 
+// UsageReader es opcional: los límites de uso de una cuenta que la
+// herramienta ya dejó en disco. No usa la red ni la sesión de la cuenta.
+// ok=false si no hay dato (la cuenta aún no lo apuntó).
+type UsageReader interface {
+	Usage(ctx context.Context, acc domain.Account) (u domain.Usage, ok bool, err error)
+}
+
 // Puertos opcionales del Tool con el conocimiento propio de cada
 // herramienta que necesitan la integración de shell, el registro de cuentas
 // y Doctor. Se descubren con As; una herramienta implementa solo los que

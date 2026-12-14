@@ -16,7 +16,7 @@ La v0.3.1 es la última versión publicada ([NOTAS_v0.3.1.md](NOTAS_v0.3.1.md)).
 
 ### v0.4.0: hecha, falta publicar (2026-12-01). Retomar desde aquí
 
-> **v0.4.0 publicada el 2026-12-01** (CI en Linux, Windows y macOS; instalada en el PC del usuario). Pendiente: probar en el VPS (actualizar allí copysse, avisando antes), límites de uso de cada cuenta, E7-E10, Windows/macOS reales y la v0.5.0.
+> **v0.4.0 publicada el 2026-12-01** (CI en Linux, Windows y macOS; instalada en el PC del usuario). Pendiente: probar en el VPS (actualizar allí copysse, avisando antes), límites de uso de cada cuenta (hechos el 2026-12-14, sin publicar), E7-E10, Windows/macOS reales y la v0.5.0.
 
 
 Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](diseno-v0.4.0.html). API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Rama **`dev-0.4.0`** (no se llama `v0.4.0` para no chocar con la etiqueta).
@@ -46,9 +46,11 @@ Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](dis
 - **«Usar en el servidor»** (DISENO_v0.4.0.md §8): arrancar allí una conversación ya subida (`server run ID`), con inicio de sesión propio del servidor y skills instaladas en su usuario.
 - **Emparejar un equipo con un código** de un solo uso y código de recuperación (DISENO_v0.4.0.md §6).
 - **Fase 4, SSHorus** ([SERVIDOR.md](SERVIDOR.md) §11).
-- **Límites de uso de cada cuenta** (abajo), si el usuario lo decide.
+- **Límites de uso de cada cuenta:** hechos el 2026-12-14 para Claude Code y Codex (abajo); falta publicarlos.
 
-### Idea del usuario: ver los límites de cada cuenta (2026-12-01). Viable; por decidir cuándo
+### Idea del usuario: ver los límites de cada cuenta (2026-12-01). Hecho para Claude Code y Codex el 2026-12-14, sin publicar
+
+> **Hecho (2026-12-14):** puerto `UsageReader` en Claude Code y Codex, `copysse account usage [--json]`, `AccountsUsage` en el puente, «Lo que te queda» en Inicio y una barra por límite en Gestión → Cuentas (DESKTOP_BRIDGE.md, «Ampliación: límites de uso de cada cuenta»). Antigravity y OpenCode salen como «no lo apunta en disco». En la misma tanda, Gestión abre en Cuentas (orden Cuentas, Skills, Conversaciones). Falta: publicarlo en una versión y, si se quiere, la pregunta en vivo de agy (`/usage`), apagada por defecto.
 
 - **Claude Code:** `.claude.json` de cada cuenta guarda `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour|seven_day{utilization,resets_at}` y otros que pueden ser nulos). Comprobado en la cuenta principal; la cuenta 2 no lo tiene. Formato interno, sin documentar.
 - **Codex:** los rollouts llevan `payload.rate_limits{primary,secondary{used_percent,window_minutes,resets_at},plan_type}`. Comprobado (1207 registros).
@@ -72,7 +74,7 @@ Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](dis
 | El lector de chats de **Codex** con registros de verdad, y qué hace OpenCode con sus límites | pruebas reales |
 | Windows y macOS reales (nada firmado; en macOS no hay pidfd; en Windows, con un Codex abierto no se borra ninguna conversación suya) | equipos |
 | **Fase 4**, SSHorus ([SERVIDOR.md](SERVIDOR.md) §11), con «Abrir en SSHorus» | — |
-| **«Usar en el servidor»** (v0.5.0) y **límites de uso de cada cuenta** (arriba) | el usuario decide cuándo |
+| **«Usar en el servidor»** (v0.5.0) | el usuario decide cuándo |
 
 ### Servidor propio: estado
 

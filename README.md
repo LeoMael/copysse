@@ -71,6 +71,7 @@ copysse auth import cuenta.copysse-auth               # allí
 copysse account add                                   # crea la siguiente: claude2
 copysse account login 2
 copysse account ls --json
+copysse account usage                                 # lo que le queda a cada cuenta (5 h y semana)
 ```
 
 **Usar tu servidor** (opcional)

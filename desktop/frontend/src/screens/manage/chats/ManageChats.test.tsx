@@ -6,7 +6,7 @@ import { sameEmailBridge } from "../../../test/sameEmail";
 import { menuAction, selectOption } from "../../../test/ui";
 import { ManageScreen } from "../ManageScreen";
 
-const open = (bridge?: Bridge, onNavigate = vi.fn()) => ({ onNavigate, ...renderWithBridge(<ManageScreen onNavigate={onNavigate} />, bridge) });
+const open = (bridge?: Bridge, onNavigate = vi.fn()) => ({ onNavigate, ...renderWithBridge(<ManageScreen onNavigate={onNavigate} tab="chats" />, bridge) });
 const list = () => screen.findByRole("list", { name: "Conversaciones de este equipo" });
 const rows = async () => within(await list()).getAllByRole("listitem");
 const row = async (title: string) => (await rows()).find((r) => r.textContent?.includes(title))!;

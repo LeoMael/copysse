@@ -15,6 +15,7 @@ import type {
   Tool,
 } from "./types";
 import type { SetupItem } from "./setupTypes";
+import type { AccountUsage } from "./usageTypes";
 import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq, ServerUseReq } from "./serverTypes";
 import type { PushPreview, SSHKeyInfo, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
 import type { ChatRemoveReq, ChatVersions, ServerContent, StoredChatRef } from "./contentTypes";
@@ -25,6 +26,8 @@ import type { HandoffBackReq, HandoffEntry, HandoffPlan, HandoffReq } from "./ha
 export interface BridgeMethods extends ManageMethods {
   Tools(): Promise<Tool[]>;
   Accounts(tool: string): Promise<Account[]>;
+  /** Límites de uso de las cuentas de tool ("" = de todas): solo lo que cada herramienta dejó en disco. */
+  AccountsUsage(tool: string): Promise<AccountUsage[]>;
   Sessions(tool: string, account: string, project: string, all: boolean): Promise<SessionList>;
   DefaultExportPath(tool: string, account: string, project: string): Promise<string>;
   DefaultAuthExportPath(tool: string, account: string, mode: AuthExportMode): Promise<string>;

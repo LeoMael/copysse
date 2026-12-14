@@ -52,7 +52,7 @@ const accept = [click("checkbox", "Entiendo el riesgo"), click("button", "Sí, c
 const chatsFile = [nav("Llevar"), wait(400), pick("A dónde llevarlo", /^Archivo/), wait(300)];
 const accounts = [nav("Gestión"), tab("Cuentas"), wait(300)];
 const fromFile = [nav("Traer"), wait(300), tab("De un archivo"), click("button", "Elegir archivo…"), wait(500)];
-const chats = [nav("Gestión"), wait(500)];
+const chats = [nav("Gestión"), tab("Conversaciones"), wait(500)];
 const serverTab = (name) => [nav("Servidor"), wait(300), tab(name), wait(700)];
 
 const skills = [nav("Gestión"), tab("Skills"), wait(600)];
@@ -62,9 +62,9 @@ const sendSkill = [...skills, click("button", /^Enviar «desplegar» de Claude C
 const SHOTS = [
   // Las seis pantallas y sus pestañas.
   ["01-inicio", [wait(400)], { full: true }],
-  ["02-gestion-conversaciones", [nav("Gestión")]],
+  ["02-gestion-conversaciones", chats],
   ["03-gestion-skills", [...skills], { full: true }],
-  ["04-gestion-cuentas", accounts],
+  ["04-gestion-cuentas", accounts, { full: true }],
   ["05-llevar-conversaciones", [nav("Llevar"), wait(500), click("checkbox", /Migrar el login/), click("checkbox", /Arreglar tests/)], { full: true }],
   ["06-llevar-conversaciones-archivo", [...chatsFile, click("checkbox", /Migrar el login/), click("button", "Hecho (Cuáles)")], { full: true }],
   ["07-llevar-skills", [...sendSkill, click("checkbox", "revisar-pr")], { full: true }],
