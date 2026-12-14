@@ -16,7 +16,9 @@ La v0.3.1 es la última versión publicada ([NOTAS_v0.3.1.md](NOTAS_v0.3.1.md)).
 
 ### v0.4.0: hecha, falta publicar (2026-12-01). Retomar desde aquí
 
-> **v0.4.0 publicada el 2026-12-01** (CI en Linux, Windows y macOS; instalada en el PC del usuario). Pendiente: probar en el VPS (actualizar allí copysse, avisando antes), límites de uso de cada cuenta (hechos el 2026-12-14, sin publicar), E7-E10, Windows/macOS reales y la v0.5.0.
+> **v0.4.0 publicada el 2026-12-01** (CI en Linux, Windows y macOS; instalada en el PC del usuario). Pendiente: probar en el VPS (actualizar allí copysse, avisando antes), E7-E10, Windows/macOS reales y la v0.5.0.
+>
+> **v0.4.1 (2026-12-14):** límites de uso de cada cuenta y consulta en vivo en Claude Code, Codex y Antigravity ([NOTAS_v0.4.1.md](NOTAS_v0.4.1.md)). Etiqueta `v0.4.1` → CI en los tres sistemas → release.
 
 
 Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](diseno-v0.4.0.html). API y JSON: [API_v0.4.0.md](API_v0.4.0.md). Rama **`dev-0.4.0`** (no se llama `v0.4.0` para no chocar con la etiqueta).
@@ -50,7 +52,7 @@ Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](dis
 
 ### Idea del usuario: ver los límites de cada cuenta (2026-12-01). Hecho para Claude Code y Codex el 2026-12-14, sin publicar
 
-> **Hecho (2026-12-14):** puerto `UsageReader` en Claude Code y Codex, `copysse account usage [--json]`, `AccountsUsage` en el puente, «Lo que te queda» en Inicio y una barra por límite en Gestión → Cuentas (DESKTOP_BRIDGE.md, «Ampliación: límites de uso de cada cuenta»). En la misma tanda, Gestión abre en Cuentas (orden Cuentas, Skills, Conversaciones). **Antigravity, en vivo** (pedido del usuario, 2026-12-14): `UsageProber` pregunta con `/usage` en una carpeta temporal aislada que se borra (no deja logs, índices ni historial en la cuenta); «Consultar ahora» o automático, según Ajustes; `account usage --live`. OpenCode: «no lo apunta». Falta publicarlo en una versión.
+> **Hecho (2026-12-14):** puerto `UsageReader` en Claude Code y Codex, `copysse account usage [--json]`, `AccountsUsage` en el puente, «Lo que te queda» en Inicio y una barra por límite en Gestión → Cuentas (DESKTOP_BRIDGE.md, «Ampliación: límites de uso de cada cuenta»). En la misma tanda, Gestión abre en Cuentas (orden Cuentas, Skills, Conversaciones). **Antigravity, en vivo** (pedido del usuario, 2026-12-14): `UsageProber` pregunta con `/usage` en una carpeta temporal aislada que se borra (no deja logs, índices ni historial en la cuenta); «Consultar ahora» o automático, según Ajustes; `account usage --live`. OpenCode: «no lo apunta». **Claude Code y Codex, en vivo** (pedido del usuario, 2026-12-14: lo apuntado decía «queda todo» con la cuota ya gastada): `UsageProber` también en los dos (Claude: `/api/oauth/usage` con el token de la sesión, sin renovarlo nunca; Codex: `codex app-server` → `account/rateLimits/read`); «Consultar ahora» en cada cuenta y «Consultar todas» en Inicio. Sale en la v0.4.1.
 
 - **Claude Code:** `.claude.json` de cada cuenta guarda `cachedUsageUtilization` (`fetchedAtMs`, `accountUuid`, `utilization.five_hour|seven_day{utilization,resets_at}` y otros que pueden ser nulos). Comprobado en la cuenta principal; la cuenta 2 no lo tiene. Formato interno, sin documentar.
 - **Codex:** los rollouts llevan `payload.rate_limits{primary,secondary{used_percent,window_minutes,resets_at},plan_type}`. Comprobado (1207 registros).
