@@ -1,26 +1,47 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">
-  <!-- Isotipo de copysse ("C de capas") a dos tonos y sin fondo: capa de
-       arriba violeta (#A47BFF a #7148FF), capa de abajo azul (#3B5BFF a
-       #2F8DFF). Misma geometría (rejilla de 100) que copysse.svg y
-       copysse-mark.svg. -->
+  <!-- Isotipo de copysse («C de capas»), según el logo de la lámina de marca:
+       cintas isométricas (bordes a 30°, 150° y en vertical, esquinas
+       redondeadas). Arriba una violeta en forma de tejado; abajo una C azul de
+       dos capas: la de detrás, doblada en forma de < (cara de arriba oscura
+       sobre el pliegue, cara de abajo clara) y cuyo final asoma como una media
+       luna sobre el gancho, y la de delante, clara, que se enrosca en el gancho
+       de la C y deja un hueco oscuro sobre la otra. Rejilla de 100, la misma en
+       copysse.svg, copysse-mark.svg, copysse-mark-color.svg y
+       desktop/frontend/src/components/brand/Logo.tsx: si cambia uno, cambian
+       todos. A color y sin fondo. -->
   <defs>
-    <linearGradient id="violeta" gradientUnits="userSpaceOnUse" x1="18" y1="19" x2="80" y2="50">
-      <stop offset="0" stop-color="#A47BFF"/>
-      <stop offset="1" stop-color="#7148FF"/>
+    <linearGradient id="violeta" gradientUnits="userSpaceOnUse" x1="14.9" y1="49.1" x2="85.1" y2="18.5">
+      <stop offset="0" stop-color="#9466FF"/>
+      <stop offset="1" stop-color="#7A49FB"/>
     </linearGradient>
-    <linearGradient id="azul" gradientUnits="userSpaceOnUse" x1="18" y1="50" x2="80" y2="81">
-      <stop offset="0" stop-color="#3B5BFF"/>
-      <stop offset="1" stop-color="#2F8DFF"/>
+    <linearGradient id="azul-detras" gradientUnits="userSpaceOnUse" x1="14.9" y1="63.5" x2="56.3" y2="85.1">
+      <stop offset="0" stop-color="#1C4CEE"/>
+      <stop offset="1" stop-color="#3A9DFF"/>
     </linearGradient>
-    <!-- Corte en diagonal (30°) donde se separan las dos capas, en el trazo vertical. -->
-    <clipPath id="corte-arriba"><path d="M-50 -50H150V150H31.23V38.79L-50 85.68Z"/></clipPath>
-    <clipPath id="corte-abajo"><path d="M-50 150H150V-50H31.23V43.39L-50 90.28Z"/></clipPath>
+    <linearGradient id="azul-pliegue" gradientUnits="userSpaceOnUse" x1="13.82" y1="58.1" x2="41.9" y2="43.7">
+      <stop offset="0" stop-color="#1235D6"/>
+      <stop offset="1" stop-color="#2152F1"/>
+    </linearGradient>
+    <linearGradient id="azul-media-luna" gradientUnits="userSpaceOnUse" x1="40.1" y1="40.1" x2="57.02" y2="39.02">
+      <stop offset="0" stop-color="#2556F2"/>
+      <stop offset="1" stop-color="#121E66"/>
+    </linearGradient>
+    <linearGradient id="azul-delante" gradientUnits="userSpaceOnUse" x1="32.9" y1="47.3" x2="85.1" y2="74.3">
+      <stop offset="0" stop-color="#2B69F6"/>
+      <stop offset="1" stop-color="#3DA4FF"/>
+    </linearGradient>
+    <!-- Silueta de la cinta de detrás: recorta el pliegue y la sombra de la de delante. -->
+    <clipPath id="detras"><path d="M15.49 56.45L42.98 41.18L40.1 46.58L32.9 58.82L29.69 62.03A1.8 1.8 0 0 0 30.22 64.94L51.45 74.61A8.28 8.28 0 0 1 56.3 82.15L56.3 85.28A4.85 4.85 0 0 1 49 89.47L18.1 71.4A8.64 8.64 0 0 1 13.82 63.94L13.82 59.29A3.24 3.24 0 0 1 15.49 56.45Z"/></clipPath>
+    <filter id="difuminar" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.4"/></filter>
   </defs>
-  <!-- Capa de arriba (desplazada a la izquierda) y capa de abajo (a la derecha). -->
-  <g transform="translate(-4.33 2.5)">
-    <path d="M75.85 34.5L49 19L22.15 34.5L22.15 81" stroke="url(#violeta)" fill="none" stroke-width="16.5" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="round" clip-path="url(#corte-arriba)"/>
-  </g>
-  <g transform="translate(4.33 -2.5)">
-    <path d="M22.15 19L22.15 65.5L49 81L75.85 65.5" stroke="url(#azul)" fill="none" stroke-width="16.5" stroke-linejoin="miter" stroke-miterlimit="4" stroke-linecap="round" clip-path="url(#corte-abajo)"/>
-  </g>
+  <!-- Cinta de arriba (violeta). -->
+  <path d="M19.51 26.24L48.8 10.51A7.92 7.92 0 0 1 56.53 10.64L79.47 23.96A4.32 4.32 0 0 1 79.33 31.51L72.03 35.41A4.32 4.32 0 0 1 67.94 35.39L55.49 28.65A5.76 5.76 0 0 0 49.93 28.7L29.4 40.23A10.8 10.8 0 0 0 24.95 44.98L23.63 47.72A4.32 4.32 0 0 1 19.74 50.18L18.14 50.18A4.32 4.32 0 0 1 13.82 45.86L13.82 35.76A10.8 10.8 0 0 1 19.51 26.24Z" fill="url(#violeta)"/>
+  <!-- Cinta de detrás, doblada: cara de abajo (clara) y, sobre el pliegue, la de arriba (oscura). -->
+  <path d="M15.49 56.45L42.98 41.18L40.1 46.58L32.9 58.82L29.69 62.03A1.8 1.8 0 0 0 30.22 64.94L51.45 74.61A8.28 8.28 0 0 1 56.3 82.15L56.3 85.28A4.85 4.85 0 0 1 49 89.47L18.1 71.4A8.64 8.64 0 0 1 13.82 63.94L13.82 59.29A3.24 3.24 0 0 1 15.49 56.45Z" fill="url(#azul-detras)"/>
+  <path d="M13.82 57.38L42.98 41.18L40.1 46.58L32.9 58.82L27.86 63.86L13.82 57.38Z" fill="url(#azul-pliegue)" clip-path="url(#detras)"/>
+  <!-- Media luna: el final de la cinta de detrás, que asoma sobre el gancho. -->
+  <path d="M40.1 42.76C42.98 40.28 46.22 38.3 50.18 38.16C53.06 38.08 55.22 38.52 57.38 39.31C54.86 39.16 52.34 38.88 49.82 39.24L42.98 43.34Z" fill="url(#azul-media-luna)"/>
+  <!-- Sombra suave de la cinta de delante sobre la de detrás, y la cinta de delante (clara). -->
+  <g clip-path="url(#detras)"><path d="M37.33 45.54L47 40.21A0.06 0.06 0 0 0 46.94 40.1L46.26 40.44A4.32 4.32 0 0 0 43.88 44L43.7 46.58A7.5 7.5 0 0 0 47.88 53.84L59.88 59.73A3.96 3.96 0 0 0 63.49 59.67L70.51 55.92A3.96 3.96 0 0 1 74.43 56.03L80.5 59.7A3.96 3.96 0 0 1 80.45 66.5L65.99 75A5.4 5.4 0 0 1 60.9 75.21L36.73 63.55A7.2 7.2 0 0 1 32.67 57.45L32.5 54.25A9.36 9.36 0 0 1 37.33 45.54Z" fill="#030A35" fill-opacity="0.55" filter="url(#difuminar)" transform="translate(-1.4 0.5)"/></g>
+  <path d="M37.33 45.54L47 40.21A0.06 0.06 0 0 0 46.94 40.1L46.26 40.44A4.32 4.32 0 0 0 43.88 44L43.7 46.58A7.5 7.5 0 0 0 47.88 53.84L59.88 59.73A3.96 3.96 0 0 0 63.49 59.67L70.51 55.92A3.96 3.96 0 0 1 74.43 56.03L80.5 59.7A3.96 3.96 0 0 1 80.45 66.5L65.99 75A5.4 5.4 0 0 1 60.9 75.21L36.73 63.55A7.2 7.2 0 0 1 32.67 57.45L32.5 54.25A9.36 9.36 0 0 1 37.33 45.54Z" fill="url(#azul-delante)"/>
 </svg>

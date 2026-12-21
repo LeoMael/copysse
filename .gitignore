@@ -19,3 +19,6 @@
 
 # worktrees de agentes
 .claude/worktrees/
+
+# Material de marca (no va en el repo)
+/Presentación de marca Copysse IA.png
