@@ -6,6 +6,7 @@ import { useDone } from "../../components/flow/useDone";
 import { OpDialog } from "../../components/op/OpDialog";
 import type { AccountChoice } from "../../hooks/useAccountChoice";
 import { accountLabel } from "../../lib/accounts";
+import { destMissing } from "../../lib/destinations";
 import { toolName } from "../../lib/tools";
 import { useSendPart } from "../send/sendPart";
 import type { SendFlowProps } from "../send/types";
@@ -26,21 +27,21 @@ import { useSendAccount } from "./useSendAccount";
  * «Llave de acceso») y lo del destino. Lo que aún no toca sale en gris; el botón dice lo que hará. Con otras cosas, solo
  * sus apartados (el botón es el de todas).
  */
-export function SendAccountForm({ choice, onDone, via, onVia, server, onNavigate }: SendFlowProps & { choice: AccountChoice }) {
-  const s = useSendAccount(choice, via, server);
+export function SendAccountForm({ choice, onDone, via, onVia, dest, onNavigate }: SendFlowProps & { choice: AccountChoice }) {
+  const s = useSendAccount(choice, via, dest.current);
   const formId = useId();
   useDone(s.op.state.phase === "done", onDone);
   const { tool, form, mode, op, send } = s;
   const name = toolName(tool.id, tool.name);
   const login = s.method === "login";
   const who = choice.selected ? accountLabel(choice.selected) : name;
-  const hints = { login, needsKey: s.needsKey, via, host: form.host, asks: send.asks, pass: send.pass };
+  const hints = { login, needsKey: s.needsKey, via, host: form.host, asks: send.asks, pass: send.pass, place: s.place };
   const ownSteps = mode === "token" ? 4 : 3;
   const { grouped, from: n } = useSendPart("account", { summary: `${who} · ${METHOD_NAME[s.method]}`, missing: sendMissing(hints), steps: ownSteps,
     out: via === "file" ? s.out : "", start: () => (mode ? send.take(mode) : null) });
   const home = () => onNavigate({ screen: "home" });
   if (op.state.phase === "done" && mode) {
-    return <SendAccountDone form={form} via={via} out={s.out} toolName={name} mode={mode} server={s.server?.name} result={op.state} onHome={home} />;
+    return <SendAccountDone form={form} via={via} out={s.out} toolName={name} mode={mode} place={s.place} asked={send.asks} result={op.state} onHome={home} />;
   }
   const ssh = via === "ssh";
   const destN = n + ownSteps - 1;
@@ -62,7 +63,7 @@ export function SendAccountForm({ choice, onDone, via, onVia, server, onNavigate
       {!grouped && (
         <>
           <SendActions hint={sendHint(hints)} login={login} via={via}
-            disabled={s.needsKey || op.state.phase !== "idle" || (ssh && !form.host.trim())} formId={formId} onHome={home} />
+            disabled={s.needsKey || op.state.phase !== "idle" || (ssh && !form.host.trim()) || (via === "server" && destMissing(s.place) !== "")} formId={formId} onHome={home} />
           <SendAccountAside choice={choice} s={s} via={via} />
           <OpDialog title="Llevar mi cuenta" op={op} inlineDone errorHint={ssh ? <SshFailHint /> : undefined} />
         </>

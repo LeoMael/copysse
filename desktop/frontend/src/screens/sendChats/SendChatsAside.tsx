@@ -10,7 +10,7 @@ import type { SendChatsState } from "./useSendChats";
 interface Props {
   choice: AccountChoice;
   s: SendChatsState;
-  /** A qué espacio del servidor («vps», «el grupo acme»); sin él, a un archivo. */
+  /** Dónde en el servidor («vps · personal», «el grupo acme»); sin él, a un archivo. */
   where?: string;
 }
 

@@ -3,7 +3,8 @@
 import type { Delivery, HubChat, Server, SyncStatus } from "../serverTypes";
 import type { Check } from "../types";
 
-export const MOCK_SERVER: Server = { name: "vps", target: "copysse@vps.example.com", hubDir: "~/.copysse-hub", default: true, spaces: ["personal"], team: "" };
+export const MOCK_SERVER: Server = { name: "vps", target: "copysse@vps.example.com", port: 0, identity: "", hubDir: "~/.copysse-hub",
+  default: true, lastUsed: true, connection: "connected", resolved: { user: "copysse", host: "vps.example.com", port: 22 }, spaces: ["personal"], team: "" };
 
 export const STATUS_LABEL: Record<SyncStatus, string> = {
   up_to_date: "Al día",
@@ -43,9 +44,9 @@ const iso = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z")
 /** Una entrega pendiente (subida hace 2 h desde el portátil) y una ya usada. Fechas relativas a ahora. */
 export function initialDeliveries(now = Date.now()): Delivery[] {
   return [
-    { id: "d-3f9a2c1b", tool: "claude", account: "default", mode: "token", from: "mael@macbook", createdAt: iso(now - 2 * HOUR),
+    { id: "d-3f9a2c1b", space: "personal", tool: "claude", account: "default", mode: "token", from: "mael@macbook", createdAt: iso(now - 2 * HOUR),
       expiresAt: iso(now + 22 * HOUR), keep: false, state: "pending", usedBy: "" },
-    { id: "d-91be04aa", tool: "codex", account: "default", mode: "creds", from: "mael@fedora-pc", createdAt: iso(now - 120 * HOUR),
+    { id: "d-91be04aa", space: "personal", tool: "codex", account: "default", mode: "creds", from: "mael@fedora-pc", createdAt: iso(now - 120 * HOUR),
       expiresAt: iso(now - 96 * HOUR), keep: false, state: "consumed", usedBy: "mael@macbook" },
   ];
 }

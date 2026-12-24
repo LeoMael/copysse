@@ -2,15 +2,15 @@
 import { FileArchive, Send, Server as ServerIcon } from "lucide-react";
 import type { Server } from "../../bridge/serverTypes";
 import type { ChoiceItem } from "../../components/flow/ChoiceRow";
-import { defaultServer } from "../../hooks/serverQueries";
+import { lastUsedServer } from "../../hooks/serverQueries";
 import type { Via, What } from "../types";
 
-const CONNECTED = "Ya conectado: van cifradas y no piden frase.";
+const CONNECTED = "A un workspace tuyo o suelto: eliges abajo.";
 const ACCOUNT_SERVER = "Cifrada, de un solo uso y con caducidad.";
 
 function serverText(whats: What[]): string {
-  if (!whats.includes("account")) return CONNECTED;
-  return whats.length === 1 ? ACCOUNT_SERVER : `${CONNECTED} La cuenta, de un solo uso y con caducidad.`;
+  if (whats.length > 1 && whats.includes("account")) return "Todo al mismo workspace. La cuenta, de un solo uso y con caducidad.";
+  return whats.includes("account") ? ACCOUNT_SERVER : CONNECTED;
 }
 
 function fileText(whats: What[]): string {
@@ -26,16 +26,16 @@ function sshText(whats: What[]): string {
 /** Las conversaciones solas también van a un grupo; una cuenta, una skill o varias cosas, solo a un servidor tuyo. */
 export function serverFor(whats: What[], servers: Server[]): boolean {
   const onlyChats = whats.every((w) => w === "chats");
-  return onlyChats ? servers.length > 0 : defaultServer(servers) !== undefined;
+  return onlyChats ? servers.length > 0 : lastUsedServer(servers) !== undefined;
 }
 
 /** Los tres destinos; el que no vale para lo marcado sale desactivado y dice por qué. */
 export function destItems(whats: What[], servers: Server[]): ChoiceItem<Via>[] {
-  const own = defaultServer(servers);
+  const own = lastUsedServer(servers);
   const hasServer = serverFor(whats, servers);
   return [
     { id: "server", label: own ? `Mi servidor (${own.name})` : "Mi servidor", icon: ServerIcon, recommended: hasServer, disabled: !hasServer,
-      description: hasServer ? serverText(whats) : "Aún no tienes uno preparado." },
+      description: hasServer ? serverText(whats) : "Aún no has conectado ninguno." },
     { id: "file", label: "Archivo", icon: FileArchive, description: fileText(whats) },
     { id: "ssh", label: "Otro equipo por SSH", icon: Send, disabled: !(whats.length === 1 && whats[0] === "account"), description: sshText(whats) },
   ];

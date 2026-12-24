@@ -1,5 +1,5 @@
 import type { LocalChat } from "../../../bridge/chatTypes";
-import type { StoredChat } from "../../../bridge/contentTypes";
+import type { StoredChat, StoredSpace } from "../../../bridge/contentTypes";
 import type { RemoteChat, RemoteHandoff } from "../../../bridge/sessionTypes";
 import { Callout } from "../../../components/Callout";
 import { ChatDialog } from "../../../components/chat/ChatDialog";
@@ -28,26 +28,36 @@ function facts(seen: Seen): Fact[] {
     ["Mensajes", c.messages > 0 && c.messages], ["Tamaño", formatSize(c.size)], ["Proceso", c.open && procLine(c.open)]];
 }
 
-/** El chat que se puede leer desde aquí: la copia de este equipo, la guardada en tu espacio o, si no hay, por qué. */
-function Copy({ server, local, stored, tool }: { server: string; local: LocalChat | undefined; stored: StoredChat | undefined; tool: string }) {
+/** Una copia guardada y en qué workspace. */
+type Kept = { space: string; chat: StoredChat };
+
+/** El chat que se puede leer desde aquí: la copia de este equipo, la guardada en un workspace o, si no hay, por qué. */
+function Copy({ server, local, stored, tool }: { server: string; local: LocalChat | undefined; stored: Kept | undefined; tool: string }) {
   if (local?.canRead) {
     return <>
       <p className="text-[0.8125rem] text-muted-foreground">Esta es la copia de este equipo, tal como estaba al pasarla: lo que escribe ahora el agente se ve con «Entrar» o al traerla.</p>
       <ChatReader source={{ kind: "local", ref: { tool: local.tool, account: local.account, id: local.id } }} agent={tool} />
     </>;
   }
-  if (stored?.canRead) {
+  if (stored?.chat.canRead) {
     return <>
-      <p className="text-[0.8125rem] text-muted-foreground">Esta es la última copia guardada en tu espacio ({formatRelative(stored.pushedAt)}): lo de después no está.</p>
-      <ChatReader source={{ kind: "server", req: { server, team: "", tool: stored.tool, id: stored.id, rev: 0 } }} agent={tool} />
+      <p className="text-[0.8125rem] text-muted-foreground">Esta es la última copia guardada en {stored.space} ({formatRelative(stored.chat.pushedAt)}): lo de después no está.</p>
+      <ChatReader source={{ kind: "server", req: { server, team: "", space: stored.space, tool: stored.chat.tool, id: stored.chat.id, rev: 0 } }} agent={tool} />
     </>;
   }
   return (
     <Callout title="El chat no se puede leer desde aquí">
-      copysse lee las conversaciones de este equipo y las guardadas en tu espacio; esta solo está abierta en el servidor. Para leerla, entra en el servidor
-      o súbela a tu espacio desde allí.
+      copysse lee las conversaciones de este equipo y las guardadas en tus workspaces; esta solo está abierta en el servidor. Para leerla, entra en el servidor
+      o súbela a un workspace desde allí.
     </Callout>
   );
+}
+
+/** La copia más reciente entre tus workspaces de ese servidor. */
+function newestCopy(spaces: StoredSpace[], server: string, tool: string, id: string): Kept | undefined {
+  return spaces.filter((s) => s.server === server && s.team === "")
+    .flatMap((s) => s.chats.filter((c) => c.tool === tool && c.id === id).map((chat) => ({ space: s.space, chat })))
+    .sort((a, b) => b.chat.pushedAt.localeCompare(a.chat.pushedAt))[0];
 }
 
 /** «Ver» lo que hay en el servidor: sus datos y, si hay una copia que se pueda leer desde aquí, el chat. */
@@ -57,10 +67,10 @@ export function RemoteChatViewer({ seen, server, onClose }: { seen: Seen; server
   const chats = useChats();
   const local = seen.kind === "handoff" && seen.handoff.here ? chats.data?.chats.find((c) => c.tool === tool && c.id === id) : undefined;
   const content = useServerContent(chats.loading || local ? null : server);
-  const stored = content.data?.spaces.find((s) => s.server === server && s.team === "")?.chats.find((c) => c.tool === tool && c.id === id);
+  const stored = newestCopy(content.data?.spaces ?? [], server, tool, id);
   const loading = chats.loading || content.loading;
   return (
-    <ChatDialog title={sessionTitle(title)} description={`${name} en ${server}`} icon={<ToolIcon tool={tool} name={name} size="lg" />} tall={Boolean(local?.canRead || stored?.canRead)} onClose={onClose}>
+    <ChatDialog title={sessionTitle(title)} description={`${name} en ${server}`} icon={<ToolIcon tool={tool} name={name} size="lg" />} tall={Boolean(local?.canRead || stored?.chat.canRead)} onClose={onClose}>
       <Facts label="Datos" items={facts(seen)} />
       <ErrorNote message={content.error} todo="comprueba en Estado que el servidor responde." />
       {loading ? <div role="status" aria-label="Buscando una copia del chat…"><Skeleton className="h-40" /></div>

@@ -35,7 +35,7 @@ export function initialExtItems(): ExtItem[] {
 
 function remote(tool: string, kind: ExtKind, name: string, rev: number, status: SyncStatus, extra: Partial<RemoteExt>): RemoteExt {
   const key = `${tool}:${kind}:${name}`;
-  return { tool, kind, name, key, ref: `${key}@${rev}`, description: "", status, statusLabel: STATUS_LABEL[status], note: "", account: "", scope: "", bytes: 18_400,
+  return { space: "personal", tool, kind, name, key, ref: `${key}@${rev}`, description: "", status, statusLabel: STATUS_LABEL[status], note: "", account: "", scope: "", bytes: 18_400,
     files: 3, runsCode: false, plugin: false, withSecrets: false, rev, versions: 1, size: 6_200, storedSize: 6_200, author: "mael@fedora-pc", by: "mael@fedora-pc",
     pushedAt: "2026-11-28T10:00:00Z", favorite: false, ...extra };
 }

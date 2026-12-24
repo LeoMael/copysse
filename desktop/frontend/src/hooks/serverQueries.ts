@@ -20,10 +20,10 @@ export function personalServers(list: Server[] | undefined): Server[] | undefine
   return list?.filter((s) => !s.team);
 }
 
-/** El servidor personal de por defecto (o el único); undefined si no hay ninguno o aún no se sabe. */
-export function defaultServer(list: Server[] | undefined): Server | undefined {
+/** Tu servidor: el último usado y, si no consta, el fijado por defecto o el primero; undefined si no hay ninguno o aún no se sabe. */
+export function lastUsedServer(list: Server[] | undefined): Server | undefined {
   const own = personalServers(list);
-  return own?.find((s) => s.default) ?? own?.[0];
+  return own?.find((s) => s.lastUsed) ?? own?.find((s) => s.default) ?? own?.[0];
 }
 
 /** La revisión del servidor (una conexión ssh): se guarda unos minutos. */
@@ -32,17 +32,17 @@ export function useServerChecks(name: string | undefined): Query<Check[]> {
   return useQuery(name ? `serverChecks:${name}` : null, () => bridge.ServerChecks(name!), 5 * MINUTE);
 }
 
-/** Lo que hay en el espacio (el personal, o el del grupo `team`) frente a esta cuenta (pull --list), de todos los proyectos. */
-export function useHubList(server: string | undefined, team: string, tool: string, account: string): Query<HubList> {
+/** Lo que hay en un workspace (o en el del grupo `team`) frente a esta cuenta (pull --list), de todos los proyectos. null = no se pide. */
+export function useHubList(at: { server: string; team: string; space: string } | null, tool: string, account: string): Query<HubList> {
   const bridge = useBridge();
-  const key = server && tool ? `hubList:${server}:${team}:${tool}:${account}` : null;
-  return useQuery(key, () => bridge.HubList({ server: server!, tool, account, ids: [], cwd: "", team }), MINUTE);
+  const key = at && tool ? `hubList:${at.server}:${at.team}:${at.space}:${tool}:${account}` : null;
+  return useQuery(key, () => bridge.HubList({ server: at!.server, team: at!.team, space: at!.space, tool, account, ids: [], cwd: "" }), MINUTE);
 }
 
-/** Los grupos de este equipo, con su consentimiento (una conexión por grupo). */
-export function useTeams(): Query<TeamEntry[]> {
+/** Los grupos de este equipo, con su consentimiento (una conexión por grupo). Con `enabled` false no se piden. */
+export function useTeams(enabled = true): Query<TeamEntry[]> {
   const bridge = useBridge();
-  return useQuery("teams", () => bridge.TeamList(), 5 * MINUTE);
+  return useQuery(enabled ? "teams" : null, () => bridge.TeamList(), 5 * MINUTE);
 }
 
 /** Lo que subiría `req` (push --dry-run): en un grupo, con los posibles secretos. null = no se pide. */
@@ -52,10 +52,10 @@ export function usePushPreview(req: PushReq | null): Query<PushPreview> {
   return useQuery(key, () => bridge.HubPushPreview(req!), MINUTE);
 }
 
-/** Las entregas de cuenta del espacio personal. */
-export function useDeliveries(server: string | undefined): Query<Delivery[]> {
+/** Las entregas de cuenta de un workspace. undefined = no se piden. */
+export function useDeliveries(server: string | undefined, space: string): Query<Delivery[]> {
   const bridge = useBridge();
-  return useQuery(server ? `deliveries:${server}` : null, () => bridge.Deliveries(server!), MINUTE);
+  return useQuery(server ? `deliveries:${server}:${space}` : null, () => bridge.Deliveries(server!, space), MINUTE);
 }
 
 /** Tu llave pública ssh (no se conecta). Con `enabled` false no se pide: solo cuando se quiere ver. */
@@ -73,5 +73,5 @@ export function useServerContent(name: string | null): Query<ServerContent> {
 /** Las versiones guardadas de una conversación. */
 export function useChatVersions(ref: StoredChatRef): Query<ChatVersions> {
   const bridge = useBridge();
-  return useQuery(`chatVersions:${ref.server}:${ref.team}:${ref.tool}:${ref.id}`, () => bridge.ServerChatVersions(ref), MINUTE);
+  return useQuery(`chatVersions:${ref.server}:${ref.team}:${ref.space}:${ref.tool}:${ref.id}`, () => bridge.ServerChatVersions(ref), MINUTE);
 }

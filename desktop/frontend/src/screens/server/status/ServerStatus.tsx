@@ -1,4 +1,4 @@
-import { ServerCog } from "lucide-react";
+import { Plus } from "lucide-react";
 import type { Server } from "../../../bridge/serverTypes";
 import { OpDialog } from "../../../components/op/OpDialog";
 import { PanelBar } from "../../../components/shell/PanelBar";
@@ -25,7 +25,7 @@ function Status({ server, onNavigate }: { server: Server; onNavigate: Navigate }
       <div className="@container flex flex-col gap-5">
         <PanelBar text="Con qué usuario entra copysse y qué tal está el servidor.">
           <ReloadButton query={status} label="Volver a comprobar" />
-          <Button onClick={() => onNavigate({ screen: "server", flow: "setup" })}><ServerCog aria-hidden="true" /> Añadir servidor</Button>
+          <Button onClick={() => onNavigate({ screen: "server", flow: "connect" })}><Plus aria-hidden="true" /> Conectar otro</Button>
         </PanelBar>
         {/* De arriba abajo y a todo el ancho: cuál es, qué hay allí y cómo está. En columnas, la de los avisos dejaba un
             hueco a un lado u otro según cuántos hubiera. */}
@@ -39,8 +39,8 @@ function Status({ server, onNavigate }: { server: Server; onNavigate: Navigate }
   );
 }
 
-/** Servidor → Estado: cuál es, qué hay allí (copysse, usuario, agentes…), cómo está (como Diagnóstico, con sus arreglos), quitarlo y añadir otro. */
+/** Servidor → Estado: cuál es, qué hay allí (copysse, usuario, agentes…), cómo está (como Diagnóstico, con sus arreglos), quitarlo y conectar otro. */
 export function ServerStatus({ server, onNavigate }: ServerTabProps) {
-  if (!server) return <NoOwnServer onNavigate={onNavigate}>Ahora solo estás en grupos: prepara el tuyo para guardar lo tuyo y pasarle trabajo.</NoOwnServer>;
+  if (!server) return <NoOwnServer onNavigate={onNavigate}>Ahora solo estás en grupos: conecta el tuyo para guardar lo tuyo y pasarle trabajo.</NoOwnServer>;
   return <Status key={server.name} server={server} onNavigate={onNavigate} />;
 }

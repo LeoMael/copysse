@@ -48,8 +48,8 @@ function extMethods(st: MockState, op: StartOp, later: Later): ExtMethods {
     ExtFavoriteSet: (kind, name, on) => later(() => setFavorite(st, kind as ExtKind, name, on)),
     StartExtPush: (req) => op(() => extPushSteps(st, req)),
     StartExtPull: (req) => op(() => extPullSteps(st, req)),
-    ExtRemoteList: (server) => later(() => remoteList(st, server)),
-    ExtRemoteShow: (server, ref, file) => later(() => remoteShow(st, server, ref, file)),
+    ExtRemoteList: (server, space) => later(() => remoteList(st, server, space)),
+    ExtRemoteShow: (server, space, ref, file) => later(() => remoteShow(st, server, space, ref, file)),
     StartExtRemoteRemove: (req) => op(() => extRemoteRemoveSteps(st, req)),
   };
 }

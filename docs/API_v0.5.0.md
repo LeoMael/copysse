@@ -699,7 +699,7 @@ export interface ServerSummary { server: string; connection: ConnState; workspac
 | Conversaciones y Skills del Servidor | «Dónde» con workspaces y grupos | `lib/destinations.ts`, `screens/server/chats/useDestinations.ts`, `DestinationPicker.tsx` |
 | Sin servidor | «Conectar un servidor» como acción principal | `screens/server/NoServer.tsx` |
 
-Consultas: `hooks/serverQueries.ts` gana `useWorkspaces`, `useServerSummary`, `useLooseList`, `useLocalKeys` y `useSSHHosts`; `defaultServer` pasa a `lastUsedServer` (con `default` fijado delante, como la CLI). Simulación: `bridge/mock/*` y `bridge/wails.ts` con los métodos nuevos. Vitest de cada pantalla nueva. Ningún componente pasa de 200 líneas.
+Consultas: `hooks/serverQueries.ts` gana `useWorkspaces`, `useServerSummary`, `useLooseList`, `useLocalKeys` y `useSSHHosts`; `defaultServer` pasa a `lastUsedServer` (el último usado; si no hay, el fijado, y si no, el primero: P3). Simulación: `bridge/mock/*` y `bridge/wails.ts` con los métodos nuevos. Vitest de cada pantalla nueva. Ningún componente pasa de 200 líneas.
 
 ## 5. Bloque D
 

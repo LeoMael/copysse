@@ -4,7 +4,7 @@ import { ChoiceRow } from "../../components/flow/ChoiceRow";
 import { FlowGrid } from "../../components/flow/FlowGrid";
 import { FlowSection } from "../../components/flow/FlowSection";
 import { Skeleton } from "../../components/ui/skeleton";
-import { defaultServer, personalServers } from "../../hooks/serverQueries";
+import { lastUsedServer, personalServers } from "../../hooks/serverQueries";
 import { ReceiveAccount } from "../receiveAccount/ReceiveAccount";
 import { NoServer } from "../server/NoServer";
 import { WHAT_ITEMS } from "../send/whatItems";
@@ -22,7 +22,7 @@ export function ReceiveFromServer({ servers, ...props }: ScreenProps & { servers
   if (!servers) return <div role="status" aria-label="Cargando…"><Skeleton className="h-40" /></div>;
   if (servers.length === 0) return <NoServer onNavigate={props.onNavigate} />;
   const Flow = FLOWS[what];
-  const server = personalServers(servers)?.find((s) => s.name === props.fromServer) ?? defaultServer(servers);
+  const server = personalServers(servers)?.find((s) => s.name === props.fromServer) ?? lastUsedServer(servers);
   return (
     <FlowGrid>
       {!done && (

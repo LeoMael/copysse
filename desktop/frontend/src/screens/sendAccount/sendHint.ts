@@ -1,4 +1,5 @@
 import { passphraseProblem, type PassphraseState } from "../../components/flow/passphrase";
+import { destMissing, type Destination } from "../../lib/destinations";
 import type { Via } from "../types";
 
 interface HintInput {
@@ -9,13 +10,16 @@ interface HintInput {
   /** Este destino pide una frase. */
   asks: boolean;
   pass: PassphraseState;
+  /** Dónde va dentro del servidor. */
+  place?: Destination;
 }
 
 /** Qué falta para poder llevarla, en una frase ("" = nada). */
-export function sendMissing({ login, needsKey, via, host, asks, pass }: HintInput): string {
+export function sendMissing({ login, needsKey, via, host, asks, pass, place }: HintInput): string {
   if (login) return "No hay nada que llevar: desmárcala o elige otra forma de llevarla.";
   if (needsKey) return "Primero, crea la llave.";
   if (via === "ssh") return host.trim() ? "" : "Escribe el otro equipo (usuario@equipo).";
+  if (via === "server" && destMissing(place)) return destMissing(place);
   return asks ? passphraseProblem(pass, via === "server" ? "frase de entrega" : undefined) : "";
 }
 

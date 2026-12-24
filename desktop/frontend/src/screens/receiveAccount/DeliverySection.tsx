@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Callout } from "../../components/Callout";
 import { ErrorNote } from "../../components/ErrorNote";
 import { FlowSection } from "../../components/flow/FlowSection";
@@ -10,12 +11,13 @@ import { toolNameIn } from "../../lib/tools";
 import { METHOD_NAME } from "../sendAccount/sendForm";
 import type { ServerReceiveState } from "./useServerReceive";
 
-/** Apartado 1 desde el servidor: las entregas pendientes (la más reciente, ya elegida) o qué hacer si no hay. */
-export function DeliverySection({ n, s, serverName }: { n: number; s: ServerReceiveState; serverName: string }) {
+/** Apartado 1 desde el servidor: de qué workspace, las entregas pendientes (la más reciente, ya elegida) o qué hacer si no hay. */
+export function DeliverySection({ n, s, serverName, picker }: { n: number; s: ServerReceiveState; serverName: string; picker: ReactNode }) {
   const tools = useTools().data;
   const { deliveries, pendingList, delivery, gone } = s;
   return (
     <FlowSection n={n} title="La entrega" status={delivery ? "done" : "active"} description={`La sesión que dejaste en ${serverName} desde otro equipo.`}>
+      {picker}
       <ErrorNote message={deliveries.error} todo="comprueba en Servidor → Estado que el servidor responde y vuelve a intentarlo." />
       {deliveries.loading && <div role="status" aria-label="Mirando el servidor…"><Skeleton className="h-20" /></div>}
       {deliveries.data && pendingList.length === 0 && (

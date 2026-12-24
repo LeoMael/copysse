@@ -1,3 +1,5 @@
+import type { ConnectMethods } from "./connectTypes";
+import type { WorkspaceMethods } from "./workspaceTypes";
 import type { ManageMethods } from "./manageApi";
 import { createWailsBridge } from "./wails";
 import { isMockMode } from "./index";
@@ -86,19 +88,19 @@ describe("puente Wails", () => {
     const api = { ServerShow: vi.fn(async () => ({ server: "vps" })), ServerChatVersions: vi.fn(async () => ({ versions: [] })), StartChatRemove: vi.fn(async () => "op-1") };
     window.go = { desktop: { API: api } };
     const b = createWailsBridge();
-    const ref = { server: "vps", team: "", tool: "claude", id: "a" };
+    const ref = { server: "vps", team: "", space: "personal", tool: "claude", id: "a" };
     await b.ServerShow("vps");
     await b.ServerChatVersions(ref);
-    await expect(b.StartChatRemove({ server: "vps", team: "", ids: ["claude:a"] })).resolves.toBe("op-1");
+    await expect(b.StartChatRemove({ server: "vps", team: "", space: "personal", ids: ["claude:a"] })).resolves.toBe("op-1");
     expect(api.ServerShow).toHaveBeenCalledWith("vps");
     expect(api.ServerChatVersions).toHaveBeenCalledWith(ref);
-    expect(api.StartChatRemove).toHaveBeenCalledWith({ server: "vps", team: "", ids: ["claude:a"] });
+    expect(api.StartChatRemove).toHaveBeenCalledWith({ server: "vps", team: "", space: "personal", ids: ["claude:a"] });
   });
 
   it("expone el servidor propio con los mismos nombres y argumentos (las frases, sueltas)", async () => {
     const api = {
       Servers: vi.fn(async () => []), ServerChecks: vi.fn(async () => []), HubList: vi.fn(async () => ({ server: "vps", space: "personal", chats: [] })),
-      Deliveries: vi.fn(async () => []), StartServerSetup: vi.fn(async () => "op-1"), StartServerUse: vi.fn(async () => "op-2"),
+      Deliveries: vi.fn(async () => []), StartServerSetup: vi.fn(async () => "op-1"),
       StartServerRemove: vi.fn(async () => "op-3"), StartServerCheck: vi.fn(async () => "op-4"), StartPush: vi.fn(async () => "op-5"),
       StartPull: vi.fn(async () => "op-6"), StartAccountPush: vi.fn(async () => "op-7"), StartAccountPull: vi.fn(async () => "op-8"),
       TeamList: vi.fn(async () => []), HubPushPreview: vi.fn(async () => ({ server: "vps-acme", team: "acme", chats: [], behind: 0, unchanged: 0,
@@ -107,28 +109,27 @@ describe("puente Wails", () => {
     };
     window.go = { desktop: { API: api } };
     const b = createWailsBridge();
-    const pull = { server: "vps", tool: "", account: "", ids: [], cwd: "", team: "" };
+    const pull = { server: "vps", tool: "", account: "", ids: [], cwd: "", team: "", space: "personal" };
     const setup = { admin: "root@vps", name: "", user: "", default: false, team: "", member: "", memberKey: "", removeMember: "" };
-    const push = { server: "vps", tool: "claude", account: "", mode: "token" as const, ttlHours: 24, keep: false };
+    const push = { server: "vps", space: "", tool: "claude", account: "", mode: "token" as const, ttlHours: 24, keep: false };
     await b.Servers();
     await b.ServerChecks("vps");
     await b.HubList(pull);
-    await b.Deliveries("vps");
-    await b.StartServerSetup(setup, "frase del espacio");
-    await b.StartServerUse({ name: "vps", target: "mael@vps", identity: "" }, "frase del espacio");
+    await b.Deliveries("vps", "personal");
+    await b.StartServerSetup(setup);
     await b.StartServerRemove("vps", true);
     await b.StartServerCheck("vps");
-    await b.StartPush({ server: "vps", tool: "claude", account: "", ids: ["a"], withMemory: false, team: "" });
+    await b.StartPush({ server: "vps", tool: "claude", account: "", ids: ["a"], withMemory: false, team: "", space: "personal" });
     await b.StartPull(pull);
     await b.StartAccountPush(push, "frase de entrega");
-    await b.StartAccountPull({ server: "vps", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
-    expect(api.StartServerSetup).toHaveBeenCalledWith(setup, "frase del espacio");
-    expect(api.StartServerUse).toHaveBeenCalledWith({ name: "vps", target: "mael@vps", identity: "" }, "frase del espacio");
+    await b.StartAccountPull({ server: "vps", space: "personal", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
+    expect(api.StartServerSetup).toHaveBeenCalledWith(setup);
+    expect(api.Deliveries).toHaveBeenCalledWith("vps", "personal");
     expect(api.StartServerRemove).toHaveBeenCalledWith("vps", true);
     expect(api.HubList).toHaveBeenCalledWith(pull);
     expect(api.StartAccountPush).toHaveBeenCalledWith(push, "frase de entrega");
-    expect(api.StartAccountPull).toHaveBeenCalledWith({ server: "vps", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
-    const teamPush = { server: "vps-acme", tool: "claude", account: "", ids: [], withMemory: true, team: "acme" };
+    expect(api.StartAccountPull).toHaveBeenCalledWith({ server: "vps", space: "personal", delivery: "d-1", tool: "", account: "" }, "frase de entrega");
+    const teamPush = { server: "vps-acme", tool: "claude", account: "", ids: [], withMemory: true, team: "acme", space: "" };
     await b.TeamList();
     await b.HubPushPreview(teamPush);
     await b.StartTeamInit({ team: "acme", name: "", admin: "root@vps", server: "" }, "frase del grupo");
@@ -153,6 +154,25 @@ describe("puente Wails", () => {
     expect(api.StartTeamLeave).toHaveBeenCalledWith("vps-acme");
   });
 
+  it("expone conectar, los workspaces y lo suelto con los mismos nombres y argumentos (contraseña y frases, sueltas)", async () => {
+    const connect = { name: "vps", target: "mael@vps", port: 2222, identity: "/k" };
+    const push = { server: "vps", kind: "chat" as const, plain: false, label: "x", tool: "claude", account: "", ids: ["a"], withMemory: false, refs: [], withSecrets: false, mode: "token" as const, ttlHours: 0, keep: false };
+    const pull = { server: "vps", id: "l-1", tool: "", account: "", cwd: "", replace: false, allowPlugin: false };
+    const calls: [keyof (ConnectMethods & WorkspaceMethods), unknown[]][] = [
+      ["LocalSSHKeys", []], ["SSHHosts", []], ["PickSSHKey", []], ["SelectServer", ["vps"]], ["ServerDisconnect", ["vps"]], ["StartServerConnect", [connect, "contraseña"]],
+      ["StartServerInstallKey", ["vps", ""]], ["StartServerForget", ["vps"]], ["ServerSummary", ["vps"]], ["Workspaces", ["vps", true]], ["StartWorkspaceNew", ["vps", "notas", false, ""]],
+      ["StartWorkspaceOpen", ["vps", "personal", "frase"]], ["StartWorkspaceRemove", ["vps", "notas"]], ["LooseList", ["vps"]], ["StartLoosePush", [push, "frase"]],
+      ["StartLoosePull", [pull, "frase"]], ["StartLooseRemove", ["vps", ["l-1"]]],
+    ];
+    const api = Object.fromEntries(calls.map(([name]) => [name, vi.fn(async () => name)]));
+    window.go = { desktop: { API: api } };
+    const b = createWailsBridge();
+    for (const [name, args] of calls) {
+      await expect((b[name] as (...a: unknown[]) => Promise<unknown>)(...args)).resolves.toBe(name);
+      expect(api[name]).toHaveBeenCalledWith(...args);
+    }
+  });
+
   it("expone toda la gestión con los mismos nombres y argumentos", async () => {
     const ref = { tool: "claude", account: "", id: "a" };
     const ext = { tool: "claude", account: "", scope: "account" as const, kind: "skill" as const, name: "x", origin: "user" as const, project: "" };
@@ -163,11 +183,11 @@ describe("puente Wails", () => {
       ["StartExtCopy", [{ refs: [ext], toTool: "codex", toAccount: "", replace: false, withSecrets: false, allowPlugin: false }]], ["ExtInspect", ["/x", 2, "SKILL.md"]], ["DefaultExtExportPath", ["claude"]],
       ["StartExtExport", [{ refs: [ext], withSecrets: true, out: "" }, "frase del paquete"]], ["StartExtImport", [{ path: "/x", toTool: "", toAccount: "", replace: false, withSecrets: false, allowPlugin: false }, ""]],
       ["StartExtRemove", [[ext]]], ["ExtTrash", []], ["StartExtTrashRestore", [["x-1"]]], ["StartExtTrashRecover", [["x-1"]]], ["StartExtTrashEmpty", [30]], ["ExtFavorites", []], ["ExtFavoriteSet", ["skill", "x", true]],
-      ["StartExtPush", [{ server: "", refs: [ext], fav: false, fromTool: "", fromAccount: "", replace: false, withSecrets: false }]],
-      ["StartExtPull", [{ server: "", refs: ["claude:skill:x@2"], fav: false, all: false, toTool: "", toAccount: "", replace: false, allowPlugin: false }]], ["ExtRemoteList", ["vps"]],
-      ["ExtRemoteShow", ["vps", "claude:skill:x@2", ""]], ["StartExtRemoteRemove", [{ server: "vps", refs: ["claude:skill:x@2"] }]], ["ServerSessions", ["vps", true]],
+      ["StartExtPush", [{ server: "", space: "notas", refs: [ext], fav: false, fromTool: "", fromAccount: "", replace: false, withSecrets: false }]],
+      ["StartExtPull", [{ server: "", space: "notas", refs: ["claude:skill:x@2"], fav: false, all: false, toTool: "", toAccount: "", replace: false, allowPlugin: false }]], ["ExtRemoteList", ["vps", "personal"]],
+      ["ExtRemoteShow", ["vps", "personal", "claude:skill:x@2", ""]], ["StartExtRemoteRemove", [{ server: "vps", space: "personal", refs: ["claude:skill:x@2"] }]], ["ServerSessions", ["vps", true]],
       ["ServerSessionAttach", ["vps", "h-1"]], ["StartServerSessionStop", ["vps", "claude:42@1"]], ["StartServerSessionRemove", ["vps", "claude:a"]], ["ServerStatus", ["vps"]],
-      ["StartCopysseUpdate", ["vps"]], ["StartDeliveryRemove", ["vps", "d-1"]], ["ServerChatShow", [{ server: "vps", team: "", tool: "claude", id: "a", rev: 0, from: 1, limit: 0 }]],
+      ["StartCopysseUpdate", ["vps"]], ["StartDeliveryRemove", ["vps", "d-1"]], ["ServerChatShow", [{ server: "vps", team: "", space: "personal", tool: "claude", id: "a", rev: 0, from: 1, limit: 0 }]],
       ["DeviceShow", []], ["StartDeviceRename", ["torre"]],
     ];
     const api = Object.fromEntries(calls.map(([m]) => [m, vi.fn(async (..._args: unknown[]): Promise<unknown> => m)]));

@@ -19,7 +19,8 @@ function serverName(host: string, team: string): string {
 }
 
 export function teamServerOf(team: string, host: string, name: string): Server {
-  return { name: name || serverName(host, team), target: `copysse-${team}@${host}`, hubDir: "~/.copysse-hub", default: false, spaces: [team], team };
+  return { name: name || serverName(host, team), target: `copysse-${team}@${host}`, port: 0, identity: "", hubDir: "~/.copysse-hub",
+    default: false, lastUsed: false, connection: "connected", spaces: [team], team };
 }
 
 export function registerTeamServer(st: MockState, srv: Server): void {

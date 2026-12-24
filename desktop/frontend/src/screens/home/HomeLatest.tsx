@@ -13,7 +13,7 @@ import { Card } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
 import { useChats } from "../../hooks/chatQueries";
 import { useAllAccounts, useTools } from "../../hooks/queries";
-import { defaultServer, useServers } from "../../hooks/serverQueries";
+import { lastUsedServer, useServers } from "../../hooks/serverQueries";
 import { accountOf, toolsWithManyAccounts, type AccountNamed } from "../../lib/accounts";
 import { formatRelative, sessionTitle } from "../../lib/format";
 import { toolNameIn, usable } from "../../lib/tools";
@@ -73,7 +73,7 @@ export function HomeLatest({ onNavigate }: { onNavigate: Navigate }) {
   const tools = useTools().data;
   const accounts = useAllAccounts().data;
   const many = toolsWithManyAccounts(accounts);
-  const server = defaultServer(useServers().data);
+  const server = lastUsedServer(useServers().data);
   const [asking, setAsking] = useState<LocalChat | null>(null);
   const list = (chats.data?.chats ?? []).filter((c) => !c.archived).slice(0, SHOWN);
   const canHandoff = (c: LocalChat) => server && c.state === "idle" && tools?.some((t) => t.id === c.tool && usable(t, "handoff"));

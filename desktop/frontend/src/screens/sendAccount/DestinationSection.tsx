@@ -30,15 +30,15 @@ const NO_PHRASE: DestText = { title: "Por tu servidor, sin frase", description: 
 const TEXT: Record<Via, DestText> = {
   file: { title: "Archivo cifrado y frase de paso", description: "Lo copias al otro equipo (USB, correo…). Sin la frase de paso nadie puede abrirlo." },
   server: { title: "Por tu servidor y frase de entrega", description: "Sin archivo: el otro equipo la trae de tu servidor con la frase de entrega.",
-    phrase: "Frase de entrega", note: "Invéntala para esta entrega y apúntala aparte: el otro equipo la pedirá. No es la de tu espacio y copysse no la guarda." },
+    phrase: "Frase de entrega", note: "Invéntala para esta entrega y apúntala aparte: el otro equipo la pedirá. No es la de tu workspace y copysse no la guarda." },
   ssh: { title: "Envío directo por SSH", description: "Sin archivo: se instala en el otro equipo al momento." },
 };
 
 /** Lo que pide el destino: la ruta del archivo (ya puesta), la caducidad en tu servidor o el equipo por SSH; y la frase dos veces. */
 export function DestinationSection({ n, status, s, via, onVia, mode, formId, onSubmit }: Props) {
   const bridge = useBridge();
-  const { form, patch, send, server } = s;
-  const t = via === "server" && !form.phrase ? NO_PHRASE : TEXT[via];
+  const { form, patch, send, place } = s;
+  const t = via === "server" && !send.asks ? NO_PHRASE : TEXT[via];
   const onPhrase = (phrase: boolean) => { send.forget(); patch({ phrase }); };
   return (
     <FlowSection n={n} wide={mode !== "token"} status={status} title={t.title} description={t.description}>
@@ -48,7 +48,7 @@ export function DestinationSection({ n, status, s, via, onVia, mode, formId, onS
         <div hidden={via === "ssh"} className="flex flex-col gap-4">
           {via === "file" && <PathField label="Dónde se guarda" value={s.out} onChange={(o) => patch({ out: o })}
             onPick={() => bridge.SaveFile("Guardar archivo cifrado", baseName(s.out))} />}
-          {via === "server" && server && <ServerDelivery form={form} patch={patch} mode={mode} modes={s.tool.authModes} serverName={server.name} onPhrase={onPhrase} />}
+          {via === "server" && place && <ServerDelivery form={form} patch={patch} mode={mode} modes={s.tool.authModes} place={place} onPhrase={onPhrase} />}
           <div hidden={!send.asks}><PassphrasePair first={send.p1} second={send.p2} onChange={send.onPassphrase} label={t.phrase} note={t.note} /></div>
         </div>
         <ErrorNote message={send.error || undefined} todo="revisa los dos campos: lo que escribiste sigue ahí." />

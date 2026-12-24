@@ -6,9 +6,11 @@ import { usePassphrasePair, type PassphraseInput } from "../../../components/flo
 import { useExtExportPath, useExtList } from "../../../hooks/extQueries";
 import { useOperation, type Operation } from "../../../hooks/useOperation";
 import type { Query } from "../../../hooks/useQuery";
+import { destMissing, type Destination } from "../../../lib/destinations";
 import { countText, formatSize } from "../../../lib/format";
 import type { StartOp } from "../sendPart";
 import type { SendFlowProps } from "../types";
+import { LOOSE_REQ, useLoose, type LooseState } from "../useLoose";
 
 export interface SkillsForm {
   query: string;
@@ -35,6 +37,9 @@ export interface SendSkillsState {
   ids: string[];
   setIds: (ids: string[]) => void;
   pass: PassphraseInput;
+  /** Dónde va en el servidor (undefined: a un archivo, o aún no se sabe) y, si va suelto, cómo. */
+  place: Destination | undefined;
+  loose: LooseState;
   out: string;
   summary: string | null;
   missing: string;
@@ -67,27 +72,38 @@ function usePick({ via, tool, account, exts }: SendFlowProps, query: string) {
   return { list, ids, setIds, sources, source, setSource, visible, chosen, others, rejected };
 }
 
+/** Subirlas al workspace elegido o sueltas; null si falta la frase. */
+function pushSkills({ kind, server, space }: Destination, loose: LooseState, refs: ExtItem[], replace: boolean, withSecrets: boolean): StartOp | null {
+  if (kind !== "loose") return (b) => b.StartExtPush({ server, space, refs, fav: false, fromTool: "", fromAccount: "", replace, withSecrets });
+  const taken = loose.take(refs.length);
+  return taken && ((b) => b.StartLoosePush({ ...LOOSE_REQ, server, kind: "skill", tool: refs[0]!.tool, account: refs[0]!.account, refs, withSecrets, ...taken.how }, taken.secret));
+}
+
 /** Estado de Llevar → Skills. Cada operación es de una sola cuenta: lo marcado de las demás se conserva. */
 export function useSendSkills(props: SendFlowProps): SendSkillsState {
-  const { via, server } = props;
+  const { via, dest } = props;
   const [form, setForm] = useState<SkillsForm>({ query: "", replace: false, withSecrets: false, out: null });
   const pick = usePick(props, form.query);
   const pass = usePassphrasePair();
+  const loose = useLoose();
   const op = useOperation();
   const { chosen, source } = pick;
   const file = via === "file";
   const proposed = useExtExportPath(source?.tool ?? "", file);
   const out = file ? form.out ?? proposed.data ?? "" : "";
-  const phrase = file && form.withSecrets ? passphraseProblem(pass.pass) : "";
-  const missing = chosen.length === 0 ? "Marca al menos una skill." : file && !out ? "Elige dónde se guarda." : phrase;
+  const place = file ? undefined : dest.current;
+  const single = place?.kind === "loose";
+  const missing = chosen.length === 0 ? "Marca al menos una skill." : file
+    ? (!out ? "Elige dónde se guarda." : form.withSecrets ? passphraseProblem(pass.pass) : "")
+    : destMissing(place) || (single ? loose.missing : "");
   const start = (): StartOp | null => {
     if (chosen.length === 0) return null;
     const { withSecrets, replace } = form;
-    if (!file) return (b) => b.StartExtPush({ server: server?.name ?? "", refs: chosen, fav: false, fromTool: "", fromAccount: "", replace, withSecrets });
+    if (!file) return place && !destMissing(place) ? pushSkills(place, loose, chosen, replace, withSecrets) : null;
     const secret = withSecrets ? pass.take() : "";
     if (!out || secret === null) return null;
     return (b) => b.StartExtExport({ refs: chosen, withSecrets, out }, secret);
   };
   const summary = chosen.length > 0 ? `${countText(chosen.length, "skill", "skills")} · ${formatSize(chosen.reduce((n, x) => n + x.size, 0))}` : null;
-  return { ...pick, form, patch: (p) => setForm((f) => ({ ...f, ...p })), pass, op, out, missing, start, summary };
+  return { ...pick, form, patch: (p) => setForm((f) => ({ ...f, ...p })), pass, place, loose, op, out, missing, start, summary };
 }

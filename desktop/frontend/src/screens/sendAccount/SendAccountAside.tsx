@@ -1,6 +1,7 @@
 import { AccountChip } from "../../components/account/AccountChip";
 import { WizardAside } from "../../components/flow/WizardAside";
 import { findOption } from "../../lib/accountChoice";
+import { destText } from "../../lib/destinations";
 import { baseName } from "../../lib/format";
 import { toolName } from "../../lib/tools";
 import type { AccountChoice } from "../../hooks/useAccountChoice";
@@ -17,9 +18,9 @@ export function SendAccountAside({ choice, s, via }: { choice: AccountChoice; s:
   const option = findOption(choice.groups, choice.value);
   const ssh = via === "ssh";
   const dest = method === "login" ? "Nada: inicia sesión allí" : ssh ? form.host.trim() || null
-    : via === "server" ? s.server?.name ?? null : baseName(s.out) || null;
+    : via === "server" ? (s.place ? destText(s.place) : null) : baseName(s.out) || null;
   return (
-    <WizardAside nextTitle="En el otro equipo" next={elsewhereSteps(method, via, toolName(tool.id, tool.name), form.phrase)} items={[
+    <WizardAside nextTitle="En el otro equipo" next={elsewhereSteps(method, via, toolName(tool.id, tool.name), s.send.asks, s.place)} items={[
       { label: "Cuenta", value: option ? <AccountChip option={option} tool={tool} /> : null },
       { label: "Cómo", value: METHOD_NAME[method] },
       { label: method === "login" ? "Archivo" : DEST_LABEL[via], value: dest },

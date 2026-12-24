@@ -112,8 +112,10 @@ export type { ExtTrash, TrashedExt } from "./extTrashTypes";
 /** Una favorita: por tipo y nombre, en cualquier cuenta y herramienta. */
 export interface ExtFavorite { kind: ExtKind; name: string; key: string }
 
-/** Una extensión de tu espacio personal, con su estado respecto a este equipo. */
+/** Una extensión de un workspace, con su estado respecto a este equipo. */
 export interface RemoteExt {
+  /** El workspace donde está. */
+  space: string;
   tool: string;
   kind: ExtKind;
   name: string;
@@ -147,6 +149,8 @@ export interface RemoteExtList { server: string; size: number; exts: RemoteExt[]
 
 export interface ExtPushReq {
   server: string;
+  /** El workspace ("" = el último usado). */
+  space: string;
   refs: ExtRef[];
   /** Las favoritas que tenga la cuenta fromTool/fromAccount (entonces refs va vacío). */
   fav: boolean;
@@ -160,6 +164,8 @@ export interface ExtPushReq {
 
 export interface ExtPullReq {
   server: string;
+  /** El workspace ("" = el último usado). */
+  space: string;
   /** RemoteExt.ref. Vacío con fav o all. */
   refs: string[];
   fav: boolean;
@@ -174,8 +180,8 @@ export interface ExtPullReq {
   allowPlugin: boolean;
 }
 
-/** refs: RemoteExt.ref (con la versión que se vio). */
-export interface ExtRemoteRemoveReq { server: string; refs: string[] }
+/** space "" = el último usado; refs: RemoteExt.ref (con la versión que se vio). */
+export interface ExtRemoteRemoveReq { server: string; space: string; refs: string[] }
 
 /** Lo que ejecuta una extensión (acompaña a las confirmaciones runs_code y ext_plugin). */
 export interface ExtCode { key: string; detail: string }

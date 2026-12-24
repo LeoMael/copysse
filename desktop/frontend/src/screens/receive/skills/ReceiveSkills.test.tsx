@@ -19,7 +19,7 @@ describe("Traer → Skills del servidor", () => {
     expect(screen.getByRole("group", { name: "Ejecutan código" })).toHaveTextContent("desplegar");
     await user.click(screen.getByRole("checkbox", { name: "Reemplazar lo que aquí es distinto" }));
     await user.click(screen.getByRole("button", { name: "Traer 1 skill" }));
-    expect(pull).toHaveBeenCalledWith({ server: "vps", refs: ["claude:skill:desplegar@14"], fav: false, all: false, toTool: "", toAccount: "", replace: true, allowPlugin: false });
+    expect(pull).toHaveBeenCalledWith({ server: "vps", space: "personal", refs: ["claude:skill:desplegar@14"], fav: false, all: false, toTool: "", toAccount: "", replace: true, allowPlugin: false });
     expect(await screen.findByRole("group", { name: "Qué ejecuta" })).toHaveTextContent("scripts/deploy.sh");
     const risk = within(await screen.findByRole("region", { name: "Acción con riesgo" }));
     await user.click(risk.getByRole("checkbox", { name: "Entiendo el riesgo" }));

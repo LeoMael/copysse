@@ -1,4 +1,4 @@
-import { useState, type RefObject } from "react";
+import { useEffect, useEffectEvent, useState, type RefObject } from "react";
 import { PasswordField } from "../form/PasswordField";
 import { LengthMeter } from "./LengthMeter";
 import { MatchNote } from "./MatchNote";
@@ -28,6 +28,9 @@ export function PassphrasePair({ first, second, onChange, label = "Frase de paso
     setState(next);
     onChange?.(next);
   };
+  // Al aparecer, los campos están vacíos: quien guardó lo de una frase anterior (otro destino) lo olvida.
+  const appeared = useEffectEvent(() => onChange?.(EMPTY_PASSPHRASE));
+  useEffect(() => appeared(), []);
   return (
     <div className="flex flex-col gap-3">
       <div className="grid items-start gap-4 sm:grid-cols-2">

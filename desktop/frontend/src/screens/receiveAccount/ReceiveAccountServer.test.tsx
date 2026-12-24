@@ -39,7 +39,7 @@ describe("Traer mi cuenta desde mi servidor: la entrega pendiente y su frase", (
     expect(await within(dialog).findByText(/la frase de entrega no es correcta/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     await install(user, PASS);
-    expect(pull).toHaveBeenLastCalledWith({ server: "vps", delivery: "d-3f9a2c1b", tool: "", account: "", noPassphrase: false }, PASS);
+    expect(pull).toHaveBeenLastCalledWith({ server: "vps", space: "personal", delivery: "d-3f9a2c1b", tool: "", account: "", noPassphrase: false }, PASS);
     expect(await screen.findByRole("heading", { name: "Tu cuenta ya está en este equipo" })).toBeInTheDocument();
     expect(screen.getByText(/Desde vps, sin navegador ni iniciar sesión/)).toBeInTheDocument();
     expect(screen.getByText("✓ La entrega se borró del servidor.")).toBeInTheDocument();
@@ -49,20 +49,20 @@ describe("Traer mi cuenta desde mi servidor: la entrega pendiente y su frase", (
   it("una entrega sin frase no la pide: se instala con la confirmación de riesgo y sin ningún campo", async () => {
     const base = createMockBridge({ delayMs: 0 });
     const { user, bridge } = renderWithBridge(<ReceiveScreen what="account" tab="server" delivery="dn-1" onNavigate={() => {}} />, {
-      ...base, Deliveries: async () => (await base.Deliveries("vps")).map((d) => ({ ...d, id: d.state === "pending" ? "dn-1" : d.id, noPassphrase: true })),
+      ...base, Deliveries: async () => (await base.Deliveries("vps", "personal")).map((d) => ({ ...d, id: d.state === "pending" ? "dn-1" : d.id, noPassphrase: true })),
     });
     const pull = vi.spyOn(bridge, "StartAccountPull");
     expect(await screen.findByRole("region", { name: "Frase de entrega, paso 3, hecho" })).toHaveTextContent("Esta entrega se dejó sin frase");
     expect(screen.queryByLabelText("Frase de entrega")).toBeNull();
     expect(screen.getByRole("radio", { name: /sin frase/ })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Instalar mi cuenta" }));
-    expect(pull).toHaveBeenCalledWith({ server: "vps", delivery: "dn-1", tool: "", account: "", noPassphrase: true }, "");
+    expect(pull).toHaveBeenCalledWith({ server: "vps", space: "personal", delivery: "dn-1", tool: "", account: "", noPassphrase: true }, "");
     expect(screen.getByText("No se puede comprobar que sea tuya")).toBeInTheDocument();
   });
 
   it("una sin frase más reciente no se elige sola; si la elegida desaparece, se dice y no se pasa a otra", async () => {
     const base = createMockBridge({ delayMs: 0 });
-    const [first] = await base.Deliveries("vps");
+    const [first] = await base.Deliveries("vps", "personal");
     const evil = { ...first!, id: "dn-ajena", from: "mael@macbook", noPassphrase: true, createdAt: new Date().toISOString() };
     let list = [evil, first!];
     const { unmount } = renderWithBridge(<ReceiveScreen what="account" tab="server" onNavigate={() => {}} />, { ...base, Deliveries: async () => list });
@@ -84,7 +84,7 @@ describe("Traer mi cuenta desde mi servidor: la entrega pendiente y su frase", (
 
   it("llega con la entrega elegida en Servidor → Cuentas; si ya no está pendiente, lo dice", async () => {
     const base = createMockBridge({ delayMs: 0 });
-    const [first] = await base.Deliveries("vps");
+    const [first] = await base.Deliveries("vps", "personal");
     const two = async () => [first!, { ...first!, id: "d-vieja", from: "mael@viejo", createdAt: "2026-01-01T10:00:00Z" }];
     const { unmount } = renderWithBridge(<ReceiveScreen what="account" tab="server" fromServer="vps" delivery="d-vieja" onNavigate={() => {}} />, { ...base, Deliveries: two });
     expect(await screen.findByRole("radio", { name: /mael@viejo/ })).toBeChecked();

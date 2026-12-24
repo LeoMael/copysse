@@ -8,7 +8,9 @@ import { WizardAside } from "../../../components/flow/WizardAside";
 import { OpDialog } from "../../../components/op/OpDialog";
 import { ActionBar } from "../../../components/shell/ActionBar";
 import { Button } from "../../../components/ui/button";
+import { destMissing, destText } from "../../../lib/destinations";
 import { countText } from "../../../lib/format";
+import { LooseSection } from "../LooseSection";
 import { useSendPart } from "../sendPart";
 import type { SendFlowProps } from "../types";
 import { PickSkills } from "./PickSkills";
@@ -25,7 +27,7 @@ function Alone({ s, server }: { s: SendSkillsState; server?: string }) {
   return (
     <>
       <ActionBar hint={s.missing || `${s.summary}. Antes lo confirmas.`}>
-        <Button variant="primary" disabled={n === 0 || (!server && !s.out) || s.op.state.phase !== "idle"} onClick={run}>
+        <Button variant="primary" disabled={n === 0 || (server ? destMissing(s.place) !== "" : !s.out) || s.op.state.phase !== "idle"} onClick={run}>
           {server ? <ArrowUpFromLine aria-hidden="true" /> : <FileArchive aria-hidden="true" />}
           {server ? `Subir ${n > 0 ? what : "skills"} a ${server}` : `Crear archivo${n > 0 ? ` con ${what}` : ""}`}
         </Button>
@@ -33,7 +35,7 @@ function Alone({ s, server }: { s: SendSkillsState; server?: string }) {
       <WizardAside nextTitle="En el otro equipo" next={server ? SERVER_NEXT : FILE_NEXT} items={[
         { label: "De", value: s.source ? place(s.source) : null },
         { label: "Skills", value: s.summary },
-        { label: "A dónde", value: server ?? "Un archivo" },
+        { label: "A dónde", value: s.place ? destText(s.place) : server ?? "Un archivo" },
       ]} />
       <OpDialog title="Llevar skills" op={s.op} inlineDone />
     </>
@@ -47,7 +49,8 @@ export function SendSkills(props: SendFlowProps) {
   const [copying, setCopying] = useState(false);
   const file = via === "file";
   const server = file ? undefined : props.server?.name;
-  const { grouped, from } = useSendPart("skills", { summary: s.summary, missing: s.missing, steps: 2, out: s.out, start: s.start });
+  const loose = s.place?.kind === "loose";
+  const { grouped, from } = useSendPart("skills", { summary: s.summary, missing: s.missing, steps: loose ? 3 : 2, out: s.out, start: s.start });
   const done = !grouped && s.op.state.phase === "done";
   useDone(done, onDone);
   if (done) {
@@ -59,12 +62,13 @@ export function SendSkills(props: SendFlowProps) {
       s.patch({ out: null, query: "" });
       s.op.reset();
     };
-    return <SendSkillsDone s={s} server={server} onMore={more} onHome={() => onNavigate({ screen: "home" })} onSee={() => onNavigate({ screen: "server", tab: "skills" })} />;
+    return <SendSkillsDone s={s} server={server} onMore={more} onHome={() => onNavigate({ screen: "home" })} onSee={() => onNavigate({ screen: "server", tab: loose ? "spaces" : "skills", ...(s.place?.space ? { space: s.place.space } : {}) })} />;
   }
   return (
     <>
       <PickSkills n={from} s={s} onCopy={grouped ? undefined : () => setCopying(true)} />
       <SkillsOptions n={from + 1} s={s} file={file} />
+      {s.place?.kind === "loose" && <LooseSection n={from + 2} s={s.loose} count={s.chosen.length} server={s.place.server} />}
       {!grouped && <Alone s={s} server={server} />}
       {copying && <CopyExts items={s.chosen} onClose={() => setCopying(false)} />}
     </>

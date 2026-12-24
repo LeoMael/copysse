@@ -34,7 +34,7 @@ describe("Llevar mi cuenta por mi servidor: frase de entrega, caducidad y un sol
     // Sin llave guardada, primero se crea; la entrega espera (en gris).
     expect(await screen.findByRole("region", { name: "Crear la llave, paso 5, en curso" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Por tu servidor y frase de entrega, paso 6, pendiente" })).toBeInTheDocument();
-    expect(screen.getByRole("complementary", { name: "Resumen" })).toHaveTextContent(/Servidor.*vps.*De mi servidor/);
+    expect(screen.getByRole("complementary", { name: "Resumen" })).toHaveTextContent(/Servidor.*vps · personal.*De mi servidor/);
   });
 
   it("deja la sesión con dos confirmaciones de peligro; la frase no queda en ningún sitio y el éxito dice qué hacer allí", async () => {
@@ -50,7 +50,7 @@ describe("Llevar mi cuenta por mi servidor: frase de entrega, caducidad y un sol
     await user.clear(screen.getByLabelText("Repite la frase de entrega"));
     await typeDelivery(user, PASS);
     await user.click(screen.getByRole("button", { name: "Dejarla en mi servidor" }));
-    expect(push).toHaveBeenCalledWith({ server: "vps", tool: "claude", account: "personal", mode: "creds", ttlHours: 6, keep: false, noPassphrase: false }, PASS);
+    expect(push).toHaveBeenCalledWith({ server: "vps", space: "personal", tool: "claude", account: "personal", mode: "creds", ttlHours: 6, keep: false, noPassphrase: false }, PASS);
     const dialog = await screen.findByRole("dialog", { name: "Llevar mi cuenta" });
     await acceptRisk(user, dialog, /Quien tenga el servidor y las dos frases/);
     await acceptRisk(user, dialog, /cuando uno de los dos equipos renueve la sesión/);
@@ -85,7 +85,7 @@ describe("Llevar mi cuenta por mi servidor: frase de entrega, caducidad y un sol
     expect(within(dest).queryAllByDisplayValue(PASS)).toHaveLength(0);
     for (const field of dest.querySelectorAll("input[type=password]")) expect(field).not.toBeVisible();
     await user.click(screen.getByRole("button", { name: "Dejarla en mi servidor" }));
-    expect(push).toHaveBeenCalledWith({ server: "vps", tool: "claude", account: "personal", mode: "creds", ttlHours: 24, keep: false, noPassphrase: true }, "");
+    expect(push).toHaveBeenCalledWith({ server: "vps", space: "personal", tool: "claude", account: "personal", mode: "creds", ttlHours: 24, keep: false, noPassphrase: true }, "");
     const dialog = await screen.findByRole("dialog", { name: "Llevar mi cuenta" });
     await acceptRisk(user, dialog, /Va sin frase de entrega/);
     expect(await within(dialog).findByText("Lo que se pierde")).toBeInTheDocument();

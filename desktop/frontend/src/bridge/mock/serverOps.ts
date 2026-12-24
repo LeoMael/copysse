@@ -1,7 +1,7 @@
 // Guiones simulados de Servidor → Estado. Pistas para probar a mano: un administrador con «sin-huella» falla como
 // un servidor cuya huella no está en known_hosts; uno que no es root@ pide la contraseña de sudo (op:input
-// secreto). La frase del espacio y la de sudo se comprueban y se descartan: nunca se guardan.
-import type { ServerSetupReq, ServerUseReq } from "../serverTypes";
+// secreto). La de sudo se comprueba y se descarta: nunca se guarda.
+import type { ServerSetupReq } from "../serverTypes";
 import type { Check, Line } from "../types";
 import type { Step } from "./runner";
 import { initialServerChecks } from "./serverData";
@@ -9,12 +9,6 @@ import type { MockState } from "./state";
 
 const info = (text: string): Line => ({ kind: "info", text });
 const TARGET_RE = /^[\w.-]+@[\w.-]+$/;
-const MIN_PASSPHRASE = 12;
-
-function checkPhrase(p: string): void {
-  if (p.length < MIN_PASSPHRASE) throw { message: `la frase de paso debe tener al menos ${MIN_PASSPHRASE} caracteres` };
-}
-
 const hostOf = (target: string) => target.slice(target.lastIndexOf("@") + 1);
 const nameFor = (host: string) => host.split(".")[0]!.toLowerCase().replace(/[^a-z0-9]/g, "-").slice(0, 32) || "servidor";
 
@@ -28,8 +22,11 @@ function setupReview(admin: string, target: string, user: string): Step {
   ] };
 }
 
-function register(st: MockState, name: string, target: string): void {
-  st.servers.push({ name, target, hubDir: "~/.copysse-hub", default: !st.servers.some((s) => !s.team), spaces: ["personal"], team: "" });
+/** Un servidor nuevo, sin workspaces, que pasa a ser el último usado. */
+export function register(st: MockState, name: string, target: string, port = 0, identity = ""): void {
+  st.servers.push({ name, target, port, identity, hubDir: "~/.copysse-hub", default: false, lastUsed: true, connection: "connected", spaces: [], team: "" });
+  st.selectServer(name);
+  st.ws.spaces[name] ??= [];
   st.serverChecks[name] = initialServerChecks(target).map((c) => (c.fixId ? { ...c, level: "ok", fixId: "", fixLabel: "", detail: "" } : c));
 }
 
@@ -39,10 +36,9 @@ export function sudoStep(admin: string, then: Step[]): Step[] {
     then: (value) => (value ? then : [{ kind: "error", lines: [{ kind: "error", text: "sudo: se necesita una contraseña" }] }]) }];
 }
 
-export function serverSetupSteps(st: MockState, req: ServerSetupReq, passphrase: string): Step[] {
+export function serverSetupSteps(st: MockState, req: ServerSetupReq): Step[] {
   const admin = req.admin.trim();
   if (!TARGET_RE.test(admin)) throw { message: "escribe el administrador del servidor (usuario@equipo)" };
-  checkPhrase(passphrase);
   if (admin.includes("sin-huella")) {
     return [{ kind: "error", lines: [{ kind: "error", text: `no se pudo conectar con el servidor: la huella del servidor no está en known_hosts o ha cambiado: conéctate una vez con «ssh ${admin}» y compruébala (copysse nunca la acepta por ti)` }] }];
   }
@@ -58,35 +54,21 @@ export function serverSetupSteps(st: MockState, req: ServerSetupReq, passphrase:
       { kind: "done", lines: [
         { kind: "ok", text: `✓ Usuario ${user} creado (/bin/bash, carpeta /home/${user})` },
         { kind: "ok", text: "✓ Llave añadida a authorized_keys" },
-        { kind: "ok", text: `✓ Creado tu espacio en ${name} (${target}).` },
-        info("La frase de paso no se guarda: la necesitarás en cada equipo nuevo."),
+        { kind: "ok", text: `✓ Conectado con ${name} (${target}).` },
         info(`Desde ahora copysse entra como ${target}; nunca como el administrador.`),
       ] },
     ]),
   ];
 }
 
-export function serverUseSteps(st: MockState, req: ServerUseReq, passphrase: string): Step[] {
-  const { name, target } = req;
-  if (req.identity.endsWith(".pub")) throw { message: "elige la llave privada: el archivo sin «.pub»" };
-  if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(name)) throw { message: "el nombre del servidor solo puede llevar minúsculas, números y guiones" };
-  if (!TARGET_RE.test(target)) throw { message: "escribe tu usuario en el servidor (usuario@equipo)" };
-  checkPhrase(passphrase);
-  if (st.servers.some((s) => s.name === name)) throw { message: `ya hay un servidor ${name}` };
-  return [
-    { kind: "effect", run: () => { register(st, name, target); st.serverUsers[name] = "shared"; } },
-    { kind: "done", lines: [{ kind: "ok", text: `✓ Conectado a tu espacio en ${name} (${target}).` }] },
-  ];
-}
-
 export function serverRemoveSteps(st: MockState, name: string, purge: boolean): Step[] {
   const srv = st.server(name);
   const forget = () => {
-    st.servers = st.servers.filter((s) => s.name !== srv.name);
-    if (srv.default && st.servers[0]) st.servers[0].default = true;
+    st.dropServer(srv.name);
+    if (purge) st.ws.spaces[srv.name] = [];
   };
   return [
-    { kind: "review", lines: [info(`Se olvidará ${srv.name} (${srv.target}) en este equipo: su registro y las llaves de sus espacios.`),
+    { kind: "review", lines: [info(`Se olvidará ${srv.name} (${srv.target}) en este equipo: su registro y las llaves de sus workspaces.`),
       ...(purge ? [{ kind: "danger" as const, text: `Y se BORRARÁ ${srv.hubDir} del servidor, con todo lo que hay dentro.` }] : [])] },
     { kind: "confirm", danger: false, question: info(`¿Quitar el servidor ${srv.name} de este equipo?`) },
     ...(purge ? [{ kind: "confirm" as const, danger: true, question: { kind: "danger" as const,

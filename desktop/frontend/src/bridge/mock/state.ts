@@ -10,6 +10,7 @@ import { initialDeliveries, initialHubChats, initialServerChecks, MOCK_SERVER } 
 import { initialTeamChats, initialTeams, MOCK_TEAM_SERVERS } from "./teamData";
 import type { HandoffEntry } from "../handoffTypes";
 import { ManageState } from "./manageState";
+import { SpacesState } from "./spacesState";
 import { initialHandoffs, type CopysseState, type ServerUser } from "./handoffData";
 
 export class MockState {
@@ -39,25 +40,47 @@ export class MockState {
   serverUsers: Record<string, ServerUser> = {};
   /** Gestión (v0.4.0): papeleras, skills, lo abierto en el servidor y el nombre del equipo. */
   manage = new ManageState();
+  /** Workspaces, lo suelto y las llaves ssh (v0.5.0). */
+  ws = new SpacesState();
   /** El traspaso que pasó otro equipo ya se paró. */
   stoppedOther = false;
 
-  /** El servidor nombrado o, con "", el personal de por defecto (o el único personal). */
+  /** El servidor nombrado o, con "", el último usado (o el fijado por defecto, o el primero). */
   server(name: string): Server {
     const own = this.servers.filter((x) => !x.team);
-    const s = this.servers.find((x) => x.name === name) ?? (name ? undefined : own.find((x) => x.default) ?? own[0]);
-    if (!s) throw { message: own.length || name ? `No hay ningún servidor «${name}».` : "No hay servidores: prepara uno en Servidor." };
+    const s = this.servers.find((x) => x.name === name) ?? (name ? undefined : own.find((x) => x.lastUsed) ?? own.find((x) => x.default) ?? own[0]);
+    if (!s) throw { message: own.length || name ? `No hay ningún servidor «${name}».` : "No hay servidores: conecta uno en Servidor." };
     return s;
   }
 
-  /** Lo que hay en el espacio personal ("") o en el del grupo frente a este equipo. */
-  chatsOf(team: string): HubChat[] {
-    return team ? this.teamChats[team] ?? [] : this.hubChats;
+  /** Pasa a ser el último usado. */
+  selectServer(name: string): void {
+    this.servers = this.servers.map((s) => (s.team ? s : { ...s, lastUsed: s.name === name }));
   }
 
-  setChats(team: string, chats: HubChat[]): void {
+  /** Se olvida en este equipo: el siguiente pasa a ser el que se usa. */
+  dropServer(name: string): void {
+    const gone = this.servers.find((s) => s.name === name);
+    this.servers = this.servers.filter((s) => s !== gone);
+    const next = this.servers.find((s) => !s.team);
+    if (gone?.lastUsed && next) next.lastUsed = true;
+  }
+
+  /** Lo que hay en un workspace ("" = personal) o en el del grupo frente a este equipo. */
+  chatsOf(team: string, space = ""): HubChat[] {
+    if (team) return this.teamChats[team] ?? [];
+    return space && space !== "personal" ? this.ws.chatsOf(space) : this.hubChats;
+  }
+
+  setChats(team: string, chats: HubChat[], space = ""): void {
     if (team) this.teamChats[team] = chats;
+    else if (space && space !== "personal") this.ws.chats[space] = chats;
     else this.hubChats = chats;
+  }
+
+  /** El workspace de una petición (con un grupo, ninguno), comprobado que aquí se puede leer. */
+  spaceOf(req: { server: string; space: string; team?: string }): string {
+    return req.team ? "" : this.ws.opened(this.server(req.server).name, req.space).name;
   }
 
   team(name: string): TeamEntry {

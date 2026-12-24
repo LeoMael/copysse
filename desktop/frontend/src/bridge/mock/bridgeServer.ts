@@ -3,7 +3,7 @@ import type { BridgeMethods } from "../api";
 import { chatRemoveSteps, chatVersions, serverContent } from "./contentOps";
 import { accountPullSteps, accountPushSteps, hubList, pullSteps, pushSteps } from "./hubOps";
 import type { Step } from "./runner";
-import { serverUseSteps, serverCheckSteps, serverRemoveSteps, serverSetupSteps } from "./serverOps";
+import { serverCheckSteps, serverRemoveSteps, serverSetupSteps } from "./serverOps";
 import { teamSetupSteps } from "./teamSetupOps";
 import type { MockState } from "./state";
 
@@ -11,7 +11,7 @@ type StartOp = (steps: () => Step[]) => Promise<string>;
 type Later = <T>(fn: () => T) => Promise<T>;
 type ServerMethods = Pick<
   BridgeMethods,
-  "Servers" | "ServerChecks" | "HubList" | "Deliveries" | "StartServerSetup" | "StartServerUse" | "StartServerRemove"
+  "Servers" | "ServerChecks" | "HubList" | "Deliveries" | "StartServerSetup" | "StartServerRemove"
   | "StartServerCheck" | "StartPush" | "StartPull" | "StartAccountPush" | "StartAccountPull"
   | "ServerShow" | "ServerChatVersions" | "StartChatRemove"
 >;
@@ -21,9 +21,8 @@ export function serverOpsFor(st: MockState, op: StartOp, later: Later): ServerMe
     Servers: () => later(() => st.servers),
     ServerChecks: (name) => later(() => st.serverChecks[st.server(name).name] ?? []),
     HubList: (req) => later(() => hubList(st, req)),
-    Deliveries: (server) => later(() => { st.server(server); return st.deliveries; }),
-    StartServerSetup: (req, pass) => op(() => (req.team ? teamSetupSteps(st, req) : serverSetupSteps(st, req, pass))),
-    StartServerUse: (req, pass) => op(() => serverUseSteps(st, req, pass)),
+    Deliveries: (server, space) => later(() => { const at = st.spaceOf({ server, space }); return st.deliveries.filter((d) => d.space === at); }),
+    StartServerSetup: (req) => op(() => (req.team ? teamSetupSteps(st, req) : serverSetupSteps(st, req))),
     StartServerRemove: (name, purge) => op(() => serverRemoveSteps(st, name, purge)),
     StartServerCheck: (name) => op(() => serverCheckSteps(st, name)),
     StartPush: (req) => op(() => pushSteps(st, req)),

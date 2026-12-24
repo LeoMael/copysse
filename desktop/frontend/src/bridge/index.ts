@@ -16,7 +16,7 @@ export function isMockMode(env: Env): boolean {
 export async function createBridge(): Promise<Bridge> {
   if (import.meta.env.MODE === "mock" || import.meta.env.VITE_MOCK === "1" || import.meta.env.VITE_MOCK === "true") {
     const { createMockBridge } = await import("./mock");
-    return createMockBridge();
+    return createMockBridge({ manySpaces: true });
   }
   const { createWailsBridge } = await import("./wails");
   return createWailsBridge();

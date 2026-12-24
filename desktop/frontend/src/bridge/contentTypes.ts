@@ -44,11 +44,17 @@ export interface StoredChat {
   keepNote: string;
 }
 
-/** Lo guardado en tu espacio personal o en un grupo. Con error, no se pudo leer. */
+/** Lo guardado en un workspace tuyo o en un grupo. Con error, no se pudo leer. */
 export interface StoredSpace {
   server: string;
-  /** "" = tu espacio personal. */
+  /** "" = un workspace tuyo. */
   team: string;
+  /** El workspace ("" en un grupo). */
+  space: string;
+  /** Sin cifrar: quien administre el servidor lo puede leer. */
+  plain: boolean;
+  /** Va con frase y aquí no está abierto (StartWorkspaceOpen). */
+  locked: boolean;
   /** Lo que ocupan todas las versiones, cifradas. */
   size: number;
   chats: StoredChat[];
@@ -56,14 +62,14 @@ export interface StoredSpace {
   error: string;
 }
 
-/** Las cuentas subidas (entregas) de tu espacio personal. */
+/** Las cuentas subidas (entregas) a tus workspaces. */
 export interface ServerAccounts {
   deliveries: Delivery[];
   /** "" = se pudo leer. */
   error: string;
 }
 
-/** Las skills subidas a tu espacio personal. */
+/** Las skills subidas a tus workspaces. */
 export interface ServerSkills {
   size: number;
   exts: RemoteExt[];
@@ -78,7 +84,7 @@ export interface ServerContent {
   target: string;
   working: ServerWork;
   spaces: StoredSpace[];
-  /** Del espacio personal (vacíos si solo hay grupos). */
+  /** De tus workspaces (vacíos si solo hay grupos). */
   accounts: ServerAccounts;
   skills: ServerSkills;
 }
@@ -101,16 +107,20 @@ export interface ChatVersions {
 /** Una conversación guardada en un espacio. */
 export interface StoredChatRef {
   server: string;
-  /** "" = tu espacio personal. */
+  /** "" = un workspace tuyo. */
   team: string;
+  /** El workspace ("" en un grupo; en una petición, el último usado). */
+  space: string;
   tool: string;
   id: string;
 }
 
 export interface ChatRemoveReq {
   server: string;
-  /** "" = tu espacio personal. */
+  /** "" = un workspace tuyo. */
   team: string;
+  /** El workspace ("" en un grupo; en una petición, el último usado). */
+  space: string;
   /** Cada una, «id» o «herramienta:id». */
   ids: string[];
 }

@@ -19,7 +19,7 @@ export function ServerSection({ n, s, onNavigate }: { n: number; s: HandoffState
       {s.servers && list.length === 0 && (
         <Callout tone="warn" title="Aún no tienes servidor">
           <p>Prepáralo una vez y vuelve aquí. Para pasar el trabajo se recomienda el usuario dedicado que crea copysse, sin contraseña ni sudo; también vale uno que ya tengas.</p>
-          <div><Button size="sm" onClick={() => onNavigate({ screen: "server", flow: "setup" })}><Server aria-hidden="true" /> Preparar mi servidor</Button></div>
+          <div><Button size="sm" onClick={() => onNavigate({ screen: "server", flow: "connect" })}><Server aria-hidden="true" /> Conectar un servidor</Button></div>
         </Callout>
       )}
       {list.length > 1 && (

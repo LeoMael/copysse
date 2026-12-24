@@ -1,10 +1,8 @@
 import type { TeamEntry } from "../bridge/teamTypes";
-import { destinations, pickDestination } from "./destinations";
 import { teamServerName, teamStatus, validMemberLabel, validMemberName, validTeamName } from "./team";
 
 const entry = (team: string, joined: boolean, consent: boolean): TeamEntry =>
   ({ team, server: `vps-${team}`, target: `copysse-${team}@vps`, joined, members: [], chats: 0, consent });
-const vps = { name: "vps", target: "copysse@vps", hubDir: "~/.copysse-hub", default: true, spaces: ["personal"], team: "" };
 
 describe("grupos", () => {
   it("valida los nombres como el backend", () => {
@@ -32,15 +30,5 @@ describe("grupos", () => {
     expect(teamStatus(entry("a", true, false))).toEqual({ label: "Falta tu consentimiento", tone: "warn" });
     expect(teamStatus({ ...entry("a", true, true), error: "el servidor no responde" })).toEqual({ label: "No se pudo leer", tone: "warn" });
     expect(teamStatus(entry("a", true, true))).toEqual({ label: "Compartiendo", tone: "ok" });
-  });
-
-  it("los destinos son tu espacio y los grupos a los que te uniste; por omisión, el grupo con el que se llega", () => {
-    const list = destinations(vps, [entry("acme", true, false), entry("diseno", false, false)]);
-    expect(list.map((d) => d.label)).toEqual(["Mi espacio", "Grupo acme"]);
-    expect(list[1]).toEqual({ key: "team:acme", label: "Grupo acme", server: "vps-acme", team: "acme", consent: false });
-    expect(pickDestination(list, null, undefined)?.key).toBe("personal");
-    expect(pickDestination(list, null, "acme")?.key).toBe("team:acme");
-    expect(pickDestination(list, "personal", "acme")?.key).toBe("personal");
-    expect(destinations(undefined, undefined)).toEqual([]);
   });
 });

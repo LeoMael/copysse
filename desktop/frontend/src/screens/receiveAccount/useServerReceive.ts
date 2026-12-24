@@ -32,8 +32,8 @@ export interface ServerReceiveState {
 const newestFirst = (a: Delivery, b: Delivery) => b.createdAt.localeCompare(a.createdAt);
 
 /** Traer una cuenta desde el servidor: qué entrega, en qué cuenta y su frase de entrega (leída al enviar y borrada), si la lleva. */
-export function useServerReceive(server: Server, initial: { tool?: string; account?: string; delivery?: string }): ServerReceiveState {
-  const deliveries = useDeliveries(server.name);
+export function useServerReceive(server: Server, space: string, initial: { tool?: string; account?: string; delivery?: string }): ServerReceiveState {
+  const deliveries = useDeliveries(server.name, space);
   const pendingList = (deliveries.data ?? []).filter((d) => d.state === "pending").sort(newestFirst);
   const [pickedId, pick] = useState<string | null>(initial.delivery ?? null);
   const auto = pickedId === null && pendingList[0] && !pendingList[0].noPassphrase ? pendingList[0] : undefined;
@@ -56,7 +56,7 @@ export function useServerReceive(server: Server, initial: { tool?: string; accou
     if (!secret && !noPassphrase) return void pass.current?.focus();
     setWithPhrase(!noPassphrase);
     const own = target === "pick" && choice.tool?.id === delivery.tool;
-    void op.run((b) => b.StartAccountPull({ server: server.name, delivery: delivery.id, tool: own ? delivery.tool : "",
+    void op.run((b) => b.StartAccountPull({ server: server.name, space, delivery: delivery.id, tool: own ? delivery.tool : "",
       account: own ? choice.account : "", noPassphrase }, secret));
   };
   const gone = Boolean(wantedId && deliveries.data && !delivery);

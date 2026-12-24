@@ -133,4 +133,4 @@ export class QueryCache {
 export const MUTABLE_QUERIES = ["accounts", "sessions", "tokenSetup", "checks", "setupPlan", "authStatus", "authPath", "exportPath",
   "servers", "serverChecks", "hubList", "deliveries", "teams", "pushPreview", "sshKey", "handoffs", "handoffPlan", "serverContent", "chatVersions",
   "chats", "chatInfo", "chatPage", "chatTrash", "extList", "extMatrix", "extDetail", "extTrash", "extFavorites", "remoteExts", "remoteExt",
-  "serverSessions", "serverStatus", "serverChat", "device"] as const;
+  "serverSessions", "serverStatus", "serverChat", "device", "workspaces", "serverSummary", "looseList", "localKeys", "sshHosts"] as const;

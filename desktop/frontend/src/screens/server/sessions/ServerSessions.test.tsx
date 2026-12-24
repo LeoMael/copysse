@@ -4,7 +4,7 @@ import { createMockBridge, type MockOptions } from "../../../bridge/mock";
 import { renderWithBridge } from "../../../test/render";
 import { ServerScreen } from "../ServerScreen";
 
-const open = (bridge?: Bridge, onNavigate = vi.fn()) => ({ onNavigate, ...renderWithBridge(<ServerScreen onNavigate={onNavigate} />, bridge) });
+const open = (bridge?: Bridge, onNavigate = vi.fn()) => ({ onNavigate, ...renderWithBridge(<ServerScreen tab="sessions" onNavigate={onNavigate} />, bridge) });
 const mock = (o: MockOptions = {}) => createMockBridge({ delayMs: 0, ...o });
 const card = (name: string) => screen.findByRole("group", { name });
 
@@ -146,7 +146,7 @@ describe("Servidor → Sesiones: copysse de allí, errores y vacíos", () => {
     expect(await screen.findByText("Aquí hace falta un servidor tuyo.")).toBeInTheDocument();
     unmount();
     open(mock({ noServer: true, noTeams: true }));
-    expect(await screen.findByText("Aún no tienes un servidor preparado.")).toBeInTheDocument();
+    expect(await screen.findByText("Aún no has conectado ningún servidor.")).toBeInTheDocument();
     expect(screen.queryByRole("tablist")).toBeNull();
   });
 });

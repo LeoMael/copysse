@@ -11,9 +11,9 @@ describe("Servidor → Conversaciones: ver el chat guardado", () => {
     const show = vi.spyOn(bridge, "ServerChatShow");
     await user.click(await screen.findByRole("button", { name: "Ver «Migrar el login a OAuth»" }));
     const dialog = await screen.findByRole("dialog", { name: "Migrar el login a OAuth" });
-    expect(dialog).toHaveTextContent("Se baja y se descifra en este equipo solo para leerla");
+    expect(dialog).toHaveTextContent("Se baja a este equipo solo para leerla");
     expect((await within(dialog).findAllByText("Tú")).length).toBeGreaterThan(0);
-    expect(show).toHaveBeenCalledWith(expect.objectContaining({ server: "vps", team: "", tool: "claude", rev: 0, from: -1000, limit: 1000 }));
+    expect(show).toHaveBeenCalledWith(expect.objectContaining({ server: "vps", team: "", space: "personal", tool: "claude", rev: 0, from: -1000, limit: 1000 }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
   });

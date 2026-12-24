@@ -6,7 +6,7 @@ export type ScreenId = "home" | "manage" | "send" | "receive" | "server" | "devi
 
 export type ManageTab = "chats" | "skills" | "accounts";
 export type ReceiveTab = "server" | "file";
-export type ServerTab = "sessions" | "chats" | "skills" | "accounts" | "status" | "groups";
+export type ServerTab = "summary" | "spaces" | "sessions" | "chats" | "skills" | "accounts" | "status" | "groups";
 export type TabId = ManageTab | ReceiveTab | ServerTab;
 
 /** Qué se lleva o se trae. */
@@ -15,7 +15,7 @@ export type What = "chats" | "skills" | "account";
 export type Via = "server" | "file" | "ssh";
 
 /** Los asistentes de Servidor, que ocupan la pantalla entera mientras duran. */
-export type ServerFlow = "setup" | "createTeam" | "joinTeam";
+export type ServerFlow = "connect" | "setup" | "createTeam" | "joinTeam";
 
 /** `handoff` para pasar un trabajo nuevo (cualquier otro valor es el id de uno que se trae de vuelta). */
 export const NEW_HANDOFF = "new";
@@ -34,17 +34,18 @@ export interface NavTarget {
   what?: What;
   /** A dónde se lleva (Llevar). Sin él, tu servidor si lo hay y, si no, un archivo. */
   via?: Via;
-  /** El grupo ya elegido (p. ej., «Ver conversaciones» de un grupo). */
+  /** El grupo o el workspace ya elegido (p. ej., «Ver conversaciones» de un grupo). */
   team?: string;
+  space?: string;
   /** Servidor → pasar un trabajo (NEW_HANDOFF) o traer de vuelta ese. */
   handoff?: string;
-  /** Servidor → un asistente: preparar un servidor, crear un grupo o unirse a uno. */
+  /** Servidor → un asistente: conectar o preparar un servidor, crear un grupo o unirse a uno. */
   flow?: ServerFlow;
   /** Conversaciones ya marcadas (ids de `tool`/`account`). */
   chats?: string[];
   /** Skills ya marcadas (sus referencias). */
   exts?: string[];
-  /** Traer → De mi servidor: de cuál (sin él, el de por defecto) y la entrega de cuenta ya elegida. */
+  /** Traer → De mi servidor: de cuál (sin él, el último usado) y la entrega de cuenta ya elegida. */
   fromServer?: string;
   delivery?: string;
 }

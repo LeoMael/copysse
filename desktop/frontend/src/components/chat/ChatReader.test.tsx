@@ -129,7 +129,7 @@ describe("ChatReader: leer un chat", () => {
   it("del servidor pide páginas grandes: cada una lo baja entero", async () => {
     const bridge = createMockBridge({ delayMs: 0 });
     const show = vi.spyOn(bridge, "ServerChatShow");
-    const req = { server: "vps", team: "", tool: "claude", id: REF.id, rev: 0 };
+    const req = { server: "vps", team: "", space: "personal", tool: "claude", id: REF.id, rev: 0 };
     renderWithBridge(<ChatReader source={{ kind: "server", req }} agent="Claude Code" />, bridge);
     expect(await screen.findByText("465 entradas")).toBeInTheDocument();
     expect(show).toHaveBeenCalledTimes(1);

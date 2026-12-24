@@ -4,7 +4,7 @@ import type { Server } from "../../bridge/serverTypes";
 import type { Session } from "../../bridge/types";
 import { useHandoffPlan } from "../../hooks/handoffQueries";
 import { useSessions } from "../../hooks/queries";
-import { defaultServer, personalServers, useServers } from "../../hooks/serverQueries";
+import { lastUsedServer, personalServers, useServers } from "../../hooks/serverQueries";
 import type { AccountChoice } from "../../hooks/useAccountChoice";
 import { useDebounced } from "../../hooks/useDebounced";
 import { useOperation, type Operation } from "../../hooks/useOperation";
@@ -46,7 +46,7 @@ export function useHandoffForm(choice: AccountChoice, initialChat = ""): Handoff
   const chats = chatsIn(all, project);
   const chat = pickChat(chats, form.chat);
   const servers = personalServers(useServers().data);
-  const server = form.server || defaultServer(servers)?.name || "";
+  const server = form.server || lastUsedServer(servers)?.name || "";
   const remote = useDebounced(form.remoteAccount, 400);
   const ready = project && chat && server && tool;
   const [git, setGit] = useState<{ project: string; git: boolean } | null>(null);

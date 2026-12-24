@@ -23,14 +23,25 @@ function storedOf(st: MockState, team: string, c: HubChat, i: number): StoredCha
     localAccount: MISSING_HERE.includes(c.status) ? "" : "personal", canRead: c.tool !== "agy", canRemove: keepNote === "", keepNote };
 }
 
-const storedIn = (st: MockState, team: string) => st.chatsOf(team).filter((c) => c.status !== "local_only").map((c, i) => storedOf(st, team, c, i));
+const storedIn = (st: MockState, team: string, space = "") =>
+  st.chatsOf(team, space).filter((c) => c.status !== "local_only").map((c, i) => storedOf(st, team, c, i));
 
-function spaceOf(st: MockState, srv: Server): StoredSpace {
-  if (srv.team && !st.team(srv.team).joined) {
-    return { server: srv.name, team: srv.team, size: 0, chats: [], error: `Este equipo aún no está en el grupo ${srv.team}: ve a Servidor → Grupos → Unirme` };
+function teamSpace(st: MockState, srv: Server): StoredSpace {
+  const base = { server: srv.name, team: srv.team, space: "", plain: false, locked: false };
+  if (!st.team(srv.team).joined) {
+    return { ...base, size: 0, chats: [], error: `Este equipo aún no está en el grupo ${srv.team}: ve a Servidor → Grupos → Unirme` };
   }
   const chats = storedIn(st, srv.team);
-  return { server: srv.name, team: srv.team, size: chats.reduce((n, c) => n + c.storedSize, 0), chats, error: "" };
+  return { ...base, size: chats.reduce((n, c) => n + c.storedSize, 0), chats, error: "" };
+}
+
+/** Los workspaces de tu servidor; uno con frase que aquí no se abrió, sin nada dentro. */
+function ownSpaces(st: MockState, server: string): StoredSpace[] {
+  return (st.ws.spaces[server] ?? []).map((s) => {
+    const locked = s.encrypted && !s.open;
+    const chats = locked ? [] : storedIn(st, "", s.name);
+    return { server, team: "", space: s.name, plain: !s.encrypted, locked, size: chats.reduce((n, c) => n + c.storedSize, 0), chats, error: "" };
+  });
 }
 
 function pickSkills(st: MockState): Pick<ServerSkills, "size" | "exts"> {
@@ -42,15 +53,14 @@ export function serverContent(st: MockState, name: string): ServerContent {
   const teams = st.servers.filter((s) => s.team);
   const onlyTeams = name === "" && teams.length === st.servers.length && teams.length > 0;
   const personal = onlyTeams ? undefined : st.server(name);
-  const list = personal ? [personal, ...teams] : teams;
-  return { server: personal?.name ?? "", target: personal?.target ?? "", spaces: list.map((s) => spaceOf(st, s)),
+  return { server: personal?.name ?? "", target: personal?.target ?? "", spaces: [...(personal ? ownSpaces(st, personal.name) : []), ...teams.map((s) => teamSpace(st, s))],
     accounts: { deliveries: personal ? st.deliveries : [], error: "" },
     skills: personal ? { ...pickSkills(st), error: "" } : { size: 0, exts: [], error: "" },
     working: { handoffs: personal ? st.handoffs.filter((h) => h.server === personal.name) : [], error: "" } };
 }
 
 export function chatVersions(st: MockState, ref: StoredChatRef): ChatVersions {
-  const chat = storedIn(st, ref.team).find((c) => c.id === ref.id && c.tool === ref.tool);
+  const chat = storedIn(st, ref.team, ref.space).find((c) => c.id === ref.id && c.tool === ref.tool);
   if (!chat) throw { message: "no hay ninguna conversación con ese id guardada en el servidor" };
   const versions = Array.from({ length: chat.versions }, (_, i) => ({ n: chat.rev - i, pushedAt: iso(Date.parse(chat.pushedAt) - i * 5 * HOUR),
     by: chat.by, size: chat.size, toolVersion: "2.1.40", withMemory: i === 0 && ref.team === "" }));
@@ -76,8 +86,8 @@ function reviewLines(head: Line, chosen: HubChat[], onlyCopy: HubChat[], unknown
   return out;
 }
 
-function removed(st: MockState, team: string, ids: Set<string>): HubChat[] {
-  return st.chatsOf(team).filter((c) => !ids.has(c.id) || !MISSING_HERE.includes(c.status))
+function removed(st: MockState, team: string, space: string, ids: Set<string>): HubChat[] {
+  return st.chatsOf(team, space).filter((c) => !ids.has(c.id) || !MISSING_HERE.includes(c.status))
     .map((c) => (ids.has(c.id) ? withStatus({ ...c, by: "" }, "local_only") : c));
 }
 
@@ -85,20 +95,21 @@ const doneLabel = (c: HubChat) => (c.status === "unknown" ? c.statusLabel : c.st
 
 export function chatRemoveSteps(st: MockState, req: ChatRemoveReq): Step[] {
   const srv = st.server(req.server);
-  const chosen = st.chatsOf(req.team).filter((c) => c.status !== "local_only" && (req.ids.includes(c.id) || req.ids.includes(`${c.tool}:${c.id}`)));
+  const space = st.spaceOf(req);
+  const chosen = st.chatsOf(req.team, space).filter((c) => c.status !== "local_only" && (req.ids.includes(c.id) || req.ids.includes(`${c.tool}:${c.id}`)));
   const no = chosen.length === 0 ? "no hay ninguna conversación con ese id guardada en el servidor" : chosen.map((c) => refused(st, req.team, c)).find(Boolean);
   if (no) return [{ kind: "error", lines: [{ kind: "error", text: no }] }];
   const onlyCopy = chosen.filter((c) => c.status === "server_only");
   const unknown = chosen.filter((c) => c.status === "unknown");
   const newer = chosen.filter((c) => c.status === "server_newer" || c.status === "diverged");
   const title = (c: HubChat) => c.title;
-  const place = req.team ? `el grupo ${req.team} (${srv.name})` : `tu espacio de ${srv.name}`;
+  const place = req.team ? `el grupo ${req.team} (${srv.name})` : `${space} de ${srv.name}`;
   return [
-    { kind: "review", lines: reviewLines(spaceHead(srv.name, srv.target, req.team), chosen, onlyCopy, unknown) },
+    { kind: "review", lines: reviewLines(spaceHead(srv.name, srv.target, req.team, space), chosen, onlyCopy, unknown) },
     { kind: "confirm", id: "server_chat_rm", danger: true,
       question: { kind: "danger", text: `Se borra de ${place} ${count(chosen.length)}, con todas sus versiones. No se puede deshacer. Lo de este equipo no se toca. ¿Borrar?` },
       remove: { titles: chosen.map(title), onlyCopy: onlyCopy.map(title), newer: newer.map(title), freed: chosen.reduce((n, c) => n + c.size, 0) } },
-    { kind: "effect", run: () => st.setChats(req.team, removed(st, req.team, new Set(chosen.map((c) => c.id)))) },
+    { kind: "effect", run: () => st.setChats(req.team, removed(st, req.team, space, new Set(chosen.map((c) => c.id))), space) },
     { kind: "done", lines: chosen.map((c) => ({ kind: "ok", text: `✓ Borrada del servidor ${c.id.slice(0, 8)} «${c.title}» · ${doneLabel(c)}` })) },
   ];
 }

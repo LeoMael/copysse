@@ -13,7 +13,7 @@ export function UnverifiedDelivery({ delivery: d }: { delivery: DeliveryInfo }) 
       <Facts label="Lo que dice la entrega" items={[["Cuenta", `${toolName(d.tool)} · ${accountNameText(d.account)}`], ["Dice que la dejó", memberText(d.from)],
         ["Dice que se subió", `${formatRelative(d.createdAt)} (${formatDate(d.createdAt)})`], ["Entrega", d.id]]} />
       <Callout tone="danger" title="No se puede comprobar">
-        <p>Sin frase de entrega, cualquiera que tenga la llave de tu espacio pudo dejarla, con tu nombre y con OTRA cuenta. Si la instalas, lo que hagas aquí quedaría en la suya.</p>
+        <p>Sin frase de entrega, cualquiera que tenga la llave de tu workspace pudo dejarla, con tu nombre y con OTRA cuenta. Si la instalas, lo que hagas aquí quedaría en la suya.</p>
       </Callout>
       <p>Instálala solo si acabas de dejarla tú así. Si esperabas que pidiera una frase, responde «No».</p>
     </div>

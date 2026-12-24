@@ -55,6 +55,8 @@ const fromFile = [nav("Traer"), wait(300), tab("De un archivo"), click("button",
 const chats = [nav("Gestión"), tab("Conversaciones"), wait(500)];
 const serverTab = (name) => [nav("Servidor"), wait(300), tab(name), wait(700)];
 
+const connect = [...serverTab("Estado"), click("button", "Conectar otro"), wait(400)];
+
 const skills = [nav("Gestión"), tab("Skills"), wait(600)];
 const sendSkill = [...skills, click("button", /^Enviar «desplegar» de Claude Code \(claude · mael@example/), wait(500)];
 
@@ -80,6 +82,12 @@ const SHOTS = [
   ["12-traer-servidor-skills", [nav("Traer"), wait(300), pick("Qué traer", /^Skills/)]],
   ["13-traer-servidor-cuenta", [nav("Traer"), wait(300), pick("Qué traer", /^Cuenta/), wait(500)], { full: true }],
   ["14-traer-archivo", [nav("Traer"), wait(300), tab("De un archivo")]],
+  ["14b-servidor-resumen", serverTab("Resumen"), { full: true }],
+  ["14c-servidor-workspaces", serverTab("Workspaces"), { full: true }],
+  ["14d-servidor-selector", [...serverTab("Resumen"), click("button", /^Servidor vps/)]],
+  ["14e-workspace-nuevo", [...serverTab("Workspaces"), click("button", "Crear un workspace"), type("Nombre", "abierto"), click("radio", /^Sin cifrar/)]],
+  ["14f-workspace-abrir", [...serverTab("Workspaces"), click("button", "Abrir «trabajo» con tu frase")]],
+  ["14g-suelto-bajar", [...serverTab("Workspaces"), click("button", "Bajar «para el portátil»")]],
   ["15-servidor-sesiones", serverTab("Sesiones"), { full: true }],
   ["16-servidor-conversaciones", serverTab("Conversaciones"), { full: true }],
   ["17-servidor-skills", serverTab("Skills")],
@@ -89,13 +97,20 @@ const SHOTS = [
   ["21-este-equipo", [nav("Este equipo"), wait(400)], { full: true }],
   ["22-ajustes", [nav("Ajustes"), wait(300)], { full: true }],
   // Las acciones que ocupan la pantalla: pasar y traer trabajo, preparar un servidor, grupos.
-  ["30-pasar-trabajo", [nav("Servidor"), wait(500), click("button", "Pasar un trabajo al servidor"), wait(700)], { full: true }],
-  ["31-traer-trabajo", [nav("Servidor"), wait(500), click("button", /^Traer de vuelta/), wait(500)], { full: true }],
-  ["32-anadir-servidor", [...serverTab("Estado"), click("button", "Añadir servidor")], { full: true }],
+  ["30-pasar-trabajo", [...serverTab("Sesiones"), click("button", "Pasar un trabajo al servidor"), wait(700)], { full: true }],
+  ["31-traer-trabajo", [...serverTab("Sesiones"), click("button", /^Traer de vuelta/), wait(500)], { full: true }],
+  ["32-conectar-servidor", connect, { full: true }],
+  ["32b-conectar-contrasena", [...connect, click("button", /^casa/), click("radio", /^Con contraseña/), type("Contraseña del servidor", "contraseña larga")], { full: true }],
+  ["32c-conectar-huella", [...connect, type("Equipo", "nas.lan"), type("Usuario", "mael"), click("button", "Conectar"), wait(900)]],
+  ["32d-conectar-hecho", [...connect, click("button", /^casa/), click("radio", /^Con contraseña/), type("Contraseña del servidor", "contraseña larga"),
+    click("button", "Conectar"), wait(1800)], { full: true }],
+  ["32e-preparar-usuario", [...connect, click("button", "Preparar un usuario dedicado")], { full: true }],
   ["33-crear-grupo", [...serverTab("Grupos"), click("button", "Crear grupo")], { full: true }],
   ["34-unirme-grupo", [...serverTab("Grupos"), click("button", "Unirme a un grupo")], { full: true }],
   ["35-servidor-solo-aqui", [...serverTab("Conversaciones"), click("button", /^Solo aquí/)]],
   // Llevar varias cosas a la vez y su resultado.
+  ["35b-llevar-sin-cifrar", [nav("Llevar"), wait(500), click("checkbox", /Migrar el login/), click("button", "notas"), wait(300)], { full: true }],
+  ["35c-llevar-suelto", [nav("Llevar"), wait(500), click("checkbox", /Migrar el login/), click("button", "Suelto"), wait(300)], { full: true }],
   ["36-llevar-varias", [...several, ...delivery], { full: true }],
   ["37-llevar-varias-hecho", [...several, ...delivery, click("button", "Subir todo a vps"), wait(1500), click("button", "Sí"), wait(1500), ...accept, ...accept], { full: true }],
   ["38-llevar-varias-cancelada", [...several, ...delivery, click("button", "Subir todo a vps"), wait(1500), click("button", "No"), wait(800), click("button", "Cerrar")], { full: true }],

@@ -44,7 +44,7 @@ describe("El menú, las pestañas y la barra superior", () => {
     expect(names()).toEqual(["De mi servidor", "De un archivo"]);
     await user.click(nav().getByRole("button", { name: "Servidor" }));
     await screen.findByRole("tab", { name: "Sesiones" });
-    expect(names()).toEqual(["Sesiones", "Conversaciones", "Skills", "Cuentas", "Estado", "Grupos"]);
+    expect(names()).toEqual(["Resumen", "Workspaces", "Sesiones", "Conversaciones", "Skills", "Cuentas", "Estado", "Grupos"]);
   });
 
   it("la herramienta sale de la cuenta: Llevar lista las cuentas de todas, agrupadas", async () => {

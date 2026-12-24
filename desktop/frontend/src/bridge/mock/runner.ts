@@ -23,7 +23,7 @@ export type Step =
   | { kind: "install" }
   | { kind: "effect"; run: () => void }
   | { kind: "done"; lines: Line[]; resume?: string[]; resumeFork?: string[]; memberKeys?: string[]; handoff?: HandoffStarted; back?: HandoffReturn }
-  | { kind: "error"; lines: Line[]; canceled?: boolean; fallback?: boolean };
+  | { kind: "error"; lines: Line[]; canceled?: boolean; fallback?: boolean; needsPassword?: boolean };
 
 interface OpRun {
   cancelled: boolean;
@@ -129,7 +129,7 @@ export class OpRunner {
           memberKeys: step.memberKeys ?? [], ...(step.handoff ? { handoff: step.handoff } : {}), ...(step.back ? { back: step.back } : {}) } });
         return false;
       case "error":
-        this.fail(opId, step.lines, step.canceled, step.fallback);
+        this.fail(opId, step.lines, step.canceled, step.fallback, step.needsPassword);
         return false;
     }
   }
@@ -169,7 +169,7 @@ export class OpRunner {
     return false;
   }
 
-  private fail(opId: string, lines: Line[], canceled = false, fallback = false): void {
-    this.emitter.emit({ type: "op:error", payload: { opId, lines, canceled, ...(fallback ? { fallback } : {}) } });
+  private fail(opId: string, lines: Line[], canceled = false, fallback = false, needsPassword = false): void {
+    this.emitter.emit({ type: "op:error", payload: { opId, lines, canceled, ...(fallback ? { fallback } : {}), ...(needsPassword ? { needsPassword } : {}) } });
   }
 }

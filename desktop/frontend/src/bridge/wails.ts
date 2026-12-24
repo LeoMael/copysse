@@ -18,7 +18,7 @@ const METHODS = {
   StartUseAccount: true, StartTokenInstall: true, StartAuthExport: true, StartAuthImport: true,
   StartAuthSend: true, StartFix: true, StartTokenSetup: true,
   StartAccountLogin: true, StartAddAccounts: true, StartLiveCheck: true, StartSetup: true,
-  Servers: true, ServerChecks: true, HubList: true, Deliveries: true, StartServerSetup: true, StartServerUse: true,
+  Servers: true, ServerChecks: true, HubList: true, Deliveries: true, StartServerSetup: true,
   StartServerRemove: true, StartServerCheck: true, StartPush: true, StartPull: true, StartAccountPush: true,
   StartAccountPull: true, ServerShow: true, ServerChatVersions: true, StartChatRemove: true, TeamList: true, HubPushPreview: true, StartTeamInit: true, StartTeamJoin: true,
   SSHKey: true, StartSSHKeyCreate: true, StartTeamLeave: true, StartTeamMembers: true,
@@ -32,6 +32,9 @@ const METHODS = {
   ServerSessions: true, ServerSessionAttach: true, StartServerSessionStop: true, StartServerSessionRemove: true,
   ServerStatus: true, StartCopysseUpdate: true, StartDeliveryRemove: true, ServerChatShow: true,
   DeviceShow: true, StartDeviceRename: true,
+  LocalSSHKeys: true, SSHHosts: true, PickSSHKey: true, SelectServer: true, ServerDisconnect: true, StartServerConnect: true,
+  StartServerInstallKey: true, StartServerForget: true, ServerSummary: true, Workspaces: true, StartWorkspaceNew: true,
+  StartWorkspaceOpen: true, StartWorkspaceRemove: true, LooseList: true, StartLoosePush: true, StartLoosePull: true, StartLooseRemove: true,
   Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 

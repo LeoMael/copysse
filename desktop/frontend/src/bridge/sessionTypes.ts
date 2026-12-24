@@ -119,8 +119,10 @@ export interface ServerStatus {
 /** Qué se lee de una conversación guardada en el servidor. */
 export interface ServerChatReq {
   server: string;
-  /** "" = tu espacio personal. */
+  /** "" = un workspace tuyo. */
   team: string;
+  /** El workspace ("" en un grupo). */
+  space: string;
   tool: string;
   id: string;
   /** La versión (0 = la última). */

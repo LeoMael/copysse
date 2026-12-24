@@ -54,7 +54,7 @@ describe("Llevar varias cosas a la vez", () => {
     const account = vi.spyOn(bridge, "StartAccountPush");
     expect(await what("Conversaciones")).toHaveAccessibleDescription(/^1 conversación · /);
     expect(screen.getAllByRole("group", { name: "Acciones" })).toHaveLength(1);
-    expect(screen.getByText("Van a tu espacio personal. Para subirlas a un grupo, llévalas solas.")).toBeInTheDocument();
+    expect(screen.getByText("Para subir a un grupo o algo suelto, lleva una sola cosa.")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Cuenta, paso 4, hecho" })).toBeInTheDocument();
     await user.click(within(bar()).getByRole("button", { name: "Subir todo a vps" }));
     expect(await screen.findByRole("dialog", { name: "Llevar conversaciones (1 de 2)" })).toBeInTheDocument();
@@ -63,7 +63,7 @@ describe("Llevar varias cosas a la vez", () => {
     expect(await screen.findByRole("dialog", { name: "Llevar cuenta (2 de 2)" })).toBeInTheDocument();
     await acceptAll(user, () => screen.queryByRole("heading", { name: "Todo está en vps" }));
     expect(await screen.findByRole("heading", { name: "Todo está en vps" })).toBeInTheDocument();
-    expect(chats).toHaveBeenCalledWith({ server: "vps", team: "", tool: "claude", account: "personal", ids: [CHAT], withMemory: false });
+    expect(chats).toHaveBeenCalledWith({ server: "vps", team: "", space: "personal", tool: "claude", account: "personal", ids: [CHAT], withMemory: false });
     expect(account).toHaveBeenCalledWith(expect.objectContaining({ noPassphrase: false }), PASS);
     expect(results().map((r) => r.textContent)).toEqual([expect.stringMatching(/^Conversaciones · Hecho✓ Subida/), expect.stringMatching(/^Cuenta · Hecho✓ Sesión/)]);
     expect(screen.queryByRole("group", { name: "Qué llevar" })).toBeNull();

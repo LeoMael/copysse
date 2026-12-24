@@ -4,6 +4,7 @@ import { LineList } from "../../../components/LineList";
 import { SuccessPanel } from "../../../components/SuccessPanel";
 import { Button } from "../../../components/ui/button";
 import { countText } from "../../../lib/format";
+import { readersText } from "../placeText";
 import type { SendSkillsState } from "./useSendSkills";
 
 export const FILE_NEXT: ReactNode[] = [
@@ -32,7 +33,7 @@ export function SendSkillsDone({ s, server, onHome, onSee, onMore }: Props) {
   const more = s.others.length;
   return (
     <SuccessPanel title={server ? `Subida a ${server} terminada` : "Archivo de skills listo"} nextTitle="En el otro equipo" next={server ? SERVER_NEXT : FILE_NEXT}
-      description={server ? "Van cifradas: el servidor no puede leerlas." : "Guárdalo en un sitio de confianza."}
+      description={s.place ? readersText(s.place, s.loose.plain) : "Guárdalo en un sitio de confianza."}
       actions={<>
         {more > 0 && <Button variant="primary" onClick={onMore}>Seguir con las de otra cuenta ({countText(more, "skill", "skills")})</Button>}
         <Button variant={more > 0 ? "secondary" : "primary"} onClick={onHome}>Volver al inicio</Button>

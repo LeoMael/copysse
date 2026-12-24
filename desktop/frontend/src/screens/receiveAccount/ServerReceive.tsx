@@ -1,5 +1,5 @@
 import { Download } from "lucide-react";
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import type { Server } from "../../bridge/serverTypes";
 import { Callout } from "../../components/Callout";
 import { ErrorNote } from "../../components/ErrorNote";
@@ -28,8 +28,8 @@ const NEXT = ["Ves qué se instala y confirmas los riesgos.", "Se instala tu ses
  * Traer → De mi servidor → Cuenta: la entrega (la pedida o la más reciente, ya elegida salvo que vaya sin frase), su frase de entrega, si la lleva, y en qué
  * cuenta (ya elegido) → Instalar. La frase se lee al enviar y se borra; si no es la buena, la entrega vuelve a su sitio.
  */
-export function ServerReceive({ onDone, server, tool, account, delivery: wanted, onNavigate }: ReceiveFlowProps & { server: Server }) {
-  const s = useServerReceive(server, { tool, account, delivery: wanted });
+export function ServerReceive({ onDone, server, tool, account, delivery: wanted, space, picker, onNavigate }: ReceiveFlowProps & { server: Server; space: string; picker: ReactNode }) {
+  const s = useServerReceive(server, space, { tool, account, delivery: wanted });
   const formId = useId();
   useDone(s.op.state.phase === "done", onDone);
   const { op, delivery, choice } = s;
@@ -43,15 +43,15 @@ export function ServerReceive({ onDone, server, tool, account, delivery: wanted,
   return (
     <>
       <FlowGrid>
-        <DeliverySection n={2} s={s} serverName={server.name} />
+        <DeliverySection n={2} s={s} serverName={server.name} picker={picker} />
         <FlowStack>
           <FlowSection n={3} title="Frase de entrega" status={!delivery ? "pending" : phrase ? "active" : "done"}
             description={phrase ? "La que escribiste al dejar tu sesión en el servidor." : "Esta entrega se dejó sin frase: no hay nada que escribir."}>
             {delivery && !phrase && <Callout tone="danger" title="No se puede comprobar que sea tuya">
-              <p className="text-[0.8125rem]">Dice que la dejó {memberText(delivery.from)} {formatRelative(delivery.createdAt)}, pero sin frase pudo dejarla cualquiera que tenga la llave de tu espacio, con otra cuenta. Instálala solo si la dejaste tú así.</p>
+              <p className="text-[0.8125rem]">Dice que la dejó {memberText(delivery.from)} {formatRelative(delivery.createdAt)}, pero sin frase pudo dejarla cualquiera que tenga la llave de este workspace, con otra cuenta. Instálala solo si la dejaste tú así.</p>
             </Callout>}
             <form id={formId} aria-label="Instalar la cuenta desde el servidor" className="flex flex-col gap-3 empty:hidden" onSubmit={(e) => { e.preventDefault(); s.install(); }}>
-              {phrase && <PasswordField label="Frase de entrega" inputRef={s.pass} hint="No necesitas navegador ni iniciar sesión: solo esta frase. No es la de tu espacio." />}
+              {phrase && <PasswordField label="Frase de entrega" inputRef={s.pass} hint="No necesitas navegador ni iniciar sesión: solo esta frase. No es la de tu workspace." />}
               {phrase && <ErrorNote message={s.missing ? "Falta la frase de entrega." : undefined} />}
             </form>
           </FlowSection>

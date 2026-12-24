@@ -2,7 +2,7 @@ import { MonitorUp } from "lucide-react";
 import { SectionHeader } from "../../components/shell/SectionHeader";
 import { Button } from "../../components/ui/button";
 import { useHandoffs } from "../../hooks/handoffQueries";
-import { defaultServer, useServers } from "../../hooks/serverQueries";
+import { lastUsedServer, useServers } from "../../hooks/serverQueries";
 import { HandoffList } from "../handoff/HandoffList";
 import { NEW_HANDOFF, type Navigate } from "../types";
 
@@ -11,7 +11,7 @@ const TITLE = "Trabajando en tu servidor";
 /** Lo que trabaja en el servidor (una conexión por servidor). Sin servidor no sale; si no se pudo mirar, lo dice en una línea. */
 export function HomeWorking({ onNavigate }: { onNavigate: Navigate }) {
   const list = useHandoffs();
-  const server = defaultServer(useServers().data);
+  const server = lastUsedServer(useServers().data);
   const items = list.data ?? [];
   if (!list.error && items.length === 0 && !server) return null;
   return (

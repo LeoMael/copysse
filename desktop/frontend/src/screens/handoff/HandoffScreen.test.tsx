@@ -119,11 +119,11 @@ describe("Pasar el trabajo al servidor: el asistente", () => {
     expect(preview).toHaveBeenLastCalledWith(expect.objectContaining({ snapshot: "rsync", history: false }));
   });
 
-  it("sin servidor, lleva a prepararlo", async () => {
+  it("sin servidor, lleva a conectarlo", async () => {
     const onNavigate = vi.fn();
     const { user } = renderWithBridge(<HandoffScreen onNavigate={onNavigate} />, createMockBridge({ delayMs: 0, noServer: true }));
-    await user.click(await screen.findByRole("button", { name: "Preparar mi servidor" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", flow: "setup" });
+    await user.click(await screen.findByRole("button", { name: "Conectar un servidor" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", flow: "connect" });
     expect(passButton()).toBeDisabled();
   });
 

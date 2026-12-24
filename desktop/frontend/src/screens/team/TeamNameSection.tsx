@@ -18,7 +18,7 @@ export function TeamNameSection({ n, team, name, onTeam, onName, tried, descript
   const t = team.trim();
   const teamOk = validTeamName(t);
   const nameOk = validMemberName(name.trim());
-  const teamHint = tried && !teamOk ? "Solo minúsculas, números y guiones, hasta 24; «personal» es tu espacio, no un grupo."
+  const teamHint = tried && !teamOk ? "Solo minúsculas, números y guiones, hasta 24; «personal» es un workspace tuyo, no un grupo."
     : `En el servidor, el grupo vive en su propio usuario: ${teamUser(t || "grupo")}.`;
   return (
     <FlowSection n={n} title="El grupo" status={teamOk && nameOk ? "done" : "active"} description={description}>

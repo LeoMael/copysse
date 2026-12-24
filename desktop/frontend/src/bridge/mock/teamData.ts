@@ -7,8 +7,8 @@ import { chat } from "./serverData";
 /** Quien sube desde este equipo (como compose.me en el backend). */
 export const ME = "mael@fedora-pc";
 
-const teamServer = (team: string): Server => ({ name: `vps-${team}`, target: `copysse-${team}@vps.example.com`, hubDir: "~/.copysse-hub",
-  default: false, spaces: [team], team });
+const teamServer = (team: string): Server => ({ name: `vps-${team}`, target: `copysse-${team}@vps.example.com`, port: 0, identity: "", hubDir: "~/.copysse-hub",
+  default: false, lastUsed: false, connection: "unknown", spaces: [team], team });
 
 export const MOCK_TEAM_SERVERS: Server[] = [teamServer("acme"), teamServer("diseno")];
 

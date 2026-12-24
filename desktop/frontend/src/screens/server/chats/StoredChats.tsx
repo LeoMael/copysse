@@ -12,7 +12,7 @@ import type { ServerChatsOps } from "./useServerChatsOps";
 
 interface Props {
   content: Query<ServerContent>;
-  /** El espacio elegido (tu espacio o un grupo); undefined mientras llega. */
+  /** Lo del sitio elegido (un workspace o un grupo); undefined mientras llega. */
   space: StoredSpace | undefined;
   /** Cuántas solo están aquí (para llevar a ellas si allí no hay nada). */
   localCount: number;
@@ -31,12 +31,12 @@ export function StoredChats({ content, space, localCount, onLocal, busy, pushDis
   if (content.error) return <ErrorNote message={content.error} todo="comprueba en Estado que el servidor responde y pulsa «Volver a mirar»." />;
   if (!space) return content.data ? null : <ChatsSkeleton />;
   const { team, chats, error } = space;
-  const name = team ? `Grupo ${team}` : "Tu espacio personal";
+  const name = team ? `Grupo ${team}` : space.space;
   if (error) return <ErrorNote message={`No se pudo leer: ${error}`} todo={team ? "revisa el grupo en Grupos." : "comprueba en Estado que el servidor responde."} />;
   if (chats.length === 0) return <HubEmpty tab="stored" otherCount={localCount} onOther={onLocal} />;
   return (
     <section aria-label={name} className="flex flex-col gap-2 fill:min-h-0">
-      <p className="text-[0.8125rem] text-muted-foreground">{name}: {conversationsText(chats.length)} · {formatSize(space.size)}</p>
+      <p className="text-[0.8125rem] text-muted-foreground">{name}: {conversationsText(chats.length)} · {formatSize(space.size)}{space.plain && " · sin cifrar"}</p>
       <Card className="relative fill:min-h-24 fill:overflow-y-auto">
         <ul aria-label="Guardadas allí" className="divide-y divide-border">
           {chats.map((c) => (

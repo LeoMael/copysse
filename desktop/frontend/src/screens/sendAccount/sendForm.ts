@@ -18,9 +18,11 @@ export interface SendForm {
   ttl: number;
   /** Proteger la entrega por el servidor con una frase (encendida por defecto; en un archivo la frase va siempre). */
   phrase: boolean;
+  /** Suelta en el servidor, su nombre (opcional). */
+  label: string;
 }
 
-export const EMPTY_SEND: SendForm = { method: null, out: null, host: "", remote: "", ttl: 24, phrase: true };
+export const EMPTY_SEND: SendForm = { method: null, out: null, host: "", remote: "", ttl: 24, phrase: true, label: "" };
 
 /** Aviso honesto y breve de «Copiar mi sesión» (aquí y en la pantalla de éxito). */
 export const SHARED_NOTE = "Los dos equipos comparten la sesión: si uno se queda fuera, copysse te lo dirá en Gestión → Cuentas y la vuelves a copiar.";

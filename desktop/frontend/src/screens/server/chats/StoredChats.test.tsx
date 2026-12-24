@@ -10,10 +10,10 @@ const toGroup = async (user: ReturnType<typeof open>["user"]) => user.click(awai
 const row = (list: HTMLElement, title: string) => within(list).getAllByRole("listitem").find((r) => r.textContent?.includes(title))!;
 
 describe("Servidor → Conversaciones: lo guardado allí", () => {
-  it("cuánto ocupa cada espacio y solo lo que de verdad está allí; el grupo, en «Dónde»", async () => {
+  it("cuánto ocupa cada workspace y solo lo que de verdad está allí; el grupo, en «Dónde»", async () => {
     const { user } = open();
     await own();
-    expect(screen.getByRole("region", { name: "Tu espacio personal" })).toHaveTextContent("6 conversaciones · ");
+    expect(screen.getByRole("region", { name: "personal" })).toHaveTextContent("6 conversaciones · ");
     expect(await own()).not.toHaveTextContent("Modo oscuro y variables CSS");
     await toGroup(user);
     expect(await screen.findByRole("region", { name: "Grupo acme" })).toHaveTextContent(/Diseñar la API de pagos.*por ana desde portatil/);
@@ -31,7 +31,7 @@ describe("Servidor → Conversaciones: lo guardado allí", () => {
     expect(within(ok).getByRole("button", { name: "Borrar del servidor «Arreglar tests de pagos»" })).toBeEnabled();
   });
 
-  it("el error de un espacio no oculta los demás", async () => {
+  it("el error de un workspace no oculta los demás", async () => {
     const bridge = createMockBridge({ delayMs: 0 });
     const content = await bridge.ServerShow("vps");
     const spaces = content.spaces.map((s) => (s.team ? s : { ...s, chats: [], error: "no existe en el servidor" }));
@@ -66,20 +66,26 @@ describe("Guardadas allí: errores y varios servidores", () => {
   it("con varios servidores tuyos se elige cuál", async () => {
     const bridge = createMockBridge({ delayMs: 0 });
     const show = vi.spyOn(bridge, "ServerShow");
+    const select = vi.spyOn(bridge, "SelectServer");
+    let used = "vps";
     const list = await bridge.Servers();
-    const { user } = open({ ...bridge, Servers: async () => [...list, { ...list[0]!, name: "casa", default: false }] });
+    const servers = async () => [...list, { ...list[0]!, name: "casa", default: false }].map((s) => ({ ...s, lastUsed: s.name === used }));
+    const { user } = open({ ...bridge, Servers: servers, SelectServer: async (n) => { used = n; await bridge.SelectServer("vps"); } });
     await own();
-    await user.click(screen.getByRole("button", { name: "casa" }));
-    expect(show).toHaveBeenLastCalledWith("casa");
+    await user.click(screen.getByRole("button", { name: /^Servidor vps, Conectado/ }));
+    await user.click(await screen.findByRole("menuitem", { name: /^casa/ }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Servidor: casa" })).toBeInTheDocument();
+    expect(select).toHaveBeenCalled();
+    await vi.waitFor(() => expect(show).toHaveBeenLastCalledWith("casa"));
   });
 });
 
 describe("Guardadas allí: traer, ver versiones y borrar", () => {
-  it("traer: la pide a su cuenta y su espacio, y el éxito da el comando para continuar", async () => {
+  it("traer: la pide a su cuenta y su workspace, y el éxito da el comando para continuar", async () => {
     const { user, bridge } = open();
     const pull = vi.spyOn(bridge, "StartPull");
     await user.click(within(await own()).getByRole("button", { name: "Traer «Refactor del router»" }));
-    expect(pull).toHaveBeenCalledWith({ server: "vps", team: "", tool: "claude", account: "personal", ids: ["1a2b3c4d-0000-4000-8000-000000000003"], cwd: "" });
+    expect(pull).toHaveBeenCalledWith({ server: "vps", team: "", space: "personal", tool: "claude", account: "personal", ids: ["1a2b3c4d-0000-4000-8000-000000000003"], cwd: "" });
     const dialog = await screen.findByRole("dialog", { name: "Traer de vps" });
     await user.click(await within(dialog).findByRole("button", { name: "Sí" }));
     expect(await screen.findByRole("heading", { name: "Conversaciones listas en este equipo" })).toBeInTheDocument();
@@ -94,7 +100,7 @@ describe("Guardadas allí: traer, ver versiones y borrar", () => {
     const dialog = await screen.findByRole("dialog", { name: "Versiones guardadas" });
     const items = within(await within(dialog).findByRole("list", { name: "Versiones" })).getAllByRole("listitem");
     expect(items.map((i) => i.textContent)).toEqual([expect.stringMatching(/^La última.*mael desde macbook.*con la memoria/), expect.stringMatching(/^Anterior/), expect.stringMatching(/^Anterior/)]);
-    expect(versions).toHaveBeenCalledWith({ server: "vps", team: "", tool: "claude", id: "1a2b3c4d-0000-4000-8000-000000000003" });
+    expect(versions).toHaveBeenCalledWith({ server: "vps", team: "", space: "personal", tool: "claude", id: "1a2b3c4d-0000-4000-8000-000000000003" });
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -103,7 +109,7 @@ describe("Guardadas allí: traer, ver versiones y borrar", () => {
     const { user, bridge } = open();
     const remove = vi.spyOn(bridge, "StartChatRemove");
     await user.click(within(await own()).getByRole("button", { name: "Borrar del servidor «Revisar el despliegue en producción»" }));
-    expect(remove).toHaveBeenCalledWith({ server: "vps", team: "", ids: ["claude:5d6e7f80-0000-4000-8000-00000000aa01"] });
+    expect(remove).toHaveBeenCalledWith({ server: "vps", team: "", space: "personal", ids: ["claude:5d6e7f80-0000-4000-8000-00000000aa01"] });
     const dialog = await screen.findByRole("dialog", { name: "Borrar del servidor" });
     const warning = await within(dialog).findByRole("alert");
     expect(warning).toHaveTextContent(/Puede ser la única copia.*Revisar el despliegue en producción.*se pierde para siempre/);
@@ -126,7 +132,7 @@ describe("Guardadas allí: traer, ver versiones y borrar", () => {
     expect(await within(dialog).findByText(/Borrada del servidor .*Arreglar tests de pagos.*Solo aquí/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Cerrar" }));
     expect(await own()).not.toHaveTextContent("Arreglar tests de pagos");
-    const list = await bridge.HubList({ server: "vps", tool: "claude", account: "personal", ids: [], cwd: "", team: "" });
+    const list = await bridge.HubList({ server: "vps", tool: "claude", account: "personal", ids: [], cwd: "", team: "", space: "personal" });
     expect(list.chats.find((c) => c.title === "Arreglar tests de pagos")?.status).toBe("local_only");
   });
 

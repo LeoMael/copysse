@@ -4,16 +4,17 @@ import { AccountPicker } from "../../../components/account/AccountPicker";
 import { OpDialog } from "../../../components/op/OpDialog";
 import { ReloadButton } from "../../../components/shell/ReloadButton";
 import { SplitView } from "../../../components/shell/SplitView";
+import { WorkspacePicker } from "../../../components/workspace/WorkspacePicker";
 import { useTools } from "../../../hooks/queries";
 import { useHubList, useServerContent } from "../../../hooks/serverQueries";
 import type { AccountChoice } from "../../../hooks/useAccountChoice";
-import type { Destination } from "../../../lib/destinations";
+import type { Destinations } from "../../../hooks/useDestinations";
+import { destText, type Destination } from "../../../lib/destinations";
 import { onlyHere, pending } from "../../../lib/hubChats";
 import { toolName, toolNameIn } from "../../../lib/tools";
 import { ReceiveChatsDone } from "../../receiveChats/ReceiveChatsDone";
 import type { Navigate } from "../../types";
 import { ChatVersionsDialog } from "./ChatVersionsDialog";
-import { DestinationPicker } from "./DestinationPicker";
 import { HubChatTabs, type HubTab } from "./HubChatTabs";
 import { HubChatsActions } from "./HubChatsActions";
 import { HubFailure } from "./HubFailure";
@@ -22,7 +23,6 @@ import { LocalChats } from "./LocalChats";
 import { StoredChats } from "./StoredChats";
 import { StoredChatViewer } from "./StoredChatViewer";
 import { TeamPushDialog } from "./TeamPushDialog";
-import type { Destinations } from "./useDestinations";
 import { useServerChatsOps, type ChatsOp } from "./useServerChatsOps";
 
 interface Props {
@@ -43,13 +43,13 @@ function opTitle(kind: ChatsOp, { team, server }: Destination): string {
 /** Lo que se mira de una guardada: sus versiones o, con `rev`, el chat (0 = la última). */
 type Looking = { chat: StoredChat; rev?: number } | null;
 
-function Look({ looking, server, team, set }: { looking: Looking; server: string; team: string; set: (l: Looking) => void }) {
+function Look({ looking, at: { server, team, space }, set }: { looking: Looking; at: Destination; set: (l: Looking) => void }) {
   const tools = useTools().data;
   if (!looking) return null;
   const { chat, rev } = looking;
   const close = () => set(null);
-  if (rev !== undefined) return <StoredChatViewer key={`${chat.tool}/${chat.id}/${rev}`} seen={{ server, team, chat, rev }} toolName={toolNameIn(tools, chat.tool)} onClose={close} />;
-  return <ChatVersionsDialog chat={{ server, team, tool: chat.tool, id: chat.id }} onShow={(n) => set({ chat, rev: n })} onClose={close} />;
+  if (rev !== undefined) return <StoredChatViewer key={`${chat.tool}/${chat.id}/${rev}`} seen={{ server, team, space, chat, rev }} toolName={toolNameIn(tools, chat.tool)} onClose={close} />;
+  return <ChatVersionsDialog chat={{ server, team, space, tool: chat.tool, id: chat.id }} onShow={(n) => set({ chat, rev: n })} onClose={close} />;
 }
 
 const REMOVE_HINT = "Lo de este equipo no se tocó. Pulsa «Volver a mirar» para ver lo que sigue en el servidor.";
@@ -64,7 +64,7 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
   const name = toolName(tool.id, tool.name);
   const { server, team, consent } = current;
   const content = useServerContent(home);
-  const hub = useHubList(server, team, tool.id, choice.account);
+  const hub = useHubList(current, tool.id, choice.account);
   const ops = useServerChatsOps(current, tool.id, choice.account);
   const [tab, setTab] = useState<HubTab>("stored");
   const [looking, setLooking] = useState<Looking>(null);
@@ -72,15 +72,14 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
   if (kind === "pull" && op.state.phase === "done") {
     return <ReceiveChatsDone state={op.state} dryRun={false} onHome={{ label: "Volver a la lista", run: op.reset }} onReal={op.reset} />;
   }
-  const space = content.data?.spaces.find((s) => s.server === server && s.team === team);
+  const space = content.data?.spaces.find((s) => s.server === server && s.team === team && s.space === current.space);
   const local = hub.data?.chats.filter(onlyHere);
   const busy = op.state.phase !== "idle";
-  const where = team ? `el grupo ${team}` : server;
   return (
     <>
       <div className="flex flex-col gap-4 fill:min-h-0 fill:flex-1">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <DestinationPicker dest={dest} />
+          <WorkspacePicker dest={dest} />
           <AccountPicker groups={choice.groups} value={choice.value} onChange={choice.set} label="Cuenta de este equipo" className="min-w-0 w-full max-w-sm" />
         </div>
         {tool.experimental && <ExperimentalNote toolName={name} />}
@@ -96,10 +95,10 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
               ops={ops} onVersions={(chat) => setLooking({ chat })} onShow={(chat) => setLooking({ chat, rev: 0 })} />
             : <LocalChats list={hub} chats={local ?? []} onStored={() => setTab("stored")} toolName={name} busy={busy} pushDisabled={!consent}
               onPush={(c) => ops.push([c.id])} />}
-          <Look looking={looking} server={server} team={team} set={setLooking} />
+          <Look looking={looking} at={current} set={setLooking} />
         </SplitView>
       </div>
-      <HubChatsActions pending={pending(hub.data?.chats ?? [])} where={where} busy={busy || !hub.data} pushDisabled={!consent}
+      <HubChatsActions pending={pending(hub.data?.chats ?? [])} where={destText(current)} busy={busy || !hub.data} pushDisabled={!consent}
         onPushAll={() => ops.push([])} onPullAll={ops.pullAll} />
       {ops.sharing && <TeamPushDialog req={ops.sharing} toolName={name} onShare={ops.share} onCancel={ops.closeShare} />}
       <OpDialog title={opTitle(kind, current)} op={op} inlineDone={kind === "pull"} onClosed={ops.closed} errorHint={kind === "remove" ? REMOVE_HINT : undefined} />

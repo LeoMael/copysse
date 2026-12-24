@@ -6,6 +6,7 @@
 // DetectFile adivina el tipo por el nombre (ver detect.ts). StartTokenSetup: ver tokenSetupOps.ts. Iniciar sesión,
 // crear varias cuentas y la comprobación real: ver loginOps.ts (la llave de «trabajo» la rechaza el servicio).
 // Servidor propio: ver serverOps.ts, hubOps.ts y contentOps.ts (lo que hay allí; por omisión ya hay un VPS preparado; sin él, `noServer`).
+// Conectar, workspaces y lo suelto: connectOps.ts, workspaceOps.ts y looseOps.ts.
 // Grupos: ver teamOps.ts, teamHubOps.ts y teamSetupOps.ts (ya estás en «acme»; «diseno» está sin unirte); tu llave ssh
 // y salir de un grupo, memberOps.ts. Pasar el trabajo al servidor: ver handoffOps.ts («web» ya está allí).
 // Gestión (v0.4.0): conversaciones, chatOps.ts; skills, extOps.ts y extRemoteOps.ts; sesiones y estado del servidor, remoteSessionOps.ts.
@@ -23,6 +24,7 @@ import { accountLoginSteps, addAccountsSteps, liveCheckSteps } from "./loginOps"
 import type { ServerUser } from "./handoffData";
 import { initSetup, setupSteps } from "./setupOps";
 import { serverOpsFor } from "./bridgeServer";
+import { spaceOpsFor } from "./bridgeSpaces";
 import { teamOpsFor } from "./bridgeTeam";
 import { manageOpsFor } from "./bridgeManage";
 import { handoffOpsFor } from "./bridgeHandoff";
@@ -37,7 +39,7 @@ export interface MockOptions {
   firstRun?: boolean;
   /** El equipo ya está listo: nada de SetupPlan hace falta (ni bloqueado). */
   setupReady?: boolean;
-  /** Sin servidor propio registrado (Servidor ofrece «Preparar mi servidor»). Los grupos siguen. */
+  /** Sin servidor propio registrado (Servidor ofrece «Conectar un servidor»). Los grupos siguen. */
   noServer?: boolean;
   /** Sin grupos registrados en este equipo. */
   noTeams?: boolean;
@@ -57,6 +59,12 @@ export interface MockOptions {
   noSkills?: boolean;
   /** El servidor no tiene copysse, o es demasiado antiguo para decir qué hay abierto. */
   sessionsMissing?: "no_copysse" | "old_copysse";
+  /** Además de «personal», uno sin cifrar («notas»), otro con frase sin abrir aquí («trabajo») y dos cosas sueltas. */
+  manySpaces?: boolean;
+  /** Tu servidor está conectado, pero sin ningún workspace. */
+  noSpaces?: boolean;
+  /** Tu servidor pide la contraseña hasta que se vuelve a conectar. */
+  asksPassword?: boolean;
 }
 
 function droppedPaths(ev: DragEvent): string[] {
@@ -93,8 +101,21 @@ function initialState(opts: MockOptions): MockState {
   if (opts.serverUser) withServerUser(st, opts.serverUser);
   if (opts.noChats) st.sessions = {};
   if (opts.noSkills) { st.manage.exts = []; st.manage.remoteExts = []; st.manage.favorites = []; }
+  if (opts.manySpaces) st.ws.addSamples();
+  if (opts.noSpaces) st.ws.spaces.vps = [];
+  if (opts.asksPassword) { st.ws.asking.add("vps"); st.server("vps").connection = "closed"; }
   if (opts.sessionsMissing) st.manage.sessionsMissing = opts.sessionsMissing;
   return st;
+}
+
+/** Lo que se contesta a una operación en marcha. */
+function repliesFor(runner: OpRunner, later: <T>(fn: () => T) => Promise<T>): Pick<Bridge, "Input" | "Answer" | "Choose" | "Cancel"> {
+  return {
+    Input: (opId, inputId, value) => later(() => runner.input(opId, inputId, value)),
+    Answer: (opId, confirmId, yes) => later(() => runner.answer(opId, confirmId, yes)),
+    Choose: (opId, chooseId, optionId) => later(() => runner.choose(opId, chooseId, optionId)),
+    Cancel: (opId) => later(() => runner.cancel(opId)),
+  };
 }
 
 export function createMockBridge(opts: MockOptions = {}): Bridge {
@@ -129,6 +150,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     StartImport: (req) => op(() => importSteps(st, req)),
     ...accountOpsFor(st, op),
     ...serverOpsFor(st, op, later),
+    ...spaceOpsFor(st, op, later),
     ...teamOpsFor(st, op, later),
     ...handoffOpsFor(st, op, later),
     ...manageOpsFor(st, op, later),
@@ -139,10 +161,7 @@ export function createMockBridge(opts: MockOptions = {}): Bridge {
     StartAddAccounts: (tool, count) => op(() => addAccountsSteps(st, tool, count)),
     StartLiveCheck: (tool, account) => op(() => liveCheckSteps(st, tool, account)),
     StartTokenSetup: (tool, account) => op(() => tokenSetupSteps(st, tool, account, opts.tokenSetup ?? "ok")),
-    Input: (opId, inputId, value) => later(() => runner.input(opId, inputId, value)),
-    Answer: (opId, confirmId, yes) => later(() => runner.answer(opId, confirmId, yes)),
-    Choose: (opId, chooseId, optionId) => later(() => runner.choose(opId, chooseId, optionId)),
-    Cancel: (opId) => later(() => runner.cancel(opId)),
+    ...repliesFor(runner, later),
     onOpEvent: (handler) => emitter.on(handler),
     onFileDrop: listenDrops,
     // En el simulado no se abre nada: la pantalla muestra igualmente el botón "Abrir enlace".

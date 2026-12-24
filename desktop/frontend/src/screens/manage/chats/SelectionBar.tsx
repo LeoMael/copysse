@@ -3,7 +3,7 @@ import type { LocalChat } from "../../../bridge/chatTypes";
 import { ActionBar } from "../../../components/shell/ActionBar";
 import { Button } from "../../../components/ui/button";
 import { useTools } from "../../../hooks/queries";
-import { defaultServer, useServers } from "../../../hooks/serverQueries";
+import { lastUsedServer, useServers } from "../../../hooks/serverQueries";
 import { countText } from "../../../lib/format";
 import { sendOptions } from "./chatActions";
 import { canTrash, commonAccount, totalSize } from "./chatRows";
@@ -22,7 +22,7 @@ interface Props {
 /** Con alguna marcada: cuántas y cuánto ocupan, y qué hacer con ellas a la vez. */
 export function SelectionBar({ chosen, hidden, busy, onSend, onRemove, onClear }: Props) {
   const tools = useTools().data;
-  const server = defaultServer(useServers().data);
+  const server = lastUsedServer(useServers().data);
   if (chosen.length === 0) return null;
   const from = commonAccount(chosen);
   const send = sendOptions(from?.tool ?? "", tools, server !== undefined);

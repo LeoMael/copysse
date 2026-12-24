@@ -6,7 +6,7 @@ import { ServerScreen } from "../ServerScreen";
 
 const HOUR = 3_600_000;
 const iso = (ms: number) => new Date(Date.now() + ms).toISOString();
-const PENDING: Delivery = { id: "d-1", tool: "claude", account: "default", mode: "token", from: "mael@macbook", createdAt: iso(-2 * HOUR), expiresAt: iso(22 * HOUR), keep: false,
+const PENDING: Delivery = { id: "d-1", space: "personal", tool: "claude", account: "default", mode: "token", from: "mael@macbook", createdAt: iso(-2 * HOUR), expiresAt: iso(22 * HOUR), keep: false,
   state: "pending", usedBy: "" };
 
 function render(list?: Delivery[], onNavigate = () => {}) {
@@ -30,7 +30,7 @@ describe("Servidor → Cuentas", () => {
     const onNavigate = vi.fn();
     const { user } = render(undefined, onNavigate);
     await user.click(await screen.findByRole("button", { name: "Bajar a este equipo: Claude Code · cuenta principal, de mael@macbook" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "receive", tab: "server", what: "account", fromServer: "vps", delivery: "d-3f9a2c1b" });
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "receive", tab: "server", what: "account", fromServer: "vps", space: "personal", delivery: "d-3f9a2c1b" });
   });
 
   it("«Quitar» lo confirma el backend y la lista se actualiza", async () => {
@@ -49,7 +49,7 @@ describe("Servidor → Cuentas", () => {
     const onNavigate = vi.fn();
     const { user, unmount } = render([], onNavigate);
     await user.click(await screen.findByRole("button", { name: "Subir una cuenta" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "send", what: "account", via: "server" });
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "send", what: "account", via: "server", space: "personal" });
     unmount();
     const failing = { ...createMockBridge({ delayMs: 0 }), Deliveries: () => Promise.reject({ message: "Sin conexión con vps." }) };
     const second = renderWithBridge(<ServerScreen tab="accounts" onNavigate={() => {}} />, failing);

@@ -18,8 +18,8 @@ describe("lecturas de la gestión", () => {
     const bridge = createMockBridge({ delayMs: 0 });
     const calls = (["ChatsList", "ChatInfo", "ChatShow", "ChatsTrash", "ExtShow", "ExtMatrix", "ExtRemoteList", "ExtRemoteShow", "ExtTrash", "ServerSessions",
       "ServerStatus", "ServerChatShow", "ServerSessionAttach"] as const).map((m) => vi.spyOn(bridge, m));
-    const { result } = hook(() => [useChats(null), useChatInfo(null), useChatPage(null, 1), useChatTrash(false), useExtDetail(null), useExtMatrix(null), useRemoteExts(null),
-      useRemoteExt("vps", null), useExtTrash(false), useServerSessions(undefined), useServerStatus(null), useServerChat(null), useSessionAttach("vps", null)], bridge);
+    const { result } = hook(() => [useChats(null), useChatInfo(null), useChatPage(null, 1), useChatTrash(false), useExtDetail(null), useExtMatrix(null), useRemoteExts(null, ""),
+      useRemoteExt("vps", "", null), useExtTrash(false), useServerSessions(undefined), useServerStatus(null), useServerChat(null), useSessionAttach("vps", null)], bridge);
     expect(result.current.every((q) => !q.loading)).toBe(true);
     calls.forEach((c) => expect(c).not.toHaveBeenCalled());
   });
@@ -52,7 +52,7 @@ describe("lecturas de la gestión", () => {
   });
 
   it("el estado y las sesiones del servidor por defecto", async () => {
-    const { result } = hook(() => ({ s: useServerSessions(""), st: useServerStatus(""), remote: useRemoteExts("") }));
+    const { result } = hook(() => ({ s: useServerSessions(""), st: useServerStatus(""), remote: useRemoteExts("", "") }));
     await waitFor(() => expect(result.current.st.data?.copysse.needsUpdate).toBe(true));
     await waitFor(() => expect(result.current.s.data?.server).toBe("vps"));
     await waitFor(() => expect(result.current.remote.data?.exts.length).toBeGreaterThan(0));

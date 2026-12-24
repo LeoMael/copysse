@@ -29,7 +29,7 @@ describe("Servidor → Conversaciones: estado en palabras del usuario, Subir y T
     const { user, bridge } = renderWithBridge(<ServerScreen tab="chats" tool="claude" onNavigate={() => {}} />);
     const pull = vi.spyOn(bridge, "StartPull");
     await user.click(within(await list()).getByRole("button", { name: "Traer «Revisar el despliegue en producción»" }));
-    expect(pull).toHaveBeenCalledWith({ server: "vps", tool: "claude", account: "personal", ids: ["5d6e7f80-0000-4000-8000-00000000aa01"], cwd: "", team: "" });
+    expect(pull).toHaveBeenCalledWith({ server: "vps", tool: "claude", account: "personal", ids: ["5d6e7f80-0000-4000-8000-00000000aa01"], cwd: "", team: "", space: "personal" });
     const dialog = await screen.findByRole("dialog", { name: "Traer de vps" });
     await user.click(await within(dialog).findByRole("button", { name: "Sí" }));
     expect(await within(dialog).findByText(/La carpeta de destino sale de la conversación/)).toBeInTheDocument();
@@ -50,7 +50,7 @@ describe("Servidor → Conversaciones: estado en palabras del usuario, Subir y T
     const push = vi.spyOn(bridge, "StartPush");
     await list();
     await user.click(screen.getByRole("button", { name: "Subir 3" }));
-    expect(push).toHaveBeenCalledWith({ server: "vps", tool: "claude", account: "personal", ids: [], withMemory: false, team: "" });
+    expect(push).toHaveBeenCalledWith({ server: "vps", tool: "claude", account: "personal", ids: [], withMemory: false, team: "", space: "personal" });
     const dialog = await screen.findByRole("dialog", { name: "Subir a vps" });
     expect(await within(dialog).findByText(/cifradas; el servidor no puede leerlas/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Sí" }));
@@ -74,7 +74,7 @@ describe("Servidor → Conversaciones: estado en palabras del usuario, Subir y T
 
   it("sin nada guardado allí lo dice y lleva a lo que solo está aquí; con todo subido, al revés", async () => {
     const bridge = createMockBridge({ delayMs: 0 });
-    const all = (await bridge.HubList({ server: "vps", tool: "claude", account: "personal", ids: [], cwd: "", team: "" }));
+    const all = (await bridge.HubList({ server: "vps", tool: "claude", account: "personal", ids: [], cwd: "", team: "", space: "personal" }));
     const only = all.chats.filter((c) => c.status === "local_only");
     const content = await bridge.ServerShow("vps");
     const none = { ...content, spaces: content.spaces.map((sp) => ({ ...sp, chats: [] })) };
@@ -122,11 +122,11 @@ describe("Servidor → Conversaciones: estado en palabras del usuario, Subir y T
     expect(within(dialog).getByRole("button", { name: "Sí, continuar" })).toBeDisabled();
   });
 
-  it("sin servidor lo dice y lleva a prepararlo", async () => {
+  it("sin servidor lo dice y lleva a conectarlo", async () => {
     const onNavigate = vi.fn();
     const { user } = renderWithBridge(<ServerScreen tab="chats" onNavigate={onNavigate} />, createMockBridge({ delayMs: 0, noServer: true, noTeams: true }));
-    expect(await screen.findByText("Aún no tienes un servidor preparado.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Preparar mi servidor" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", flow: "setup" });
+    expect(await screen.findByText("Aún no has conectado ningún servidor.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Conectar un servidor" }));
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "server", flow: "connect" });
   });
 });

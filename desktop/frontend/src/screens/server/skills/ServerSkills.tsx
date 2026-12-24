@@ -17,6 +17,8 @@ import { useRemoteExts } from "../../../hooks/extQueries";
 import { useOperation } from "../../../hooks/useOperation";
 import { countText, formatSize } from "../../../lib/format";
 import { toolName } from "../../../lib/tools";
+import { InSpace } from "../../../components/workspace/InSpace";
+import type { Destination } from "../../../lib/destinations";
 import type { Navigate } from "../../types";
 import { NoOwnServer } from "../NoOwnServer";
 import type { ServerTabProps } from "../types";
@@ -30,22 +32,22 @@ type Doing = "pull" | "remove";
 const TITLE: Record<Doing, string> = { pull: "Bajar del servidor", remove: "Borrar del servidor" };
 
 /** Bajar y borrar una: siempre con la versión que se vio (RemoteExt.ref). */
-function useStoredOps(server: string) {
+function useStoredOps(server: string, space: string) {
   const op = useOperation();
   const [doing, setDoing] = useState<Doing>("pull");
   const pull = (x: RemoteExt, to: { toTool: string; toAccount: string; replace: boolean; allowPlugin: boolean }) => {
     setDoing("pull");
-    void op.run((b) => b.StartExtPull({ server, refs: [x.ref], fav: false, all: false, ...to }));
+    void op.run((b) => b.StartExtPull({ server, space, refs: [x.ref], fav: false, all: false, ...to }));
   };
   const remove = (x: RemoteExt) => {
     setDoing("remove");
-    void op.run((b) => b.StartExtRemoteRemove({ server, refs: [x.ref] }));
+    void op.run((b) => b.StartExtRemoteRemove({ server, space, refs: [x.ref] }));
   };
   return { op, doing, pull, remove };
 }
 
-function Stored({ server, exts }: { server: string; exts: RemoteExt[] }) {
-  const { op, doing, pull, remove } = useStoredOps(server);
+function Stored({ server, space, exts }: { server: string; space: string; exts: RemoteExt[] }) {
+  const { op, doing, pull, remove } = useStoredOps(server, space);
   const [filter, setFilter] = useState(NO_FILTER);
   const [viewing, setViewing] = useState<RemoteExt | null>(null);
   const [pulling, setPulling] = useState<RemoteExt | null>(null);
@@ -68,26 +70,31 @@ function Stored({ server, exts }: { server: string; exts: RemoteExt[] }) {
   );
 }
 
-function ServerSkillsList({ server, onNavigate }: { server: string; onNavigate: Navigate }) {
-  const list = useRemoteExts(server);
-  const push = <Button variant="primary" onClick={() => onNavigate({ screen: "send", what: "skills", via: "server" })}><ArrowUpFromLine aria-hidden="true" /> Subir skills</Button>;
+function ServerSkillsList({ place: { server, space, plain }, onNavigate }: { place: Destination; onNavigate: Navigate }) {
+  const list = useRemoteExts(server, space);
+  const push = <Button variant="primary" onClick={() => onNavigate({ screen: "send", what: "skills", via: "server", space })}><ArrowUpFromLine aria-hidden="true" /> Subir skills</Button>;
   const exts = list.data?.exts;
-  const text = exts?.length ? `${countText(exts.length, "skill", "skills")} · ${formatSize(list.data!.size)} en tu espacio personal, cifradas.` : "Tu espacio personal, cifrado.";
+  const how = plain ? "sin cifrar" : "cifradas";
+  const text = exts?.length ? `${countText(exts.length, "skill", "skills")} · ${formatSize(list.data!.size)} en ${space}, ${how}.` : `Van a ${space}, ${how}.`;
   return (
-    <div className="flex flex-col gap-4 fill:min-h-0 fill:flex-1">
+    <>
       <PanelBar text={text}><ReloadButton query={list} label="Volver a mirar" />{push}</PanelBar>
       <ErrorNote message={list.error} todo="comprueba en Estado que el servidor responde y pulsa «Volver a mirar»." />
       {list.loading && <div role="status" aria-label="Mirando el servidor…"><Skeleton className="h-40" /></div>}
       {exts?.length === 0 && (
-        <EmptyState icon={<Puzzle />} title="Aún no hay skills en tu servidor." action={push}>Las subes desde aquí o desde Gestión y las bajas en cualquiera de tus equipos.</EmptyState>
+        <EmptyState icon={<Puzzle />} title={`Aún no hay skills en ${space}.`} action={push}>Las subes desde aquí o desde Gestión y las bajas en cualquiera de tus equipos.</EmptyState>
       )}
-      {exts && exts.length > 0 && <Stored server={server} exts={exts} />}
-    </div>
+      {exts && exts.length > 0 && <Stored server={server} space={space} exts={exts} />}
+    </>
   );
 }
 
-/** Servidor → Skills: lo subido a tu espacio, su estado frente a este equipo, y Ver, Bajar y Borrar. */
-export function ServerSkills({ server, onNavigate }: ServerTabProps) {
-  if (!server) return <NoOwnServer onNavigate={onNavigate}>Van a tu espacio personal, no a los grupos.</NoOwnServer>;
-  return <ServerSkillsList key={server.name} server={server.name} onNavigate={onNavigate} />;
+/** Servidor → Skills: lo subido a un workspace, su estado frente a este equipo, y Ver, Bajar y Borrar. */
+export function ServerSkills({ server, space, onNavigate }: ServerTabProps) {
+  if (!server) return <NoOwnServer onNavigate={onNavigate}>Van a un workspace tuyo, no a los grupos.</NoOwnServer>;
+  return (
+    <InSpace key={server.name} server={server} space={space}>
+      {(d) => <ServerSkillsList place={d} onNavigate={onNavigate} />}
+    </InSpace>
+  );
 }

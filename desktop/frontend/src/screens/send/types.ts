@@ -1,4 +1,5 @@
 import type { Server } from "../../bridge/serverTypes";
+import type { Destinations } from "../../hooks/useDestinations";
 import type { Navigate, Via } from "../types";
 
 /** Lo que recibe cada flujo de Llevar (conversaciones, skills o la cuenta). */
@@ -8,14 +9,15 @@ export interface SendFlowProps {
   via: Via;
   /** Cambiar de destino desde dentro del flujo. */
   onVia: (via: Via) => void;
-  /** Tu servidor (el de por defecto), si hay uno. */
+  /** Tu servidor (el último usado), si hay uno. */
   server: Server | undefined;
+  /** Dónde dentro del servidor (con `via: "server"`): un workspace, un grupo o suelto. Lo elige «A dónde». */
+  dest: Destinations;
   /** Lo preelegido al llegar. */
   tool?: string;
   account?: string;
   chats?: string[];
   exts?: string[];
-  team?: string;
   onNavigate: Navigate;
 }
 

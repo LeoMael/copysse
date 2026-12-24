@@ -21,7 +21,7 @@ describe("Servidor → Skills", () => {
     await user.click(await screen.findByRole("button", { name: "Ver «desplegar»" }));
     const dialog = within(await screen.findByRole("dialog", { name: "desplegar" }));
     expect(await dialog.findByLabelText("Contenido de SKILL.md")).toHaveTextContent("scripts/deploy.sh");
-    expect(show).toHaveBeenCalledWith("vps", "claude:skill:desplegar@14", "");
+    expect(show).toHaveBeenCalledWith("vps", "personal", "claude:skill:desplegar@14", "");
     expect(pull).not.toHaveBeenCalled();
   });
 
@@ -41,7 +41,7 @@ describe("Servidor → Skills", () => {
     const { user, bridge } = open();
     const rm = vi.spyOn(bridge, "StartExtRemoteRemove");
     await user.click(await screen.findByRole("button", { name: "Borrar del servidor «traducir»" }));
-    expect(rm).toHaveBeenCalledWith({ server: "vps", refs: ["codex:skill:traducir@9"] });
+    expect(rm).toHaveBeenCalledWith({ server: "vps", space: "personal", refs: ["codex:skill:traducir@9"] });
     const risk = within(await screen.findByRole("region", { name: "Acción con riesgo" }));
     expect(risk.getByRole("alert")).toHaveTextContent("Puede ser la única copia");
     await user.click(risk.getByRole("checkbox", { name: "Entiendo el riesgo" }));
@@ -53,7 +53,7 @@ describe("Servidor → Skills", () => {
   it("Subir skills abre Llevar; sin servidor propio lo dice", async () => {
     const { user, onNavigate } = open();
     await user.click(await screen.findByRole("button", { name: "Subir skills" }));
-    expect(onNavigate).toHaveBeenCalledWith({ screen: "send", what: "skills", via: "server" });
+    expect(onNavigate).toHaveBeenCalledWith({ screen: "send", what: "skills", via: "server", space: "personal" });
   });
 
   it("si el servidor no responde, lo dice", async () => {

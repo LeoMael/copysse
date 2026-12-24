@@ -2,14 +2,26 @@
 // Ninguno lleva secretos: las frases de paso van como argumentos sueltos de Start* y la de sudo por op:input.
 import type { AuthExportMode } from "./types";
 
+/** Si hay una conexión abierta con el servidor (unknown: no se puede saber en este sistema). */
+export type ConnState = "connected" | "closed" | "unknown";
+
 /** Un servidor registrado en este equipo (Servers no se conecta). */
 export interface Server {
   name: string;
-  /** usuario@equipo con el que entra copysse (el dedicado o uno que ya tenías). */
+  /** usuario@equipo o un alias de ~/.ssh/config: con lo que entra copysse. */
   target: string;
+  /** 0 = el de ssh. */
+  port: number;
+  /** La llave privada con la que entra ("" = la que elija ssh). */
+  identity: string;
   hubDir: string;
+  /** Fijado como el de por defecto: pasa por delante del último usado. */
   default: boolean;
-  /** Espacios con llave en este equipo. */
+  lastUsed: boolean;
+  connection: ConnState;
+  /** A dónde lleva según ssh (sin él, no se sabe). */
+  resolved?: { user: string; host: string; port: number };
+  /** Workspaces (o el grupo) con llave en este equipo. */
   spaces: string[];
   /** "" = tu servidor personal; si no, el usuario de ese grupo (copysse-<grupo>): sale en Servidor → Grupos. */
   team: string;
@@ -43,6 +55,8 @@ export type DeliveryState = "pending" | "consumed" | "expired";
 /** Una entrega de cuenta del registro (nunca el secreto). */
 export interface Delivery {
   id: string;
+  /** El workspace donde está. */
+  space: string;
   tool: string;
   account: string;
   mode: AuthExportMode;
@@ -58,15 +72,6 @@ export interface Delivery {
   noPassphrase?: boolean;
 }
 
-/** «Usar un usuario que ya tengo» (server add): dedicado o no, sin administrador. */
-export interface ServerUseReq {
-  name: string;
-  /** usuario@equipo. */
-  target: string;
-  /** Ruta absoluta de la llave privada ssh de este equipo ("" = la que elija ssh). */
-  identity: string;
-}
-
 export interface ServerSetupReq {
   /** administrador@equipo (con sudo): solo se usa una vez. */
   admin: string;
@@ -75,7 +80,7 @@ export interface ServerSetupReq {
   /** "" = copysse (con team, siempre copysse-<grupo>). */
   user: string;
   default: boolean;
-  /** Prepara el usuario de ese grupo en lugar del personal (sin frase). "" = el personal. */
+  /** Prepara el usuario de ese grupo. "" = el tuyo. */
   team: string;
   /** Etiqueta de la llave del miembro ("" = tu usuario de este equipo). */
   member: string;
@@ -92,8 +97,10 @@ export interface PushReq {
   /** Vacío = todas las que cambiaron aquí. */
   ids: string[];
   withMemory: boolean;
-  /** "" = tu espacio personal; si no, el grupo (en su servidor de grupo). */
+  /** "" = un workspace tuyo; si no, el grupo (en su servidor de grupo). */
   team: string;
+  /** El workspace ("" = el último usado; con team, siempre ""). */
+  space: string;
 }
 
 export interface PullReq {
@@ -105,24 +112,30 @@ export interface PullReq {
   ids: string[];
   /** "" = la carpeta que dice la conversación (se confirma). */
   cwd: string;
-  /** "" = tu espacio personal; si no, el grupo (en su servidor de grupo). */
+  /** "" = un workspace tuyo; si no, el grupo (en su servidor de grupo). */
   team: string;
+  /** El workspace ("" = el último usado; con team, siempre ""). */
+  space: string;
 }
 
 export interface AccountPushReq {
   server: string;
+  /** El workspace ("" = el último usado). */
+  space: string;
   tool: string;
   account: string;
   mode: AuthExportMode;
   /** 1–168; 0 = 24. */
   ttlHours: number;
   keep: boolean;
-  /** Sin frase de entrega (por defecto, false: con frase): va cifrada solo con la llave del espacio (dos confirmaciones de peligro más). */
+  /** Sin frase de entrega (por defecto, false: con frase): va cifrada solo con la llave del workspace, y en uno sin cifrar no se admite (dos confirmaciones de peligro más). */
   noPassphrase?: boolean;
 }
 
 export interface AccountPullReq {
   server: string;
+  /** El workspace ("" = el último usado). */
+  space: string;
   /** "" = la más reciente pendiente. */
   delivery: string;
   /** "" = la de la entrega. */

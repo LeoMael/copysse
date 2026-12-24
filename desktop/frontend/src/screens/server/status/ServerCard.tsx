@@ -27,7 +27,7 @@ export function ServerCard({ server, onRemove, busy }: { server: Server; onRemov
       <Disclosure label="Detalles">
         <dl className="grid gap-x-6 gap-y-1 text-[0.8125rem] sm:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">Almacén en el servidor</dt><dd><code>{server.hubDir}</code></dd>
-          <dt className="text-muted-foreground">Espacios conectados aquí</dt><dd>{listText(server.spaces, "y") || "Ninguno"}</dd>
+          <dt className="text-muted-foreground">Workspaces abiertos aquí</dt><dd>{listText(server.spaces, "y") || "Ninguno"}</dd>
         </dl>
       </Disclosure>
     </Card>

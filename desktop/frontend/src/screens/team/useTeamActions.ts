@@ -76,7 +76,7 @@ export function useTeamActions(): TeamActions {
       setKind(mode);
       setAsking(null);
       setLast({ team: req.team, admin: req.admin, label: req.removeMember });
-      void op.run((b) => (mode === "list" ? b.StartTeamMembers(req) : b.StartServerSetup(req, "")));
+      void op.run((b) => (mode === "list" ? b.StartTeamMembers(req) : b.StartServerSetup(req)));
     },
   };
 }

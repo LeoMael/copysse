@@ -3,7 +3,7 @@ import type { LocalChat } from "../../../bridge/chatTypes";
 import type { Account, Tool } from "../../../bridge/types";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { useAllAccounts, useTools } from "../../../hooks/queries";
-import { defaultServer, useServers } from "../../../hooks/serverQueries";
+import { lastUsedServer, useServers } from "../../../hooks/serverQueries";
 import { useRowWindow } from "../../../hooks/useRowWindow";
 import { cn } from "../../../lib/cn";
 import { conversationsText } from "../../../lib/format";
@@ -59,7 +59,7 @@ export function ChatTable({ chats, selected, onSelect, busy, current, act }: Pro
   const { attach, ...win } = useRowWindow(chats.length, ROW_REM, 900);
   const accounts = useAllAccounts().data;
   const tools = useTools().data;
-  const server = defaultServer(useServers().data);
+  const server = lastUsedServer(useServers().data);
   const d: RowData = { tools, accounts, many: useMemo(() => toolsWithManyAccounts(accounts), [accounts]) };
   const head = useMemo(() => <Head chats={chats} selected={selected} onSelect={onSelect} />, [chats, selected, onSelect]);
   const toggle = (k: string) => onSelect(selected.has(k) ? [...selected].filter((x) => x !== k) : [...selected, k]);

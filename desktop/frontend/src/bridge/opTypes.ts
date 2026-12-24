@@ -55,6 +55,8 @@ export interface OpErrorPayload {
   canceled: boolean;
   /** true si conviene pasar al método manual (StartTokenSetup). */
   fallback?: boolean;
+  /** El servidor pide la contraseña (o la frase de la llave): se vuelve a conectar y listo. */
+  needsPassword?: boolean;
 }
 
 export type OpEvent =

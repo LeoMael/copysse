@@ -9,13 +9,13 @@ const OAUTH = "7f3c2a10-1b2c-4d5e-8f90-a1b2c3d4e5f6";
 async function inGroup(user: ReturnType<typeof renderWithBridge>["user"]) {
   await list();
   const where = screen.getByRole("group", { name: "Dónde" });
-  expect(within(where).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["Mi espacio", "Grupo acme"]);
+  expect(within(where).getAllByRole("button").map((b) => b.textContent?.trim())).toEqual(["personal", "Grupo acme"]);
   await user.click(within(where).getByRole("button", { name: "Grupo acme" }));
   return list();
 }
 
 describe("Servidor → Conversaciones: en un grupo", () => {
-  it("Dónde: tu espacio o un grupo al que ya te uniste; en el grupo, lo de los demás", async () => {
+  it("Dónde: un workspace tuyo o un grupo al que ya te uniste; en el grupo, lo de los demás", async () => {
     const { user } = renderWithBridge(<ServerScreen tab="chats" tool="claude" onNavigate={() => {}} />);
     const rows = within(await inGroup(user)).getAllByRole("listitem");
     expect(rows[0]).toHaveTextContent(/Diseñar la API de pagos.*por ana desde portatil.*Solo en el servidor/);
@@ -40,12 +40,12 @@ describe("Servidor → Conversaciones: en un grupo", () => {
     expect(notes).toHaveTextContent(/Lo leerán: .*quien entre después/);
     expect(notes).toHaveTextContent(/se tapan en los registros/);
     expect(notes).not.toHaveTextContent(/--/);
-    expect(preview).toHaveBeenLastCalledWith({ server: "vps-acme", team: "acme", tool: "claude", account: "personal", ids: [OAUTH], withMemory: false });
+    expect(preview).toHaveBeenLastCalledWith({ server: "vps-acme", team: "acme", space: "", tool: "claude", account: "personal", ids: [OAUTH], withMemory: false });
     await user.click(within(share).getByRole("checkbox", { name: "Subir también mis instrucciones del agente y la memoria de cada proyecto" }));
     expect(await within(share).findByText(/1 token de GitHub \(ghp_\)/)).toBeInTheDocument();
     expect(within(share).getByText(/el grupo podrá leer tus instrucciones del agente y lo que recuerda/)).toBeInTheDocument();
     await user.click(within(share).getByRole("button", { name: "Compartir 1 conversación" }));
-    expect(push).toHaveBeenCalledWith({ server: "vps-acme", team: "acme", tool: "claude", account: "personal", ids: [OAUTH], withMemory: true });
+    expect(push).toHaveBeenCalledWith({ server: "vps-acme", team: "acme", space: "", tool: "claude", account: "personal", ids: [OAUTH], withMemory: true });
     const dialog = await screen.findByRole("dialog", { name: "Subir al grupo acme" });
     await user.click(await within(dialog).findByRole("button", { name: "Sí" }));
     expect(await within(dialog).findByText(/Se suben también tus instrucciones del agente/)).toBeInTheDocument();

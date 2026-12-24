@@ -12,7 +12,7 @@ import { Button } from "../../../components/ui/button";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { useChats, useChatTrash } from "../../../hooks/chatQueries";
 import { useTools } from "../../../hooks/queries";
-import { defaultServer, useServers } from "../../../hooks/serverQueries";
+import { lastUsedServer, useServers } from "../../../hooks/serverQueries";
 import { conversationsText, formatSize } from "../../../lib/format";
 import { toolNameIn } from "../../../lib/tools";
 import type { ScreenProps } from "../../types";
@@ -44,7 +44,7 @@ interface ListProps extends Pick<ScreenProps, "tool" | "account" | "onNavigate">
 /** «Ver» con lo que se puede hacer con ella. */
 function Viewer({ chat, act, onClose }: { chat: LocalChat; act: Act; onClose: () => void }) {
   const tools = useTools().data;
-  const server = defaultServer(useServers().data);
+  const server = lastUsedServer(useServers().data);
   return <ChatViewer chat={chat} toolName={toolNameIn(tools, chat.tool)} send={sendOptions(chat.tool, tools, server !== undefined)}
     handoff={canHandoff(chat, tools, server)} act={act} onClose={onClose} />;
 }

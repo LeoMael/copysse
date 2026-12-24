@@ -12,7 +12,7 @@ function SendChatsForm({ choice, ...props }: SendFlowProps & { choice: AccountCh
   return props.via === "server" ? <SendChatsServer choice={choice} s={s} {...props} /> : <SendChatsFile choice={choice} s={s} {...props} />;
 }
 
-/** Llevar → Conversaciones: cuáles y, según el destino, dónde (tu espacio o un grupo) o qué incluir en el archivo. */
+/** Llevar → Conversaciones: cuáles y, según el destino, subirlas (a un workspace, a un grupo o sueltas) o qué incluir en el archivo. */
 export function SendChats(props: SendFlowProps) {
   const choice = useAccountChoice(props.via === "server" ? "hub" : "export", { tool: props.tool, account: props.account });
   return (

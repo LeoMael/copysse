@@ -16,14 +16,16 @@ import type {
 } from "./types";
 import type { SetupItem } from "./setupTypes";
 import type { AccountUsage } from "./usageTypes";
-import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq, ServerUseReq } from "./serverTypes";
+import type { AccountPullReq, AccountPushReq, Delivery, HubList, PullReq, PushReq, Server, ServerSetupReq } from "./serverTypes";
 import type { PushPreview, SSHKeyInfo, TeamEntry, TeamInitReq, TeamJoinReq } from "./teamTypes";
 import type { ChatRemoveReq, ChatVersions, ServerContent, StoredChatRef } from "./contentTypes";
 import type { ManageMethods } from "./manageApi";
+import type { ConnectMethods } from "./connectTypes";
+import type { WorkspaceMethods } from "./workspaceTypes";
 import type { HandoffBackReq, HandoffEntry, HandoffPlan, HandoffReq } from "./handoffTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
-export interface BridgeMethods extends ManageMethods {
+export interface BridgeMethods extends ManageMethods, ConnectMethods, WorkspaceMethods {
   Tools(): Promise<Tool[]>;
   Accounts(tool: string): Promise<Account[]>;
   /** Límites de uso de las cuentas de tool ("" = de todas): solo lo que cada herramienta dejó en disco. */
@@ -81,14 +83,12 @@ export interface BridgeMethods extends ManageMethods {
   Servers(): Promise<Server[]>;
   /** Revisa el servidor con una conexión, sin cambiar nada ("" = el de por defecto). */
   ServerChecks(name: string): Promise<Check[]>;
-  /** Lo que hay en el espacio personal frente a este equipo, sin bajar nada (pull --list). */
+  /** Lo que hay en un workspace o en un grupo frente a este equipo, sin bajar nada (pull --list). */
   HubList(req: PullReq): Promise<HubList>;
-  /** Registro de entregas de cuenta del espacio personal (sin secretos). */
-  Deliveries(server: string): Promise<Delivery[]>;
+  /** Registro de entregas de cuenta de un workspace (sin secretos). */
+  Deliveries(server: string, space: string): Promise<Delivery[]>;
   /** Usuario dedicado sin contraseña ni sudo (confirmación de peligro); la de sudo llega por op:input secreto. */
-  StartServerSetup(req: ServerSetupReq, spacePassphrase: string): Promise<string>;
-  /** Registra un usuario que ya existe en el servidor (sin administrador) y crea o abre su espacio. */
-  StartServerUse(req: ServerUseReq, spacePassphrase: string): Promise<string>;
+  StartServerSetup(req: ServerSetupReq): Promise<string>;
   /** Lo olvida en este equipo; con purge borra antes su almacén (confirmación de peligro). */
   StartServerRemove(name: string, purge: boolean): Promise<string>;
   /** Revisa y, si los permisos del almacén están abiertos, ofrece corregirlos. */
@@ -101,7 +101,7 @@ export interface BridgeMethods extends ManageMethods {
   StartAccountPull(req: AccountPullReq, deliveryPassphrase: string): Promise<string>;
 
   // Lo que hay en tu servidor (DESKTOP_BRIDGE.md, «Ampliación: lo que hay en tu servidor»).
-  /** Los traspasos y lo guardado en cada espacio ("" = el servidor por defecto), sin cambiar nada; cada bloque con su error. */
+  /** Los traspasos y lo guardado en cada workspace y grupo ("" = el último usado), sin cambiar nada; cada bloque con su error. */
   ServerShow(server: string): Promise<ServerContent>;
   /** Las versiones guardadas de una conversación, la última primero. */
   ServerChatVersions(ref: StoredChatRef): Promise<ChatVersions>;

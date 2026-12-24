@@ -52,7 +52,7 @@ describe("Grupo: tus grupos, su consentimiento, sus miembros y administrarlos", 
     expect(await within(form).findByText("ana_ed25519.pub")).toBeInTheDocument();
     await user.click(within(form).getByRole("button", { name: "Añadir su llave…" }));
     expect(setup).toHaveBeenCalledWith({ admin: "root@vps.example.com", name: "", user: "", default: false, team: "acme", member: "eva",
-      memberKey: "/home/mael/Descargas/ana_ed25519.pub", removeMember: "" }, "");
+      memberKey: "/home/mael/Descargas/ana_ed25519.pub", removeMember: "" });
     const dialog = await screen.findByRole("dialog", { name: "Añadir un miembro" });
     expect(await within(dialog).findByText(/añadir la llave de eva/)).toBeInTheDocument();
     await user.click(within(dialog).getByRole("checkbox", { name: "Entiendo el riesgo" }));
@@ -71,7 +71,7 @@ describe("Grupo: tus grupos, su consentimiento, sus miembros y administrarlos", 
     await user.type(within(form).getByLabelText("Administrador del servidor (usuario@equipo)"), "mael@vps.example.com");
     await user.type(within(form).getByLabelText("Nombre de su llave"), "ana");
     await user.click(within(form).getByRole("button", { name: "Quitar su llave…" }));
-    expect(setup).toHaveBeenCalledWith(expect.objectContaining({ team: "acme", member: "", memberKey: "", removeMember: "ana" }), "");
+    expect(setup).toHaveBeenCalledWith(expect.objectContaining({ team: "acme", member: "", memberKey: "", removeMember: "ana" }));
     const dialog = await screen.findByRole("dialog", { name: "Quitar un miembro" });
     await user.click(await within(dialog).findByRole("checkbox", { name: "Entiendo el riesgo" }));
     await user.click(within(dialog).getByRole("button", { name: "Sí, continuar" }));
@@ -110,7 +110,7 @@ describe("Grupo: tus grupos, su consentimiento, sus miembros y administrarlos", 
     await user.click(within(rm).getByRole("button", { name: "Elegir la llave ana" }));
     expect(within(rm).getByLabelText("Nombre de su llave")).toHaveValue("ana");
     await user.click(within(rm).getByRole("button", { name: "Quitar su llave…" }));
-    expect(setup).toHaveBeenCalledWith(expect.objectContaining({ admin: "root@vps.example.com", removeMember: "ana", memberKey: "" }), "");
+    expect(setup).toHaveBeenCalledWith(expect.objectContaining({ admin: "root@vps.example.com", removeMember: "ana", memberKey: "" }));
   });
 
   it("sin grupos: lo dice y ofrece crear uno o unirse", async () => {

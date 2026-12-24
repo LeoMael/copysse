@@ -3,13 +3,13 @@ import { PageHeader } from "../../../components/shell/PageHeader";
 import type { Navigate } from "../../types";
 import { ServerSetupForm } from "./ServerSetupForm";
 
-/** Preparar (o añadir) un servidor: un asistente que ocupa Servidor mientras dura. */
+/** La opción avanzada de conectar un servidor: crear en él el usuario de copysse. Un asistente que ocupa Servidor mientras dura. */
 export function ServerSetup({ onNavigate }: { onNavigate: Navigate }) {
   const status = () => onNavigate({ screen: "server", tab: "status" });
   return (
     <Page size="form">
-      <PageHeader title="Preparar mi servidor" back={{ label: "Servidor", run: status }}
-        description="Para guardar tus conversaciones y tu cuenta, cifradas, en tu propio servidor SSH. copysse no tiene nube: solo habla con él por ssh." />
+      <PageHeader title="Preparar un usuario dedicado" back={{ label: "Servidor", run: status }}
+        description="Crea en tu servidor un usuario solo para copysse, sin contraseña ni sudo: lo recomendado si vas a dejar a un agente trabajando allí." />
       <ServerSetupForm onCancel={status} onDone={status} onNavigate={onNavigate} />
     </Page>
   );

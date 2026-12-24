@@ -79,7 +79,7 @@ describe("Llevar → Conversaciones", () => {
     await mark(user, /Migrar el login/);
     expect(screen.getByRole("radio", { name: /^Mi servidor \(vps\).*Recomendado/ })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Subir 1 conversación a vps" }));
-    expect(push).toHaveBeenCalledWith({ server: "vps", team: "", tool: "claude", account: "personal", ids: ["7f3c2a10-1b2c-4d5e-8f90-a1b2c3d4e5f6"], withMemory: false });
+    expect(push).toHaveBeenCalledWith({ server: "vps", team: "", space: "personal", tool: "claude", account: "personal", ids: ["7f3c2a10-1b2c-4d5e-8f90-a1b2c3d4e5f6"], withMemory: false });
     await user.click(await within(await screen.findByRole("dialog", { name: "Subir a vps" })).findByRole("button", { name: "Sí" }));
     const done = await screen.findByRole("region", { name: "Terminado" });
     expect(done).toHaveTextContent("1 conversación subida a vps");

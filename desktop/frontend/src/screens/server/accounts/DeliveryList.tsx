@@ -1,5 +1,5 @@
 import { ArrowUpFromLine, KeyRound } from "lucide-react";
-import type { Delivery, Server } from "../../../bridge/serverTypes";
+import type { Delivery } from "../../../bridge/serverTypes";
 import { EmptyState } from "../../../components/EmptyState";
 import { ErrorNote } from "../../../components/ErrorNote";
 import { OpDialog } from "../../../components/op/OpDialog";
@@ -20,13 +20,13 @@ function inOrder(list: Delivery[]): Delivery[] {
   return [...list].sort((a, b) => rank(a) - rank(b) || b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Las cuentas subidas a `server`, con bajarlas a este equipo y quitarlas (lo confirma el backend). */
-export function DeliveryList({ server, onNavigate }: { server: Server; onNavigate: Navigate }) {
-  const deliveries = useDeliveries(server.name);
+/** Las cuentas subidas a un workspace, con bajarlas a este equipo y quitarlas (lo confirma el backend). */
+export function DeliveryList({ server, space, onNavigate }: { server: string; space: string; onNavigate: Navigate }) {
+  const deliveries = useDeliveries(server, space);
   const tools = useTools().data;
   const op = useOperation();
   const list = inOrder(deliveries.data ?? []);
-  const send = <Button onClick={() => onNavigate({ screen: "send", what: "account", via: "server" })}><ArrowUpFromLine aria-hidden="true" /> Subir una cuenta</Button>;
+  const send = <Button onClick={() => onNavigate({ screen: "send", what: "account", via: "server", space })}><ArrowUpFromLine aria-hidden="true" /> Subir una cuenta</Button>;
   return (
     <div className="flex flex-col gap-4">
       <PanelBar text="Cuentas que dejaste para instalarlas en otro equipo tuyo. Caducan y, salvo que digan otra cosa, sirven una sola vez.">
@@ -36,7 +36,7 @@ export function DeliveryList({ server, onNavigate }: { server: Server; onNavigat
       <ErrorNote message={deliveries.error} todo="comprueba en Estado que el servidor responde y pulsa «Volver a mirar»." />
       {deliveries.loading && <div role="status" aria-label="Mirando el servidor…"><Skeleton className="h-28" /></div>}
       {deliveries.data && list.length === 0 && (
-        <EmptyState icon={<KeyRound />} title={`No hay ninguna cuenta en ${server.name}.`} action={send}>
+        <EmptyState icon={<KeyRound />} title={`No hay ninguna cuenta en ${space}.`} action={send}>
           Déjala desde Llevar y, en el otro equipo, instálala desde Traer.
         </EmptyState>
       )}
@@ -44,8 +44,8 @@ export function DeliveryList({ server, onNavigate }: { server: Server; onNavigat
         <ul aria-label="Cuentas subidas" className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,46rem),1fr))] gap-3">
             {list.map((d) => (
               <DeliveryRow key={d.id} delivery={d} toolName={toolNameIn(tools, d.tool)} busy={op.state.phase !== "idle"}
-                onPull={() => onNavigate({ screen: "receive", tab: "server", what: "account", fromServer: server.name, delivery: d.id })}
-                onRemove={() => void op.run((b) => b.StartDeliveryRemove(server.name, d.id))} />
+                onPull={() => onNavigate({ screen: "receive", tab: "server", what: "account", fromServer: server, space, delivery: d.id })}
+                onRemove={() => void op.run((b) => b.StartDeliveryRemove(server, d.id))} />
             ))}
         </ul>
       )}

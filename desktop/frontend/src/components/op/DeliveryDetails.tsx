@@ -10,7 +10,7 @@ export function DeliveryDetails({ delivery: d }: { delivery: DeliveryInfo }) {
     <div role="group" aria-label="Sin frase de entrega" className="flex flex-col gap-3 text-[0.8125rem]">
       <Callout tone="danger" title="Lo que se pierde">
         <p>
-          Quien entre en uno de tus equipos conectados, o robe la llave de tu espacio, y llegue a {d.server} puede usar
+          Quien entre en uno de tus equipos conectados, o robe la llave de tu workspace, y llegue a {d.server} puede usar
           {" "}{toolName(d.tool)} ({accountLabel(namedOnly(d.account), d.from)}){d.keep ? " las veces que quiera" : ""}.
         </p>
       </Callout>

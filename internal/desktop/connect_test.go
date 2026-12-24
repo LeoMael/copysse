@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -139,5 +140,17 @@ func TestInstallKeyAndForget(t *testing.T) {
 	h.ev.next(t, EventDone)
 	if _, err := h.api.StartServerForget(""); err == nil {
 		t.Error("sin nombre")
+	}
+}
+
+// TestNeedsPasswordText: la app reconoce que un servidor pide la contraseña
+// por este texto (asksPassword en desktop/frontend/src/lib/server.ts); al
+// cambiarlo hay que cambiarlo en los dos sitios.
+func TestNeedsPasswordText(t *testing.T) {
+	const text = "el servidor pide la contraseña"
+	for _, err := range []error{app.ErrNeedsPassword, fmt.Errorf("vps: %w", app.ErrNeedsPassword), app.ErrNeedsKeyPassphrase} {
+		if got := userMessage(err); !strings.Contains(got, text) {
+			t.Errorf("userMessage(%v) = %q: la app no sabría que pide la contraseña", err, got)
+		}
 	}
 }

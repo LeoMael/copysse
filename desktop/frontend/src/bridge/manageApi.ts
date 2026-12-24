@@ -55,13 +55,13 @@ export interface ExtMethods {
   ExtFavorites(): Promise<ExtFavorite[]>;
   /** Marca o desmarca (por tipo y nombre) y devuelve las que hay. */
   ExtFavoriteSet(kind: string, name: string, on: boolean): Promise<ExtFavorite[]>;
-  /** A tu espacio personal, cifradas: op:confirm ext_push; with_secrets de peligro. */
+  /** A un workspace: op:confirm ext_push; with_secrets de peligro. */
   StartExtPush(req: ExtPushReq): Promise<string>;
-  /** De tu espacio personal: op:confirm ext_pull (normal) y runs_code y ext_plugin (de peligro, con `code`). */
+  /** De un workspace: op:confirm ext_pull (normal) y runs_code y ext_plugin (de peligro, con `code`). */
   StartExtPull(req: ExtPullReq): Promise<string>;
-  ExtRemoteList(server: string): Promise<RemoteExtList>;
+  ExtRemoteList(server: string, space: string): Promise<RemoteExtList>;
   /** ref: RemoteExt.ref. Se baja y se descifra en una carpeta temporal que se borra. */
-  ExtRemoteShow(server: string, ref: string, file: string): Promise<ExtDetail>;
+  ExtRemoteShow(server: string, space: string, ref: string, file: string): Promise<ExtDetail>;
   /** Del servidor, con todas sus versiones: op:confirm de peligro server_ext_rm con `remove`. */
   StartExtRemoteRemove(req: ExtRemoteRemoveReq): Promise<string>;
 }

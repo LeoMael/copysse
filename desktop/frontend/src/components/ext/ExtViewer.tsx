@@ -78,10 +78,10 @@ export function ExtViewer({ item, place, onClose }: { item: ExtItem; place: stri
 }
 
 /** Ver una del servidor sin instalarla: se baja y se descifra en una carpeta temporal que se borra. */
-export function RemoteExtViewer({ server, ext, onClose }: { server: string; ext: { ref: string; name: string }; onClose: () => void }) {
+export function RemoteExtViewer({ server, ext, onClose }: { server: string; ext: { ref: string; name: string; space: string }; onClose: () => void }) {
   const [file, setFile] = useState("");
-  const main = useRemoteExt(server, ext.ref);
-  const shown = useRemoteExt(server, ext.ref, file);
+  const main = useRemoteExt(server, ext.space, ext.ref);
+  const shown = useRemoteExt(server, ext.space, ext.ref, file);
   return <Viewer title={ext.name} description={`En ${server}. Verla no instala nada.`} main={main} shown={shown} file={file} onFile={setFile} onClose={onClose} />;
 }
 

@@ -37,11 +37,12 @@ const server = (name: string) => [menu("Servidor"), tab(name)];
 const CHATS = server("Conversaciones");
 const GROUPS = server("Grupos");
 const MEMBERS = [...GROUPS, async (u: User) => u.click((await screen.findAllByRole("button", { name: "Administrar miembros" }))[0]!)];
-const SETUP = [...server("Estado"), button("Añadir servidor")];
+const CONNECT = [...server("Estado"), button("Conectar otro")];
+const SETUP = [...CONNECT, button("Preparar un usuario dedicado")];
 const CREATE_TEAM = [...GROUPS, button("Crear grupo")];
 const JOIN = [...GROUPS, button("Unirme a un grupo")];
-const HANDOFF = [menu("Servidor"), button("Pasar un trabajo al servidor")];
-const BACK = [menu("Servidor"), button("Traer de vuelta web")];
+const HANDOFF = [...server("Sesiones"), button("Pasar un trabajo al servidor")];
+const BACK = [...server("Sesiones"), button("Traer de vuelta web")];
 
 interface Action {
   /** Dónde estaba en la v0.3.1. */
@@ -127,10 +128,10 @@ const ACTIONS: Action[] = [
   a("Preparar este equipo → Preparar", [menu("Este equipo")], "button", "Preparar", ["StartSetup"]),
   a("Preparar este equipo → Ahora no", [menu("Este equipo")], "button", "Ahora no"),
   // Mi servidor
-  a("Mi servidor → sin servidor, Preparar mi servidor", [menu("Servidor")], "button", "Preparar mi servidor", [], { noServer: true, noTeams: true }),
-  a("Mi servidor → Preparar (usuario de copysse)", SETUP, "button", "Preparar mi servidor", ["StartServerSetup"]),
-  a("Mi servidor → Conectar (un usuario que ya tengo)", [...SETUP, radio(/^Usar un usuario que ya tengo/)], "button", "Conectar mi servidor", ["StartServerUse"]),
-  a("Mi servidor → Nombre y llave (avanzadas)", [...SETUP, radio(/^Usar un usuario que ya tengo/), button("Opciones avanzadas")], "textbox", "Tu llave ssh (opcional)"),
+  a("Mi servidor → sin servidor, Preparar mi servidor", [menu("Servidor")], "button", "Conectar un servidor", [], { noServer: true, noTeams: true }),
+  a("Mi servidor → Preparar (usuario de copysse)", SETUP, "button", "Preparar el usuario", ["StartServerSetup"]),
+  a("Mi servidor → Conectar (un usuario que ya tengo)", CONNECT, "button", "Conectar", ["StartServerConnect"]),
+  a("Mi servidor → Nombre y llave (avanzadas)", CONNECT, "combobox", "Llave"),
   a("Mi servidor → Volver a comprobar", server("Estado"), "button", "Volver a comprobar"),
   a("Mi servidor → Corregir permisos", server("Estado"), "button", /^Corregir permisos/, ["StartServerCheck"]),
   a("Mi servidor → Quitar de este equipo (y borrar lo de allí)", [...server("Estado"), button("Quitar vps de este equipo…")], "checkbox", "Borrar también todo lo que hay en el servidor", ["StartServerRemove"]),
@@ -173,10 +174,10 @@ const ACTIONS: Action[] = [
   a("Traer de vuelta → Traer", BACK, "button", "Traer de vuelta", ["StartHandoffBack"]),
 ];
 
-/** Los métodos que cambian algo en la v0.3.1 (BridgeMethods, Start*). */
+/** Los métodos que cambian algo en la v0.3.1 (BridgeMethods, Start*); StartServerUse es ahora StartServerConnect. */
 const STARTS = ["StartExport", "StartImport", "StartAddAccount", "StartRemoveAccount", "StartUseAccount", "StartTokenInstall", "StartAuthExport",
   "StartAuthImport", "StartAuthSend", "StartFix", "StartTokenSetup", "StartAccountLogin", "StartAddAccounts", "StartLiveCheck", "StartSetup",
-  "StartServerSetup", "StartServerUse", "StartServerRemove", "StartServerCheck", "StartPush", "StartPull", "StartAccountPush", "StartAccountPull",
+  "StartServerSetup", "StartServerConnect", "StartServerRemove", "StartServerCheck", "StartPush", "StartPull", "StartAccountPush", "StartAccountPull",
   "StartChatRemove", "StartTeamInit", "StartTeamJoin", "StartSSHKeyCreate", "StartTeamLeave", "StartTeamMembers", "StartHandoff", "StartHandoffBack",
   "StartInstallCopysse"];
 

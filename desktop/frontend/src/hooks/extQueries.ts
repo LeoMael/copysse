@@ -1,4 +1,4 @@
-// Lecturas de Gestión → Skills y de las subidas a tu espacio personal. Las claves empiezan por su grupo de MUTABLE_QUERIES:
+// Lecturas de Gestión → Skills y de las subidas a tus workspaces. Las claves empiezan por su grupo de MUTABLE_QUERIES:
 // cualquier operación las invalida.
 import { useCallback } from "react";
 import { useBridge, useQueryCache } from "../bridge/context";
@@ -57,16 +57,16 @@ export function useSetFavorite(): (ext: { kind: string; name: string }, on: bool
   }, [bridge, cache]);
 }
 
-/** Las extensiones de tu espacio personal (una conexión). undefined o null = no se pide. */
-export function useRemoteExts(server: string | null | undefined): Query<RemoteExtList> {
+/** Las extensiones de un workspace (una conexión). undefined o null = no se pide. */
+export function useRemoteExts(server: string | null | undefined, space: string): Query<RemoteExtList> {
   const bridge = useBridge();
-  return useQuery(server == null ? null : `remoteExts:${server}`, () => bridge.ExtRemoteList(server!), MINUTE);
+  return useQuery(server == null ? null : `remoteExts:${server}:${space}`, () => bridge.ExtRemoteList(server!, space), MINUTE);
 }
 
 /** Una extensión del servidor (se baja y se descifra): `ref` es RemoteExt.ref. null = no se pide. */
-export function useRemoteExt(server: string, ref: string | null, file = ""): Query<ExtDetail> {
+export function useRemoteExt(server: string, space: string, ref: string | null, file = ""): Query<ExtDetail> {
   const bridge = useBridge();
-  return useQuery(ref ? `remoteExt:${server}:${ref}:${file}` : null, () => bridge.ExtRemoteShow(server, ref!, file), MINUTE);
+  return useQuery(ref ? `remoteExt:${server}:${space}:${ref}:${file}` : null, () => bridge.ExtRemoteShow(server, space, ref!, file), MINUTE);
 }
 
 /** Qué trae un archivo de skills y qué ejecuta, sin instalar nada. */

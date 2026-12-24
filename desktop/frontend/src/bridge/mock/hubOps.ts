@@ -11,19 +11,22 @@ import { teamPushSteps } from "./teamHubOps";
 
 export function hubList(st: MockState, req: PullReq) {
   const srv = st.server(req.server);
-  return { server: srv.name, space: req.team || "personal", chats: st.chatsOf(req.team).filter((c) => !req.tool || c.tool === req.tool) };
+  const space = st.spaceOf(req);
+  return { server: srv.name, space: req.team || space, chats: st.chatsOf(req.team, space).filter((c) => !req.tool || c.tool === req.tool) };
 }
 
 export function pushSteps(st: MockState, req: PushReq): Step[] {
   if (req.team) return teamPushSteps(st, req);
   const srv = st.server(req.server);
-  const chosen = pick(st, "", req.tool, req.ids, PUSHABLE);
-  const head = spaceHead(srv.name, srv.target, "");
+  const space = st.spaceOf(req);
+  const chosen = pick(st, "", req.tool, req.ids, PUSHABLE, space);
+  const head = spaceHead(srv.name, srv.target, "", space);
+  const plain = !st.ws.find(srv.name, space).encrypted;
   if (chosen.length === 0) return [{ kind: "review", lines: [head, { kind: "ok", text: "No hay nada que subir: todo está al día." }] }, { kind: "done", lines: [{ kind: "ok", text: "Nada que subir." }] }];
   return [
-    { kind: "review", lines: [head, info("Se subirán (cifradas; el servidor no puede leerlas):"), ...chosen.map(chatLine)] },
+    { kind: "review", lines: [head, plain ? { kind: "danger", text: "Se subirán SIN CIFRAR:" } : info("Se subirán (cifradas; el servidor no puede leerlas):"), ...chosen.map(chatLine)] },
     { kind: "confirm", danger: false, question: info(`¿Subir ${count(chosen.length)} a ${srv.name}?`) },
-    { kind: "effect", run: () => settle(st, "", chosen) },
+    { kind: "effect", run: () => { settle(st, "", chosen, space); st.ws.last[srv.name] = space; } },
     { kind: "done", lines: chosen.map((c) => ({ kind: "ok", text: `✓ Subida ${c.id.slice(0, 8)} «${c.title}»` })) },
   ];
 }
@@ -52,16 +55,17 @@ function resumeOf(c: HubChat, cwd: string, fork: boolean): string {
 
 export function pullSteps(st: MockState, req: PullReq): Step[] {
   const srv = st.server(req.server);
-  const chosen = pick(st, req.team, req.tool, req.ids, PULLABLE);
+  const space = st.spaceOf(req);
+  const chosen = pick(st, req.team, req.tool, req.ids, PULLABLE, space);
   if (chosen.length === 0) return [{ kind: "done", lines: [{ kind: "ok", text: "Nada que bajar." }] }];
   const fork = (c: HubChat) => req.team !== "" && c.by !== ME;
   return [
-    { kind: "review", lines: [spaceHead(srv.name, srv.target, req.team), info("Se instalarán (con respaldo de lo que se reemplace):"), ...chosen.map(chatLine)] },
+    { kind: "review", lines: [spaceHead(srv.name, srv.target, req.team, space), info("Se instalarán (con respaldo de lo que se reemplace):"), ...chosen.map(chatLine)] },
     { kind: "confirm", danger: false, question: info(`¿Instalar ${count(chosen.length)} de ${srv.name}?`) },
     ...experimentalAsk(chosen),
     ...destAsk(chosen, req.cwd),
     { kind: "install" },
-    { kind: "effect", run: () => settle(st, req.team, chosen) },
+    { kind: "effect", run: () => settle(st, req.team, chosen, space) },
     { kind: "done", resume: chosen.map((c) => resumeOf(c, req.cwd, fork(c))), resumeFork: chosen.map((c) => (fork(c) ? c.by : "")),
       lines: chosen.map((c) => ({ kind: "ok", text: `✓ Instalada ${c.id.slice(0, 8)} «${c.title}» de ${c.by} en la cuenta personal` })) },
   ];
@@ -85,13 +89,15 @@ function noPassphraseAsks(req: AccountPushReq, delivery: DeliveryInfo): Step[] {
 
 export function accountPushSteps(st: MockState, req: AccountPushReq, passphrase: string): Step[] {
   const srv = st.server(req.server);
+  const space = st.spaceOf(req);
+  if (req.noPassphrase && !st.ws.find(srv.name, space).encrypted) throw { message: `${space} va sin cifrar: una cuenta necesita ahí su frase de entrega` };
   if (!req.noPassphrase && passphrase.length < 12) throw { message: "la frase de paso debe tener al menos 12 caracteres" };
   const hours = req.ttlHours || 24;
   if (hours < 1 || hours > 168) throw { message: "la caducidad debe estar entre 1 hora y 7 días" };
   const id = `${req.noPassphrase ? "dn" : "d"}-${Math.random().toString(16).slice(2, 10)}`;
   const now = Date.now();
   const expiresAt = new Date(now + hours * 3_600_000).toISOString();
-  const add = () => st.deliveries.unshift({ id, tool: req.tool, account: req.account || "default", mode: req.mode, from: "mael@fedora-pc",
+  const add = () => st.deliveries.unshift({ id, space, tool: req.tool, account: req.account || "default", mode: req.mode, from: "mael@fedora-pc",
     createdAt: new Date(now).toISOString(), expiresAt, keep: req.keep, state: "pending", usedBy: "", noPassphrase: req.noPassphrase === true });
   return [
     { kind: "review", lines: [info(`Dejar la sesión de ${req.tool} (cuenta ${req.account || "default"}) en ${srv.name}.`),
@@ -124,7 +130,7 @@ function unverifiedAsk(server: string, d: Delivery): Step[] {
 export function accountPullSteps(st: MockState, req: AccountPullReq, passphrase: string): Step[] {
   if (req.noPassphrase && passphrase) throw { message: "hay una frase de entrega escrita y se pidió una entrega sin frase: elige una de las dos cosas" };
   if (!passphrase && !req.noPassphrase) throw { message: "escribe la frase de entrega" };
-  const d = st.deliveries.find((x) => x.state === "pending" && (!req.delivery || x.id === req.delivery));
+  const d = st.deliveries.find((x) => x.space === st.spaceOf(req) && x.state === "pending" && (!req.delivery || x.id === req.delivery));
   if (!d) return [{ kind: "error", lines: [{ kind: "error", text: "la entrega ya no está: no hay entregas de cuenta pendientes en el servidor" }] }];
   const no = disagrees(st, req, d);
   if (no) return [{ kind: "error", lines: [{ kind: "error", text: no }] }];

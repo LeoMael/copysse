@@ -16,7 +16,7 @@ export function RemoveServerDialog({ server, onSubmit, onClose }: Props) {
   return (
     <Dialog open>
       <DialogContent title={`Quitar ${server.name} de este equipo`} onEscape={onClose}
-        description="Este equipo olvida el servidor y las llaves de sus espacios. Lo que hay en el servidor se queda, salvo que marques lo de abajo.">
+        description="Este equipo olvida el servidor y las llaves de sus workspaces. Lo que hay en el servidor se queda, salvo que marques lo de abajo.">
         <CheckField label="Borrar también todo lo que hay en el servidor" checked={purge} onChange={setPurge}
           hint="Conversaciones y entregas de cuenta, también para tus otros equipos. No se puede deshacer." />
         <DialogFooter>
