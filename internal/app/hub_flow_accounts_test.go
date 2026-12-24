@@ -164,15 +164,15 @@ func TestHubFlowServers(t *testing.T) {
 	a.add(t)
 	ctx := context.Background()
 	g := a.graph()
-	if _, err := g.Servers.Add(ctx, app.ServerAddRequest{Server: domain.Server{Name: "vps", Target: "leo@vps"}}); !errors.Is(err, app.ErrUsage) {
+	if _, err := g.Servers.Add(ctx, app.ServerAddRequest{Server: domain.Server{Name: "vps", Target: "leo@vps"}, OpenPersonal: true}, nil); !errors.Is(err, app.ErrUsage) {
 		t.Fatalf("repetido: %v", err)
 	}
-	if _, err := g.Servers.Add(ctx, app.ServerAddRequest{Server: domain.Server{Name: "x", Target: "-oProxyCommand=y"}}); !errors.Is(err, app.ErrUsage) {
+	if _, err := g.Servers.Add(ctx, app.ServerAddRequest{Server: domain.Server{Name: "x", Target: "-oProxyCommand=y"}}, nil); !errors.Is(err, app.ErrUsage) {
 		t.Fatalf("destino con forma de opción: %v", err)
 	}
 	// Frase incorrecta al abrir un espacio que ya existe.
 	b := f.machine("B")
-	if _, err := b.graph("otra-frase-larga-x").Servers.Add(ctx, app.ServerAddRequest{Server: domain.Server{Name: "vps", Target: "leo@vps"}}); !errors.Is(err, app.ErrWrongPassphrase) {
+	if _, err := b.graph("otra-frase-larga-x").Servers.Add(ctx, app.ServerAddRequest{Server: domain.Server{Name: "vps", Target: "leo@vps"}, OpenPersonal: true}, nil); !errors.Is(err, app.ErrWrongPassphrase) {
 		t.Fatalf("frase incorrecta: %v", err)
 	}
 	hub := filepath.Join(f.server, ".copysse-hub")
@@ -185,7 +185,7 @@ func TestHubFlowServers(t *testing.T) {
 		t.Fatalf("permisos: %v", fi.Mode())
 	}
 	list, err := a.graph().Servers.List(ctx)
-	if err != nil || len(list) != 1 || len(list[0].Spaces) != 1 || !list[0].Server.Default {
+	if err != nil || len(list) != 1 || len(list[0].Spaces) != 1 || list[0].Server.Default || !list[0].LastUsed {
 		t.Fatalf("ls: %+v %v", list, err)
 	}
 	if _, err := a.graph().Servers.Remove(ctx, "vps", true, gate(true)); !errors.Is(err, app.ErrNeedsConfirmation) {

@@ -18,6 +18,9 @@ type Server struct {
 	HubDir  string `json:"hub_dir,omitempty"` // "" = DefaultHubDir
 	Bin     string `json:"bin,omitempty"`     // copysse allí ("" = "copysse")
 	Default bool   `json:"default,omitempty"`
+	// Port, si no es 0, va a ssh con -p (también delante de un alias: gana al
+	// Port de ~/.ssh/config).
+	Port int `json:"port,omitempty"`
 	// Identity es la llave privada ssh de este equipo para el servidor
 	// (la de `server setup`); "" = las de ssh por defecto.
 	Identity string `json:"identity,omitempty"`
@@ -163,6 +166,9 @@ func (s Server) Validate() error {
 		if err := ValidTeamName(s.Team); err != nil {
 			return err
 		}
+	}
+	if err := ValidPort(s.Port); err != nil {
+		return err
 	}
 	return ValidIdentityPath(s.Identity)
 }

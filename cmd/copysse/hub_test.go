@@ -78,8 +78,13 @@ func TestHubCommands(t *testing.T) {
 	if code, obj, _ := jsonRun(t, "", "push", "--json"); code != 2 || obj["error"].(map[string]any)["code"] != "usage" {
 		t.Fatalf("sin servidor: %d %v", code, obj)
 	}
-	if code, obj, _ := jsonRun(t, "", "server", "add", "vps", "leo@vps", "--json"); code != 2 {
-		t.Fatalf("--json sin --passphrase-stdin: %d %v", code, obj)
+	if code, obj, _ := jsonRun(t, "", "server", "add", "vps", "leo@vps", "--json"); code != 0 ||
+		obj["data"].(map[string]any)["space"] != "" || obj["data"].(map[string]any)["last_used"] != true {
+		t.Fatalf("add sin frase solo conecta: %d %v", code, obj)
+	}
+	if code, obj, _ := jsonRun(t, "", "server", "forget", "vps", "-y", "--json"); code != 0 ||
+		obj["data"].(map[string]any)["keys"] != "kept" {
+		t.Fatalf("forget: %d %v", code, obj)
 	}
 	if code, obj, _ := jsonRun(t, "frase-larga-de-prueba\n", "server", "add", "vps", "leo@vps", "--passphrase-stdin", "--json"); code != 0 ||
 		obj["data"].(map[string]any)["created"] != true {

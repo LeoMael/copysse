@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"copysse/internal/app"
-	"copysse/internal/domain"
 	"copysse/internal/present"
 	"copysse/internal/present/jsonv1"
 )
@@ -26,6 +25,13 @@ var serverActions = map[string]func(*cli, context.Context, []string) error{
 	"sessions": (*cli).cmdServerSessions,
 	"session":  (*cli).cmdServerSession,
 	"account":  (*cli).cmdServerAccount,
+	// Conectar (server_connect.go).
+	"use":         (*cli).cmdServerUse,
+	"disconnect":  (*cli).cmdServerDisconnect,
+	"forget":      (*cli).cmdServerForget,
+	"install-key": (*cli).cmdServerInstallKey,
+	"keys":        (*cli).cmdServerKeys,
+	"ssh-hosts":   (*cli).cmdServerSSHHosts,
 }
 
 func (c *cli) cmdServer(ctx context.Context, args []string) error {
@@ -38,32 +44,6 @@ func (c *cli) cmdServer(ctx context.Context, args []string) error {
 		return c.optionErr("server", args, fmt.Errorf("acción desconocida: server %s (mira «copysse server help»)", args[0]))
 	}
 	return act(c, ctx, args[1:])
-}
-
-func (c *cli) cmdServerAdd(ctx context.Context, args []string) error {
-	fs := c.newFlags("server add")
-	srv := domain.Server{}
-	fs.StringVar(&srv.HubDir, "hub-dir", "", "carpeta del almacén en el servidor (por defecto ~/.copysse-hub)")
-	fs.StringVar(&srv.Bin, "bin", "", "ruta de copysse en el servidor (para pasar el trabajo)")
-	fs.StringVar(&srv.Identity, "identity", "", "llave privada ssh de este equipo para el servidor")
-	fs.BoolVar(&srv.Default, "default", false, "usarlo cuando no se indique --server")
-	fs.StringVar(&srv.Team, "team", "", "DESTINO es el usuario de ese grupo (copysse-EQUIPO@host)")
-	hf := addHubFlags(fs, false)
-	pos, err := parse(fs, args)
-	if err != nil {
-		return c.optionErr("server add", args, err)
-	}
-	if len(pos) != 2 {
-		return c.optionErr("server add", args, errors.New("uso: copysse server add NOMBRE usuario@host"))
-	}
-	srv.Name, srv.Target = pos[0], pos[1]
-	return c.hubRun(ctx, "server add", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
-		res, err := e.servers.Add(ctx, app.ServerAddRequest{Server: srv})
-		if err != nil {
-			return nil, err
-		}
-		return &hubOutput{data: jsonv1.ServerAdd(res), lines: present.ServerAddResult(res)}, nil
-	})
 }
 
 func (c *cli) cmdServerSetup(ctx context.Context, args []string) error {

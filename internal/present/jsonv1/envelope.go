@@ -109,6 +109,10 @@ var errorCodes = []struct {
 	{app.ErrNoExtensions, ExitError, "no_extensions"},
 	{app.ErrExtChanged, ExitError, "ext_changed"},
 	{app.ErrExtNotYours, ExitError, "ext_not_yours"},
+	{app.ErrNeedsPassword, ExitConnect, "needs_password"},
+	{app.ErrWrongPassword, ExitConnect, "wrong_password"},
+	{app.ErrHostKeyUnknown, ExitConnect, "host_key_unknown"},
+	{app.ErrAskpassUnsupported, ExitError, "askpass_unsupported"},
 }
 
 // ExitCode es el código de salida de err.
@@ -160,6 +164,9 @@ func Failure(cmd string, err error) Envelope {
 		d := ServerCheck(&app.ServerCheckResult{Checks: cf.Checks})
 		d.Ignored = sanAll(cf.Ignored)
 		d.fill(cf.Status)
+		e.Data = d
+	}
+	if d := hostKeyOf(err); d != nil {
 		e.Data = d
 	}
 	var hc *app.HandoffConflicts

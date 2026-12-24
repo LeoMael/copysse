@@ -20,7 +20,7 @@ func TestServerAddTeam(t *testing.T) {
 		t.Fatalf("grupo: %s", s)
 	}
 	s = hubText(ServerAddResult(&app.ServerAddResult{Server: domain.Server{Name: "vps", Target: "copysse@vps"}}))
-	if !strings.Contains(s, "Conectado a tu espacio en vps") || strings.Contains(s, "grupo") {
+	if !strings.Contains(s, "Conectado con vps") || strings.Contains(s, "grupo") {
 		t.Fatalf("personal: %s", s)
 	}
 	if d := jsonv1.ServerAdd(&app.ServerAddResult{Server: acmeSrv, Space: "acme"}); d.Team != "acme" || d.Space != "acme" {

@@ -28,7 +28,7 @@ func TestStartServerUse(t *testing.T) {
 		t.Errorf("registro: %+v", got)
 	}
 	h.assertNoSecrets(t, phrase)
-	if js := jsonOf(t, done.payload); strings.Contains(js, phrase) || !strings.Contains(js, "Creado tu espacio en vps") {
+	if js := jsonOf(t, done.payload); strings.Contains(js, phrase) || !strings.Contains(js, "Creado tu workspace «personal»") {
 		t.Errorf("resultado: %s", js)
 	}
 	for name, bad := range map[string]ServerUseReq{

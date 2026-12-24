@@ -16,7 +16,7 @@ type ServersService interface {
 	List(ctx context.Context) ([]app.ServerEntry, error)
 	Check(ctx context.Context, name string, c app.Confirmer) (*app.ServerCheckResult, error)
 	Setup(ctx context.Context, req app.ServerSetupRequest, c app.Confirmer) (*app.ServerSetupResult, error)
-	Add(ctx context.Context, req app.ServerAddRequest) (*app.ServerAddResult, error)
+	Add(ctx context.Context, req app.ServerAddRequest, c app.Confirmer) (*app.ServerAddResult, error)
 	Remove(ctx context.Context, name string, purge bool, c app.Confirmer) (*app.ServerRemoveResult, error)
 	Key(ctx context.Context, req app.ServerKeyRequest, c app.Confirmer) (*app.ServerKeyResult, error)
 	ListTeamMembers(ctx context.Context, req app.ServerSetupRequest) (*app.TeamMembersResult, error)

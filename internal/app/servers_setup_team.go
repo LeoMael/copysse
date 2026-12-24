@@ -45,7 +45,7 @@ func (s *Servers) setupTeam(ctx context.Context, req ServerSetupRequest, c Confi
 	if err := gateAsk(ctx, c, pv, setupConfirmations(pv, false)...); err != nil {
 		return nil, err
 	}
-	res, err := s.runSetup(ctx, admin, srv, preq, pv, local)
+	res, err := s.runSetup(ctx, admin, srv, preq, pv, local, c)
 	if err == nil && preq.Remove {
 		s.forgetMember(ctx, srv, member, res)
 	}
@@ -112,7 +112,7 @@ func teamTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) {
 	r.User = user
 	if r.Name == "" {
 		host := req.Admin[strings.LastIndex(req.Admin, "@")+1:]
-		r.Name = teamServerName(serverNameFor(host), req.Team)
+		r.Name = teamServerName(domain.ServerNameFor(host), req.Team)
 	}
 	admin, srv, err := setupTargets(r)
 	srv.Team, srv.Default = req.Team, false

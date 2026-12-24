@@ -27,6 +27,7 @@ import (
 	"os/signal"
 	"sync"
 	"syscall"
+	"time"
 
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/logger"
@@ -36,6 +37,7 @@ import (
 
 	"copysse/internal/compose"
 	"copysse/internal/desktop"
+	"copysse/internal/infra/askpass"
 	"copysse/internal/infra/sys"
 )
 
@@ -59,6 +61,10 @@ var windowIcon []byte
 const programName = "copysse-desktop"
 
 func main() {
+	// Lo primero: si lo lanzó ssh para pedir la contraseña, solo contesta.
+	if code, ok := askpass.Main(os.Args, os.Getenv, os.Stdout); ok {
+		os.Exit(code)
+	}
 	if len(os.Args) > 1 && (os.Args[1] == "--version" || os.Args[1] == "version") {
 		fmt.Println("copysse-desktop", Version)
 		return
@@ -73,7 +79,8 @@ func run() error {
 	compose.SweepScratch()
 	// Batch: el ssh del servidor propio nunca pregunta (no hay terminal; las
 	// frases de paso llegan del puente, nunca del Prompt de la terminal).
-	g, err := compose.New(compose.Options{Version: Version, CLIBeside: true, Batch: true})
+	g, err := compose.New(compose.Options{Version: Version, CLIBeside: true, Batch: true,
+		SSHPersist: 30 * time.Minute})
 	if err != nil {
 		return err
 	}

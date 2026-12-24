@@ -10,14 +10,17 @@ package remote
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
 	"copysse/internal/app"
 	"copysse/internal/domain"
+	"copysse/internal/infra/askpass"
 	"copysse/internal/infra/sys"
 	"copysse/internal/infra/text"
 )
@@ -67,6 +70,11 @@ type SSH struct {
 	// Masters, si no es nil, apunta los servidores de ExecShared para poder
 	// cerrar sus conexiones maestras (Masters.Stop).
 	Masters *Masters
+	// Offers, si no es nil, son las contraseñas ofrecidas (Offer): con una
+	// para el servidor, ssh la pide por askpass en lugar de ir con BatchMode.
+	Offers *Offers
+	// Persist es lo que vive sin uso una conexión maestra (0 = 60 s).
+	Persist time.Duration
 }
 
 var _ interface {
@@ -94,7 +102,7 @@ func (s SSH) Args(target string, argv []string) []string {
 // argsFor es Args con la llave propia del servidor, si la tiene (-i y
 // IdentitiesOnly: ssh no prueba otras llaves), y multiplexado si shared.
 func (s SSH) argsFor(srv domain.Server, argv []string, shared bool) []string {
-	out := s.options(shared)
+	out := append(s.options(shared, s.Offers.get(srv)), portArgs(srv)...)
 	if srv.Identity != "" {
 		out = append(out, "-i", srv.Identity, "-o", "IdentitiesOnly=yes")
 	}
@@ -102,19 +110,29 @@ func (s SSH) argsFor(srv domain.Server, argv []string, shared bool) []string {
 	return append(out, QuoteAll(argv)...)
 }
 
-func (s SSH) options(shared bool) []string {
+func (s SSH) options(shared bool, offer *askpass.Broker) []string {
 	out := append([]string{}, hardening...)
 	if s.NoPTY {
 		out = append(out, "-T")
 	}
-	if s.Batch {
+	switch {
+	case offer != nil:
+		out = append(out, offerArgs(offer)...)
+	case s.Batch:
 		out = append(out, "-o", "BatchMode=yes")
 	}
 	if !shared || !s.multiplexes() {
 		return append(out, noMux...)
 	}
-	return append(out, "-o", "ControlMaster=auto", "-o", "ControlPersist=60",
+	return append(out, "-o", "ControlMaster=auto", "-o", "ControlPersist="+s.persist(),
 		"-o", "ControlPath="+s.ControlDir+"/%C")
+}
+
+func (s SSH) persist() string {
+	if s.Persist < time.Second {
+		return "60"
+	}
+	return strconv.Itoa(int(s.Persist / time.Second))
 }
 
 // AttachArgv es la orden entera (con "ssh" delante) para que el usuario se
@@ -125,7 +143,7 @@ func (s SSH) options(shared bool) []string {
 // ~/.ssh/config los pida.
 func AttachArgv(srv domain.Server, argv []string) []string {
 	out := append(append([]string{"ssh"}, hardening...), "-t")
-	out = append(out, noMux...)
+	out = append(append(out, noMux...), portArgs(srv)...)
 	if srv.Identity != "" {
 		out = append(out, "-i", srv.Identity, "-o", "IdentitiesOnly=yes")
 	}
@@ -156,7 +174,7 @@ func (s SSH) exec(ctx context.Context, srv domain.Server, argv []string, in io.R
 	if err := domain.ValidSSHTarget(srv.Target); err != nil {
 		return 0, err
 	}
-	if err := domain.ValidIdentityPath(srv.Identity); err != nil {
+	if err := errors.Join(domain.ValidIdentityPath(srv.Identity), domain.ValidPort(srv.Port)); err != nil {
 		return 0, err
 	}
 	var errBuf bytes.Buffer
@@ -170,12 +188,20 @@ func (s SSH) exec(ctx context.Context, srv domain.Server, argv []string, in io.R
 	if in == nil {
 		in = bytes.NewReader(nil)
 	}
-	res, err := withAllowedEnv(s.Runner).Run(ctx, sys.Cmd{Bin: s.bin(), Args: s.argsFor(srv, argv, shared), Stdin: in,
+	offer := s.Offers.get(srv)
+	var env []string
+	if offer != nil {
+		env = offer.Env()
+	}
+	res, err := withAllowedEnv(s.Runner).Run(ctx, sys.Cmd{Bin: s.bin(), Args: s.argsFor(srv, argv, shared), Env: env, Stdin: in,
 		Stdout: out, Stderr: stderr, Timeout: s.timeout(), KeepChildren: true})
 	if err != nil {
 		return 0, fmt.Errorf("no se pudo ejecutar ssh: %w", err)
 	}
 	if res.ExitCode == connectExit {
+		if err := authError(srv.Target, errBuf.String(), offer); err != nil {
+			return res.ExitCode, err
+		}
 		return res.ExitCode, connectError(srv.Target, errBuf.String(), s.Batch)
 	}
 	return res.ExitCode, nil
@@ -188,6 +214,20 @@ func (s SSH) timeout() time.Duration {
 	return DefaultTimeout
 }
 
+// passwordNeeded: el servidor pide una contraseña que no se dio.
+func passwordNeeded(target string) error {
+	base := fmt.Sprintf("%v de %s", app.ErrNeedsPassword, text.Sanitize(target))
+	return app.WithSteps(fmt.Errorf("%w de %s: usa una llave, o conecta con --password-stdin", app.ErrNeedsPassword,
+		text.Sanitize(target)), base)
+}
+
+// ExecKeyOnly es Exec con una conexión nueva en la que solo vale la llave del
+// servidor: nunca la contraseña.
+func (s SSH) ExecKeyOnly(ctx context.Context, srv domain.Server, argv []string, in io.Reader, out io.Writer) (int, error) {
+	s.Batch, s.Offers = true, nil
+	return s.exec(ctx, srv, argv, in, out, false)
+}
+
 // connectError explica un fallo de ssh sin repetir nada que no sea su
 // propio mensaje (saneado).
 func connectError(target, stderr string, batch bool) error {
@@ -197,6 +237,8 @@ func connectError(target, stderr string, batch bool) error {
 		strings.Contains(stderr, "REMOTE HOST IDENTIFICATION HAS CHANGED"):
 		hint = "la huella del servidor no está en known_hosts o ha cambiado: conéctate una vez con «ssh " +
 			target + "» y compruébala (copysse nunca la acepta por ti)"
+	case strings.Contains(stderr, "Connection reset by"), strings.Contains(stderr, "Connection closed by"):
+		hint = "el servidor cortó la conexión: si hubo intentos fallidos, puede que la limite un rato; espera un minuto y repite"
 	case strings.Contains(stderr, "Permission denied"):
 		hint = "ssh no pudo autenticarse en " + target
 		if batch {

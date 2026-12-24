@@ -8,13 +8,13 @@ import (
 )
 
 // resolveServer elige un servidor cualquiera (personal o de grupo): el
-// nombrado o, sin nombre, el único o el de por defecto.
+// nombrado o, sin nombre, el que elige pickServer.
 func resolveServer(ctx context.Context, repo ServerRepo, name string) (domain.Server, error) {
 	list, err := repo.ListServers(ctx)
 	if err != nil {
 		return domain.Server{}, err
 	}
-	return pickServer(list, name, noServers, StepServers)
+	return pickServer(list, name, lastUsed(ctx, repo), noServers, StepServers)
 }
 
 // resolveFor elige el servidor de un espacio: para el personal, entre los
@@ -39,26 +39,54 @@ func resolveFor(ctx context.Context, repo ServerRepo, name, space string) (domai
 		}
 	}
 	if team != "" {
-		return pickServer(cands, name, func() error { return noTeamServer(team) }, StepTeams)
+		return pickServer(cands, name, "", func() error { return noTeamServer(team) }, StepTeams)
 	}
-	return pickServer(cands, name, noServers, StepServers)
+	return pickServer(cands, name, lastUsed(ctx, repo), noServers, StepServers)
 }
 
-// pickServer: el nombrado o, sin nombre, el único o el de por defecto. none
-// es el error sin ninguno y where, dónde se miran en la app.
-func pickServer(list []domain.Server, name string, none func() error, where NextStep) (domain.Server, error) {
-	for _, srv := range list {
-		if srv.Name == name || (name == "" && (srv.Default || len(list) == 1)) {
+// lastUsed es el último servidor usado, si repo lo recuerda.
+func lastUsed(ctx context.Context, repo ServerRepo) string {
+	m, ok := repo.(ServerMemory)
+	if !ok {
+		return ""
+	}
+	name, err := m.LastUsed(ctx)
+	if err != nil {
+		return ""
+	}
+	return name
+}
+
+// pickServer: el nombrado o, sin nombre, el fijado (Default), el último usado
+// o el único. none es el error sin ninguno y where, dónde se miran en la app.
+func pickServer(list []domain.Server, name, last string, none func() error, where NextStep) (domain.Server, error) {
+	if len(list) == 0 {
+		return domain.Server{}, none()
+	}
+	find := func(ok func(domain.Server) bool) (domain.Server, bool) {
+		for _, srv := range list {
+			if ok(srv) {
+				return srv, true
+			}
+		}
+		return domain.Server{}, false
+	}
+	if name != "" {
+		if srv, ok := find(func(s domain.Server) bool { return s.Name == name }); ok {
 			return srv, nil
 		}
+		return domain.Server{}, usageHint(fmt.Sprintf("no hay ningún servidor %q", name), " (míralos con «copysse server ls»)", where)
 	}
-	switch {
-	case len(list) == 0:
-		return domain.Server{}, none()
-	case name == "":
-		return domain.Server{}, usageHint("hay varios servidores", ": elige uno con --server", where)
+	if srv, ok := find(func(s domain.Server) bool { return s.Default }); ok {
+		return srv, nil
 	}
-	return domain.Server{}, usageHint(fmt.Sprintf("no hay ningún servidor %q", name), " (míralos con «copysse server ls»)", where)
+	if srv, ok := find(func(s domain.Server) bool { return s.Name == last }); ok {
+		return srv, nil
+	}
+	if len(list) == 1 {
+		return list[0], nil
+	}
+	return domain.Server{}, usageHint("hay varios servidores", ": elige uno con --server", where)
 }
 
 // flagsError es un error de uso sobre opciones de la terminal: cli las nombra

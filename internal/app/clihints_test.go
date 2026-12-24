@@ -63,9 +63,9 @@ func TestCLIHints(t *testing.T) {
 			"no hay ninguna conversación con el id abc que pasar"},
 		"nombre repetido": {func() error {
 			_, err := (&Servers{d: ServersDeps{Repo: serverList{list: []domain.Server{srvPersonal}}}}).Add(ctx,
-				ServerAddRequest{Server: domain.Server{Name: "vps", Target: "u@h"}})
+				ServerAddRequest{Server: domain.Server{Name: "vps", Target: "u@h"}}, nil)
 			return err
-		}, "ya hay un servidor vps; quítalo antes con «copysse server rm vps»", "ya hay un servidor vps"},
+		}, "ya hay un servidor vps; conéctate con «copysse server use vps» o quítalo antes con «copysse server forget vps»", "ya hay un servidor vps"},
 		"caducidad": {func() error { _, err := checkAccountRequest("", "", time.Minute); return err },
 			"--ttl debe estar entre 1h y 168h (7 días)", "la caducidad debe estar entre 1 hora y 7 días"},
 		"cuenta a un grupo": {func() error { _, err := checkAccountRequest("acme", "", 0); return err },

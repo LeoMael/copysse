@@ -113,7 +113,7 @@ func (a *API) StartServerUse(req ServerUseReq, spacePassphrase string) (string, 
 		if err != nil {
 			return outcome{}, err
 		}
-		res, err := s.Add(ctx, app.ServerAddRequest{Server: srv})
+		res, err := s.Add(ctx, app.ServerAddRequest{Server: srv, OpenPersonal: true}, c)
 		if err != nil {
 			return outcome{lines: hubFailure(err)}, err
 		}

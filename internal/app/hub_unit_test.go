@@ -377,8 +377,8 @@ func TestServerSetupRejects(t *testing.T) {
 	if _, err := s.Setup(ctx, ServerSetupRequest{Admin: "a@h"}, NewConfirmGate(true, []string{ConfirmServerSetup}, nil)); !errors.Is(err, ErrUsage) {
 		t.Fatalf("mismo nombre, otro destino: %v", err)
 	}
-	if serverNameFor("[::1]") != "1" || serverNameFor("...") != "servidor" || len(serverNameFor(strings.Repeat("a", 50))) != 32 {
-		t.Fatal("serverNameFor")
+	if domain.ServerNameFor("[::1]") != "1" || domain.ServerNameFor("...") != "servidor" || len(domain.ServerNameFor(strings.Repeat("a", 50))) != 32 {
+		t.Fatal("domain.ServerNameFor")
 	}
 	if _, err := (&Servers{}).Setup(ctx, ServerSetupRequest{}, nil); !errors.Is(err, ErrMisconfig) {
 		t.Fatal("sin provisioner")

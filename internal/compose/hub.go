@@ -8,6 +8,7 @@ import (
 
 	"copysse/internal/app"
 	"copysse/internal/ids"
+	"copysse/internal/infra/askpass"
 	"copysse/internal/infra/extstore"
 	"copysse/internal/infra/handoff"
 	"copysse/internal/infra/hub"
@@ -24,7 +25,8 @@ import (
 // wireHub construye Servers y Hub (docs/SERVIDOR.md §6): el ssh del sistema
 // sin pty, con BatchMode en --json y multiplexado fuera de Windows.
 func (g *Graph) wireHub(in *infra, o Options) (err error) {
-	g.ssh = remote.SSH{Batch: o.Batch, NoPTY: true, ControlDir: controlDir(), Masters: &remote.Masters{}}
+	g.ssh = remote.SSH{Batch: o.Batch, NoPTY: true, ControlDir: controlDir(), Masters: &remote.Masters{},
+		Offers: &remote.Offers{}, Persist: o.SSHPersist}
 	ssh := g.ssh
 	client := hub.Client{SSH: ssh, LockWait: hubLockWait()}
 	store := hubstate.Store{}
@@ -33,6 +35,7 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	repo := serverrepo.Repo{}
 	g.serversDeps = app.ServersDeps{Repo: repo, Admin: client, Prober: client, Keys: store, Me: me, Version: o.Version,
 		Cipher: space, Pass: space, Passphrases: phrases, Provisioner: client, SSHKeys: remote.Keys{}, TeamKeys: client,
+		Passwords: ssh, Conns: ssh, Hosts: ssh, KeyList: remote.Keys{}, KeyInstall: client, TerminalSSH: !o.Batch,
 		Upload: &app.CopysseUpload{Link: handoff.Link{SSH: ssh}, Audit: handoff.Link{SSH: ssh}, Self: uploadBinary(o), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 			Version: o.Version}}
 	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
@@ -145,7 +148,10 @@ func SweepScratch() {
 	}
 	scratch.Sweep(os.TempDir(), time.Now(), rule(hubScratchPrefix, staleHub), rule("copysse-import-", 0),
 		rule("copysse-ext-import-", 0), rule("copysse-ext-", 0), rule("copysse-ignorados-", 0),
-		rule(agy.UsageScratchPrefix, 0))
+		rule(agy.UsageScratchPrefix, 0), rule(askpass.ScratchPrefix, 0))
+	if d := controlDir(); d != "" {
+		scratch.Sweep(d, time.Now(), rule(askpass.ScratchPrefix, 0))
+	}
 }
 
 // hubScratch crea carpetas temporales privadas (0700) para los paquetes del

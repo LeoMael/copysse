@@ -13,8 +13,7 @@ Uso:
       push, pull y las cuentas nunca usan al administrador. Es idempotente.
       La orden como root se muestra antes y se acepta con --accept server_setup.
       La contraseña de sudo se pide en la terminal o, con --passphrase-stdin, es la
-      primera línea de la entrada estándar (después, la frase de tu espacio). Nunca
-      va en la línea de órdenes. Si no hay llave ssh, ofrece crear
+      primera línea de la entrada estándar. Nunca va en la línea de órdenes. Si no hay llave ssh, ofrece crear
       ~/.ssh/copysse_ed25519 (confirmación create_key).
       Una cuenta que ya existe solo se repara si la creó copysse. Una ajena no se
       toca; --adopt la usa igual (peligro: --accept adopt_user) si no tiene
@@ -35,13 +34,34 @@ Uso:
   copysse server setup ADMIN@HOST --team EQUIPO --list-members [--json]
       Lista las llaves del grupo (los nombres que usa --remove-member) y su tope, sin
       cambiar nada: las lee el propio usuario del grupo.
-  copysse server add NOMBRE DESTINO [--hub-dir RUTA] [--identity LLAVE] [--team EQUIPO] [--default]
-                       [--passphrase-stdin] [--json]
-      Registra un usuario que ya existe en el servidor, el que preparó server setup o
-      uno normal tuyo, sin administrador (DESTINO es usuario@host o un alias de
-      ~/.ssh/config). Crea el almacén si no existe y crea o abre tu espacio personal.
-      Con --team registra el usuario de ese grupo (copysse-EQUIPO@host), sin espacio
-      personal: después, «copysse team join EQUIPO».
+  copysse server add NOMBRE DESTINO [--identity LLAVE | --password-stdin] [--port N] [--host-key SHA256:…]
+                       [--hub-dir RUTA] [--team EQUIPO] [--default] [--passphrase-stdin] [--json]
+      Conecta con un servidor y lo recuerda, como cualquier cliente ssh: DESTINO es
+      usuario@host o un alias de ~/.ssh/config. No crea nada en él. En la terminal, si
+      hace falta la contraseña la pide ssh; --password-stdin la lee de la entrada
+      estándar (nunca se guarda ni va en la línea de órdenes). La huella de un servidor
+      nuevo la aceptas tú: con --json, el error host_key_unknown la trae y se repite con
+      --host-key. Con --team registra el usuario de ese grupo (copysse-EQUIPO@host):
+      después, «copysse team join EQUIPO». Con --passphrase-stdin, además, crea o abre tu
+      workspace «personal» con esa frase, como la v0.4.
+  copysse server use   NOMBRE [--no-connect] [--default | --no-default] [--password-stdin]
+                       [--host-key SHA256:…] [--json]
+      Conecta con un servidor de la lista y lo deja como el último usado, que es el que
+      se usa sin --server. --default lo fija (gana al último usado) y --no-default quita
+      esa marca.
+  copysse server disconnect [NOMBRE] [--json]
+      Cierra la conexión y lo deja en la lista. No borra nada.
+  copysse server forget NOMBRE [--keys keep|remove] [-y] [--json]
+      Lo quita de este equipo sin tocar el servidor. Las llaves de sus workspaces se
+      conservan aquí salvo que digas --keys remove.
+  copysse server install-key NOMBRE [--key RUTA] [--password-stdin] [-y] [--accept IDS] [--json]
+      «No volver a pedir la contraseña»: añade una llave de este equipo al usuario del
+      servidor, como ssh-copy-id, y comprueba que se entra solo con ella. Sin ninguna
+      llave, crea ~/.ssh/copysse_ed25519 (confirmaciones install_key y create_key).
+  copysse server keys [--json]
+      Las llaves ssh de ~/.ssh (de las privadas solo se lee la cabecera).
+  copysse server ssh-hosts [--json]
+      Los alias de ~/.ssh/config, con a dónde lleva cada uno. No conecta.
   copysse server ls    [--accounts] [--server S] [--json]
       --accounts muestra el registro de entregas de cuenta (lo mismo que server account ls).
   copysse server show  [--server S] [--team EQUIPO] [--versions ID] [--json]
@@ -89,6 +109,8 @@ Uso:
       Las cuentas subidas (entregas) y borrar una: su archivo cifrado y su línea del
       registro. La cuenta de cada equipo no se toca.
   copysse server rm    NOMBRE [--purge] [-y] [--accept purge] [--json]
+      Lo quita y borra siempre las llaves de sus workspaces de este equipo (para
+      conservarlas, server forget).
       Con el servidor de un grupo es salir del grupo en este equipo: se borran su
       registro y la llave del grupo (las conversaciones ya traídas se quedan) y tu
       llave ssh sigue en el servidor hasta que la quite el administrador. --purge

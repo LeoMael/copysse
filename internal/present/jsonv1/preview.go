@@ -55,11 +55,17 @@ func PreviewOf(p app.Preview) *Preview {
 	if v := localPreviewOf(p); v != nil {
 		return v
 	}
+	if v := connectPreviewOf(p); v != nil {
+		return v
+	}
 	switch v := p.(type) {
 	case *app.TeamPreview:
 		return &Preview{Kind: v.Action, Server: v.Server.Name, Target: v.Server.Target, Space: v.Team, Team: v.Team,
 			Member: san(v.Member.Label())}
 	case *app.ServerPreview:
+		if v.Forget {
+			return &Preview{Kind: "server_forget", Server: v.Server.Name, Target: v.Server.Target}
+		}
 		return &Preview{Kind: "server_rm", Server: v.Server.Name, Target: v.Server.Target, Purge: v.Purge, Team: v.Server.Team}
 	case *app.ServerKeyPreview:
 		return &Preview{Kind: "server_key", NewKey: true}

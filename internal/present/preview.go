@@ -70,5 +70,5 @@ func serverSessionPreview(p app.Preview, o PlanOptions) Lines {
 	case *app.ServerSessionRmPreview:
 		return ServerSessionRmPreview(v)
 	}
-	return nil
+	return connectPreview(p)
 }

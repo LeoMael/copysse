@@ -53,7 +53,7 @@ func newTeamFlow(t *testing.T) (*flow, string) {
 
 func (m *flowMachine) addTeam(t *testing.T) {
 	t.Helper()
-	if _, err := m.graph().Servers.Add(context.Background(), app.ServerAddRequest{Server: teamServer}); err != nil {
+	if _, err := m.graph().Servers.Add(context.Background(), app.ServerAddRequest{Server: teamServer}, nil); err != nil {
 		t.Fatal(err)
 	}
 }

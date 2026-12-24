@@ -138,7 +138,7 @@ func (a *API) StartTeamJoin(req TeamJoinReq, groupPassphrase string) (string, er
 			if err != nil {
 				return outcome{}, err
 			}
-			if _, err := srv.Add(ctx, app.ServerAddRequest{Server: *add}); err != nil {
+			if _, err := srv.Add(ctx, app.ServerAddRequest{Server: *add}, c); err != nil {
 				return outcome{lines: hubFailure(err)}, err
 			}
 		}

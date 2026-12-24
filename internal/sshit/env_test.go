@@ -131,7 +131,8 @@ func (w *world) start() {
 	w.waitFile("/config/sshd/sshd_config")
 	w.exec("apk add --no-cache tmux git >/dev/null 2>&1 || true")
 	out, err := exec.Command("podman", "exec", "-d", w.name, "/usr/sbin/sshd.pam", "-D", "-e", "-f", "/config/sshd/sshd_config",
-		"-o", "Port=2223", "-o", "PidFile=/run/sshd-root.pid", "-h", "/config/ssh_host_keys/ssh_host_ed25519_key").CombinedOutput()
+		"-o", "Port=2223", "-o", "PasswordAuthentication=yes",
+		"-o", "PerSourcePenalties=no", "-o", "PidFile=/run/sshd-root.pid", "-h", "/config/ssh_host_keys/ssh_host_ed25519_key").CombinedOutput()
 	if err != nil {
 		w.t.Fatalf("sshd como root: %v %s", err, out)
 	}

@@ -148,7 +148,7 @@ func (m *flowMachine) has(s string) bool {
 func gate(yes bool, accept ...string) *app.ConfirmGate { return app.NewConfirmGate(yes, accept, nil) }
 
 func (m *flowMachine) add(t *testing.T) *app.ServerAddResult {
-	res, err := m.graph(flowPass).Servers.Add(context.Background(), app.ServerAddRequest{Server: domain.Server{Name: "vps", Target: "leo@vps"}})
+	res, err := m.graph(flowPass).Servers.Add(context.Background(), app.ServerAddRequest{Server: domain.Server{Name: "vps", Target: "leo@vps"}, OpenPersonal: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

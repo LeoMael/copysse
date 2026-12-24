@@ -136,12 +136,12 @@ func TestAddTeamChecks(t *testing.T) {
 		// Prueba real en el VPS: --team --default daba "default":false.
 		{Name: "g4", Target: "copysse-acme@vps", Team: "acme", Default: true},
 	} {
-		if _, err := s.Add(ctx, ServerAddRequest{Server: srv}); !errors.Is(err, ErrUsage) {
+		if _, err := s.Add(ctx, ServerAddRequest{Server: srv}, nil); !errors.Is(err, ErrUsage) {
 			t.Errorf("%s: %v", srv.Target, err)
 		}
 	}
 	s.d.Prober = noGateProber{}
-	if _, err := s.Add(ctx, ServerAddRequest{Server: domain.Server{Name: "g3", Target: "copysse-acme@vps", Team: "acme"}}); err == nil {
+	if _, err := s.Add(ctx, ServerAddRequest{Server: domain.Server{Name: "g3", Target: "copysse-acme@vps", Team: "acme"}}, nil); err == nil {
 		t.Error("sin la puerta (gate=1) no se registra")
 	}
 	if list, _ := repo.ListServers(ctx); len(list) != 0 {

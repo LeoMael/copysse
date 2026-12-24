@@ -13,7 +13,7 @@ import (
 const stopTimeout = 2 * time.Second
 
 // Masters son los servidores con los que un proceso abrió (o usó) una
-// conexión maestra de ssh, que seguiría viva 60 s después de él. El valor
+// conexión maestra de ssh, que seguiría viva un rato después de él. El valor
 // cero sirve; se comparte con un puntero.
 type Masters struct {
 	mu   sync.Mutex
@@ -29,7 +29,7 @@ func (m *Masters) add(s domain.Server) {
 	if m.seen == nil {
 		m.seen = map[string]domain.Server{}
 	}
-	m.seen[s.Target] = s
+	m.seen[serverKey(s)] = s
 }
 
 func (m *Masters) take() []domain.Server {
@@ -55,12 +55,8 @@ func (s SSH) StopMasters(ctx context.Context) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, _ = withAllowedEnv(s.Runner).Run(ctx, sys.Cmd{Bin: s.bin(), Args: s.stopArgs(srv), Timeout: stopTimeout})
+			_, _ = withAllowedEnv(s.Runner).Run(ctx, sys.Cmd{Bin: s.bin(), Args: s.controlArgs("stop", srv), Timeout: stopTimeout})
 		}()
 	}
 	wg.Wait()
-}
-
-func (s SSH) stopArgs(srv domain.Server) []string {
-	return []string{"-O", "stop", "-o", "BatchMode=yes", "-o", "ControlPath=" + s.ControlDir + "/%C", "--", srv.Target}
 }

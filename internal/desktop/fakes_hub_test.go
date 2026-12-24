@@ -34,7 +34,7 @@ func (f *fakeServers) Check(ctx context.Context, _ string, c app.Confirmer) (*ap
 func (f *fakeServers) Setup(ctx context.Context, r app.ServerSetupRequest, c app.Confirmer) (*app.ServerSetupResult, error) {
 	return f.setup(ctx, r, c)
 }
-func (f *fakeServers) Add(ctx context.Context, r app.ServerAddRequest) (*app.ServerAddResult, error) {
+func (f *fakeServers) Add(ctx context.Context, r app.ServerAddRequest, _ app.Confirmer) (*app.ServerAddResult, error) {
 	return f.add(ctx, r)
 }
 func (f *fakeServers) Remove(ctx context.Context, n string, purge bool, c app.Confirmer) (*app.ServerRemoveResult, error) {

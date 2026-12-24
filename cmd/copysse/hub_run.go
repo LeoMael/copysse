@@ -77,6 +77,9 @@ func (c *cli) hubRun(ctx context.Context, name string, hf *hubFlags, run func(*e
 	if err != nil {
 		return c.hubFail(name, hf, err)
 	}
+	if hf.server != "" {
+		e.servers.Remember(ctx, hf.server)
+	}
 	if hf.json {
 		env := jsonv1.Envelope{OK: true, Cmd: name, Data: out.data, Warnings: out.warnings, Chosen: jsonv1.ChosenOf(gate.Chosen())}
 		return jsonv1.Encode(c.out, env)

@@ -11,8 +11,11 @@ import (
 // arreglar sus permisos), para mostrarlo antes de confirmar.
 type ServerPreview struct {
 	Server domain.Server
-	Purge  bool          // se borrará el almacén entero del servidor
-	Checks []DoctorCheck // comprobación (server check)
+	Purge  bool // se borrará el almacén entero del servidor
+	// KeepKeys: las llaves de sus workspaces se quedan en este equipo (server forget).
+	KeepKeys bool
+	Forget   bool          // es server forget
+	Checks   []DoctorCheck // comprobación (server check)
 }
 
 func (*ServerPreview) isPreview() {}

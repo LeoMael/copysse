@@ -34,12 +34,22 @@ type ServersDeps struct {
 	// Upload, opcional, sube este copysse al servidor (server check
 	// --install-copysse).
 	Upload *CopysseUpload
+	// Lo de conectar (docs/API_v0.5.0.md §1), todo opcional: la contraseña,
+	// el estado de la conexión, los alias y las llaves de ~/.ssh, y añadir
+	// una llave al servidor.
+	Passwords  SSHPasswords
+	Conns      SSHConnections
+	Hosts      SSHConfigHosts
+	KeyList    SSHKeyLister
+	KeyInstall KeyInstaller
+	// TerminalSSH: ssh tiene una terminal en la que preguntar él mismo.
+	TerminalSSH bool
 	// Version es la de este copysse ("" = no se sabe).
 	Version string
 	Clock   func() time.Time
 }
 
-// Servers registra servidores, conecta su espacio personal y los revisa
+// Servers registra servidores, conecta con ellos y los revisa
 // (docs/SERVIDOR.md §6). Se construye con NewServers.
 type Servers struct{ d ServersDeps }
 
@@ -57,54 +67,96 @@ func NewServers(d ServersDeps) (*Servers, error) {
 // ServerAddRequest es `server add`.
 type ServerAddRequest struct {
 	Server domain.Server
+	ConnectOptions
+	// OpenPersonal, además, crea o abre «personal» con su frase, como hacía
+	// la v0.4 (server add --passphrase-stdin; lo usan SSHorus y los scripts).
+	OpenPersonal bool
 }
 
-// ServerAddResult dice si el espacio personal se creó o ya existía.
+// ServerAddResult es el servidor registrado y cómo se entró.
 type ServerAddResult struct {
-	Server  domain.Server
-	Space   string
-	Created bool
+	Server   domain.Server
+	Auth     string // AuthByKey, AuthByPassword o AuthBySSH
+	Conn     domain.ConnState
+	LastUsed bool
+	Space    string // el espacio que se abrió ("" si ninguno) o el grupo
+	Created  bool   // ese espacio no existía
 }
 
-// Add comprueba el servidor (una llamada ssh), crea el almacén y el espacio
-// personal si no existen (frase nueva) o lo abre (frase existente), guarda
-// la identidad en este equipo y registra el servidor.
-func (s *Servers) Add(ctx context.Context, req ServerAddRequest) (*ServerAddResult, error) {
+// Add comprueba que se entra en el servidor y que tiene lo básico, y lo
+// registra como el último usado. No crea nada en él (salvo OpenPersonal).
+func (s *Servers) Add(ctx context.Context, req ServerAddRequest, c Confirmer) (*ServerAddResult, error) {
 	srv := req.Server
-	if err := srv.Validate(); err != nil {
-		return nil, usageError("%v", err)
-	}
-	list, err := s.d.Repo.ListServers(ctx)
-	if err != nil {
+	if err := s.checkNew(ctx, req); err != nil {
 		return nil, err
 	}
-	for _, o := range list {
-		if o.Name == srv.Name {
-			return nil, usageHint("ya hay un servidor "+srv.Name, "; quítalo antes con «copysse server rm "+srv.Name+"»", StepServers)
-		}
-	}
-	if err := checkTeamTarget(srv); err != nil {
-		return nil, err
-	}
-	f, err := s.requireBasics(ctx, srv)
+	var f *ServerFacts
+	err := s.dial(ctx, srv, req.ConnectOptions, c, func(ctx context.Context) (err error) {
+		f, err = s.requireBasics(ctx, srv)
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}
 	if srv.Team != "" {
 		return s.addTeam(ctx, srv, f)
 	}
-	created, identity, err := s.connectSpace(ctx, srv, domain.PersonalSpace)
-	if err != nil {
-		return nil, err
+	res := &ServerAddResult{Server: srv, Auth: authOf(req), LastUsed: true}
+	if req.OpenPersonal {
+		if err := s.openPersonal(ctx, srv, res); err != nil {
+			return nil, err
+		}
 	}
-	if err := s.d.Keys.SaveKey(ctx, srv.Name, domain.PersonalSpace, identity); err != nil {
-		return nil, fmt.Errorf("guardar la llave del espacio: %w", err)
-	}
-	srv.Default = srv.Default || len(list) == 0
 	if err := s.d.Repo.SaveServer(ctx, srv); err != nil {
 		return nil, err
 	}
-	return &ServerAddResult{Server: srv, Space: domain.PersonalSpace, Created: created}, nil
+	res.Conn = s.state(ctx, srv)
+	return res, s.remember(ctx, srv)
+}
+
+// checkNew valida un servidor que se va a registrar, sin conectar.
+func (s *Servers) checkNew(ctx context.Context, req ServerAddRequest) error {
+	srv := req.Server
+	if err := srv.Validate(); err != nil {
+		return usageError("%v", err)
+	}
+	if req.OpenPersonal && req.Password {
+		return flagsError("--password-stdin y --passphrase-stdin no van juntos", "conecta primero y abre después tu workspace")
+	}
+	list, err := s.d.Repo.ListServers(ctx)
+	if err != nil {
+		return err
+	}
+	for _, o := range list {
+		if o.Name == srv.Name {
+			return usageHint("ya hay un servidor "+srv.Name, "; conéctate con «copysse server use "+srv.Name+"» o quítalo antes "+
+				"con «copysse server forget "+srv.Name+"»", StepServers)
+		}
+	}
+	return checkTeamTarget(srv)
+}
+
+func authOf(req ServerAddRequest) string {
+	switch {
+	case req.Password:
+		return AuthByPassword
+	case req.Server.Identity != "":
+		return AuthByKey
+	}
+	return AuthBySSH
+}
+
+// openPersonal crea o abre el espacio personal y guarda su llave aquí.
+func (s *Servers) openPersonal(ctx context.Context, srv domain.Server, res *ServerAddResult) error {
+	created, identity, err := s.connectSpace(ctx, srv, domain.PersonalSpace)
+	if err != nil {
+		return err
+	}
+	if err := s.d.Keys.SaveKey(ctx, srv.Name, domain.PersonalSpace, identity); err != nil {
+		return fmt.Errorf("guardar la llave del espacio: %w", err)
+	}
+	res.Space, res.Created = domain.PersonalSpace, created
+	return nil
 }
 
 // addTeam registra el usuario de un grupo (copysse-<grupo>@host): no tiene
@@ -120,7 +172,7 @@ func (s *Servers) addTeam(ctx context.Context, srv domain.Server, f *ServerFacts
 	if err := s.d.Repo.SaveServer(ctx, srv); err != nil {
 		return nil, err
 	}
-	return &ServerAddResult{Server: srv, Space: srv.Team}, nil
+	return &ServerAddResult{Server: srv, Auth: AuthBySSH, Conn: s.state(ctx, srv), Space: srv.Team}, nil
 }
 
 // requireBasics falla con CheckFailed si faltan las órdenes del almacén;
@@ -173,8 +225,11 @@ func (s *Servers) spaces() spaceOpener {
 
 // ServerEntry es una fila de `server ls`.
 type ServerEntry struct {
-	Server domain.Server
-	Spaces []string // espacios con llave en este equipo
+	Server   domain.Server
+	Spaces   []string // espacios con llave en este equipo
+	LastUsed bool
+	Conn     domain.ConnState
+	Resolved *domain.SSHHost // a dónde lleva según ssh (nil si no se sabe)
 }
 
 // List devuelve los servidores registrados (sin conectarse).
@@ -183,19 +238,26 @@ func (s *Servers) List(ctx context.Context) ([]ServerEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	last := lastUsed(ctx, s.d.Repo)
 	out := make([]ServerEntry, 0, len(list))
 	for _, srv := range list {
 		spaces, err := s.d.Keys.KnownSpaces(ctx, srv.Name)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, ServerEntry{Server: srv, Spaces: spaces})
+		e := ServerEntry{Server: srv, Spaces: spaces, LastUsed: srv.Name == last, Conn: s.state(ctx, srv)}
+		if s.d.Hosts != nil {
+			if h, ok := s.d.Hosts.ResolveTarget(ctx, srv); ok {
+				e.Resolved = &h
+			}
+		}
+		out = append(out, e)
 	}
 	return out, nil
 }
 
-// Resolve elige el servidor: el nombrado o, sin nombre, el único o el de
-// por defecto.
+// Resolve elige el servidor: el nombrado o, sin nombre, el fijado, el último
+// usado o el único.
 func (s *Servers) Resolve(ctx context.Context, name string) (domain.Server, error) {
 	return resolveServer(ctx, s.d.Repo, name)
 }

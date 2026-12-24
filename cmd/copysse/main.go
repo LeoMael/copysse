@@ -16,6 +16,7 @@ import (
 	"strings"
 
 	"copysse/internal/compose"
+	"copysse/internal/infra/askpass"
 	"copysse/internal/infra/launcher"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/text"
@@ -40,7 +41,7 @@ Uso:
 {{EXTSYNOPSIS}}
                          (mira "copysse ext help")
 
-  copysse server ...     tu servidor SSH propio: setup, add, ls, show, chat rm, sessions, session, account, check, key, rm (mira "copysse server help")
+  copysse server ...     tu servidor SSH propio: add, use, disconnect, forget, install-key, keys, ssh-hosts, setup, ls, show, chat rm, sessions, session, account, check, key, rm (mira "copysse server help")
   copysse push / pull    sube y baja conversaciones cifradas (y, con --account, la sesión de una cuenta)
   copysse team ...       grupos en tu servidor: init, join, ls, repair (mira "copysse team help")
   copysse handoff ...    pasar el trabajo al servidor y traerlo de vuelta (mira "copysse handoff help")
@@ -68,9 +69,13 @@ cambiar entre versiones.
 `
 
 func main() {
+	// Lo primero: si lo lanzó ssh para pedir la contraseña, solo contesta.
 	// Multi-call: si se llamó como el lanzador de una cuenta (claude2,
 	// claude2.exe) o como `copysse launch CMD -- ARGS`, abre la herramienta
 	// (internal/infra/launcher).
+	if code, ok := askpass.Main(os.Args, os.Getenv, os.Stdout); ok {
+		os.Exit(code)
+	}
 	if code, ok := launcher.Main(os.Args); ok {
 		os.Exit(code)
 	}

@@ -61,6 +61,8 @@ type Options struct {
 	// Batch (--json): ssh nunca pregunta (BatchMode) y las frases de paso
 	// solo llegan por la entrada estándar (PassphraseStdin).
 	Batch bool
+	// SSHPersist es lo que vive sin uso la conexión con un servidor (0 = 60 s).
+	SSHPersist time.Duration
 	// PassphraseStdin lee cada frase de paso como una línea de stdin.
 	PassphraseStdin bool
 }

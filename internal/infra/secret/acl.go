@@ -19,3 +19,7 @@ func icaclsArgs(path, who string, dir bool) []string {
 // escribirlo: permisos 0600 o, en Windows, ACL solo para el usuario actual.
 // Es el fsx.FileHook que se inyecta en los adaptadores (SecretHook).
 func RestrictNewFile(f *os.File) (*os.File, error) { return restrictOpenFile(f) }
+
+// RestrictDir deja una carpeta solo para el usuario actual (0700 o, en
+// Windows, su ACL).
+func RestrictDir(dir string) error { return restrictDir(dir) }

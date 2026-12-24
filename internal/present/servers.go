@@ -24,15 +24,7 @@ func ServerAddResult(r *app.ServerAddResult) Lines {
 			{Kind: KindInfo, Text: fmt.Sprintf("Únete con «copysse team join %s --accept %s» (te pedirá la frase del grupo).",
 				san(t), domain.ConfirmTeamShare)}}
 	}
-	what := "Conectado a tu espacio en"
-	if r.Created {
-		what = "Creado tu espacio en"
-	}
-	out := Lines{{Kind: KindOK, Text: fmt.Sprintf("✓ %s %s (%s).", what, san(r.Server.Name), san(r.Server.Target))}}
-	if r.Created {
-		out = out.add(KindInfo, "La frase de paso no se guarda: la necesitarás en cada equipo nuevo.")
-	}
-	return out
+	return connectedLines(r)
 }
 
 // ServerList dibuja `server ls`.
@@ -43,14 +35,7 @@ func ServerList(list []app.ServerEntry) Lines {
 	}
 	var out Lines
 	for _, e := range list {
-		def := ""
-		if e.Server.Default {
-			def = " (por defecto)"
-		}
-		if e.Server.Team != "" {
-			def = " (grupo " + san(e.Server.Team) + ")"
-		}
-		out = out.add(KindInfo, fmt.Sprintf("%s%s  %s  %s  espacios: %s", san(e.Server.Name), def, san(e.Server.Target),
+		out = out.add(KindInfo, fmt.Sprintf("%s%s  %s  %s  espacios: %s", san(e.Server.Name), serverMarks(e), san(e.Server.Target),
 			san(e.Server.Hub()), Dash(strings.Join(e.Spaces, ", "))))
 	}
 	return out
@@ -97,6 +82,9 @@ func ServerChecks(r *app.ServerCheckResult) Lines {
 func ServerPreview(pv *app.ServerPreview) Lines {
 	if pv.Checks != nil {
 		return ServerChecks(&app.ServerCheckResult{Checks: pv.Checks})
+	}
+	if pv.Forget {
+		return forgetPreview(pv)
 	}
 	if t := pv.Server.Team; t != "" {
 		return info(fmt.Sprintf("Saldrás del grupo %s en este equipo: se olvida su servidor %s (%s) y se borran la llave "+

@@ -145,7 +145,7 @@ func (s *Servers) setupPersonal(ctx context.Context, req ServerSetupRequest, c C
 	if err := gateAsk(ctx, c, pv, setupConfirmations(pv, req.Adopt)...); err != nil {
 		return nil, err
 	}
-	res, err := s.runSetup(ctx, admin, srv, preq, pv, true)
+	res, err := s.runSetup(ctx, admin, srv, preq, pv, true, c)
 	return res, userAccountError(err, req.Admin, preq.User)
 }
 
@@ -189,7 +189,7 @@ func userAccountError(err error, admin, user string) error {
 // runSetup crea la llave si hace falta, prepara el usuario como root y, con
 // local (la llave es de este equipo), registra el servidor.
 func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq ProvisionRequest, pv *ServerSetupPreview,
-	local bool) (*ServerSetupResult, error) {
+	local bool, c Confirmer) (*ServerSetupResult, error) {
 	res := &ServerSetupResult{Preview: pv}
 	key := pv.Key
 	if key == nil && local {
@@ -230,12 +230,12 @@ func (s *Servers) runSetup(ctx context.Context, admin, srv domain.Server, preq P
 	if !local {
 		return res, nil
 	}
-	return res, s.register(ctx, srv, res)
+	return res, s.register(ctx, srv, res, c)
 }
 
 // register da de alta el servidor con el usuario dedicado (la conexión con
 // la llave se comprueba ahí) o, si ya estaba igual, no hace nada.
-func (s *Servers) register(ctx context.Context, srv domain.Server, res *ServerSetupResult) error {
+func (s *Servers) register(ctx context.Context, srv domain.Server, res *ServerSetupResult, c Confirmer) error {
 	list, err := s.d.Repo.ListServers(ctx)
 	if err != nil {
 		return err
@@ -254,7 +254,7 @@ func (s *Servers) register(ctx context.Context, srv domain.Server, res *ServerSe
 		}
 		return nil
 	}
-	added, err := s.Add(ctx, ServerAddRequest{Server: srv})
+	added, err := s.Add(ctx, ServerAddRequest{Server: srv}, c)
 	res.Registered = added
 	return err
 }
@@ -275,7 +275,7 @@ func setupTargets(req ServerSetupRequest) (domain.Server, domain.Server, error) 
 	host := req.Admin[at+1:]
 	name := req.Name
 	if name == "" {
-		name = serverNameFor(host)
+		name = domain.ServerNameFor(host)
 	}
 	srv := domain.Server{Name: name, Target: user + "@" + host, HubDir: req.HubDir, Default: req.Default}
 	if err := srv.Validate(); err != nil {
@@ -292,31 +292,6 @@ func userOf(req ServerSetupRequest) string {
 		return DefaultServerUser
 	}
 	return req.User
-}
-
-// serverNameFor es un nombre de servidor válido a partir del equipo.
-func serverNameFor(host string) string {
-	host = strings.ToLower(strings.Trim(host, "[]"))
-	if i := strings.IndexByte(host, '.'); i > 0 {
-		host = host[:i]
-	}
-	var b strings.Builder
-	for _, r := range host {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
-			b.WriteRune(r)
-		default:
-			b.WriteByte('-')
-		}
-	}
-	n := strings.Trim(b.String(), "-")
-	if len(n) > 32 {
-		n = n[:32]
-	}
-	if n == "" {
-		return "servidor"
-	}
-	return n
 }
 
 // hubRel es la carpeta del almacén relativa a la del usuario, limpia (sin

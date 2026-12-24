@@ -6,9 +6,15 @@ import (
 
 // ServerAddData es `server add`.
 type ServerAddData struct {
-	Name    string `json:"name"`
-	Target  string `json:"target"`
-	Default bool   `json:"default"`
+	Name       string `json:"name"`
+	Target     string `json:"target"`
+	Port       int    `json:"port"` // 0 = el de ssh
+	Identity   string `json:"identity"`
+	Default    bool   `json:"default"`
+	LastUsed   bool   `json:"last_used"`
+	Auth       string `json:"auth"` // key | password | ssh
+	Connection string `json:"connection"`
+	// Space y Created solo con --passphrase-stdin (o el grupo, con --team).
 	Space   string `json:"space"`
 	Created bool   `json:"created"`
 	Team    string `json:"team,omitempty"` // el servidor es el usuario de ese grupo
@@ -17,18 +23,24 @@ type ServerAddData struct {
 // ServerAdd traduce el resultado de Servers.Add.
 func ServerAdd(r *app.ServerAddResult) ServerAddData {
 	return ServerAddData{Name: r.Server.Name, Target: r.Server.Target, Default: r.Server.Default, Space: r.Space, Created: r.Created,
-		Team: r.Server.Team}
+		Team: r.Server.Team, Port: r.Server.Port, Identity: r.Server.Identity, LastUsed: r.LastUsed, Auth: r.Auth, Connection: string(r.Conn)}
 }
 
 // ServerEntry es una fila de `server ls`.
 type ServerEntry struct {
-	Name     string   `json:"name"`
-	Target   string   `json:"target"`
-	Default  bool     `json:"default"`
-	HubDir   string   `json:"hub_dir"`
-	Identity string   `json:"identity,omitempty"`
-	Spaces   []string `json:"spaces"`
-	Team     string   `json:"team,omitempty"` // el servidor es el usuario de ese grupo
+	Name     string `json:"name"`
+	Target   string `json:"target"`
+	Default  bool   `json:"default"`
+	HubDir   string `json:"hub_dir"`
+	Port     int    `json:"port"` // 0 = el de ssh
+	LastUsed bool   `json:"last_used"`
+	// Connection: connected, closed o unknown (se mira sin red).
+	Connection string `json:"connection"`
+	// Resolved: a dónde lleva según ssh -G (no va si no se sabe).
+	Resolved *ResolvedTarget `json:"resolved,omitempty"`
+	Identity string          `json:"identity,omitempty"`
+	Spaces   []string        `json:"spaces"`
+	Team     string          `json:"team,omitempty"` // el servidor es el usuario de ese grupo
 }
 
 // ServerListData es `server ls`.
@@ -45,7 +57,8 @@ func ServerList(list []app.ServerEntry) ServerListData {
 			spaces = []string{}
 		}
 		out.Servers = append(out.Servers, ServerEntry{Name: e.Server.Name, Target: e.Server.Target, Default: e.Server.Default,
-			HubDir: e.Server.Hub(), Identity: e.Server.Identity, Spaces: spaces, Team: e.Server.Team})
+			HubDir: e.Server.Hub(), Identity: e.Server.Identity, Spaces: spaces, Team: e.Server.Team,
+			Port: e.Server.Port, LastUsed: e.LastUsed, Connection: string(e.Conn), Resolved: resolvedOf(e.Resolved)})
 	}
 	return out
 }
