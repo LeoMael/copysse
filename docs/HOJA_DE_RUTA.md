@@ -2,11 +2,13 @@
 
 Estado del proyecto y decisiones ya tomadas para lo que viene. Si se pierde el contexto de una sesión, se retoma desde aquí.
 
-Fecha: 2026-12-01.
+Fecha: 2026-12-24.
 
-## 1. Estado actual (v0.4.0, sin publicar)
+## 1. Estado actual (v0.4.1 publicada; v0.5.0 en curso)
 
-La v0.3.1 es la última versión publicada ([NOTAS_v0.3.1.md](NOTAS_v0.3.1.md)). La v0.4.0 está hecha en la rama `dev-0.4.0`, salvo publicarla y probarla en el VPS ([NOTAS_v0.4.0.md](NOTAS_v0.4.0.md), [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md)). Para usar el servidor, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
+**v0.5.0**, en la rama `dev-0.5.0`: diseño en [DISENO_v0.5.0.md](DISENO_v0.5.0.md) y especificación en [API_v0.5.0.md](API_v0.5.0.md) (bloques A a E).
+
+La v0.4.1 es la última versión publicada ([NOTAS_v0.4.1.md](NOTAS_v0.4.1.md)). De la v0.4.0 falta probarla en el VPS ([NOTAS_v0.4.0.md](NOTAS_v0.4.0.md), [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md)). Para usar el servidor, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
 
 - **Herramientas:** Claude Code (completo), Codex, Antigravity CLI y OpenCode. Para cada una: cuentas múltiples, inicio de sesión, conversaciones y extensiones, según lo que permita.
 - **App de escritorio:** menú de seis (Inicio, Gestión, Llevar, Traer, Servidor, Este equipo), sin selector global de herramienta. Ver [UX_DESKTOP.md](UX_DESKTOP.md).

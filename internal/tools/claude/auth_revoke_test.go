@@ -10,6 +10,7 @@ import (
 )
 
 func TestRevokeGuide(t *testing.T) {
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	tool := newTestTool(t, nil)
 	g := tool.RevokeGuide(domain.Account{Tool: domain.ToolClaude, Name: "w", Home: "/h/.claude-w"})
 	for _, want := range []string{"CLAUDE_CONFIG_DIR=/h/.claude-w claude auth logout", "NO está documentado", "copysse auth forget --account w"} {
