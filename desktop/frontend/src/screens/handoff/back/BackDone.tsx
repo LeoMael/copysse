@@ -11,7 +11,8 @@ export function chatText(back: HandoffReturn): string {
   if (back.chat === "forked") {
     return `La conversación también cambió aquí: la del servidor ocupa su sitio y la tuya sigue entera como una aparte (${back.forkId}).`;
   }
-  return "La conversación ya está aquí, con lo que hizo el agente: continúala como siempre.";
+  const saved = back.savedSpace ? ` También se guardó en el workspace ${back.savedSpace} (versión ${back.savedRev}).` : "";
+  return `La conversación ya está aquí, con lo que hizo el agente: continúala como siempre.${saved}`;
 }
 
 /** Terminado sin conflictos: el trabajo ya está aquí, sin commit, para revisarlo. */

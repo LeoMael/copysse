@@ -2,7 +2,7 @@
 // Go y en TS. Ninguno lleva secretos: la llave de acceso la lee el backend y viaja por la entrada de ssh.
 import type { Check, Line } from "./types";
 
-export type HandoffAuth = "auto" | "none" | "token";
+export type HandoffAuth = "auto" | "none" | "login" | "token";
 export type HandoffSnapshot = "" | "git" | "rsync";
 
 /** Petición de HandoffPreview y StartHandoff (`copysse handoff SERVIDOR [ID]`). */
@@ -25,6 +25,24 @@ export interface HandoffReq {
   /** Archivos ignorados que se llevan también (rutas de este equipo dentro del proyecto). Confirmación de peligro. */
   files: string[];
   /** Reemplazar el traspaso del mismo proyecto que sigue allí. Confirmación de peligro. */
+  replace: boolean;
+}
+
+/** Petición de StartServerRun (`copysse server run`): usar en el servidor una conversación guardada en él. */
+export interface ServerRunReq {
+  server: string;
+  /** El workspace ("" con algo suelto). */
+  space: string;
+  /** herramienta:id (con @N, otra versión) o el l-… de algo suelto. */
+  chat: string;
+  /** La cuenta de aquí a la que volverá ("" = la principal). */
+  account: string;
+  /** La carpeta del proyecto que se lleva ("" con noProject). */
+  project: string;
+  noProject: boolean;
+  remoteAccount: string;
+  auth: HandoffAuth;
+  /** Reemplazar el trabajo que siga allí. Confirmación de peligro. */
   replace: boolean;
 }
 
@@ -157,6 +175,9 @@ export interface HandoffReturn {
   keepAuth: boolean;
   /** Qué pasó con la memoria nueva del proyecto ("" si no trajo memoria). */
   memory: "unchanged" | "installed" | "skipped" | "";
+  /** El workspace del que salió y la versión que se guardó en él ("" y 0 si no se guardó). */
+  savedSpace: string;
+  savedRev: number;
   /** Avisos de la vuelta (p. ej. otras conversaciones de la carpeta de trabajo que se borraron con ella). */
   warnings: Line[];
 }

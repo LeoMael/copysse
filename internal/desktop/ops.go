@@ -52,6 +52,8 @@ type outcome struct {
 	// handoff y back: el traspaso hecho o lo que volvió (DoneEvent).
 	handoff *HandoffStarted
 	back    *HandoffReturn
+	// secretCode: el código de emparejar (DoneEvent.SecretCode).
+	secretCode string
 }
 
 // runner ejecuta el caso de uso de una operación con c como Confirmer.
@@ -109,7 +111,7 @@ func (a *API) lookup(opID string) (*op, bool) {
 func (o *op) finish(res outcome, err error) {
 	if err == nil {
 		o.events.Emit(EventDone, DoneEvent{OpID: o.id, Lines: lines(res.lines), Resume: orEmpty(res.resume),
-			ResumeFork: orEmpty(res.forkOf), MemberKeys: orEmpty(res.memberKeys), Handoff: res.handoff, Back: res.back})
+			ResumeFork: orEmpty(res.forkOf), MemberKeys: orEmpty(res.memberKeys), Handoff: res.handoff, Back: res.back, SecretCode: res.secretCode})
 		return
 	}
 	last := present.ErrorLine(userError(err))

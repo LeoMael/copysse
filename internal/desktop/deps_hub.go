@@ -34,6 +34,7 @@ type WorkspacesService interface {
 	List(ctx context.Context, req app.WorkspaceListRequest) (*app.WorkspaceListResult, error)
 	New(ctx context.Context, req app.WorkspaceNewRequest, c app.Confirmer) (*app.WorkspaceResult, error)
 	Open(ctx context.Context, req app.WorkspaceOpenRequest) (*app.WorkspaceResult, error)
+	Pair(ctx context.Context, req app.WorkspacePairRequest) (*app.WorkspacePairResult, error)
 	Remove(ctx context.Context, req app.WorkspaceRemoveRequest, c app.Confirmer) (*app.WorkspaceRemoveResult, error)
 }
 
@@ -81,7 +82,7 @@ type ContentService interface {
 
 // HubDeps son las dependencias del servidor propio. Servers, Hub, Team,
 // Handoff, Content, Workspaces, Loose y Summary sirven para las lecturas y para
-// lo que no pide frases; With, TeamWith, WorkspacesWith y LooseWith dan los
+// lo que no pide frases; With, TeamWith, WorkspacesWith, LooseWith y RunsWith dan los
 // mismos casos de uso con las frases de paso de una sola operación (el puente
 // no las guarda).
 type HubDeps struct {
@@ -97,12 +98,17 @@ type HubDeps struct {
 	TeamWith       func(p app.Passphrases) (TeamService, error)
 	WorkspacesWith func(p app.Passphrases) (WorkspacesService, error)
 	LooseWith      func(p app.Passphrases) (LooseService, error)
+	RunsWith       func(p app.Passphrases) (ServerRunService, error)
 }
 
 func (h HubDeps) ok() bool {
-	uses := h.Servers != nil && h.Hub != nil && h.Team != nil && h.Handoff != nil && h.Content != nil && h.Workspaces != nil &&
-		h.Loose != nil && h.Summary != nil
-	return uses && h.With != nil && h.TeamWith != nil && h.WorkspacesWith != nil && h.LooseWith != nil
+	for _, set := range []bool{h.Servers != nil, h.Hub != nil, h.Team != nil, h.Handoff != nil, h.Content != nil, h.Workspaces != nil,
+		h.Loose != nil, h.Summary != nil, h.With != nil, h.TeamWith != nil, h.WorkspacesWith != nil, h.LooseWith != nil, h.RunsWith != nil} {
+		if !set {
+			return false
+		}
+	}
+	return true
 }
 
 // hubFromGraph son las dependencias reales del servidor propio.
@@ -111,6 +117,7 @@ func hubFromGraph(g *compose.Graph) HubDeps {
 		Workspaces: g.Workspaces, Loose: g.Loose, Summary: g.ServerOverview,
 		WorkspacesWith: func(p app.Passphrases) (WorkspacesService, error) { return g.WorkspacesWith(p) },
 		LooseWith:      func(p app.Passphrases) (LooseService, error) { return g.LooseWith(p, g.Extensions) },
+		RunsWith:       func(p app.Passphrases) (ServerRunService, error) { return g.ServerRunsWith(p) },
 		With: func(p app.Passphrases) (ServersService, HubService, error) {
 			s, h, err := g.HubWith(p)
 			if err != nil {

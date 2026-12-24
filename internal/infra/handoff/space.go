@@ -184,6 +184,28 @@ func (s Space) MakeWork(work string, replace bool) (string, error) {
 	}
 }
 
+// WorkDir es dónde está (o estaría) la carpeta de trabajo, sin crear nada.
+func (s Space) WorkDir(work string) (string, error) {
+	if err := domain.ValidWorkName(work); err != nil {
+		return "", err
+	}
+	root, err := s.workRootPath()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, work), nil
+}
+
+// EnsureWork crea la carpeta de trabajo (0700) si no está; una que ya hay se
+// queda como está.
+func (s Space) EnsureWork(work string) error {
+	p, err := s.workPath(work)
+	if err != nil {
+		return err
+	}
+	return privateDir(p)
+}
+
 // WorkExists dice si ya hay carpeta de trabajo con ese nombre (sin crear
 // nada).
 func (s Space) WorkExists(work string) bool {

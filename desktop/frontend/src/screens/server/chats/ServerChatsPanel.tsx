@@ -10,8 +10,11 @@ import { useHubList, useServerContent } from "../../../hooks/serverQueries";
 import type { AccountChoice } from "../../../hooks/useAccountChoice";
 import type { Destinations } from "../../../hooks/useDestinations";
 import { destText, type Destination } from "../../../lib/destinations";
+import { sessionTitle } from "../../../lib/format";
 import { onlyHere, pending } from "../../../lib/hubChats";
 import { toolName, toolNameIn } from "../../../lib/tools";
+import { RunDialog } from "../../../components/workspace/RunDialog";
+import { HandoffDone } from "../../handoff/HandoffDone";
 import { ReceiveChatsDone } from "../../receiveChats/ReceiveChatsDone";
 import type { Navigate } from "../../types";
 import { ChatVersionsDialog } from "./ChatVersionsDialog";
@@ -36,6 +39,7 @@ interface Props {
 
 function opTitle(kind: ChatsOp, { team, server }: Destination): string {
   if (kind === "remove") return "Borrar del servidor";
+  if (kind === "run") return `Usar en ${server}`;
   if (kind === "pull") return team ? `Traer del grupo ${team}` : `Traer de ${server}`;
   return team ? `Subir al grupo ${team}` : `Subir a ${server}`;
 }
@@ -52,7 +56,10 @@ function Look({ looking, at: { server, team, space }, set }: { looking: Looking;
   return <ChatVersionsDialog chat={{ server, team, space, tool: chat.tool, id: chat.id }} onShow={(n) => set({ chat, rev: n })} onClose={close} />;
 }
 
-const REMOVE_HINT = "Lo de este equipo no se tocó. Pulsa «Volver a mirar» para ver lo que sigue en el servidor.";
+const HINT: Partial<Record<ChatsOp, string>> = {
+  remove: "Lo de este equipo no se tocó. Pulsa «Volver a mirar» para ver lo que sigue en el servidor.",
+  run: "No se arrancó nada. Si le falta copysse o es antiguo, súbelo en Servidor → Estado.",
+};
 
 /**
  * Lo guardado en el destino (de todas las herramientas, con sus versiones) y, frente a una cuenta de este equipo, lo que
@@ -68,10 +75,12 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
   const ops = useServerChatsOps(current, tool.id, choice.account);
   const [tab, setTab] = useState<HubTab>("stored");
   const [looking, setLooking] = useState<Looking>(null);
+  const [running, setRunning] = useState<StoredChat | null>(null);
   const { op, kind } = ops;
   if (kind === "pull" && op.state.phase === "done") {
     return <ReceiveChatsDone state={op.state} dryRun={false} onHome={{ label: "Volver a la lista", run: op.reset }} onReal={op.reset} />;
   }
+  if (kind === "run" && op.state.phase === "done") return <HandoffDone started={op.state.handoff} result={op.state.result} onNavigate={onNavigate} />;
   const space = content.data?.spaces.find((s) => s.server === server && s.team === team && s.space === current.space);
   const local = hub.data?.chats.filter(onlyHere);
   const busy = op.state.phase !== "idle";
@@ -92,7 +101,7 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
         <SplitView empty="Pulsa «Ver» en una conversación para leerla aquí.">
           {tab === "stored"
             ? <StoredChats content={content} space={space} localCount={local?.length ?? 0} onLocal={() => setTab("local")} busy={busy} pushDisabled={!consent}
-              ops={ops} onVersions={(chat) => setLooking({ chat })} onShow={(chat) => setLooking({ chat, rev: 0 })} />
+              ops={ops} onVersions={(chat) => setLooking({ chat })} onShow={(chat) => setLooking({ chat, rev: 0 })} onRun={setRunning} />
             : <LocalChats list={hub} chats={local ?? []} onStored={() => setTab("stored")} toolName={name} busy={busy} pushDisabled={!consent}
               onPush={(c) => ops.push([c.id])} />}
           <Look looking={looking} at={current} set={setLooking} />
@@ -101,7 +110,9 @@ export function ServerChatsPanel({ home, dest, current, choice, onNavigate }: Pr
       <HubChatsActions pending={pending(hub.data?.chats ?? [])} where={destText(current)} busy={busy || !hub.data} pushDisabled={!consent}
         onPushAll={() => ops.push([])} onPullAll={ops.pullAll} />
       {ops.sharing && <TeamPushDialog req={ops.sharing} toolName={name} onShare={ops.share} onCancel={ops.closeShare} />}
-      <OpDialog title={opTitle(kind, current)} op={op} inlineDone={kind === "pull"} onClosed={ops.closed} errorHint={kind === "remove" ? REMOVE_HINT : undefined} />
+      {running && <RunDialog server={server} space={current.space} chat={`${running.tool}:${running.id}`} title={sessionTitle(running.title)} account={running.localAccount}
+        onRun={(req) => { setRunning(null); ops.run(req); }} onClose={() => setRunning(null)} />}
+      <OpDialog title={opTitle(kind, current)} op={op} inlineDone={kind === "pull" || kind === "run"} onClosed={ops.closed} errorHint={HINT[kind]} />
     </>
   );
 }

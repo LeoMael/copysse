@@ -88,6 +88,7 @@ var errorCodes = []struct {
 	{app.ErrCanceled, ExitCanceled, "canceled"},
 	{context.Canceled, ExitCanceled, "canceled"},
 	{app.ErrNotConnected, ExitError, "not_connected"},
+	{app.ErrPairGone, ExitError, "pair_gone"},
 	{app.ErrDeliveryGone, ExitError, "delivery_gone"},
 	{app.ErrHubMissing, ExitError, "hub_missing"},
 	{app.ErrForeignUser, ExitError, "foreign_user"},

@@ -19,8 +19,8 @@ func (h *Handoff) authFor(ctx context.Context, mode string, pl *handoffPlan, r *
 	case "creds":
 		return "", nil, usageHint("en un traspaso solo viaja la llave de acceso: «Copiar mi sesión» dejaría tu sesión "+
 			"entera en el servidor y a uno de los dos equipos fuera al renovarla", " (usa --auth token)")
-	case domain.HandoffAuthNone:
-		return domain.HandoffAuthNone, loginWarning(pl, r), nil
+	case domain.HandoffAuthNone, domain.HandoffAuthLogin:
+		return mode, loginWarning(pl, r), nil
 	case domain.HandoffAuthToken:
 		if err := h.canSendToken(ctx, pl); err != nil {
 			return "", nil, err
@@ -35,7 +35,7 @@ func (h *Handoff) authFor(ctx context.Context, mode string, pl *handoffPlan, r *
 		}
 		return domain.HandoffAuthNone, loginWarning(pl, r), nil
 	}
-	return "", nil, usageError("--auth es auto, none o token, no %q", mode)
+	return "", nil, usageError("--auth es auto, none, login o token, no %q", mode)
 }
 
 // canSendToken: la herramienta usa una llave por variable de entorno y la

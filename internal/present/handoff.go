@@ -19,9 +19,15 @@ func HandoffPreview(pv *app.HandoffPreview) Lines { return HandoffPreviewWith(pv
 // solo van las comprobaciones que piden algo y sin sus pistas de opciones:
 // la pantalla ya enseña la lista entera con lo que hacer en cada una.
 func HandoffPreviewWith(pv *app.HandoffPreview, o PlanOptions) Lines {
-	out := info(fmt.Sprintf("Pasar el trabajo a %s (%s):", san(pv.Server.Name), san(pv.Server.Target)))
-	out = out.add(KindInfo,
-		fmt.Sprintf("  Proyecto %s (%s), con %s", san(pv.Project), san(pv.Root), snapshotText(pv)),
+	head, project := "Pasar el trabajo a %s (%s):", fmt.Sprintf("  Proyecto %s (%s), con %s", san(pv.Project), san(pv.Root), snapshotText(pv))
+	if pv.Run {
+		head = "Usar en %s (%s) una conversación guardada" + originText(pv.Origin) + ":"
+	}
+	if pv.NoProject {
+		project = "  Sin proyecto: trabaja en una carpeta propia; lo que haga vuelve a " + san(pv.Root)
+	}
+	out := info(fmt.Sprintf(head, san(pv.Server.Name), san(pv.Server.Target)))
+	out = out.add(KindInfo, project,
 		fmt.Sprintf("  La conversación %s «%s» (%s)", shortID(pv.Chat), text.Trunc(san(pv.Title), 60), san(string(pv.Tool))),
 		"  Allí: ~/"+san(domain.WorkDir(pv.Work))+", sesión tmux "+san(pv.Tmux)+", cuenta "+san(pv.Account))
 	if len(pv.Files) > 0 {
@@ -34,6 +40,14 @@ func HandoffPreviewWith(pv *app.HandoffPreview, o PlanOptions) Lines {
 		out = append(out, ServerChecks(&app.ServerCheckResult{Checks: pv.Checks})...)
 	}
 	return append(out, HubWarnings(pv.Warnings)...)
+}
+
+// originText es de qué workspace y versión sale una conversación guardada.
+func originText(o *domain.HandoffOrigin) string {
+	if o == nil {
+		return " (suelta)"
+	}
+	return fmt.Sprintf(" (%s, versión %d)", strings.ReplaceAll(san(o.Space), "%", ""), o.Rev)
 }
 
 // CheckProblems son las comprobaciones con aviso o fallo, sin pistas de la
@@ -89,8 +103,11 @@ func authKind(auth string) Kind {
 }
 
 func authText(auth string) string {
-	if auth == domain.HandoffAuthToken {
+	switch auth {
+	case domain.HandoffAuthToken:
 		return "Va tu llave de acceso: quedará en el servidor (0600) hasta que vuelvas, y entonces se borra."
+	case domain.HandoffAuthLogin:
+		return "No va ninguna cuenta: el agente te pedirá iniciar sesión allí, en su terminal."
 	}
 	return "No va ninguna cuenta: se usa la sesión que tenga la cuenta del servidor."
 }
@@ -248,6 +265,9 @@ func HandoffBackResultWith(r *app.HandoffBackResult, o PlanOptions) Lines {
 		out = out.add(KindWarn, "! La conversación también cambió aquí: lo de aquí sigue entero como "+r.ForkID)
 	case app.ChatReplaced, app.ChatInstalled:
 		out = out.add(KindOK, "✓ Conversación traída.")
+	}
+	if o := r.Saved; o != nil {
+		out = out.add(KindOK, fmt.Sprintf("✓ Guardada en el workspace %s (versión %d).", san(o.Space), o.Rev))
 	}
 	switch r.Memory {
 	case domain.MemoryInstalled:

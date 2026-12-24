@@ -44,6 +44,9 @@ type handoffPlan struct {
 	work    string
 	tmux    string
 	account string // cuenta del servidor
+	// stored, si no es nil, es la conversación guardada de la que sale (server
+	// run): no viaja la de este equipo.
+	stored *storedRun
 }
 
 // withFile es un --with-file: dónde está aquí y dónde irá allí.

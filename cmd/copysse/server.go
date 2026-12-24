@@ -26,6 +26,7 @@ var serverActions = map[string]func(*cli, context.Context, []string) error{
 	"sessions": (*cli).cmdServerSessions,
 	"session":  (*cli).cmdServerSession,
 	"account":  (*cli).cmdServerAccount,
+	"run":      (*cli).cmdServerRun,
 	// Conectar (server_connect.go).
 	"use":         (*cli).cmdServerUse,
 	"disconnect":  (*cli).cmdServerDisconnect,

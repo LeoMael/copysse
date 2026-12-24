@@ -120,7 +120,8 @@ func manyResult(acc domain.Account) *app.AddManyResult {
 // Los pasos de los errores de servidores y de elegir conversación.
 func TestDesktopServerSteps(t *testing.T) {
 	for st, want := range map[app.NextStep]string{app.StepServers: "Ve a Servidor.", app.StepTeams: "Ve a Servidor → Grupos.",
-		app.StepPickChat: "Elige otra conversación."} {
+		app.StepPickChat:    "Elige otra conversación.",
+		app.StepPickProject: "Elige la carpeta de ese proyecto o úsala sin proyecto."} {
 		if got := DesktopSteps([]app.NextStep{st}); got != want {
 			t.Errorf("%s: %q, se esperaba %q", st, got, want)
 		}

@@ -22,7 +22,7 @@ import type { ChatRemoveReq, ChatVersions, ServerContent, StoredChatRef } from "
 import type { ManageMethods } from "./manageApi";
 import type { ConnectMethods } from "./connectTypes";
 import type { WorkspaceMethods } from "./workspaceTypes";
-import type { HandoffBackReq, HandoffEntry, HandoffPlan, HandoffReq } from "./handoffTypes";
+import type { HandoffBackReq, HandoffEntry, HandoffPlan, HandoffReq, ServerRunReq } from "./handoffTypes";
 
 /** Métodos expuestos por internal/desktop (mismos nombres que en Go). */
 export interface BridgeMethods extends ManageMethods, ConnectMethods, WorkspaceMethods {
@@ -131,6 +131,8 @@ export interface BridgeMethods extends ManageMethods, ConnectMethods, WorkspaceM
   HandoffPreview(req: HandoffReq): Promise<HandoffPlan>;
   /** Pasa el trabajo: op:review, op:confirm (handoff_token, with_file y replace de peligro) y op:done.handoff con la orden para ver el agente. */
   StartHandoff(req: HandoffReq): Promise<string>;
+  /** Usa en el servidor una conversación guardada en él; como StartHandoff, con la confirmación server_run. secret: la frase de algo suelto ("" si no lleva). */
+  StartServerRun(req: ServerRunReq, secret: string): Promise<string>;
   /** Los traspasos de este equipo con lo que dice cada servidor (una conexión por servidor). */
   HandoffStatus(): Promise<HandoffEntry[]>;
   /** Trae el trabajo de vuelta: op:review, op:confirm (keep_auth y memory de peligro; «No» a memory trae lo demás) y op:done.back (también con conflictos). */

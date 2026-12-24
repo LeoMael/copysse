@@ -62,7 +62,7 @@ function resultLines(back: HandoffReturn): Line[] {
 function returnOf(h: HandoffEntry, req: HandoffBackReq, memory: HandoffReturn["memory"]): HandoffReturn {
   const kept = req.keepRemote;
   return { id: h.id, server: h.server, project: h.project, root: h.root, snapshot: h.snapshot, applied: h.changes, conflicts: BACK_CONFLICTS[h.root] ?? [],
-    branch: `copysse/vuelta-${h.id}`, backup: `refs/copysse/antes-de-volver/${h.id}/1`, written: `refs/copysse/escrito/${h.id}/1`, chat: "replaced",
+    branch: `copysse/vuelta-${h.id}`, backup: `refs/copysse/antes-de-volver/${h.id}/1`, written: `refs/copysse/escrito/${h.id}/1`, chat: "replaced", savedSpace: h.id.startsWith("h-run") ? "personal" : "", savedRev: h.id.startsWith("h-run") ? 4 : 0,
     forkId: "", cleaned: !kept, held: BACK_HELD[h.root] ?? [], heldDir: "", sensitiveRef: "", kept, keepAuth: !kept && req.keepAuth, memory, warnings: kept ? [] : BACK_WARNINGS[h.root] ?? [] };
 }
 

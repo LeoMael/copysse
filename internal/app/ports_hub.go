@@ -209,6 +209,7 @@ const (
 	PassSpace    = "space"    // la del espacio (envuelve su identidad)
 	PassDelivery = "delivery" // la de una entrega de cuenta; nunca se guarda
 	PassLoose    = "loose"    // la de lo que se sube suelto; nunca se guarda
+	PassPair     = "pair"     // el código de emparejar, de un solo uso
 )
 
 // Passphrases pide frases de paso (terminal o --passphrase-stdin).

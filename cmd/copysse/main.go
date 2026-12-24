@@ -20,6 +20,7 @@ import (
 	"copysse/internal/infra/launcher"
 	"copysse/internal/infra/secret"
 	"copysse/internal/infra/text"
+	"copysse/internal/present/jsonv1"
 )
 
 // Version es la versión de copysse (la fija el Makefile con -ldflags -X).
@@ -41,9 +42,9 @@ Uso:
 {{EXTSYNOPSIS}}
                          (mira "copysse ext help")
 
-  copysse server ...     tu servidor SSH propio: add, use, disconnect, forget, install-key, keys, ssh-hosts, setup, ls, summary, show, chat rm, sessions, session, account, check, key, rm (mira "copysse server help")
+  copysse server ...     tu servidor SSH propio: add, use, disconnect, forget, install-key, keys, ssh-hosts, setup, ls, summary, show, chat rm, run, sessions, session, account, check, key, rm (mira "copysse server help")
   copysse push / pull    sube y baja conversaciones cifradas (y, con --account, la sesión de una cuenta)
-  copysse space ...      tus workspaces en el servidor, con frase o sin cifrar: ls, new, open, rm (mira "copysse space help")
+  copysse space ...      tus workspaces en el servidor, con frase o sin cifrar: ls, new, open, pair, rm (mira "copysse space help")
   copysse loose ...      lo suelto, fuera de un workspace: ls, rm (mira "copysse loose help")
   copysse team ...       grupos en tu servidor: init, join, ls, repair (mira "copysse team help")
   copysse handoff ...    pasar el trabajo al servidor y traerlo de vuelta (mira "copysse handoff help")
@@ -53,7 +54,7 @@ Uso:
   copysse setup          [-y]  prepara el equipo (PATH, comandos, PowerShell…) con una sola confirmación
   copysse ui             [--account NOMBRE] [--project DIR | --all] [-t HERRAMIENTA]
                          interfaz de terminal
-  copysse version
+  copysse version [--json]
 
 -t/--tool elige la herramienta: {{TOOLS}}.
 Al importar, la herramienta sale del paquete.
@@ -154,7 +155,10 @@ func (c *cli) run(ctx context.Context, args []string) error {
 
 func isHelp(s string) bool { return s == "help" || s == "-h" || s == "--help" }
 
-func (c *cli) cmdVersion(context.Context, []string) error {
+func (c *cli) cmdVersion(_ context.Context, args []string) error {
+	if len(args) == 1 && strings.TrimLeft(args[0], "-") == "json" {
+		return jsonv1.Encode(c.out, jsonv1.Envelope{OK: true, Cmd: "version", Data: jsonv1.VersionOf(Version)})
+	}
 	fmt.Fprintln(c.out, "copysse", Version)
 	return nil
 }

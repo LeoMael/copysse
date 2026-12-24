@@ -107,7 +107,11 @@ func entryOf(l app.HandoffLine, now time.Time) HandoffEntry {
 
 func returnOf(r *app.HandoffBackResult) *HandoffReturn {
 	rec, m := r.Record, r.Merge
-	return &HandoffReturn{ID: rec.ID, Server: san(rec.Server), Project: san(rec.Project), Root: san(rec.Root),
+	space, rev := "", 0
+	if r.Saved != nil {
+		space, rev = san(r.Saved.Space), r.Saved.Rev
+	}
+	return &HandoffReturn{SavedSpace: space, SavedRev: rev, ID: rec.ID, Server: san(rec.Server), Project: san(rec.Project), Root: san(rec.Root),
 		Snapshot: rec.Snapshot.Kind, Applied: m.Applied, Conflicts: sanList(m.Conflicts), Branch: san(m.Branch),
 		Backup: san(m.Backup), Written: san(m.Written), Chat: r.Chat, ForkID: san(r.ForkID), Cleaned: r.Cleaned,
 		Held: sanList(m.Held), HeldDir: san(m.HeldDir), SensitiveRef: san(m.SensitiveRef), Kept: r.Kept,

@@ -1,5 +1,6 @@
-import { FolderLock, FolderOpen, Lock, LockOpen, Plus, Trash2 } from "lucide-react";
+import { FolderLock, FolderOpen, Lock, LockOpen, MonitorSmartphone, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
+import type { Bridge } from "../../../bridge/api";
 import type { Workspace } from "../../../bridge/workspaceTypes";
 import { EmptyState } from "../../../components/EmptyState";
 import { ErrorNote } from "../../../components/ErrorNote";
@@ -31,11 +32,12 @@ interface RowProps {
   space: Workspace;
   busy: boolean;
   onOpen: () => void;
+  onPair: () => void;
   onRemove: () => void;
   onChats: () => void;
 }
 
-function WorkspaceRow({ space: w, busy, onOpen, onRemove, onChats }: RowProps) {
+function WorkspaceRow({ space: w, busy, onOpen, onPair, onRemove, onChats }: RowProps) {
   const state = spaceState(w);
   const Icon = w.encrypted ? Lock : LockOpen;
   return (
@@ -51,6 +53,7 @@ function WorkspaceRow({ space: w, busy, onOpen, onRemove, onChats }: RowProps) {
       <span className="ml-auto flex flex-wrap gap-1.5">
         {state === "locked" && <Button size="sm" variant="primary" disabled={busy} onClick={onOpen} aria-label={`Abrir «${w.name}» con tu frase`}><FolderOpen aria-hidden="true" /> Abrir con tu frase…</Button>}
         {(state === "open" || state === "plain") && <Button size="sm" disabled={busy} onClick={onChats} aria-label={`Ver lo de «${w.name}»`}>Ver</Button>}
+        {state === "open" && <Button size="sm" variant="ghost" disabled={busy} onClick={onPair} aria-label={`Dar acceso a otro equipo a «${w.name}»`}><MonitorSmartphone aria-hidden="true" /> Dar acceso a otro equipo…</Button>}
         <Button size="sm" variant="ghost" className="text-danger hover:bg-danger-soft" disabled={busy} onClick={onRemove} aria-label={`Borrar «${w.name}»`}><Trash2 aria-hidden="true" /> Borrar</Button>
       </span>
     </li>
@@ -61,6 +64,8 @@ function WorkspacesPanel({ server, onNavigate }: { server: string; onNavigate: N
   const list = useWorkspaces(server, true);
   const op = useOperation();
   const [dialog, setDialog] = useState<{ open: string } | "new" | null>(null);
+  const [title, setTitle] = useState("");
+  const run = (what: string, start: (b: Bridge) => Promise<string>) => { setTitle(what); void op.run(start); };
   const spaces = list.data?.workspaces;
   const create = <Button variant="primary" onClick={() => setDialog("new")}><Plus aria-hidden="true" /> Crear un workspace</Button>;
   return (
@@ -75,14 +80,15 @@ function WorkspacesPanel({ server, onNavigate }: { server: string; onNavigate: N
         {spaces && spaces.length > 0 && (
           <Card><ul aria-label="Workspaces" className="divide-y divide-border">
             {spaces.map((w) => <WorkspaceRow key={w.name} space={w} busy={op.state.phase !== "idle"} onOpen={() => setDialog({ open: w.name })}
-              onRemove={() => void op.run((b) => b.StartWorkspaceRemove(server, w.name))} onChats={() => onNavigate({ screen: "server", tab: "chats", space: w.name })} />)}
+              onPair={() => run(`Dar acceso a «${w.name}»`, (b) => b.StartWorkspacePair(server, w.name))}
+              onRemove={() => run("Borrar un workspace", (b) => b.StartWorkspaceRemove(server, w.name))} onChats={() => onNavigate({ screen: "server", tab: "chats", space: w.name })} />)}
           </ul></Card>
         )}
       </section>
       <LooseSection server={server} />
       {dialog === "new" && <NewWorkspaceDialog server={server} onClose={() => setDialog(null)} />}
       {dialog !== null && dialog !== "new" && <OpenWorkspaceDialog server={server} name={dialog.open} onClose={() => setDialog(null)} />}
-      <OpDialog title="Borrar un workspace" op={op} />
+      <OpDialog title={title} op={op} />
     </div>
   );
 }

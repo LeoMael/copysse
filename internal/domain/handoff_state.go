@@ -41,6 +41,18 @@ type HandoffRecord struct {
 	// servidor (Returned), y la llave pudo quedar ya instalada allí: la
 	// repetición la vuelve a dejar y lo dice, sin preguntar otra vez.
 	KeepAuth bool `json:"keep_auth,omitempty"`
+	// Origin: salió de una conversación guardada en un workspace (server run);
+	// al volver, la versión nueva se guarda también allí.
+	Origin *HandoffOrigin `json:"origin,omitempty"`
+}
+
+// HandoffOrigin es la conversación guardada de la que sale un traspaso.
+type HandoffOrigin struct {
+	Server string `json:"server"`
+	Space  string `json:"space"`
+	Chat   string `json:"chat"` // herramienta:id
+	Rev    int    `json:"rev"`
+	Object string `json:"object,omitempty"` // el de Rev: si el índice trae otro, es otra línea
 }
 
 // HandoffHere es un traspaso visto desde el servidor (handoffs/<id>.json

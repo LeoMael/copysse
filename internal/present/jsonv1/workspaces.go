@@ -92,6 +92,18 @@ func WorkspaceOpen(r *app.WorkspaceResult) WorkspaceOpenData {
 	return WorkspaceOpenData{Server: r.Server, Name: r.Name, Encrypted: r.Encrypted, Opened: r.Opened, Already: r.Already}
 }
 
+// WorkspacePairData es `space pair`. El código no va aquí: es un secreto.
+type WorkspacePairData struct {
+	Server    string `json:"server"`
+	Name      string `json:"name"`
+	ExpiresAt string `json:"expires_at"`
+}
+
+// WorkspacePair traduce Workspaces.Pair.
+func WorkspacePair(r *app.WorkspacePairResult) WorkspacePairData {
+	return WorkspacePairData{Server: r.Server, Name: r.Name, ExpiresAt: stamp(r.ExpiresAt)}
+}
+
 // WorkspaceRemoveData es `space rm`. Also son los espacios que se borran con él
 // (con personal, el de sus skills).
 type WorkspaceRemoveData struct {

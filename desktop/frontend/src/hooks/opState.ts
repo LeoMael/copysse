@@ -49,6 +49,8 @@ export interface OpState {
   handoff: HandoffStarted | null;
   /** StartHandoffBack: lo que volvió, con los conflictos. */
   back: HandoffReturn | null;
+  /** StartWorkspacePair: el código para otro equipo, solo mientras se enseña ("" si no hay). */
+  secretCode: string;
   cancelling: boolean;
   /** op:error con canceled: el usuario paró la operación (no es un fallo). */
   canceled: boolean;
@@ -69,7 +71,7 @@ export type OpAction =
 
 export const initialOp: OpState = {
   phase: "idle", opId: null, review: [], question: null, choice: null, input: null, openUrl: null,
-  result: [], resume: [], resumeFork: [], memberKeys: [], handoff: null, back: null, cancelling: false, canceled: false, fallback: false,
+  result: [], resume: [], resumeFork: [], memberKeys: [], handoff: null, back: null, secretCode: "", cancelling: false, canceled: false, fallback: false,
 };
 
 const ENDED = { question: null, choice: null, input: null } as const;
@@ -94,7 +96,7 @@ function onEvent(s: OpState, ev: OpEvent): OpState {
     }
     case "op:done":
       return { ...s, ...ENDED, phase: "done", result: ev.payload.lines, resume: ev.payload.resume ?? [], resumeFork: ev.payload.resumeFork ?? [],
-        memberKeys: ev.payload.memberKeys ?? [], handoff: ev.payload.handoff ?? null, back: ev.payload.back ?? null };
+        memberKeys: ev.payload.memberKeys ?? [], handoff: ev.payload.handoff ?? null, back: ev.payload.back ?? null, secretCode: ev.payload.secretCode ?? "" };
     case "op:error": {
       const { lines, canceled, fallback } = ev.payload;
       return { ...s, ...ENDED, phase: "error", result: lines, resume: [], resumeFork: [], memberKeys: [], canceled: canceled === true,

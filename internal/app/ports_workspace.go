@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"io"
+	"time"
 
 	"copysse/internal/domain"
 )
@@ -18,6 +19,21 @@ type WorkspaceAdmin interface {
 	// RemoveWorkspace lo borra entero (con «personal», también sus skills).
 	// ErrHubMissing si no existe.
 	RemoveWorkspace(ctx context.Context, s domain.Server, name string) error
+}
+
+// HubPairs deja la llave envuelta de un workspace esperando a otro equipo
+// (infra/hub). Solo hay una por workspace, dura poco y se toma una vez.
+type HubPairs interface {
+	PutPair(ctx context.Context, s domain.Server, space string, wrapped []byte, ttl time.Duration) (time.Time, error)
+	// TakePair la aparta (ErrPairGone si no hay); ReturnPair lo deshace.
+	TakePair(ctx context.Context, s domain.Server, space string) (name string, wrapped []byte, err error)
+	ReturnPair(ctx context.Context, s domain.Server, space, name string) error
+}
+
+// CodeMaker genera los códigos que hacen de frase (infra/secret).
+type CodeMaker interface {
+	PairCode() (string, error)
+	RecoveryCode() (string, error)
 }
 
 // WorkspaceMemory guarda lo que este equipo recuerda de los workspaces de un

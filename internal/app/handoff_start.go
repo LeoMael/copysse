@@ -35,6 +35,12 @@ type HandoffPreview struct {
 	Tmux       string
 	Checks     []DoctorCheck
 	Warnings   []domain.Warning
+	// Run: es una conversación guardada en el servidor (server run). Origin es
+	// de dónde sale (nil si es algo suelto) y NoProject, que no lleva proyecto:
+	// trabaja en una carpeta propia, que aquí es Root.
+	Run       bool
+	Origin    *domain.HandoffOrigin
+	NoProject bool
 }
 
 func (*HandoffPreview) isPreview() {}
@@ -60,6 +66,11 @@ func (h *Handoff) Start(ctx context.Context, req HandoffRequest, c Confirmer) (*
 	if err != nil {
 		return nil, err
 	}
+	return h.launch(ctx, pl, req, c)
+}
+
+// launch revisa el servidor, enseña el plan, pregunta y lo pasa.
+func (h *Handoff) launch(ctx context.Context, pl *handoffPlan, req HandoffRequest, c Confirmer) (*HandoffResult, error) {
 	env, err := h.probe(ctx, pl, req, c)
 	if err != nil {
 		return nil, err
@@ -115,6 +126,10 @@ func (h *Handoff) preview(ctx context.Context, req HandoffRequest, pl *handoffPl
 	for _, f := range pl.files {
 		pv.Files = append(pv.Files, f.rel)
 	}
+	if st := pl.stored; st != nil {
+		pv.Run, pv.Origin, pv.NoProject = true, st.origin, st.noProject
+		pv.Warnings = append(pv.Warnings, st.warnings...)
+	}
 	return pv, nil
 }
 
@@ -132,6 +147,9 @@ func startAsks(pv *HandoffPreview, files, replace bool) []domain.Confirmation {
 	}
 	asks := []domain.Confirmation{{ID: domain.ConfirmHandoff, Text: fmt.Sprintf("¿Pasar el trabajo a %s? Mientras dure, "+
 		"%s estarán en claro en el servidor; al traerlo de vuelta se borran de allí.", pv.Server.Name, enumerate(what))}}
+	if pv.Run {
+		asks[0] = runAsk(pv)
+	}
 	if pv.SharedUser {
 		asks = append(asks, sharedAsk(pv))
 	}
@@ -166,7 +184,7 @@ func enumerate(items []string) string {
 // referencia de la foto (el servidor limpia lo suyo).
 func (h *Handoff) send(ctx context.Context, pl *handoffPlan, env *handoffEnv, auth string, replace bool) (_ *domain.HandoffRecord, err error) {
 	id := domain.NewHandoffID(h.now(), h.d.Rand())
-	st, err := h.d.Hub.stat(pl.lc)
+	st, err := h.chatBase(pl)
 	if err != nil {
 		return nil, err
 	}
@@ -238,9 +256,10 @@ func (h *Handoff) parts(ctx context.Context, pl *handoffPlan, id string, snap do
 		return p, err
 	}
 	lc := pl.lc
-	req := ExportRequest{IDs: []string{lc.session.ID}, ProjectCwd: lc.session.Cwd, WithMemory: true, Output: p.Chat}
-	if _, err := h.d.Hub.d.Sessions.ExportSessions(ctx, Target{Tool: lc.tool.ID(), Account: lc.acc.Name}, req, approved{}); err != nil {
-		return p, fmt.Errorf("empaquetar la conversación: %w", err)
+	if pl.stored != nil {
+		p.Chat = pl.stored.pkg
+	} else if err := h.exportChat(ctx, lc, p.Chat); err != nil {
+		return p, err
 	}
 	for _, f := range pl.files {
 		p.Files = append(p.Files, f.local)
@@ -255,6 +274,15 @@ func (h *Handoff) parts(ctx context.Context, pl *handoffPlan, id string, snap do
 	return p, nil
 }
 
+// exportChat deja en dst el paquete de la conversación de aquí.
+func (h *Handoff) exportChat(ctx context.Context, lc localChat, dst string) error {
+	req := ExportRequest{IDs: []string{lc.session.ID}, ProjectCwd: lc.session.Cwd, WithMemory: true, Output: dst}
+	if _, err := h.d.Hub.d.Sessions.ExportSessions(ctx, Target{Tool: lc.tool.ID(), Account: lc.acc.Name}, req, approved{}); err != nil {
+		return fmt.Errorf("empaquetar la conversación: %w", err)
+	}
+	return nil
+}
+
 func (h *Handoff) record(pl *handoffPlan, id string, snap domain.Snapshot, st LogStat, bin, auth string, got *HandoffAccepted) domain.HandoffRecord {
 	r := domain.HandoffRecord{ID: id, Server: pl.srv.Name, Project: pl.project, Root: pl.root, Cwd: pl.lc.session.Cwd,
 		Tool: pl.lc.tool.ID(), Chat: pl.lc.session.ID, Title: pl.lc.session.Label(), Account: pl.lc.acc.Name,
@@ -262,6 +290,9 @@ func (h *Handoff) record(pl *handoffPlan, id string, snap domain.Snapshot, st Lo
 		Tmux: pl.tmux, Bin: bin, Auth: auth, StartedAt: h.now()}
 	for _, f := range pl.files {
 		r.Files = append(r.Files, f.rel)
+	}
+	if pl.stored != nil {
+		r.Origin = pl.stored.origin
 	}
 	return r
 }

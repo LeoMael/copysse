@@ -15,3 +15,9 @@ type HandoffService interface {
 	Status(ctx context.Context, req app.HandoffStatusRequest) ([]app.HandoffLine, error)
 	Back(ctx context.Context, req app.HandoffBackRequest, c app.Confirmer) (*app.HandoffBackResult, error)
 }
+
+// ServerRunService es app.ServerRuns: usar en el servidor una conversación
+// guardada en él.
+type ServerRunService interface {
+	Run(ctx context.Context, req app.ServerRunRequest, c app.Confirmer) (*app.HandoffResult, error)
+}

@@ -8,10 +8,12 @@ import (
 	"copysse/internal/domain"
 )
 
-// WorkspacesDeps son las dependencias de Workspaces; las dos obligatorias.
+// WorkspacesDeps son las dependencias de Workspaces; todas obligatorias.
 type WorkspacesDeps struct {
 	Hub   *Hub // con Memo y Spaces
 	Admin HubAdmin
+	Pairs HubPairs
+	Codes CodeMaker
 }
 
 // Workspaces lista, crea, abre y borra los workspaces de un servidor propio
@@ -21,7 +23,7 @@ type Workspaces struct{ d WorkspacesDeps }
 // NewWorkspaces valida las dependencias.
 func NewWorkspaces(d WorkspacesDeps) (*Workspaces, error) {
 	if err := requireDeps("Workspaces", has("Hub", d.Hub != nil && d.Hub.d.Memo != nil && d.Hub.d.Spaces != nil),
-		has("Admin", d.Admin != nil)); err != nil {
+		has("Admin", d.Admin != nil), has("Pairs", d.Pairs != nil), has("Codes", d.Codes != nil)); err != nil {
 		return nil, err
 	}
 	return &Workspaces{d: d}, nil
@@ -31,6 +33,10 @@ func NewWorkspaces(d WorkspacesDeps) (*Workspaces, error) {
 type WorkspaceNewRequest struct {
 	Server, Name string
 	Encrypted    bool // con frase; si no, sin cifrar (peligro: plain_space)
+	// Recovery, si no es nil, recibe el código de recuperación que hace de frase
+	// (así no se pide una). Se llama justo antes de crear el workspace: si no lo
+	// puede guardar, no se crea nada.
+	Recovery func(code string) error
 }
 
 // WorkspacePreview es lo que se va a crear o a borrar.
@@ -64,7 +70,7 @@ func (w *Workspaces) New(ctx context.Context, req WorkspaceNewRequest, c Confirm
 	}
 	identity := ""
 	if req.Encrypted {
-		identity, err = w.createLocked(ctx, srv, req.Name)
+		identity, err = w.createLocked(ctx, srv, req)
 	} else {
 		err = w.createPlain(ctx, srv, req.Name, c)
 	}
@@ -80,6 +86,9 @@ func (w *Workspaces) New(ctx context.Context, req WorkspaceNewRequest, c Confirm
 }
 
 func (w *Workspaces) checkNew(ctx context.Context, req WorkspaceNewRequest) (domain.Server, error) {
+	if req.Recovery != nil && !req.Encrypted {
+		return domain.Server{}, usageError("un workspace sin cifrar no lleva código de recuperación")
+	}
 	if err := domain.ValidWorkspaceName(req.Name); err != nil {
 		return domain.Server{}, usageError("%v", err)
 	}
@@ -109,8 +118,11 @@ func workspaceExists(srv domain.Server, name string) error {
 
 // createLocked crea uno con frase; «personal» es el de siempre, que entiende
 // también un copysse anterior.
-func (w *Workspaces) createLocked(ctx context.Context, srv domain.Server, name string) (string, error) {
-	o := w.opener()
+func (w *Workspaces) createLocked(ctx context.Context, srv domain.Server, req WorkspaceNewRequest) (string, error) {
+	o, name := w.opener(), req.Name
+	if req.Recovery != nil {
+		o.newPass = func() (string, error) { return w.recoveryCode(req.Recovery) }
+	}
 	if name == domain.PersonalSpace {
 		return o.create(ctx, srv, name, domain.SpacePersonal)
 	}
@@ -176,7 +188,11 @@ func (w *Workspaces) forgetKey(ctx context.Context, srv domain.Server, name stri
 }
 
 // WorkspaceOpenRequest es `space open`.
-type WorkspaceOpenRequest struct{ Server, Name string }
+type WorkspaceOpenRequest struct {
+	Server, Name string
+	// Code: con el código que dio otro equipo (Pair) en vez de con su frase.
+	Code bool
+}
 
 // Open abre aquí un workspace con su frase y lo deja como el último usado. Si
 // ya estaba abierto no la pide, salvo que su llave ya no valga (lo borraron y
@@ -203,7 +219,11 @@ func (w *Workspaces) Open(ctx context.Context, req WorkspaceOpenRequest) (*Works
 		res.Already = info.Encrypted
 		return res, h.used(ctx, srv, HubTarget{Workspace: info.Name}, info.Name)
 	}
-	id, err := w.opener().open(ctx, srv, info.Name)
+	open := w.opener().open
+	if req.Code {
+		open = w.openPaired
+	}
+	id, err := open(ctx, srv, info.Name)
 	if err != nil {
 		return nil, err
 	}

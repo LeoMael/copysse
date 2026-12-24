@@ -28,6 +28,8 @@ var (
 	ErrNotConnected = errors.New("este equipo no está conectado a ese espacio")
 	// ErrUsage: combinación de opciones no válida (código 2).
 	ErrUsage = errors.New("uso incorrecto")
+	// ErrPairGone: no hay ninguna llave esperando a otro equipo.
+	ErrPairGone = errors.New("no hay ningún código pendiente en el servidor")
 	// ErrWrongPassphrase: la frase de paso no abre la llave o la entrega.
 	ErrWrongPassphrase = errors.New("frase de paso incorrecta")
 	// ErrNeedsConfirmation: falta aceptar algo (código 3, con la vista previa).

@@ -47,21 +47,9 @@ func (c *ServerContent) ShowChat(ctx context.Context, req ServerChatShowRequest)
 	if req.Page.Limit == 0 {
 		req.Page.Limit = DefaultPage
 	}
-	id, n, err := splitRef(req.Ref)
+	hit, rev, err := c.locateRev(ctx, ServerShowRequest{Server: req.Server, Team: req.Team, Space: req.Space}, req.Ref)
 	if err != nil {
 		return nil, err
-	}
-	hit, err := c.locate(ctx, ServerShowRequest{Server: req.Server, Team: req.Team, Space: req.Space}, id)
-	if err != nil {
-		return nil, err
-	}
-	rev := hit.ch.Head()
-	if n != 0 {
-		rev = hit.ch.Rev(n)
-	}
-	if rev == nil {
-		return nil, usageHint(fmt.Sprintf("de la conversación %s no se guarda la versión %d", shortID(hit.ch.ID), n),
-			" (míralas con «copysse server show --versions "+shortID(hit.ch.ID)+"»)")
 	}
 	rd, err := c.reader(hit.ch.Tool)
 	if err != nil {
@@ -75,6 +63,42 @@ func (c *ServerContent) ShowChat(ctx context.Context, req ServerChatShowRequest)
 	out := &ServerChatTranscript{Server: hit.v.srv.Name, Space: hit.v.space, Team: hit.v.team, Chat: h.storedChat(ctx, hit.v, hit.ch),
 		Version: versionOf(*rev), Page: *page}
 	return out, h.saveState(ctx, hit.v)
+}
+
+// locateRev busca la única conversación de ref y la versión que nombra (la
+// última, sin «@N»).
+func (c *ServerContent) locateRev(ctx context.Context, req ServerShowRequest, ref string) (*storedHit, *domain.HubChatRev, error) {
+	id, n, err := splitRef(ref)
+	if err != nil {
+		return nil, nil, err
+	}
+	hit, err := c.locate(ctx, req, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	rev := hit.ch.Head()
+	if n != 0 {
+		rev = hit.ch.Rev(n)
+	}
+	if rev == nil {
+		return nil, nil, usageHint(fmt.Sprintf("de la conversación %s no se guarda la versión %d", shortID(hit.ch.ID), n),
+			" (míralas con «copysse server show --versions "+shortID(hit.ch.ID)+"»)")
+	}
+	return hit, rev, nil
+}
+
+// fetchStored baja la versión rev a dir, la descifra y dice dónde quedó su
+// paquete.
+func (c *ServerContent) fetchStored(ctx context.Context, hit *storedHit, rev *domain.HubChatRev, dir string) (string, error) {
+	h := c.d.Hub
+	err := h.fetch(ctx, hit.v, []HubObject{{Name: rev.Object, Size: rev.Size}}, dir)
+	if errors.Is(err, ErrObjectGone) {
+		err = h.goneObjects(ctx, hit.v, []*domain.HubChat{hit.ch}, err)
+	}
+	if err != nil {
+		return "", err
+	}
+	return h.unseal(hit.v, rev.Object, dir, filepath.Join(dir, "chat"+BundleExt))
 }
 
 // reader es el TranscriptReader de la herramienta.
@@ -100,14 +124,7 @@ func (c *ServerContent) readStored(ctx context.Context, hit *storedHit, rev *dom
 		return nil, err
 	}
 	defer done(&err)
-	err = h.fetch(ctx, hit.v, []HubObject{{Name: rev.Object, Size: rev.Size}}, dir)
-	if errors.Is(err, ErrObjectGone) {
-		err = h.goneObjects(ctx, hit.v, []*domain.HubChat{hit.ch}, err)
-	}
-	if err != nil {
-		return nil, err
-	}
-	plain, err := h.unseal(hit.v, rev.Object, dir, filepath.Join(dir, "chat"+BundleExt))
+	plain, err := c.fetchStored(ctx, hit, rev, dir)
 	if err != nil {
 		return nil, err
 	}

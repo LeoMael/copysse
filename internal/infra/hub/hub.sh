@@ -68,6 +68,14 @@ clean() {
 		num "$e" || continue
 		[ "$e" -le "$now" ] && rm -f "$c"
 	done
+	# Las llaves que esperan a otro equipo (pairput), también las ya tomadas.
+	for c in "$dir"/spaces/*/pair/*; do
+		[ -f "$c" ] || continue
+		n=${c##*/}
+		e=${n%%-*}
+		num "$e" || continue
+		[ "$e" -le "$now" ] && rm -f "$c"
+	done
 	for u in "$dir"/spaces/*/tmp/* "$dir"/loose/tmp/*; do
 		[ -d "$u" ] || continue
 		n=${u##*/}
@@ -398,6 +406,58 @@ dropspace() {
 	rm -rf "$gone"
 }
 
+# Emparejar un equipo: la llave del workspace, envuelta con un código de un solo
+# uso, espera unos minutos en pair/<caducidad>-<sha256>.age. Solo hay una: cada
+# pairput quita la anterior. Nunca en un grupo.
+pairspace() {
+	[ -z "$gate" ] || die 10
+	spacename "${1:-}" && ! ownname "$1" || die 10
+	sd=$dir/spaces/$1
+	[ -d "$sd" ] || die 11
+	! plainspace "$sd" && [ -f "$sd/key.age" ] || die 10
+}
+
+# pairput WORKSPACE SHA SEGUNDOS: la llave envuelta llega por stdin. Dice cuándo
+# caduca, con el reloj de aquí, que es el que la borra.
+op_pairput() {
+	pairspace "${1:-}"
+	hex64 "${2:-}" && num "${3:-}" && [ "$3" -ge 1 ] && [ "$3" -le 3600 ] || die 10
+	mkdir -p "$sd/pair" || die 1
+	new=$sd/tmp/pair.$$
+	trap 'rm -f "$new"' EXIT
+	trap 'exit 1' HUP INT TERM PIPE
+	head -c 65537 >"$new" || die 15
+	size=$(($(wc -c <"$new")))
+	[ "$size" -gt 0 ] && [ "$size" -le 65536 ] || die 15
+	rm -f "$sd"/pair/*
+	mv "$new" "$sd/pair/$((now + $3))-$2.age" || die 1
+	printf '%s\n%s\n' "$MARK" "$((now + $3))"
+}
+
+# pairtake WORKSPACE: la aparta con mv (solo un equipo puede) y manda su nombre,
+# un salto de línea y sus bytes.
+op_pairtake() {
+	pairspace "${1:-}"
+	for f in "$sd"/pair/*.age; do
+		n=${f##*/}
+		[ -f "$f" ] && credname "$n" && mv "$f" "$f.taken" 2>/dev/null || continue
+		printf '%s\n%s\n' "$MARK" "$n"
+		cat "$f.taken"
+		return 0
+	done
+	die 16
+}
+
+# pairback WORKSPACE NOMBRE deshace pairtake: el código no era.
+op_pairback() {
+	pairspace "${1:-}"
+	credname "${2:-}" || die 10
+	f=$sd/pair/$2
+	[ -f "$f.taken" ] || die 16
+	mv "$f.taken" "$f" || die 1
+	printf '%s\n' "$MARK"
+}
+
 # commit ESPACIO BASE SHA ESPERA [FORMATO]: stdin es un tar (FORMATO tar, el
 # de por defecto) o piezas (frames, el de los grupos) con objects/,
 # credenciales/, index.age (index.json si el espacio va sin cifrar) y drop.
@@ -667,6 +727,6 @@ if [ -n "$gate" ]; then
 	case $op in probe | spaces | init | key | head | fetch | objects | commit | fixperms) ;; *) die 10 ;; esac
 fi
 case $op in
-probe | spaces | init | key | head | fetch | objects | commit | take | untake | fixperms | purge | wsls | wsnew | wsrm) "op_$op" "$@" ;;
+probe | spaces | init | key | head | fetch | objects | commit | take | untake | fixperms | purge | wsls | wsnew | wsrm | pairput | pairtake | pairback) "op_$op" "$@" ;;
 *) die 10 ;;
 esac

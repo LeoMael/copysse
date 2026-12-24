@@ -17,6 +17,7 @@ var spaceActions = map[string]func(*cli, context.Context, []string) error{
 	"ls":   (*cli).cmdSpaceList,
 	"new":  (*cli).cmdSpaceNew,
 	"open": (*cli).cmdSpaceOpen,
+	"pair": (*cli).cmdSpacePair,
 	"rm":   (*cli).cmdSpaceRemove,
 }
 
@@ -74,10 +75,11 @@ func (c *cli) cmdSpaceList(ctx context.Context, args []string) error {
 
 func (c *cli) cmdSpaceNew(ctx context.Context, args []string) error {
 	const name = "space new"
-	encrypted, plain := false, false
+	encrypted, plain, rec := false, false, recoveryFlags{}
 	ws, hf, err := c.idFlags(name, args, func(fs *flag.FlagSet) {
 		fs.BoolVar(&encrypted, "encrypted", false, "con frase: el servidor no puede leer nada")
 		fs.BoolVar(&plain, "plain", false, "sin cifrar (peligro: --accept "+domain.ConfirmPlainSpace+")")
+		rec.add(fs)
 	})
 	if err != nil {
 		return err
@@ -88,23 +90,33 @@ func (c *cli) cmdSpaceNew(ctx context.Context, args []string) error {
 	if plain && hf.passStdin {
 		return c.optionErr(name, args, errors.New("--passphrase-stdin no va con --plain: sin cifrar no hay frase"))
 	}
-	req := app.WorkspaceNewRequest{Server: hf.server, Name: ws, Encrypted: encrypted}
+	if err := rec.check(hf, encrypted); err != nil {
+		return c.optionErr(name, args, err)
+	}
+	req := app.WorkspaceNewRequest{Server: hf.server, Name: ws, Encrypted: encrypted, Recovery: rec.sink()}
 	return c.hubRun(ctx, name, hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.workspaces.New(ctx, req, g)
 		if err != nil {
 			return nil, err
 		}
-		return &hubOutput{data: jsonv1.WorkspaceNew(res), lines: present.WorkspaceNew(res)}, nil
+		lines := present.WorkspaceNew(res)
+		if rec.on {
+			lines = present.WorkspaceNewRecovery(res, rec.out.code, rec.out.path)
+		}
+		return &hubOutput{data: jsonv1.WorkspaceNew(res), lines: lines}, nil
 	})
 }
 
 func (c *cli) cmdSpaceOpen(ctx context.Context, args []string) error {
-	ws, hf, err := c.idFlags("space open", args, nil)
+	code := false
+	ws, hf, err := c.idFlags("space open", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&code, "code", false, "con el código de «space pair» de otro equipo, en vez de con su frase")
+	})
 	if err != nil {
 		return err
 	}
 	return c.hubRun(ctx, "space open", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
-		res, err := e.workspaces.Open(ctx, app.WorkspaceOpenRequest{Server: hf.server, Name: ws})
+		res, err := e.workspaces.Open(ctx, app.WorkspaceOpenRequest{Server: hf.server, Name: ws, Code: code})
 		if err != nil {
 			return nil, err
 		}

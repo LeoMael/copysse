@@ -13,7 +13,7 @@ func TestHubBadOptionsJSON(t *testing.T) {
 	for _, cmd := range []string{"push", "pull", "server add", "server setup", "server ls", "server show", "server chat rm", "server chat show",
 		"server rm", "server check", "server key", "team init", "team join", "team ls", "team repair", "handoff",
 		"handoff status", "handoff back", "server sessions", "server session attach", "server session stop", "server session rm",
-		"server account ls", "server account rm", "server summary", "space ls", "space new", "space open", "space rm", "loose ls",
+		"server account ls", "server account rm", "server summary", "server run", "space ls", "space new", "space open", "space pair", "space rm", "loose ls",
 		"loose rm", "device", "device rename"} {
 		args := append(strings.Fields(cmd), "--no-existe")
 		code, obj, out := jsonRun(t, "", append(args, "--json")...)

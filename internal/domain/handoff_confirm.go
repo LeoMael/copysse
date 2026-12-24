@@ -11,6 +11,13 @@ const (
 	ConfirmKeepAuth = "keep_auth"
 )
 
+// ConfirmServerRun: usar en el servidor una conversación guardada (normal).
+const ConfirmServerRun = "server_run"
+
+// WarnOriginNotSaved: el trabajo volvió, pero la versión nueva no se pudo
+// guardar en el workspace del que salió.
+const WarnOriginNotSaved = "origin_not_saved"
+
 // HandoffSharedUser: el usuario del servidor no es dedicado (o no se sabe),
 // así que el agente podrá leer todo lo suyo. Es la clave del aviso de la
 // vista previa y de su confirmación, normal (-y la acepta).

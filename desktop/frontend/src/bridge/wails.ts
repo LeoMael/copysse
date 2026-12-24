@@ -22,7 +22,7 @@ const METHODS = {
   StartServerRemove: true, StartServerCheck: true, StartPush: true, StartPull: true, StartAccountPush: true,
   StartAccountPull: true, ServerShow: true, ServerChatVersions: true, StartChatRemove: true, TeamList: true, HubPushPreview: true, StartTeamInit: true, StartTeamJoin: true,
   SSHKey: true, StartSSHKeyCreate: true, StartTeamLeave: true, StartTeamMembers: true,
-  HandoffPreview: true, StartHandoff: true, HandoffStatus: true, StartHandoffBack: true, StartInstallCopysse: true,
+  HandoffPreview: true, StartHandoff: true, StartServerRun: true, HandoffStatus: true, StartHandoffBack: true, StartInstallCopysse: true,
   ChatsList: true, ChatInfo: true, ChatShow: true, StartChatsRemove: true, StartChatsPrune: true, ChatsTrash: true,
   StartTrashRestore: true, StartTrashRecover: true, StartTrashEmpty: true,
   ExtList: true, ExtMatrix: true, ExtShow: true, ExtInspect: true, StartExtCopy: true, DefaultExtExportPath: true, StartExtExport: true,
@@ -34,7 +34,7 @@ const METHODS = {
   DeviceShow: true, StartDeviceRename: true,
   LocalSSHKeys: true, SSHHosts: true, PickSSHKey: true, SelectServer: true, ServerDisconnect: true, StartServerConnect: true,
   StartServerInstallKey: true, StartServerForget: true, ServerSummary: true, Workspaces: true, StartWorkspaceNew: true,
-  StartWorkspaceOpen: true, StartWorkspaceRemove: true, LooseList: true, StartLoosePush: true, StartLoosePull: true, StartLooseRemove: true,
+  StartWorkspaceOpen: true, StartWorkspaceNewRecovery: true, StartWorkspacePair: true, StartWorkspaceOpenCode: true, StartWorkspaceRemove: true, LooseList: true, StartLoosePush: true, StartLoosePull: true, StartLooseRemove: true,
   Answer: true, Choose: true, Cancel: true, Input: true,
 } satisfies Record<keyof BridgeMethods, true>;
 

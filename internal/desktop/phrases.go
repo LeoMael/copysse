@@ -18,6 +18,7 @@ type opPhrases struct {
 	space    string
 	delivery string
 	loose    string // la de lo que va suelto
+	pair     string // el código de otro equipo
 	password string // la del usuario del servidor (ssh)
 	// input pide un dato secreto (op:input); nil = no se puede preguntar.
 	input func(ctx context.Context, prompt string, secret bool) (string, error)
@@ -45,6 +46,8 @@ func (p *opPhrases) Passphrase(ctx context.Context, kind string, isNew bool) (st
 		v = p.delivery
 	case app.PassLoose:
 		v = p.loose
+	case app.PassPair:
+		v = p.pair
 	case app.PassSSH:
 		return p.sshPassword()
 	case app.PassSSHKey:

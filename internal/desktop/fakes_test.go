@@ -304,6 +304,7 @@ type harness struct {
 	tools  *fakeTools
 	// phrases son las frases con las que se construyó el último Servers/Hub.
 	ws      *fakeWorkspaces
+	runs    *fakeRuns
 	loose   *fakeLoose
 	sum     *fakeSummary
 	phrases app.Passphrases
@@ -313,7 +314,7 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}, files: &fakeFiles{},
 		accts: &fakeAccounts{}, setup: &fakeSetup{}, srv: &fakeServers{}, hub: &fakeHub{}, team: &fakeTeam{},
-		hand: &fakeHandoff{}, ws: &fakeWorkspaces{}, loose: &fakeLoose{}, sum: &fakeSummary{}, cont: &fakeContent{}, chats: &fakeChats{}, ext: &fakeExt{}, skill: &fakeSkills{},
+		hand: &fakeHandoff{}, runs: &fakeRuns{}, ws: &fakeWorkspaces{}, loose: &fakeLoose{}, sum: &fakeSummary{}, cont: &fakeContent{}, chats: &fakeChats{}, ext: &fakeExt{}, skill: &fakeSkills{},
 		remote: &fakeServerSessions{}, dev: &fakeDevices{}, tools: &fakeTools{tools: []app.Tool{fakeTool{id: "claude"}, fakeTool{id: "agy", exp: true}}}}
 	d := Deps{Tools: h.tools,
 		Sessions: h.sess, Accounts: h.accts, Overview: fakeOverview{}, Resolver: fakeResolver{},
@@ -327,6 +328,10 @@ func newHarness(t *testing.T) *harness {
 			LooseWith: func(p app.Passphrases) (LooseService, error) {
 				h.phrases = p
 				return h.loose, nil
+			},
+			RunsWith: func(p app.Passphrases) (ServerRunService, error) {
+				h.phrases = p
+				return h.runs, nil
 			},
 			With: func(p app.Passphrases) (ServersService, HubService, error) {
 				h.phrases = p

@@ -26,6 +26,7 @@ const (
 const (
 	HandoffAuthNone  = "none"  // la cuenta de allí ya tiene sesión, o la iniciarás tú
 	HandoffAuthToken = "token" // la llave de acceso de esta cuenta, mientras dure
+	HandoffAuthLogin = "login" // no viaja nada: la iniciarás allí, en la terminal del agente
 )
 
 // Estados del agente en el servidor (§5.6).

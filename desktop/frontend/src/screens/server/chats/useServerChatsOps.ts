@@ -1,12 +1,13 @@
 import { useState } from "react";
 import type { StoredChat } from "../../../bridge/contentTypes";
+import type { ServerRunReq } from "../../../bridge/handoffTypes";
 import type { PushReq } from "../../../bridge/serverTypes";
 import type { LoosePushReq } from "../../../bridge/workspaceTypes";
 import type { Line } from "../../../bridge/types";
 import { useOperation, type Operation } from "../../../hooks/useOperation";
 import type { Destination } from "../../../lib/destinations";
 
-export type ChatsOp = "push" | "pull" | "remove";
+export type ChatsOp = "push" | "pull" | "remove" | "run";
 
 /** Una subida (o bajada) que falló, con lo que dijo el backend. */
 export interface HubFailed {
@@ -29,6 +30,8 @@ export interface ServerChatsOps {
   pushStored: (c: StoredChat) => void;
   /** Traer una guardada a la cuenta donde ya está o, si no está, a la elegida (si es de su herramienta) o a la principal. */
   pullStored: (c: StoredChat) => void;
+  /** Usarla en el servidor. */
+  run: (req: ServerRunReq) => void;
   /** Borrarla del servidor, nunca de aquí (lo confirma el backend, de peligro). */
   remove: (c: StoredChat) => void;
   /** Compartir lo de la vista previa, con la memoria o sin ella (el backend lo vuelve a confirmar). */
@@ -65,11 +68,12 @@ export function useServerChatsOps(dest: Destination, tool: string, account: stri
     pullAll: () => pull({ tool, account }, []),
     pushStored: (c) => push({ tool: c.tool, account: c.localAccount }, [c.id]),
     pullStored: (c) => pull({ tool: c.tool, account: c.localAccount || (c.tool === tool ? account : "") }, [c.id]),
+    run: (req) => { begin("run"); void op.run((b) => b.StartServerRun(req, "")); },
     remove: (c) => { begin("remove"); void op.run((b) => b.StartChatRemove({ server, team, space, ids: [`${c.tool}:${c.id}`] })); },
     share: (withMemory) => { if (sharing) startPush({ ...sharing, withMemory }); },
     closeShare: () => setSharing(null),
     closed: () => {
-      if (kind !== "remove" && op.state.phase === "error" && !op.state.canceled) setFailed({ kind, lines: op.state.result });
+      if ((kind === "push" || kind === "pull") && op.state.phase === "error" && !op.state.canceled) setFailed({ kind, lines: op.state.result });
     },
   };
 }

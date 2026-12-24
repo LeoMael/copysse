@@ -161,7 +161,8 @@ describe("puente Wails", () => {
     const calls: [keyof (ConnectMethods & WorkspaceMethods), unknown[]][] = [
       ["LocalSSHKeys", []], ["SSHHosts", []], ["PickSSHKey", []], ["SelectServer", ["vps"]], ["ServerDisconnect", ["vps"]], ["StartServerConnect", [connect, "contraseña"]],
       ["StartServerInstallKey", ["vps", ""]], ["StartServerForget", ["vps"]], ["ServerSummary", ["vps"]], ["Workspaces", ["vps", true]], ["StartWorkspaceNew", ["vps", "notas", false, ""]],
-      ["StartWorkspaceOpen", ["vps", "personal", "frase"]], ["StartWorkspaceRemove", ["vps", "notas"]], ["LooseList", ["vps"]], ["StartLoosePush", [push, "frase"]],
+      ["StartWorkspaceOpen", ["vps", "personal", "frase"]], ["StartWorkspaceNewRecovery", ["vps", "notas", "/r.txt"]], ["StartWorkspacePair", ["vps", "notas"]],
+      ["StartWorkspaceOpenCode", ["vps", "notas", "7K3Q-9VXM-2TAB"]], ["StartWorkspaceRemove", ["vps", "notas"]], ["LooseList", ["vps"]], ["StartLoosePush", [push, "frase"]],
       ["StartLoosePull", [pull, "frase"]], ["StartLooseRemove", ["vps", ["l-1"]]],
     ];
     const api = Object.fromEntries(calls.map(([name]) => [name, vi.fn(async () => name)]));

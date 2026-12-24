@@ -40,6 +40,8 @@ const (
 	StepTeams NextStep = "teams"
 	// StepPickChat: elegir la conversación (por su id en la terminal).
 	StepPickChat NextStep = "pick-chat"
+	// StepPickProject: elegir la carpeta de ese proyecto, o ninguna.
+	StepPickProject NextStep = "pick-project"
 )
 
 // HintError es un error con siguientes pasos. Error() es el texto para la

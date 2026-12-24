@@ -63,6 +63,9 @@ type HandoffBackResult struct {
 	Memory   string
 	Warnings []domain.Warning
 	Preview  *HandoffBackPreview
+	// Saved es la versión que se guardó en el workspace del que salió (nil si
+	// no salió de ninguno o no se pudo: un aviso lo dice).
+	Saved *domain.HandoffOrigin
 
 	memorySHA string // la memoria que trajo (la base de la próxima vuelta)
 }
@@ -112,6 +115,7 @@ func (h *Handoff) Back(ctx context.Context, req HandoffBackRequest, c Confirmer)
 			return nil, err
 		}
 		h.rebase(ctx, rec, res)
+		h.saveOrigin(ctx, rec, res, c)
 	}
 	res.Preview = pv
 	if err := h.finish(ctx, req, rec, srv, res); err != nil {
@@ -172,8 +176,8 @@ func backAsks(pv *HandoffBackPreview) []domain.Confirmation {
 		stop = " El agente sigue trabajando allí: se cerrará cuando termine su respuesta."
 	}
 	asks := []domain.Confirmation{{ID: domain.ConfirmHandoffBack, Text: fmt.Sprintf("¿Traer de vuelta el trabajo de %s "+
-		"(%s y la conversación)? Lo que cambiaste aquí se conserva.%s", pv.Server.Name,
-		text.Pluralf(pv.Live.Changes, "%d cambio", "%d cambios"), stop)}}
+		"(%s y la conversación)? Lo que cambiaste aquí se conserva.%s%s", pv.Server.Name,
+		text.Pluralf(pv.Live.Changes, "%d cambio", "%d cambios"), savedText(pv.Record.Origin), stop)}}
 	if pv.KeepAuth && pv.Clean && !pv.Record.KeepAuth {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmKeepAuth, Danger: true, Text: fmt.Sprintf("Tu llave de "+
 			"acceso, que dura un año, se quedará instalada en la cuenta %s de %s: quien entre en esa cuenta podrá usarla "+

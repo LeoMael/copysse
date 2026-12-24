@@ -6,6 +6,7 @@ import { PICKS } from "./data";
 import { looseList, loosePullSteps, loosePushSteps, looseRemoveSteps } from "./looseOps";
 import type { Step } from "./runner";
 import type { MockState } from "./state";
+import { workspaceOpenCodeSteps, workspacePairSteps, workspaceRecoverySteps } from "./workspaceCodeOps";
 import { serverSummary, workspaceNewSteps, workspaceOpenSteps, workspaceRemoveSteps, workspaces } from "./workspaceOps";
 
 type StartOp = (steps: () => Step[]) => Promise<string>;
@@ -25,6 +26,9 @@ export function spaceOpsFor(st: MockState, op: StartOp, later: Later): ConnectMe
     Workspaces: (server, items) => later(() => workspaces(st, server, items)),
     StartWorkspaceNew: (server, name, encrypted, phrase) => op(() => workspaceNewSteps(st, server, name, encrypted, phrase)),
     StartWorkspaceOpen: (server, name, phrase) => op(() => workspaceOpenSteps(st, server, name, phrase)),
+    StartWorkspaceNewRecovery: (server, name, path) => op(() => workspaceRecoverySteps(st, server, name, path)),
+    StartWorkspacePair: (server, name) => op(() => workspacePairSteps(st, server, name)),
+    StartWorkspaceOpenCode: (server, name, code) => op(() => workspaceOpenCodeSteps(st, server, name, code)),
     StartWorkspaceRemove: (server, name) => op(() => workspaceRemoveSteps(st, server, name)),
     LooseList: (server) => later(() => looseList(st, server)),
     StartLoosePush: (req, phrase) => op(() => loosePushSteps(st, req, phrase)),

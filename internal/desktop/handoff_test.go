@@ -306,3 +306,39 @@ func TestHandoffCaps(t *testing.T) {
 		t.Errorf("claude %+v, codex %+v, agy %+v", cl, cx, ag)
 	}
 }
+
+// TestStartServerRun: usar en el servidor una guardada: la petición, la frase
+// de algo suelto solo en esta operación, y op:done.handoff.
+func TestStartServerRun(t *testing.T) {
+	h := newHarness(t)
+	var got app.ServerRunRequest
+	h.runs.run = func(ctx context.Context, r app.ServerRunRequest, c app.Confirmer) (*app.HandoffResult, error) {
+		got = r
+		pv := handoffPreview()
+		pv.Run, pv.Origin = true, &domain.HandoffOrigin{Server: "vps", Space: "personal", Rev: 3}
+		_ = c.(app.Reviewer).Review(ctx, pv)
+		if ok, err := c.Confirm(ctx, domain.Confirmation{ID: domain.ConfirmServerRun, Text: "¿Usar?"}); err != nil || !ok {
+			return nil, app.ErrCanceled
+		}
+		return &app.HandoffResult{Record: domain.HandoffRecord{ID: "h-1", Server: "vps", Project: "web"}, Preview: pv}, nil
+	}
+	id, err := h.api.StartServerRun(ServerRunReq{Server: "vps", Space: "personal", Chat: "claude:7f3c@3", Project: " /p/web ", Auth: "login"}, "frase suelta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if js := jsonOf(t, h.ev.next(t, EventReview).payload); !strings.Contains(js, "Usar en vps") || !strings.Contains(js, "personal, versión 3") {
+		t.Errorf("plan: %s", js)
+	}
+	_ = h.api.Answer(id, h.ev.next(t, EventConfirm).payload.(ConfirmEvent).ConfirmID, true)
+	if done := h.ev.next(t, EventDone).payload.(DoneEvent); done.Handoff == nil || strings.Contains(jsonOf(t, done), "frase suelta") {
+		t.Errorf("op:done: %+v", done)
+	}
+	if got.Ref != "claude:7f3c@3" || got.ProjectDir != "/p/web" || got.Auth != "login" || got.Local.Tool != "" || h.phrases.(*opPhrases).loose == "" {
+		t.Errorf("petición: %+v", got)
+	}
+	for _, bad := range []ServerRunReq{{}, {Chat: "x"}, {Chat: "x", NoProject: true, Auth: "creds"}} {
+		if _, err := h.api.StartServerRun(bad, ""); err == nil {
+			t.Errorf("%+v debería fallar", bad)
+		}
+	}
+}

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpFromLine, Eye, History, Trash2 } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Eye, History, Play, Trash2 } from "lucide-react";
 import type { StoredChat } from "../../../bridge/contentTypes";
 import { ToolIcon } from "../../../components/tool/ToolIcon";
 import { Badge } from "../../../components/ui/badge";
@@ -23,6 +23,8 @@ interface Props {
   /** En un grupo, la que no es de este equipo: se dice por qué no se ofrece borrarla. */
   locked?: boolean;
   onVersions?: () => void;
+  /** Usarla en el servidor (solo las de un workspace). */
+  onRun?: () => void;
   /** Leer el chat. */
   onShow?: () => void;
 }
@@ -43,7 +45,7 @@ function Meta({ chat: c, toolName, locked }: Pick<Props, "chat" | "toolName" | "
 }
 
 /** Una conversación guardada en el servidor, su estado frente a este equipo y sus acciones (borrar es solo del servidor). */
-export function StoredChatRow({ chat: c, toolName, busy, pushDisabled, onPush, onPull, onRemove, locked, onVersions, onShow }: Props) {
+export function StoredChatRow({ chat: c, toolName, busy, pushDisabled, onPush, onPull, onRemove, locked, onVersions, onRun, onShow }: Props) {
   const title = sessionTitle(c.title);
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
@@ -53,10 +55,11 @@ export function StoredChatRow({ chat: c, toolName, busy, pushDisabled, onPush, o
         <Meta chat={c} toolName={toolName} locked={locked} />
       </span>
       <span className="flex min-w-0 @min-[90rem]/list:w-72"><Badge tone={statusTone(c.status)}>{c.statusLabel}</Badge></span>
-      <span className="ml-auto flex flex-wrap justify-end gap-1.5 @min-[90rem]/list:w-[35rem]">
+      <span className="ml-auto flex flex-wrap justify-end gap-1.5 @min-[90rem]/list:w-[45rem]">
         {onPush && canPush(c) && <Button size="sm" disabled={busy || pushDisabled} onClick={onPush} aria-label={`Subir «${title}»`}><ArrowUpFromLine aria-hidden="true" /> Subir</Button>}
         {canPull(c) && <Button size="sm" disabled={busy || c.note !== ""} onClick={onPull} aria-label={`Traer «${title}»`}><ArrowDownToLine aria-hidden="true" /> Traer</Button>}
         {onShow && <Button size="sm" onClick={onShow} aria-label={`Ver «${title}»`}><Eye aria-hidden="true" /> Ver</Button>}
+        {onRun && c.note === "" && <Button size="sm" variant="ghost" disabled={busy} onClick={onRun} title="Usar en el servidor" aria-label={`Usar en el servidor «${title}»`}><Play aria-hidden="true" /> <span className={TEXT}>Usar en el servidor</span></Button>}
         {onVersions && <Button size="sm" variant="ghost" onClick={onVersions} title="Versiones" aria-label={`Ver versiones de «${title}»`}><History aria-hidden="true" /> <span className={TEXT}>Versiones</span></Button>}
         {onRemove && <Button size="sm" variant="ghost" className="text-danger hover:bg-danger-soft" disabled={busy} onClick={onRemove}
           title="Borrar del servidor" aria-label={`Borrar del servidor «${title}»`}><Trash2 aria-hidden="true" /> <span className={TEXT}>Borrar del servidor…</span></Button>}

@@ -23,10 +23,11 @@ interface Props {
   ops: ServerChatsOps;
   onVersions: (c: StoredChat) => void;
   onShow: (c: StoredChat) => void;
+  onRun: (c: StoredChat) => void;
 }
 
 /** «Guardadas allí»: solo lo que de verdad está en el servidor, cuánto ocupa y sus acciones; si no se pudo leer, lo dice. */
-export function StoredChats({ content, space, localCount, onLocal, busy, pushDisabled, ops, onVersions, onShow }: Props) {
+export function StoredChats({ content, space, localCount, onLocal, busy, pushDisabled, ops, onVersions, onShow, onRun }: Props) {
   const tools = useTools().data;
   if (content.error) return <ErrorNote message={content.error} todo="comprueba en Estado que el servidor responde y pulsa «Volver a mirar»." />;
   if (!space) return content.data ? null : <ChatsSkeleton />;
@@ -42,7 +43,7 @@ export function StoredChats({ content, space, localCount, onLocal, busy, pushDis
           {chats.map((c) => (
             <StoredChatRow key={`${c.tool}/${c.id}`} chat={c} toolName={toolNameIn(tools, c.tool)} busy={busy} pushDisabled={pushDisabled}
               onPush={() => ops.pushStored(c)} onPull={() => ops.pullStored(c)} onRemove={team && !c.canRemove ? undefined : () => ops.remove(c)} locked={team !== "" && !c.canRemove}
-              onVersions={() => onVersions(c)} onShow={() => onShow(c)} />
+              onRun={team ? undefined : () => onRun(c)} onVersions={() => onVersions(c)} onShow={() => onShow(c)} />
           ))}
         </ul>
       </Card>

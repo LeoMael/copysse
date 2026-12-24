@@ -53,6 +53,9 @@ func (g *Graph) wireHandoff(o Options) (err error) {
 		Loose: g.Loose, Bundles: g.bundlesAt}); err != nil {
 		return err
 	}
+	if g.ServerRuns, err = g.ServerRunsWith(nil); err != nil {
+		return err
+	}
 	if err = g.wireServerOverview(); err != nil {
 		return err
 	}

@@ -30,6 +30,23 @@ type HandoffReq struct {
 	Replace bool `json:"replace"`
 }
 
+// ServerRunReq es la petición de StartServerRun (`copysse server run`).
+type ServerRunReq struct {
+	Server string `json:"server"`
+	Space  string `json:"space"` // el workspace ("" con algo suelto)
+	// Chat es HERRAMIENTA:ID, con @N otra versión, o el l-ID de algo suelto.
+	Chat string `json:"chat"`
+	// Account es la cuenta de aquí a la que volverá ("" = la principal).
+	Account string `json:"account"`
+	// Project es la carpeta del proyecto que se lleva; con NoProject, ninguna.
+	Project       string `json:"project"`
+	NoProject     bool   `json:"noProject"`
+	RemoteAccount string `json:"remoteAccount"`
+	Auth          string `json:"auth"` // auto | none | login | token
+	// Replace reemplaza el trabajo que siga allí (de peligro).
+	Replace bool `json:"replace"`
+}
+
 // HandoffPlan es lo que haría StartHandoff (handoff --dry-run): la
 // comprobación del servidor y, si nada falla, la vista previa.
 type HandoffPlan struct {
@@ -164,6 +181,10 @@ type HandoffReturn struct {
 	KeepAuth bool `json:"keepAuth"`
 	// Memory: unchanged | installed | skipped ("" si no trajo memoria).
 	Memory string `json:"memory"`
+	// SavedSpace y SavedRev: el workspace del que salió y la versión que se
+	// guardó en él ("" y 0 si no salió de ninguno o no se pudo).
+	SavedSpace string `json:"savedSpace"`
+	SavedRev   int    `json:"savedRev"`
 	// Warnings son los avisos de la vuelta (p. ej. otras conversaciones de
 	// la carpeta de trabajo que se borraron con ella).
 	Warnings []Line `json:"warnings"`

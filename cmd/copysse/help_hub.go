@@ -89,6 +89,18 @@ Uso:
       subió o borró alguna, no se borra nada (chat_changed); sin la versión, --accept no
       vale. No borra una que tenga un traspaso ni, en un grupo, la que no subiste desde
       este equipo. Quien ya la bajó la conserva.
+  copysse server run ID[@N] [--server S] [--space W] [--project DIR | --no-project] [-t H]
+                     [--account NOMBRE] [--remote-account C] [--auth auto|none|login|token]
+                     [--replace] [--install-copysse] [--dry-run] [-y] [--accept IDS] [--json]
+      Usa en el servidor una conversación guardada en él: arranca allí el agente, en tmux.
+      Este equipo la baja y la abre (el servidor sigue sin la llave del workspace) y la
+      manda con el proyecto de --project (por defecto la carpeta actual), que tiene que ser
+      el suyo; con --no-project, trabaja en una carpeta propia que al volver queda en
+      ~/copysse-work. ID vale como en chat show, o l-ID de algo suelto (con su frase).
+      --auth login: no se manda ninguna cuenta y la inicias allí. Confirmación server_run;
+      mandar la llave (token) es de peligro. Se ve, se para y se trae como un traspaso
+      («copysse handoff status» y «handoff back»); al traerla, la versión nueva se guarda
+      también en su workspace.
   copysse server sessions [--all] [--server S] [--json]
       Lo que hay abierto en el servidor con el usuario de copysse: los traspasos, los
       pasara el equipo que los pasara, las conversaciones abiertas (con --all, también

@@ -19,6 +19,8 @@ type spaceOpener struct {
 	pass    PassCipher
 	phrases Passphrases
 	clock   func() time.Time
+	// newPass da la frase de uno nuevo sin pedirla (un código de recuperación).
+	newPass func() (string, error)
 }
 
 // connect abre el espacio si existe o lo crea (de tipo kind) si no; dice si
@@ -60,6 +62,9 @@ func (o spaceOpener) open(ctx context.Context, srv domain.Server, space string) 
 		return "", err
 	}
 	id, err := o.pass.UnlockKey(wrapped, pass)
+	if code, ok := domain.ParseRecoveryCode(pass); ok && code != pass && errors.Is(err, ErrWrongPassphrase) {
+		id, err = o.pass.UnlockKey(wrapped, code) // el de recuperación, copiado a mano
+	}
 	if err != nil {
 		return "", fmt.Errorf("abrir el espacio %s: %w", space, err)
 	}
@@ -83,7 +88,11 @@ func (o spaceOpener) create(ctx context.Context, srv domain.Server, space, kind 
 // newKey pide una frase nueva y crea una identidad: ella, su destinatario y
 // ella envuelta con la frase.
 func (o spaceOpener) newKey(ctx context.Context) (id, rcp string, wrapped []byte, err error) {
-	pass, err := o.phrases.Passphrase(ctx, PassSpace, true)
+	ask := o.newPass
+	if ask == nil {
+		ask = func() (string, error) { return o.phrases.Passphrase(ctx, PassSpace, true) }
+	}
+	pass, err := ask()
 	if err != nil {
 		return "", "", nil, err
 	}

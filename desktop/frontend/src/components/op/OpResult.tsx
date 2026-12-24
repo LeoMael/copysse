@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { OpState } from "../../hooks/opState";
 import { cn } from "../../lib/cn";
 import { Callout } from "../Callout";
+import { CommandBox } from "../CommandBox";
 import { LineList } from "../LineList";
 import { Button } from "../ui/button";
 import { DialogFooter } from "../ui/dialog";
@@ -21,6 +22,7 @@ export function OpResult({ state, onClose, hint }: { state: OpState; onClose: ()
     <section className="flex flex-col gap-3" aria-label="Resultado">
       <h3 data-outcome={outcome} className={cn("text-sm font-semibold", cls)}>{heading}</h3>
       <LineList lines={state.result} />
+      {outcome === "done" && state.secretCode && <CommandBox command={state.secretCode} label="Código para el otro equipo" />}
       {outcome === "done" && <ResumeCommands commands={state.resume} />}
       {hint && (
         <Callout tone="warn" plain className="[&_ul]:list-disc [&_ul]:pl-5">{hint}</Callout>

@@ -705,29 +705,29 @@ Consultas: `hooks/serverQueries.ts` gana `useWorkspaces`, `useServerSummary`, `u
 
 ### 5.1 «Usar en el servidor» (`server run`)
 
-**`copysse server run ID[@N] [--server S] [--space W] [--project DIR | --no-project] [-t H] [--remote-account C] [--auth auto|none|token|login] [--install-copysse] [--dry-run] [-y] [--accept IDS] [--json]`** (DISENO_v0.4.0.md §8). Arranca allí, en tmux, una conversación ya subida:
+**`copysse server run ID[@N] [--server S] [--space W] [--project DIR | --no-project] [-t H] [--remote-account C] [--auth auto|none|token|login] [--replace] [--install-copysse] [--dry-run] [-y] [--accept IDS] [--json]`** (DISENO_v0.4.0.md §8). Arranca allí, en tmux, una conversación ya subida:
 1. Este equipo baja el objeto del workspace (o el suelto `l-…` con su frase), lo comprueba y lo descifra en una carpeta temporal (`infra/scratch`). El servidor sigue sin la llave del workspace.
 2. Lo manda por el mismo camino que un traspaso (`Handoff`: `handoff accept` allí, copysse ≥ v0.3.1), con el proyecto:
    - `--project DIR` (por defecto `.`): la foto de siempre, si su remoto git es el de la conversación (`project.remote`); si no lo es, error de uso que lo dice;
-   - `--no-project`: una carpeta de trabajo vacía con el nombre del proyecto.
+   - `--no-project`: una carpeta de trabajo vacía con el nombre del proyecto; al volver queda aquí en `~/copysse-work/<nombre>`, y otra vez va con ella.
 3. `--auth login` (nuevo, recomendado en la app): no se manda nada y el agente arranca sin sesión, así que pide iniciarla con su enlace en la terminal enganchada. `token`: la llave de acceso, con la confirmación de peligro de hoy (`handoff_token`). `creds` no vale (dos equipos con la misma sesión se la cierran).
 4. Confirmación **normal** `server_run`: «mientras trabaja, la conversación y el código están en claro en el servidor». Más `handoff_shared_user` si el usuario no es dedicado, como hoy.
-5. El registro del traspaso gana `Origin *domain.HandoffOrigin {Server, Space, Chat, Rev}` **(nuevo, `domain/handoff.go`)**. `handoff back` de uno con origen instala aquí como hoy y además **sube la versión nueva a su workspace** (un `push` normal): «al terminar se guarda y se limpia».
+5. El registro del traspaso gana `Origin *domain.HandoffOrigin {Server, Space, Chat, Rev}` **(nuevo, `domain/handoff.go`)**. `handoff back` de uno con origen instala aquí como hoy y además **sube la versión nueva a su workspace** (un `push` normal): «al terminar se guarda y se limpia». Si no se puede subir, es un aviso (`origin_not_saved`): el trabajo ya está aquí. Algo suelto no vuelve a lo suelto.
 ```json
 {"v":1,"ok":true,"cmd":"server run","data":{"id":"h-20261221-1830-9f2e","server":"vps","space":"personal","chat":"claude:7f3c…","rev":5,"tmux":"copysse-claude-copysse-4be2a1","workdir":"~/copysse-work/copysse-4be2a1","auth":"login","attach":["ssh","-t","--","vps","tmux","-L","copysse","attach","-t","copysse-claude-copysse-4be2a1"]}}
 ```
-Archivos: `internal/app/handoff_run.go` (nuevo; reutiliza `Handoff.plan`, `send`, `record` y `Hub` para bajar), `cmd/copysse/server_run.go`, `internal/present/jsonv1/handoff.go` (añadir), puente `StartServerRun(req)` y un botón «Usar en el servidor» en la fila de una conversación guardada (`screens/server/chats/StoredChatRow.tsx`). Las skills en el servidor **no** entran en la 0.5.0.
+Archivos: `internal/app/handoff_run.go` (nuevo; reutiliza `Handoff.plan`, `send`, `record` y `Hub` para bajar), `cmd/copysse/server_run.go`, `internal/present/jsonv1/handoff.go` (añadir), puente `StartServerRun(req, frase)` (la frase, solo para algo suelto) y un botón «Usar en el servidor» en la fila de una conversación guardada (`screens/server/chats/StoredChatRow.tsx`). Las skills en el servidor **no** entran en la 0.5.0.
 
 ### 5.2 Emparejar un equipo y código de recuperación
 
 **Emparejar** (DISENO_v0.4.0.md §6, adaptado a workspaces con frase):
-- `copysse space pair W [--server S] [--json]` en un equipo que ya tiene la llave. Genera un código de un solo uso (60 bits: `XXXX-XXXX-XXXX`, base32 de Crockford, de `crypto/rand`), envuelve la identidad de `W` con él (`PassCipher.LockKey`, scrypt 2^20, lo mismo que `key.age`) y la deja en `spaces/W/pair/<caducidad>-<sha256>.age` (10 min; una sola pendiente por workspace: la nueva sustituye a la anterior). Enseña el código.
-- `copysse space open W --code [--passphrase-stdin]` en el equipo nuevo: toma la pendiente con un `mv` (un solo uso, como `take`), la abre con el código y guarda la llave. Si el código está mal, la devuelve (`untake`) mientras no caduque.
-- `hub.sh`: `pairput W` y `pairtake W NOMBRE` (nuevas), `clean` las caducadas; nunca bajo la puerta.
+- `copysse space pair W [--server S] [--json]` en un equipo que ya tiene la llave. Genera un código de un solo uso (60 bits: `XXXX-XXXX-XXXX`, base32 de Crockford, de `crypto/rand`), envuelve la identidad de `W` con él (`PassCipher.LockKey`, scrypt 2^20, lo mismo que `key.age`) y la deja en `spaces/W/pair/<caducidad>-<sha256>.age` (10 min, con el reloj del servidor, que es el que la borra; una sola pendiente por workspace: la nueva sustituye a la anterior). Enseña el código.
+- `copysse space open W --code [--passphrase-stdin]` en el equipo nuevo: toma la pendiente con un `mv` (un solo uso, como `take`), la abre con el código y guarda la llave. Si el código está mal, la devuelve (`pairback`) mientras no caduque.
+- `hub.sh`: `pairput W SHA SEGUNDOS` (dice cuándo caduca), `pairtake W` (da su nombre y sus bytes: el equipo nuevo no lo sabe) y `pairback W NOMBRE` (nuevas); `clean` borra las caducadas, también las ya tomadas; nunca bajo la puerta.
 - **Por qué sin PAKE**: con 60 bits y scrypt 2^20, probar códigos sin conexión contra el archivo es inviable. Es la misma primitiva que `key.age` y no hace falta criptografía propia (P4).
 - JSON: `space pair` → `{"server","name","expires_at"}`. **El código no va en el JSON** (los JSON nunca llevan secretos). En la terminal se escribe en la propia terminal; con `--json`, solo con `--code-file RUTA` (0600, `secret.WriteNew`, nunca pisa). En la app llega una sola vez en `op:done` (`secretCode`), que no entra en la caché de consultas ni en los registros: es la **única excepción** a «ningún secreto cruza el puente» y la revisa E.
 
-**Código de recuperación** al crear: `space new W --encrypted --recovery-code [--recovery-file RUTA]`. Es una frase generada (26 caracteres base32, 130 bits) que envuelve la llave en vez de una frase escrita. Se escribe una vez en la terminal, o solo en el archivo con `--json`. La app lo guarda en un archivo elegido con `SaveFile`: no cruza el puente. Después se usa como cualquier frase (`space open`).
+**Código de recuperación** al crear: `space new W --encrypted --recovery-code [--recovery-file RUTA]`. Es una frase generada (26 caracteres base32, 130 bits) que envuelve la llave en vez de una frase escrita. Se escribe una vez en la terminal, o solo en el archivo con `--json`. La app lo guarda en un archivo elegido con `SaveFile` (`StartWorkspaceNewRecovery`): no cruza el puente. Después se usa como cualquier frase (`space open`).
 
 ### 5.3 SSHorus, fase 4 (SERVIDOR.md §9 y §11)
 

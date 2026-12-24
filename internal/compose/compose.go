@@ -89,21 +89,21 @@ type Graph struct {
 	// Handoff pasa el trabajo al servidor; HandoffServer es su lado allí.
 	Handoff       *app.Handoff
 	HandoffServer *app.HandoffServer
-	// Content enseña lo que hay en el servidor y borra de él conversaciones.
-	Content *app.ServerContent
+	Content       *app.ServerContent // lo guardado en el servidor
 	// Workspaces son los del servidor propio; Loose, lo que va fuera de ellos.
 	Workspaces *app.Workspaces
 	Loose      *app.Loose
-	// ServerOverview es el resumen de un servidor.
+	// ServerOverview es el resumen; ServerRuns, usar allí una conversación guardada.
 	ServerOverview *app.ServerOverview
+	ServerRuns     *app.ServerRuns
 	// Chats gestiona las conversaciones de este equipo.
 	Chats *app.Chats
-	// ServerSessions enseña y para lo que hay abierto en el servidor.
+	// ServerSessions enseña y para lo que hay abierto en el servidor; Devices es la
+	// identidad fija de este equipo.
 	ServerSessions *app.ServerSessions
-	// Devices es la identidad fija de este equipo.
-	Devices *app.Devices
-	Prompt  *secret.Prompt
-	Shell   domain.Shell
+	Devices        *app.Devices
+	Prompt         *secret.Prompt
+	Shell          domain.Shell
 
 	repo        *accountsrepo.Repo
 	authDeps    app.AuthDeps

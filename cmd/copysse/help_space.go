@@ -12,13 +12,20 @@ Uso:
   copysse space ls   [--items] [--server S] [--json]
       Los que hay, cómo van y cuáles están abiertos aquí. --items cuenta lo de dentro.
   copysse space new  NOMBRE (--encrypted | --plain) [--server S] [--passphrase-stdin]
-                     [--accept plain_space] [--json]
+                     [--recovery-code [--recovery-file RUTA]] [--accept plain_space] [--json]
       Lo crea y pasa a ser el que se usa. --encrypted pide una frase nueva: sin ella no se
       abre en otro equipo ni se puede recuperar. --plain es de peligro (--accept
       plain_space). El nombre: minúsculas, dígitos y «-», 32 como mucho.
-  copysse space open NOMBRE [--server S] [--passphrase-stdin] [--json]
+      --recovery-code genera un código que hace de frase, en vez de pedirla: se enseña una
+      vez o, con --recovery-file (obligatorio con --json), se guarda en un archivo nuevo.
+  copysse space open NOMBRE [--code] [--server S] [--passphrase-stdin] [--json]
       Lo abre en este equipo con su frase y pasa a ser el que se usa. «personal» es el
-      de quien ya usaba copysse antes de la v0.5.0.
+      de quien ya usaba copysse antes de la v0.5.0. --code: con el código de «space pair»,
+      que también se lee con --passphrase-stdin.
+  copysse space pair NOMBRE [--server S] [--code-file RUTA] [--json]
+      Un código para abrirlo en otro equipo sin su frase: vale una vez y dura 10 minutos.
+      El nuevo sustituye al anterior. Nunca va en el JSON: con --json hace falta
+      --code-file (un archivo nuevo, 0600).
   copysse space rm   NOMBRE [--dry-run] [--accept space_rm] [--server S] [--json]
       Lo borra ENTERO del servidor, para todos tus equipos (peligro). Lo que ya bajaste
       se queda como está.

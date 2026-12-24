@@ -3,6 +3,8 @@
 package sshit
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -29,7 +31,7 @@ func testWorkspaces(t *testing.T, w *world, a, b *machine) {
 	if r := b.run("", "pull", "--space", "trabajo", "--list", "--json"); r.code != 1 || errCode(r) != "not_connected" {
 		t.Fatalf("B sin la frase: %d %s", r.code, r.stdout)
 	}
-	expect(t, b.run(spacePass+"\n", "space", "open", "trabajo", "--passphrase-stdin", "--json"), 0, "B lo abre")
+	testPairing(t, a, b)
 	expect(t, b.run("", "pull", id, "--space", "trabajo", "--cwd", b.project(), "-y", "--json"), 0, "B lo trae")
 
 	expect(t, a.run("", "space", "new", "notas", "--plain", "-y", "--json"), 3, "sin cifrar pide aceptarlo")
@@ -39,6 +41,7 @@ func testWorkspaces(t *testing.T, w *world, a, b *machine) {
 		t.Fatalf("B no ve lo de notas: %s", r.stdout)
 	}
 	testLoose(t, a, b, id)
+	testServerRun(t, w, a, id)
 
 	s := expect(t, a.run("", "server", "summary", "--json"), 0, "summary")
 	if len(list(s, "workspaces")) != 3 || len(s["errors"].(map[string]any)) != 0 {
@@ -77,4 +80,44 @@ func testLoose(t *testing.T, a, b *machine, id string) {
 	expect(t, b.run(loosePass+"\n", pull...), 1, "pull suelto de una que ya está")
 	expect(t, b.run(loosePass+"\n", append(pull, "--force")...), 0, "pull suelto")
 	expect(t, b.run("", "loose", "rm", loose, "--accept", "loose_rm", "--json"), 0, "loose rm")
+}
+
+// testPairing: B abre «trabajo» con el código que da A, que vale una vez.
+func testPairing(t *testing.T, a, b *machine) {
+	t.Helper()
+	file := filepath.Join(a.home, "codigo.txt")
+	r := a.run("", "space", "pair", "trabajo", "--code-file", file, "--json")
+	expect(t, r, 0, "space pair")
+	code, err := os.ReadFile(file)
+	must(t, err)
+	if strings.Contains(r.stdout+r.stderr, strings.TrimSpace(string(code))) {
+		t.Fatal("el código sale en la salida")
+	}
+	open := []string{"space", "open", "trabajo", "--code", "--passphrase-stdin", "--json"}
+	if r := b.run("0000-1111-2222\n", open...); r.code != 8 || errCode(r) != "wrong_passphrase" {
+		t.Fatalf("otro código: %d %s", r.code, r.stdout)
+	}
+	if d := expect(t, b.run(string(code), open...), 0, "B lo abre con el código"); d["opened"] != true {
+		t.Fatalf("space open --code: %v", d)
+	}
+}
+
+// testServerRun: una guardada se usa en el servidor (sin mandar ninguna cuenta)
+// y, al volver, su versión nueva queda también en su workspace.
+func testServerRun(t *testing.T, w *world, a *machine, id string) {
+	t.Helper()
+	run := []string{"server", "run", id, "--space", "trabajo", "--no-project", "--auth", "login", "-y", "--json"}
+	d := expect(t, a.run("", run...), 0, "server run")
+	if d["space"] != "trabajo" || d["chat"] != "claude:"+id || d["auth"] != "login" || len(list(d, "attach")) == 0 {
+		t.Fatalf("server run: %v", d)
+	}
+	w.exec("for i in $(seq 30); do grep -rqs desde-el-servidor /home/copysse/.claude/projects/*/" + id + ".jsonl && exit 0; sleep 1; done; exit 1")
+	back := expect(t, a.run("", "handoff", "back", "--id", d["id"].(string), "--stop", "-y", "--json"), 0, "handoff back")
+	saved, _ := back["saved"].(map[string]any)
+	if saved["space"] != "trabajo" || saved["rev"] != float64(2) || !a.hasText("desde-el-servidor") {
+		t.Fatalf("vuelta: %v", back)
+	}
+	if out, _ := w.execOK("ls -A " + hoWork); strings.Contains(out, d["tmux"].(string)[len("copysse-claude-"):]) {
+		t.Fatalf("la carpeta de trabajo sigue en el servidor: %s", out)
+	}
 }

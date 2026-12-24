@@ -3,6 +3,7 @@ package desktop
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"copysse/internal/app"
@@ -57,6 +58,53 @@ func (a *API) StartHandoff(req HandoffReq) (string, error) {
 		}
 		return outcome{lines: present.HandoffResultWith(res, desktopOpts), handoff: startedOf(res)}, nil
 	}), nil
+}
+
+// StartServerRun usa en el servidor una conversación guardada en él: como
+// StartHandoff, con la confirmación server_run. passphrase es la de algo suelto
+// ("" si no lleva).
+func (a *API) StartServerRun(req ServerRunReq, passphrase string) (string, error) {
+	r, err := serverRunRequest(req)
+	if err != nil {
+		return "", err
+	}
+	if err := checkPhraseLine(passphrase); err != nil {
+		return "", err
+	}
+	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
+		s, err := a.d.Server.RunsWith(&opPhrases{loose: passphrase})
+		if err != nil {
+			return outcome{}, fmt.Errorf("%w: %v", app.ErrMisconfig, err)
+		}
+		res, err := s.Run(ctx, r, c)
+		if err != nil {
+			return outcome{lines: handoffFailure(err)}, handoffError(err)
+		}
+		return outcome{lines: present.HandoffResultWith(res, desktopOpts), handoff: startedOf(res)}, nil
+	}), nil
+}
+
+func serverRunRequest(req ServerRunReq) (app.ServerRunRequest, error) {
+	r := app.ServerRunRequest{Server: strings.TrimSpace(req.Server), Space: strings.TrimSpace(req.Space), Ref: strings.TrimSpace(req.Chat),
+		Local: target("", req.Account), ProjectDir: strings.TrimSpace(req.Project), NoProject: req.NoProject,
+		RemoteAccount: strings.TrimSpace(req.RemoteAccount), Auth: req.Auth, Replace: req.Replace}
+	switch {
+	case r.Ref == "":
+		return r, errors.New("elige qué conversación usar en el servidor")
+	case r.NoProject:
+		r.ProjectDir = ""
+	case r.ProjectDir == "":
+		return r, errors.New("elige la carpeta del proyecto o úsala sin proyecto")
+	}
+	return r, checkHandoffAuth(r.Auth)
+}
+
+func checkHandoffAuth(auth string) error {
+	switch auth {
+	case "", "auto", domain.HandoffAuthNone, domain.HandoffAuthLogin, domain.HandoffAuthToken:
+		return nil
+	}
+	return errors.New("elige cómo entra tu cuenta en el servidor: automático, tu llave de acceso o iniciar sesión allí")
 }
 
 // HandoffStatus son los traspasos de este equipo con lo que dice cada
@@ -132,10 +180,8 @@ func handoffRequest(req HandoffReq) (app.HandoffRequest, error) {
 	if r.ProjectDir == "" {
 		return r, errors.New("elige la carpeta del proyecto")
 	}
-	switch r.Auth {
-	case "", "auto", domain.HandoffAuthNone, domain.HandoffAuthToken:
-	default:
-		return r, errors.New("elige cómo entra tu cuenta en el servidor: automático, tu llave de acceso o iniciar sesión allí")
+	if err := checkHandoffAuth(r.Auth); err != nil {
+		return r, err
 	}
 	switch r.Snapshot {
 	case "", domain.SnapshotGit, domain.SnapshotRsync:

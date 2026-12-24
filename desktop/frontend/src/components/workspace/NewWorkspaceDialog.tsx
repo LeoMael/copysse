@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useBridge } from "../../bridge/context";
+import { errorMessage } from "../../bridge/errors";
 import { useOperation } from "../../hooks/useOperation";
 import { validName } from "../../lib/server";
 import { Callout } from "../Callout";
@@ -24,20 +26,29 @@ function PlainRisk({ server }: { server: string }) {
   );
 }
 
-/** Crear un workspace: su nombre y si va con frase (recomendado) o sin cifrar. */
+type Mode = "phrase" | "code" | "plain";
+
+/** Crear un workspace: su nombre y si va con frase (recomendado), con un código que genera copysse o sin cifrar. */
 export function NewWorkspaceDialog({ server, onClose }: { server: string; onClose: () => void }) {
   const [name, setName] = useState("");
-  const [encrypted, setEncrypted] = useState(true);
+  const [mode, setMode] = useState<Mode>("phrase");
+  const [failed, setFailed] = useState("");
+  const bridge = useBridge();
   const [tried, setTried] = useState(false);
   const { take, ...phrase } = usePassphrasePair();
   const op = useOperation();
   const ok = validName(name);
+  const withCode = async () => {
+    const path = await bridge.SaveFile("Guardar el código de recuperación", `copysse-${name.trim()}-recuperacion.txt`);
+    if (path) await op.run((b) => b.StartWorkspaceNewRecovery(server, name.trim(), path));
+  };
   const create = () => {
     setTried(true);
     if (!ok) return;
-    const secret = encrypted ? take("frase del workspace") : "";
+    if (mode === "code") return void withCode().catch((e: unknown) => setFailed(errorMessage(e)));
+    const secret = mode === "phrase" ? take("frase del workspace") : "";
     if (secret === null) return;
-    void op.run((b) => b.StartWorkspaceNew(server, name.trim(), encrypted, secret));
+    void op.run((b) => b.StartWorkspaceNew(server, name.trim(), mode === "phrase", secret));
   };
   if (op.state.phase !== "idle") return <OpDialog title="Crear un workspace" op={op} onClosed={op.state.phase === "done" ? onClose : undefined} />;
   return (
@@ -46,12 +57,15 @@ export function NewWorkspaceDialog({ server, onClose }: { server: string; onClos
         <form id="new-workspace" aria-label="Crear un workspace" className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); create(); }}>
           <TextField label="Nombre" value={name} onChange={setName} placeholder="trabajo"
             hint={tried && !ok ? "Escríbelo con minúsculas, números y guiones; por ejemplo, «trabajo»." : "Minúsculas, números y guiones. Se ve en el servidor."} />
-          <RadioGroup aria-label="Cómo se guarda" value={encrypted ? "phrase" : "plain"} onValueChange={(v) => setEncrypted(v === "phrase")} className="sm:grid-cols-2">
+          <RadioGroup aria-label="Cómo se guarda" value={mode} onValueChange={(v) => setMode(v as Mode)}>
             <RadioCard value="phrase" title="Con frase" recommended>Va cifrado: solo lo leen los equipos donde escribas la frase.</RadioCard>
+            <RadioCard value="code" title="Con un código de recuperación">También va cifrado, pero la frase la genera copysse y se guarda en un archivo que eliges ahora.</RadioCard>
             <RadioCard value="plain" title="Sin cifrar" tone="warn">Sin frase en ningún equipo, pero lo puede leer quien administre el servidor.</RadioCard>
           </RadioGroup>
-          {encrypted ? <PassphrasePair first={phrase.p1} second={phrase.p2} onChange={phrase.onPassphrase} label={PHRASE} note={PHRASE_NOTE} /> : <PlainRisk server={server} />}
-          <ErrorNote message={(encrypted && phrase.error) || undefined} todo="revisa los dos campos: lo que escribiste sigue ahí." />
+          {mode === "phrase" && <PassphrasePair first={phrase.p1} second={phrase.p2} onChange={phrase.onPassphrase} label={PHRASE} note={PHRASE_NOTE} />}
+          {mode === "code" && <Callout tone="warn">Guarda ese archivo fuera de este equipo (un gestor de contraseñas o un papel): sin él, y sin otro equipo que ya lo tenga abierto, lo guardado no se puede recuperar.</Callout>}
+          {mode === "plain" && <PlainRisk server={server} />}
+          <ErrorNote message={failed || (mode === "phrase" && phrase.error) || undefined} todo="revisa los dos campos: lo que escribiste sigue ahí." />
         </form>
         <DialogFooter>
           <Button onClick={onClose}>Cancelar</Button>

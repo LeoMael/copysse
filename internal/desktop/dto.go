@@ -221,6 +221,10 @@ type DoneEvent struct {
 	Handoff *HandoffStarted `json:"handoff,omitempty"`
 	// Back (solo StartHandoffBack): lo que volvió, con los conflictos.
 	Back *HandoffReturn `json:"back,omitempty"`
+	// SecretCode (solo StartWorkspacePair): el código para abrir un workspace en
+	// otro equipo. Es el único secreto que cruza el puente hacia la pantalla:
+	// llega una vez, vale una vez y dura 10 minutos. Nunca va en Lines.
+	SecretCode string `json:"secretCode,omitempty"`
 }
 
 // ErrorEvent es el final con fallo o cancelación (también los fallos a

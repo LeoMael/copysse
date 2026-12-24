@@ -113,6 +113,12 @@ export interface WorkspaceMethods {
   StartWorkspaceNew(server: string, name: string, encrypted: boolean, passphrase: string): Promise<string>;
   /** Lo abre en este equipo con su frase. */
   StartWorkspaceOpen(server: string, name: string, passphrase: string): Promise<string>;
+  /** Crea uno cuya frase es un código de recuperación, guardado en path (un archivo nuevo): no cruza el puente. */
+  StartWorkspaceNewRecovery(server: string, name: string, path: string): Promise<string>;
+  /** Un código para abrirlo en otro equipo: llega solo en op:done.secretCode, vale una vez y dura 10 minutos. */
+  StartWorkspacePair(server: string, name: string): Promise<string>;
+  /** Lo abre con el código que dio otro equipo. */
+  StartWorkspaceOpenCode(server: string, name: string, code: string): Promise<string>;
   /** Lo borra del servidor con todo lo de dentro: op:confirm de peligro space_rm. */
   StartWorkspaceRemove(server: string, name: string): Promise<string>;
   /** Lo que hay suelto, lo más nuevo primero. */

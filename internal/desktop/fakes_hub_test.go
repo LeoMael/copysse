@@ -49,6 +49,7 @@ type fakeWorkspaces struct {
 	list app.WorkspaceListResult
 	make func(context.Context, app.WorkspaceNewRequest, app.Confirmer) (*app.WorkspaceResult, error)
 	open func(context.Context, app.WorkspaceOpenRequest) (*app.WorkspaceResult, error)
+	pair func(app.WorkspacePairRequest) (*app.WorkspacePairResult, error)
 	rm   func(context.Context, app.WorkspaceRemoveRequest, app.Confirmer) (*app.WorkspaceRemoveResult, error)
 }
 
@@ -60,6 +61,9 @@ func (f *fakeWorkspaces) New(ctx context.Context, r app.WorkspaceNewRequest, c a
 }
 func (f *fakeWorkspaces) Open(ctx context.Context, r app.WorkspaceOpenRequest) (*app.WorkspaceResult, error) {
 	return f.open(ctx, r)
+}
+func (f *fakeWorkspaces) Pair(_ context.Context, r app.WorkspacePairRequest) (*app.WorkspacePairResult, error) {
+	return f.pair(r)
 }
 func (f *fakeWorkspaces) Remove(ctx context.Context, r app.WorkspaceRemoveRequest, c app.Confirmer) (*app.WorkspaceRemoveResult, error) {
 	return f.rm(ctx, r, c)
@@ -188,6 +192,15 @@ func (f *fakeHandoff) Status(_ context.Context, r app.HandoffStatusRequest) ([]a
 }
 func (f *fakeHandoff) Back(ctx context.Context, r app.HandoffBackRequest, c app.Confirmer) (*app.HandoffBackResult, error) {
 	return f.back(ctx, r, c)
+}
+
+// fakeRuns es server run.
+type fakeRuns struct {
+	run func(context.Context, app.ServerRunRequest, app.Confirmer) (*app.HandoffResult, error)
+}
+
+func (f *fakeRuns) Run(ctx context.Context, r app.ServerRunRequest, c app.Confirmer) (*app.HandoffResult, error) {
+	return f.run(ctx, r, c)
 }
 
 // fakeContent delega en funciones de cada prueba.

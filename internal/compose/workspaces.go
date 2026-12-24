@@ -1,6 +1,11 @@
 package compose
 
-import "copysse/internal/app"
+import (
+	"copysse/internal/app"
+	"copysse/internal/infra/handoff"
+	"copysse/internal/infra/hub"
+	"copysse/internal/infra/secret"
+)
 
 // wireWorkspaces construye los workspaces, lo suelto y el resumen del servidor
 // sobre lo mismo que el almacén.
@@ -13,7 +18,7 @@ func (g *Graph) wireWorkspaces() (err error) {
 }
 
 func (g *Graph) workspacesOf(h *app.Hub) (*app.Workspaces, error) {
-	return app.NewWorkspaces(app.WorkspacesDeps{Hub: h, Admin: g.serversDeps.Admin})
+	return app.NewWorkspaces(app.WorkspacesDeps{Hub: h, Admin: g.serversDeps.Admin, Pairs: hub.Client{SSH: g.ssh, LockWait: hubLockWait()}, Codes: secret.Codes{}})
 }
 
 // WorkspacesWith es un Workspaces igual que g.Workspaces pero con otras frases
@@ -44,4 +49,16 @@ func (g *Graph) wireServerOverview() (err error) {
 	g.ServerOverview, err = app.NewServerOverview(app.ServerOverviewDeps{Servers: g.Servers, Workspaces: g.Workspaces,
 		Sessions: g.ServerSessions, Loose: g.Loose})
 	return err
+}
+
+// ServerRunsWith es `server run` con otras frases de paso (la de algo suelto);
+// con nil, las de siempre.
+func (g *Graph) ServerRunsWith(p app.Passphrases) (_ *app.ServerRuns, err error) {
+	loose := g.Loose
+	if p != nil {
+		if loose, err = g.LooseWith(p, g.Extensions); err != nil {
+			return nil, err
+		}
+	}
+	return app.NewServerRuns(app.ServerRunDeps{Handoff: g.Handoff, Content: g.Content, Loose: loose, Work: handoff.Space{}})
 }

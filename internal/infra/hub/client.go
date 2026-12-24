@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"copysse/internal/app"
@@ -178,6 +179,9 @@ func exitError(op string, code int) error {
 	case exitNoObject:
 		if op == "take" || op == "untake" {
 			return app.ErrDeliveryGone
+		}
+		if strings.HasPrefix(op, "pair") {
+			return app.ErrPairGone
 		}
 		return app.ErrObjectGone
 	case exitUsage:

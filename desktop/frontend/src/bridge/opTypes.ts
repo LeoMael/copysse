@@ -47,7 +47,9 @@ export interface OpInputPayload { opId: string; inputId: string; prompt: Line; s
  * solo en StartTeamMembers: los nombres de las llaves del grupo; handoff (StartHandoff): cómo ver el agente; back
  * (StartHandoffBack): lo que volvió, con los conflictos. */
 export interface OpDonePayload { opId: string; lines: Line[]; resume: string[]; resumeFork?: string[]; memberKeys?: string[];
-  handoff?: HandoffStarted; back?: HandoffReturn }
+  handoff?: HandoffStarted; back?: HandoffReturn;
+  /** StartWorkspacePair: el código para otro equipo. Es un secreto: solo se enseña, nunca se guarda. */
+  secretCode?: string }
 export interface OpErrorPayload {
   opId: string;
   lines: Line[];

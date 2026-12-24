@@ -36,7 +36,7 @@ func (a *API) StartWorkspaceNew(server, name string, encrypted bool, passphrase 
 		return "", errors.New("un workspace sin cifrar no lleva frase")
 	}
 	req := app.WorkspaceNewRequest{Server: server, Name: name, Encrypted: encrypted}
-	return a.startWorkspace(passphrase, func(ctx context.Context, w WorkspacesService, c app.Confirmer) (present.Lines, error) {
+	return a.startWorkspace(&opPhrases{space: passphrase}, func(ctx context.Context, w WorkspacesService, c app.Confirmer) (present.Lines, error) {
 		res, err := w.New(ctx, req, c)
 		if err != nil {
 			return nil, err
@@ -54,7 +54,7 @@ func (a *API) StartWorkspaceOpen(server, name, passphrase string) (string, error
 	if err := checkPhraseLine(passphrase); err != nil {
 		return "", err
 	}
-	return a.startWorkspace(passphrase, func(ctx context.Context, w WorkspacesService, _ app.Confirmer) (present.Lines, error) {
+	return a.startWorkspace(&opPhrases{space: passphrase}, func(ctx context.Context, w WorkspacesService, _ app.Confirmer) (present.Lines, error) {
 		res, err := w.Open(ctx, app.WorkspaceOpenRequest{Server: server, Name: name})
 		if err != nil {
 			return nil, err
@@ -68,7 +68,7 @@ func (a *API) StartWorkspaceRemove(server, name string) (string, error) {
 	if name == "" {
 		return "", errNoWorkspace
 	}
-	return a.startWorkspace("", func(ctx context.Context, w WorkspacesService, c app.Confirmer) (present.Lines, error) {
+	return a.startWorkspace(&opPhrases{}, func(ctx context.Context, w WorkspacesService, c app.Confirmer) (present.Lines, error) {
 		res, err := w.Remove(ctx, app.WorkspaceRemoveRequest{Server: server, Name: name}, c)
 		if err != nil {
 			return nil, err
@@ -79,10 +79,10 @@ func (a *API) StartWorkspaceRemove(server, name string) (string, error) {
 
 var errNoWorkspace = errors.New("elige el workspace")
 
-// startWorkspace lanza run con la frase de esta operación.
-func (a *API) startWorkspace(passphrase string, run func(context.Context, WorkspacesService, app.Confirmer) (present.Lines, error)) string {
+// startWorkspace lanza run con las frases de esta operación.
+func (a *API) startWorkspace(p *opPhrases, run func(context.Context, WorkspacesService, app.Confirmer) (present.Lines, error)) string {
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
-		w, err := a.d.Server.WorkspacesWith(&opPhrases{space: passphrase})
+		w, err := a.d.Server.WorkspacesWith(p)
 		if err != nil {
 			return outcome{}, fmt.Errorf("%w: %v", app.ErrMisconfig, err)
 		}

@@ -22,7 +22,7 @@ export type Step =
   /** Desde aquí la cancelación se ignora (fase de instalación). */
   | { kind: "install" }
   | { kind: "effect"; run: () => void }
-  | { kind: "done"; lines: Line[]; resume?: string[]; resumeFork?: string[]; memberKeys?: string[]; handoff?: HandoffStarted; back?: HandoffReturn }
+  | { kind: "done"; lines: Line[]; resume?: string[]; resumeFork?: string[]; memberKeys?: string[]; handoff?: HandoffStarted; back?: HandoffReturn; secretCode?: string }
   | { kind: "error"; lines: Line[]; canceled?: boolean; fallback?: boolean; needsPassword?: boolean };
 
 interface OpRun {
@@ -126,7 +126,7 @@ export class OpRunner {
         return true;
       case "done":
         this.emitter.emit({ type: "op:done", payload: { opId, lines: step.lines, resume: step.resume ?? [], resumeFork: step.resumeFork ?? [],
-          memberKeys: step.memberKeys ?? [], ...(step.handoff ? { handoff: step.handoff } : {}), ...(step.back ? { back: step.back } : {}) } });
+          memberKeys: step.memberKeys ?? [], ...(step.handoff ? { handoff: step.handoff } : {}), ...(step.secretCode ? { secretCode: step.secretCode } : {}), ...(step.back ? { back: step.back } : {}) } });
         return false;
       case "error":
         this.fail(opId, step.lines, step.canceled, step.fallback, step.needsPassword);

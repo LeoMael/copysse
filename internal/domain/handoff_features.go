@@ -42,3 +42,9 @@ func ValidOrigin(s string) error {
 	}
 	return nil
 }
+
+// Features es lo que sabe hacer este copysse, para otro programa que lo ejecuta
+// (`version --json`): una lista que solo crece.
+func Features() []string {
+	return []string{"handoff", "server_run", "workspaces", "askpass", "loose"}
+}

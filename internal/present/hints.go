@@ -127,6 +127,8 @@ func stepPhrase(st app.NextStep) (string, bool) {
 		return uiTeams, true
 	case app.StepPickChat:
 		return "elige otra conversación", false
+	case app.StepPickProject:
+		return "elige la carpeta de ese proyecto o úsala sin proyecto", false
 	}
 	return "", false
 }
