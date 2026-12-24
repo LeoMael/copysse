@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
 
 	"copysse/internal/app"
@@ -21,23 +20,21 @@ func (c *cli) cmdServerAccount(ctx context.Context, args []string) error {
 }
 
 func (c *cli) cmdServerAccountList(ctx context.Context, args []string) error {
-	fs := c.newFlags("server account ls")
-	hf := addHubFlags(fs, true)
-	pos, err := parse(fs, args)
-	if err == nil && len(pos) != 0 {
-		err = errors.New("uso: copysse server account ls [--server S]")
-	}
+	space := ""
+	hf, err := c.noArgFlags("server account ls", args, func(fs *flag.FlagSet) {
+		fs.StringVar(&space, "space", "", "de ese workspace (por defecto, el último usado)")
+	})
 	if err != nil {
-		return c.optionErr("server account ls", args, err)
+		return err
 	}
 	return c.hubRun(ctx, "server account ls", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
-		return deliveries(ctx, e, hf)
+		return deliveries(ctx, e, hf, space)
 	})
 }
 
 // deliveries es el registro de entregas de cuenta (también `server ls --accounts`).
-func deliveries(ctx context.Context, e *env, hf *hubFlags) (*hubOutput, error) {
-	list, err := e.hub.Deliveries(ctx, app.HubTarget{Server: hf.server})
+func deliveries(ctx context.Context, e *env, hf *hubFlags, space string) (*hubOutput, error) {
+	list, err := e.hub.Deliveries(ctx, app.HubTarget{Server: hf.server, Workspace: space})
 	if err != nil {
 		return nil, err
 	}
@@ -49,6 +46,7 @@ func (c *cli) cmdServerAccountRm(ctx context.Context, args []string) error {
 	req := app.AccountRemoveRequest{}
 	id, hf, err := c.idFlags("server account rm", args, func(fs *flag.FlagSet) {
 		fs.BoolVar(&req.DryRun, "dry-run", false, "mostrar lo que se borraría sin borrar nada")
+		fs.StringVar(&req.Workspace, "space", "", "de ese workspace (por defecto, donde esté)")
 	})
 	if err != nil {
 		return err

@@ -29,6 +29,8 @@ type ExtPullRequest struct {
 // ExtPullPreview es lo que va a instalar Pull.
 type ExtPullPreview struct {
 	Server   domain.Server
+	Space    string       // el workspace
+	Plain    bool         // va sin cifrar
 	Items    []HubExtLine // se instalan (Action y Dest dicen cómo y dónde)
 	Kept     []HubExtLine // aquí son distintas y no se pidió reemplazar: no se tocan
 	Skipped  []HubExtLine // no se pueden instalar (Note dice por qué)
@@ -45,6 +47,8 @@ func (*ExtPullPreview) isPreview() {}
 // ExtPullResult es el resultado de Pull.
 type ExtPullResult struct {
 	Server    string
+	Space     string // el workspace
+	Plain     bool   // va sin cifrar
 	Rev       int
 	Installed []HubExtLine
 	Kept      []HubExtLine
@@ -76,7 +80,7 @@ func (s *Skills) Pull(ctx context.Context, req ExtPullRequest, c Confirmer) (res
 	if len(req.Refs) == 0 && !req.Fav && !req.All {
 		return nil, usageError("elige qué extensiones traer")
 	}
-	v, err := s.d.Hub.openExts(ctx, req.Hub)
+	v, err := s.d.Hub.useExts(ctx, req.Hub)
 	if err != nil {
 		return nil, err
 	}
@@ -84,7 +88,7 @@ func (s *Skills) Pull(ctx context.Context, req ExtPullRequest, c Confirmer) (res
 	if err != nil {
 		return nil, err
 	}
-	pv := &ExtPullPreview{Server: v.srv, Skipped: missing, Replace: req.Replace, DryRun: req.DryRun}
+	pv := &ExtPullPreview{Server: v.srv, Space: v.workspace, Plain: v.plain, Skipped: missing, Replace: req.Replace, DryRun: req.DryRun}
 	items := s.pullExtItems(ctx, v.view, exts, req, pv)
 	if items, err = s.fetchExts(ctx, v, items, pv); err != nil {
 		return nil, err
@@ -94,7 +98,8 @@ func (s *Skills) Pull(ctx context.Context, req ExtPullRequest, c Confirmer) (res
 		return nil, err
 	}
 	pv.Plugins = s.pluginLines(plan.items)
-	res = &ExtPullResult{Server: v.srv.Name, Rev: v.head.Rev, Kept: pv.Kept, Skipped: pv.Skipped, UpToDate: pv.UpToDate,
+	pv.Warnings = append(pv.Warnings, plainWarnings(v.view, len(pv.Items))...)
+	res = &ExtPullResult{Server: v.srv.Name, Space: v.workspace, Plain: v.plain, Rev: v.head.Rev, Kept: pv.Kept, Skipped: pv.Skipped, UpToDate: pv.UpToDate,
 		DryRun: req.DryRun, Preview: pv}
 	if req.DryRun || len(pv.Items) == 0 {
 		return res, review(ctx, c, pv)
@@ -218,6 +223,6 @@ func pullExtAsks(pv *ExtPullPreview, asks []domain.Confirmation) []domain.Confir
 			"%d extensión ejecuta código cuando se usa", "%d extensiones ejecutan código cuando se usan") +
 			" (arriba se ve qué). ¿Instalarlas?"})
 	}
-	return append(out, domain.Confirmation{ID: domain.ConfirmExtPull, Text: fmt.Sprintf("¿Instalar %s de tu espacio de %s?",
-		text.Pluralf(len(pv.Items), "%d extensión", "%d extensiones"), pv.Server.Name)})
+	return append(out, domain.Confirmation{ID: domain.ConfirmExtPull, Text: fmt.Sprintf("¿Instalar %s de %s de %s?",
+		text.Pluralf(len(pv.Items), "%d extensión", "%d extensiones"), workspaceLabel(pv.Space), pv.Server.Name)})
 }

@@ -61,6 +61,9 @@ func jsonOf(t *testing.T, v any) string {
 type fakeDialogs struct{ path string }
 
 func (d fakeDialogs) OpenFile(string, string) (string, error) { return d.path, nil }
+func (d fakeDialogs) OpenFileIn(_, dir, _ string) (string, error) {
+	return dir + d.path, nil
+}
 func (d fakeDialogs) OpenDir(string) (string, error)          { return d.path, nil }
 func (d fakeDialogs) SaveFile(string, string) (string, error) { return d.path, nil }
 
@@ -300,6 +303,9 @@ type harness struct {
 	dev    *fakeDevices
 	tools  *fakeTools
 	// phrases son las frases con las que se construyó el último Servers/Hub.
+	ws      *fakeWorkspaces
+	loose   *fakeLoose
+	sum     *fakeSummary
 	phrases app.Passphrases
 }
 
@@ -307,12 +313,21 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{ev: newFakeEvents(), sess: &fakeSessions{}, auth: &fakeAuth{}, files: &fakeFiles{},
 		accts: &fakeAccounts{}, setup: &fakeSetup{}, srv: &fakeServers{}, hub: &fakeHub{}, team: &fakeTeam{},
-		hand: &fakeHandoff{}, cont: &fakeContent{}, chats: &fakeChats{}, ext: &fakeExt{}, skill: &fakeSkills{},
+		hand: &fakeHandoff{}, ws: &fakeWorkspaces{}, loose: &fakeLoose{}, sum: &fakeSummary{}, cont: &fakeContent{}, chats: &fakeChats{}, ext: &fakeExt{}, skill: &fakeSkills{},
 		remote: &fakeServerSessions{}, dev: &fakeDevices{}, tools: &fakeTools{tools: []app.Tool{fakeTool{id: "claude"}, fakeTool{id: "agy", exp: true}}}}
 	d := Deps{Tools: h.tools,
 		Sessions: h.sess, Accounts: h.accts, Overview: fakeOverview{}, Resolver: fakeResolver{},
 		Auth: h.auth, Doctor: fakeDoctor{}, Setup: h.setup, Files: h.files, Events: h.ev, Dialogs: fakeDialogs{path: "/elegido"},
 		Server: HubDeps{Servers: h.srv, Hub: h.hub, Team: h.team, Handoff: h.hand, Content: h.cont,
+			Workspaces: h.ws, Loose: h.loose, Summary: h.sum,
+			WorkspacesWith: func(p app.Passphrases) (WorkspacesService, error) {
+				h.phrases = p
+				return h.ws, nil
+			},
+			LooseWith: func(p app.Passphrases) (LooseService, error) {
+				h.phrases = p
+				return h.loose, nil
+			},
 			With: func(p app.Passphrases) (ServersService, HubService, error) {
 				h.phrases = p
 				return h.srv, h.hub, nil

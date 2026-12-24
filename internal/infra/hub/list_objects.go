@@ -19,7 +19,7 @@ const maxObjectList = 16 << 20
 // subida (`hub objects`), los nombre el índice o no. Una línea que no tiene
 // la forma esperada es un error de integridad.
 func (c Client) ListObjects(ctx context.Context, s domain.Server, space string) ([]app.HubObjectInfo, error) {
-	if err := domain.ValidSpaceName(space); err != nil {
+	if err := domain.ValidStoreSpace(space); err != nil {
 		return nil, err
 	}
 	out, err := c.small(ctx, s, "objects", []string{space}, nil, maxObjectList)
@@ -36,7 +36,12 @@ func parseObjects(out string) ([]app.HubObjectInfo, error) {
 			continue
 		}
 		f := strings.Fields(line)
-		if len(f) != 3 || !domain.ValidObject(f[0]) {
+		var sha string
+		plain := false
+		if len(f) == 3 {
+			sha, plain = strings.CutSuffix(f[0], ".copysse")
+		}
+		if !domain.ValidObject(sha) {
 			return nil, fmt.Errorf("%w: la lista de objetos del servidor no se entiende", app.ErrIntegrity)
 		}
 		size, err1 := strconv.ParseInt(f[1], 10, 64)
@@ -44,7 +49,7 @@ func parseObjects(out string) ([]app.HubObjectInfo, error) {
 		if err1 != nil || err2 != nil || size < 0 || at < 0 {
 			return nil, fmt.Errorf("%w: la lista de objetos del servidor no se entiende", app.ErrIntegrity)
 		}
-		o := app.HubObjectInfo{Name: f[0], Size: size}
+		o := app.HubObjectInfo{Name: sha, Plain: plain, Size: size}
 		if at > 0 {
 			o.Uploaded = time.Unix(at, 0).UTC()
 		}

@@ -24,6 +24,7 @@ type Delivery struct {
 	// Passphrase: lleva frase de entrega (false: se subió sin ella).
 	Passphrase bool   `json:"passphrase"`
 	State      string `json:"state,omitempty"`
+	Space      string `json:"space,omitempty"` // el workspace donde está
 	Uses       []Use  `json:"uses"`
 }
 
@@ -37,6 +38,12 @@ func delivery(d domain.HubDelivery, state string) Delivery {
 	return out
 }
 
+func deliveryOf(l app.DeliveryLine) Delivery {
+	d := delivery(l.Delivery, l.State)
+	d.Space = l.Space
+	return d
+}
+
 // AccountsData es `server ls --accounts` y `server account ls`.
 type AccountsData struct {
 	Server   string     `json:"server"`
@@ -47,7 +54,7 @@ type AccountsData struct {
 func Accounts(server string, list []app.DeliveryLine) AccountsData {
 	out := AccountsData{Server: server, Accounts: []Delivery{}}
 	for _, l := range list {
-		out.Accounts = append(out.Accounts, delivery(l.Delivery, l.State))
+		out.Accounts = append(out.Accounts, deliveryOf(l))
 	}
 	return out
 }
@@ -62,7 +69,7 @@ type AccountRemoveData struct {
 
 // AccountRemove traduce Hub.RemoveDelivery.
 func AccountRemove(r *app.AccountRemoveResult) AccountRemoveData {
-	return AccountRemoveData{Server: r.Server, Rev: r.Rev, Removed: delivery(r.Delivery.Delivery, r.Delivery.State), DryRun: r.DryRun}
+	return AccountRemoveData{Server: r.Server, Rev: r.Rev, Removed: deliveryOf(r.Delivery), DryRun: r.DryRun}
 }
 
 // AccountPushData es `push --account`.

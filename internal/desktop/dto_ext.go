@@ -167,6 +167,7 @@ type ExtFavorite struct {
 
 // RemoteExt es una extensión del espacio personal.
 type RemoteExt struct {
+	Space       string `json:"space"` // el workspace donde está
 	Tool        string `json:"tool"`
 	Kind        string `json:"kind"`
 	Name        string `json:"name"`
@@ -202,6 +203,7 @@ type RemoteExtList struct {
 
 // ExtPushReq es la petición de StartExtPush.
 type ExtPushReq struct {
+	Space       string   `json:"space"` // el workspace ("" = el último usado)
 	Server      string   `json:"server"`
 	Refs        []ExtRef `json:"refs"` // de una sola cuenta; vacío con fav
 	Fav         bool     `json:"fav"`
@@ -213,6 +215,7 @@ type ExtPushReq struct {
 
 // ExtPullReq es la petición de StartExtPull.
 type ExtPullReq struct {
+	Space       string   `json:"space"` // el workspace ("" = el último usado)
 	Server      string   `json:"server"`
 	Refs        []string `json:"refs"` // RemoteExt.Ref
 	Fav         bool     `json:"fav"`
@@ -225,6 +228,7 @@ type ExtPullReq struct {
 
 // ExtRemoteRemoveReq es la petición de StartExtRemoteRemove.
 type ExtRemoteRemoveReq struct {
+	Space  string   `json:"space"` // el workspace ("" = el último usado)
 	Server string   `json:"server"`
 	Refs   []string `json:"refs"` // RemoteExt.Ref
 }

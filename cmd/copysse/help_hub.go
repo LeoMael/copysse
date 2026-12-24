@@ -64,19 +64,22 @@ Uso:
       Los alias de ~/.ssh/config, con a dónde lleva cada uno. No conecta.
   copysse server ls    [--accounts] [--server S] [--json]
       --accounts muestra el registro de entregas de cuenta (lo mismo que server account ls).
-  copysse server show  [--server S] [--team EQUIPO] [--versions ID] [--json]
+  copysse server summary [--server S] [--json]
+      El resumen: workspaces, lo suelto, cuentas subidas, lo que hay abierto allí, los
+      grupos y el estado del servidor. Lo que no se pueda mirar va en errors.
+  copysse server show  [--server S] [--space W | --team EQUIPO] [--versions ID] [--json]
       Lo que hay en el servidor, sin cambiar nada: «Trabajando allí» (los traspasos de
       este equipo, también los que se trajeron y se quedaron) y «Guardado allí» (las
-      conversaciones subidas a tu espacio y a cada grupo, con su fecha, autor, tamaño
-      y estado respecto a este equipo), y las cuentas y las skills subidas. Lo que no se
+      conversaciones subidas a cada workspace y a cada grupo, con su fecha, autor, tamaño
+      y estado respecto a este equipo), las cuentas y las skills subidas y lo suelto. Lo que no se
       puede leer lo dice en su bloque. --versions enseña las versiones guardadas de una
       conversación.
-  copysse server chat show ID[@N] [--server S] [--team EQUIPO] [--from N] [--limit N] [--json]
+  copysse server chat show ID[@N] [--server S] [--space W | --team EQUIPO] [--from N] [--limit N] [--json]
       Lee una conversación guardada en el servidor, por páginas, como session show (con
       @N, otra versión guardada; las da server show --versions). Se baja y se descifra en
       una carpeta temporal 0700 de este equipo que se borra siempre: no se instala nada.
-  copysse server chat rm ID... [--server S] [--team EQUIPO] [--dry-run] [-y]
-                       [--accept server_chat_rm] [--json]
+  copysse server chat rm ID... [--server S] [--space W | --team EQUIPO] [--dry-run]
+                       [-y] [--accept server_chat_rm] [--json]
       Borra esas conversaciones DEL SERVIDOR, con todas sus versiones; nunca las de
       este equipo, que pasan a «Solo aquí» y se pueden volver a subir. Es irreversible.
       ID vale entero, por su principio (8 letras o más) o como HERRAMIENTA:ID. Va en dos
@@ -104,8 +107,8 @@ Uso:
   copysse server session rm ID [--server S] [--dry-run] [-y] [--json]
       Manda una conversación del servidor a la papelera de allí (30 días). Ni las
       abiertas ni las traspasadas. ID, como en stop (HERRAMIENTA:CUENTA:ID).
-  copysse server account ls [--server S] [--json]
-  copysse server account rm ID [--server S] [--dry-run] [-y] [--json]
+  copysse server account ls [--space W] [--server S] [--json]
+  copysse server account rm ID [--space W] [--server S] [--dry-run] [-y] [--json]
       Las cuentas subidas (entregas) y borrar una: su archivo cifrado y su línea del
       registro. La cuenta de cada equipo no se toca.
   copysse server rm    NOMBRE [--purge] [-y] [--accept purge] [--json]
@@ -132,9 +135,12 @@ Uso:
       más nuevo, pero no se comporta como tal (le faltan correcciones de seguridad), se
       puede cambiar con --accept reinstall_copysse (peligro).
 
-  copysse push [ID...] [--all] [--project DIR] [--team EQUIPO] [--server S] [-t H]
-               [--account NOMBRE] [--with-memory] [--dry-run] [-y] [--accept IDS] [--json]
-      Sube cifradas las conversaciones que cambiaron. Si el servidor también cambió,
+  copysse push [ID...] [--all] [--project DIR] [--space W | --team EQUIPO | --loose]
+               [--server S] [-t H] [--account NOMBRE] [--with-memory] [--dry-run] [-y] [--accept IDS] [--json]
+      Sube las conversaciones que cambiaron al workspace que digas o al último usado
+      (mira «copysse space help»), cifradas si va con frase. --loose las sube sueltas,
+      cada una por su lado (mira «copysse loose help»). La primera subida desde este
+      equipo a un workspace sin cifrar pide --accept plain_space. Si el servidor también cambió,
       lo tuyo se guarda como copia aparte (nunca se pisa nada). Con --team van al
       grupo: antes verás cada una con su primer mensaje y sus posibles secretos (el
       tipo, nunca el valor). Las que aún no están en el grupo y no nombras por su ID
@@ -143,9 +149,10 @@ Uso:
       agente (CLAUDE.md, AGENTS.md), la memoria y los datos de tu cuenta; las dos
       primeras solo van con --with-memory y --accept team_memory.
   copysse pull [ID...] [--list [--remote | --local]] [--from AUTOR] [--all] [--project DIR] [--cwd DIR]
-               [--team EQUIPO] [--server S] [-t H] [--account NOMBRE] [--dry-run] [-y]
+               [--space W | --team EQUIPO] [--server S] [-t H] [--account NOMBRE] [--dry-run] [-y]
                [--accept IDS] [--json]
-      --list no baja nada; con --remote enseña solo lo que está de verdad en el
+      De un workspace sin cifrar avisa (plain_unverified): nada prueba quién lo dejó.
+      Con un id l-… baja algo suelto. --list no baja nada; con --remote enseña solo lo que está de verdad en el
       servidor y con --local solo lo que falta subir.
       Una conversación que no subió este equipo se sigue como rama tuya: pull da
       la orden de rama de la herramienta, no la de reanudar. --from filtra por el
@@ -156,12 +163,14 @@ Uso:
                [--accept account_share[,...]] [--json]
   copysse pull --account [--delivery ID] [--no-delivery-passphrase] [-t H] [--passphrase-stdin]
                [--accept account_share[,...]] [--json]
-      Lleva la sesión de una cuenta por el servidor: doble cifrado (tu espacio y una
+      Con --space W va a ese workspace. En uno sin cifrar, y con --loose, la única capa
+      es la frase de entrega, que es obligatoria.
+      Lleva la sesión de una cuenta por el servidor: doble cifrado (tu workspace y una
       frase de entrega que nunca se guarda), un solo uso y caducidad (1h–168h, 24h por
       defecto). --keep la deja para varios equipos (--accept keep_delivery). Nunca va a
       un grupo. --account sin valor activa esto; --account NOMBRE elige la cuenta.
       --no-delivery-passphrase la sube sin frase de entrega, cifrada solo con la llave
-      de tu espacio (--accept no_delivery_passphrase; con --keep, también
+      de tu workspace (--accept no_delivery_passphrase; con --keep, también
       keep_no_passphrase). Para instalar una así, pull la pide por su id:
       --delivery ID --no-delivery-passphrase (--accept unverified_delivery: nada prueba
       quién la dejó). Una sin frase nunca se elige sola ni se acepta sin decirlo.

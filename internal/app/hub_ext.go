@@ -11,50 +11,78 @@ import (
 	"copysse/internal/infra/text"
 )
 
-// Extensiones en el espacio personal (domain.ExtSpace): un espacio aparte, con
-// la misma llave que el personal, su propio índice y sus propios objetos. Un
-// copysse que no las conoce nunca lo lee ni lo escribe, así que no puede
-// perder su índice ni tomar sus objetos por huérfanos.
+// Las extensiones van en el índice del workspace, junto a las conversaciones.
+// Las de «personal» son la excepción (domain.ExtSpace): un espacio aparte, con
+// la misma llave, su propio índice y sus propios objetos. Un copysse que no las
+// conoce nunca lo lee ni lo escribe, así que no puede perder su índice ni tomar
+// sus objetos por huérfanos; los demás workspaces no los abre.
+
+// extSpaceOf es el espacio donde están las extensiones de un workspace.
+func extSpaceOf(workspace string) string {
+	if workspace == domain.PersonalSpace {
+		return domain.ExtSpace
+	}
+	return workspace
+}
+
+// workspaceOfSpace es el workspace de un espacio (extSpaceOf al revés).
+func workspaceOfSpace(space string) string {
+	if space == domain.ExtSpace {
+		return domain.PersonalSpace
+	}
+	return space
+}
 
 // extView es el espacio de las extensiones leído. missing: aún no existe en
 // el servidor (lo crea la primera subida).
 type extView struct {
 	*view
-	missing bool
+	workspace string // el del usuario (space puede ser domain.ExtSpace)
+	missing   bool
 }
 
 // openExts lee el espacio de las extensiones. Nunca el de un grupo: allí
 // serían código de otra persona.
 func (h *Hub) openExts(ctx context.Context, tg HubTarget) (*extView, error) {
-	if tg.Space != "" && tg.Space != domain.PersonalSpace {
+	if teamOf(tg) != "" {
 		return nil, errExtTeam
 	}
-	srv, err := resolveFor(ctx, h.d.Servers, tg.Server, domain.PersonalSpace)
+	base, err := h.locateSpace(ctx, tg)
 	if err != nil {
 		return nil, err
 	}
-	v := &extView{view: &view{srv: srv, space: domain.ExtSpace}}
-	if v.identity, err = h.d.Keys.LoadKey(ctx, srv.Name, domain.PersonalSpace); err != nil {
-		return nil, notJoined(srv, err)
+	v := &extView{view: base, workspace: base.space}
+	v.space = extSpaceOf(v.workspace)
+	if err := h.unlock(ctx, base, v.workspace); err != nil {
+		return nil, notJoined(v.srv, err)
 	}
-	if v.recipient, err = h.d.Cipher.Recipient(v.identity); err != nil {
+	if err := h.loadState(ctx, base); err != nil {
 		return nil, err
 	}
-	if err := h.loadState(ctx, v.view); err != nil {
+	if err := h.reloadExts(ctx, v); err != nil {
+		return v, h.whyUnreadable(ctx, base, v.workspace, err)
+	}
+	return v, nil
+}
+
+// useExts es openExts y deja el workspace como el último usado.
+func (h *Hub) useExts(ctx context.Context, tg HubTarget) (*extView, error) {
+	v, err := h.openExts(ctx, tg)
+	if err != nil {
 		return nil, err
 	}
-	return v, h.reloadExts(ctx, v)
+	return v, h.used(ctx, v.srv, tg, v.workspace)
 }
 
 // errExtTeam: las extensiones no van a un grupo.
-var errExtTeam = usageError("las skills y demás extensiones solo van a tu espacio personal: en un grupo serían código de otra persona")
+var errExtTeam = usageError("las skills y demás extensiones solo van a tus workspaces: en un grupo serían código de otra persona")
 
 // reloadExts vuelve a leer el índice. Que el espacio no exista es lo normal
 // antes de la primera subida; si este equipo ya lo había visto, es que
 // alguien lo quitó del servidor.
 func (h *Hub) reloadExts(ctx context.Context, v *extView) error {
 	err := h.reload(ctx, v.view)
-	v.missing = errors.Is(err, ErrHubMissing)
+	v.missing = errors.Is(err, ErrHubMissing) && v.space == domain.ExtSpace
 	switch {
 	case v.missing && v.state.MaxRev > 0:
 		return integrityError("las extensiones ya no están en el servidor y este equipo las había visto (índice %d): "+
@@ -219,7 +247,7 @@ func pickExt(v *view, ref string) (*domain.HubExt, int, error) {
 	case 1:
 		return found[0], rev, nil
 	case 0:
-		return nil, 0, usageHint("no hay ninguna extensión "+text.Sanitize(ref)+" en tu espacio de "+v.srv.Name,
+		return nil, 0, usageHint("no hay ninguna extensión "+text.Sanitize(ref)+" en "+storedPlace(v),
 			" (míralas con «copysse ext pull --list»)")
 	}
 	var keys []string

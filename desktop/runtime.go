@@ -60,11 +60,20 @@ func (r *wailsRuntime) Emit(name string, payload any) {
 
 // OpenFile abre un archivo; pattern ("*.copysse", "" = todos) filtra la lista.
 func (r *wailsRuntime) OpenFile(title, pattern string) (string, error) {
+	return r.OpenFileIn(title, "", pattern)
+}
+
+// OpenFileIn es OpenFile empezando en dir, si existe. ~/.ssh está oculta:
+// con ShowHiddenFiles se ven sus archivos.
+func (r *wailsRuntime) OpenFileIn(title, dir, pattern string) (string, error) {
 	ctx, err := r.context()
 	if err != nil {
 		return "", err
 	}
-	opts := runtime.OpenDialogOptions{Title: title}
+	opts := runtime.OpenDialogOptions{Title: title, ShowHiddenFiles: dir != ""}
+	if isDir(dir) {
+		opts.DefaultDirectory = dir
+	}
 	if pattern != "" {
 		opts.Filters = []runtime.FileFilter{{DisplayName: pattern, Pattern: pattern}}
 	}

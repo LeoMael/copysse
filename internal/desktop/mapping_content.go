@@ -27,9 +27,11 @@ func contentOf(r *app.ServerShowResult, now time.Time, fav favorites) ServerCont
 }
 
 func spaceOf(s app.HubSpaceContent) StoredSpace {
-	out := StoredSpace{Server: san(s.Server), Size: s.Size, Chats: make([]StoredChat, 0, len(s.Chats))}
+	out := StoredSpace{Server: san(s.Server), Plain: s.Plain, Locked: s.Locked, Size: s.Size, Chats: make([]StoredChat, 0, len(s.Chats))}
 	if s.Team {
 		out.Team = san(s.Space)
+	} else {
+		out.Space = san(s.Space)
 	}
 	out.Error = userMessage(teamHubError(s.Err, out.Team))
 	for _, c := range s.Chats {

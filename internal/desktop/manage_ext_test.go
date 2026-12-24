@@ -113,14 +113,14 @@ func TestExtShowAndFavorites(t *testing.T) {
 	h.skill.remote = func(tg app.HubTarget) (*app.HubExtList, error) {
 		return &app.HubExtList{Server: tg.Server, Size: 9, Exts: []app.HubExtLine{line}}, nil
 	}
-	if l, err := h.api.ExtRemoteList(" vps "); err != nil || l.Server != "vps" || l.Exts[0].Ref != "claude:skill:a@4" || l.Exts[0].Note != "" {
+	if l, err := h.api.ExtRemoteList(" vps ", ""); err != nil || l.Server != "vps" || l.Exts[0].Ref != "claude:skill:a@4" || l.Exts[0].Note != "" {
 		t.Errorf("servidor: %+v %v", l, err)
 	}
 	h.skill.remShow = func(_ app.HubTarget, ref, _ string) (*app.ExtDetail, error) {
 		x := skill("a", "", "")
 		return &app.ExtDetail{Ext: x, Remote: &line}, nil
 	}
-	if d, err = h.api.ExtRemoteShow("vps", "claude:skill:a@4", ""); err != nil || d.Remote.Ref != "claude:skill:a@4" || d.Item.Copyable || d.Item.Removable || d.Content != nil {
+	if d, err = h.api.ExtRemoteShow("vps", "", "claude:skill:a@4", ""); err != nil || d.Remote.Ref != "claude:skill:a@4" || d.Item.Copyable || d.Item.Removable || d.Content != nil {
 		t.Errorf("ver del servidor: %+v %v", d, err)
 	}
 	if p, err := h.api.DefaultExtExportPath("claude"); err != nil || !strings.HasPrefix(p, "/home/u/extensiones-claude-") {

@@ -27,6 +27,8 @@ type ExtPushRequest struct {
 // ExtPushPreview es lo que va a subir Push.
 type ExtPushPreview struct {
 	Server    domain.Server
+	Space     string // el workspace
+	Plain     bool   // va sin cifrar
 	Account   domain.Account
 	Items     []HubExtLine // se suben
 	Kept      []HubExtLine // se separaron, o el servidor tiene otra más nueva: no se tocan
@@ -42,6 +44,8 @@ func (*ExtPushPreview) isPreview() {}
 // ExtPushResult es el resultado de Push.
 type ExtPushResult struct {
 	Server    string
+	Space     string // el workspace
+	Plain     bool   // va sin cifrar
 	Rev       int
 	Pushed    []HubExtLine
 	Kept      []HubExtLine
@@ -69,7 +73,7 @@ func (s *Skills) Push(ctx context.Context, req ExtPushRequest, c Confirmer) (res
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
 	}
 	h := s.d.Hub
-	v, err := h.openExts(ctx, req.Hub)
+	v, err := h.useExts(ctx, req.Hub)
 	if err != nil {
 		return nil, err
 	}
@@ -77,18 +81,18 @@ func (s *Skills) Push(ctx context.Context, req ExtPushRequest, c Confirmer) (res
 	if err != nil {
 		return nil, err
 	}
-	pv := &ExtPushPreview{Server: v.srv, Account: src.acc, Skipped: missing, Replace: req.Replace, DryRun: req.DryRun}
+	pv := &ExtPushPreview{Server: v.srv, Space: v.workspace, Plain: v.plain, Account: src.acc, Skipped: missing, Replace: req.Replace, DryRun: req.DryRun}
 	items, err := s.pushItems(ctx, v.view, src, req, pv)
 	if err != nil {
 		return nil, err
 	}
 	pv.Warnings = append(pushExtWarnings(pv), bothWarnings(src.warnings)...)
-	res = &ExtPushResult{Server: v.srv.Name, Rev: v.head.Rev, Kept: pv.Kept, Skipped: pv.Skipped, Unchanged: pv.Unchanged,
+	res = &ExtPushResult{Server: v.srv.Name, Space: v.workspace, Plain: v.plain, Rev: v.head.Rev, Kept: pv.Kept, Skipped: pv.Skipped, Unchanged: pv.Unchanged,
 		DryRun: req.DryRun, Preview: pv}
 	if req.DryRun || len(items) == 0 {
 		return res, review(ctx, c, pv)
 	}
-	if err := gateAsk(ctx, c, pv, pushExtAsks(pv)...); err != nil {
+	if err := h.askPlain(ctx, c, v.view, pv, append(plainAsks(v.view), pushExtAsks(pv)...)); err != nil {
 		return nil, err
 	}
 	if err := h.createExts(ctx, s.d.Admin, v); err != nil {
@@ -247,8 +251,15 @@ func pushExtAsks(pv *ExtPushPreview) []domain.Confirmation {
 	if secrets > 0 {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmWithSecrets, Danger: true, Text: text.Pluralf(secrets,
 			"%d extensión lleva posibles secretos y viajará entera", "%d extensiones llevan posibles secretos y viajarán enteras") +
-			" (cifrada para tu espacio). ¿Continuar?"})
+			sealedFor(pv.Plain) + ". ¿Continuar?"})
 	}
-	return append(asks, domain.Confirmation{ID: domain.ConfirmExtPush, Text: fmt.Sprintf("¿Subir %s a tu espacio de %s?",
-		text.Pluralf(len(pv.Items), "%d extensión", "%d extensiones"), pv.Server.Name)})
+	return append(asks, domain.Confirmation{ID: domain.ConfirmExtPush, Text: fmt.Sprintf("¿Subir %s a %s de %s?",
+		text.Pluralf(len(pv.Items), "%d extensión", "%d extensiones"), workspaceLabel(pv.Space), pv.Server.Name)})
+}
+
+func sealedFor(plain bool) string {
+	if plain {
+		return " SIN CIFRAR"
+	}
+	return " (cifrada para tu espacio)"
 }

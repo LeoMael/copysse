@@ -91,6 +91,11 @@ type Graph struct {
 	HandoffServer *app.HandoffServer
 	// Content enseña lo que hay en el servidor y borra de él conversaciones.
 	Content *app.ServerContent
+	// Workspaces son los del servidor propio; Loose, lo que va fuera de ellos.
+	Workspaces *app.Workspaces
+	Loose      *app.Loose
+	// ServerOverview es el resumen de un servidor.
+	ServerOverview *app.ServerOverview
 	// Chats gestiona las conversaciones de este equipo.
 	Chats *app.Chats
 	// ServerSessions enseña y para lo que hay abierto en el servidor.

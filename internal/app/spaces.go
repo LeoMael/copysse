@@ -69,15 +69,7 @@ func (o spaceOpener) open(ctx context.Context, srv domain.Server, space string) 
 // create pide una frase nueva, crea la identidad y la deja envuelta en el
 // servidor (ErrHubExists si otro equipo lo creó antes).
 func (o spaceOpener) create(ctx context.Context, srv domain.Server, space, kind string) (string, error) {
-	pass, err := o.phrases.Passphrase(ctx, PassSpace, true)
-	if err != nil {
-		return "", err
-	}
-	id, rcp, err := o.cipher.NewSpaceKey()
-	if err != nil {
-		return "", err
-	}
-	wrapped, err := o.pass.LockKey(id, pass)
+	id, rcp, wrapped, err := o.newKey(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -86,4 +78,18 @@ func (o spaceOpener) create(ctx context.Context, srv domain.Server, space, kind 
 		return "", err
 	}
 	return id, nil
+}
+
+// newKey pide una frase nueva y crea una identidad: ella, su destinatario y
+// ella envuelta con la frase.
+func (o spaceOpener) newKey(ctx context.Context) (id, rcp string, wrapped []byte, err error) {
+	pass, err := o.phrases.Passphrase(ctx, PassSpace, true)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if id, rcp, err = o.cipher.NewSpaceKey(); err != nil {
+		return "", "", nil, err
+	}
+	wrapped, err = o.pass.LockKey(id, pass)
+	return id, rcp, wrapped, err
 }

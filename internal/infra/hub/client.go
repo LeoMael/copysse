@@ -67,6 +67,8 @@ var (
 	_ app.HubAdmin  = Client{}
 	_ app.HubCreds  = Client{}
 	_ app.HubProber = Client{}
+
+	_ app.WorkspaceAdmin = Client{}
 )
 
 // Códigos de salida de hub.sh.
@@ -157,7 +159,7 @@ var exitErrors = map[int]error{
 	exitExists:  app.ErrHubExists,
 	exitStale:   app.ErrHubStale,
 	exitLocked:  app.ErrHubLocked,
-	exitUpload:  errors.New("la subida llegó incompleta al servidor; no se cambió nada"),
+	exitUpload:  app.ErrUploadRejected,
 	exitNotHub:  errors.New("esa carpeta del servidor no es un almacén de copysse: no la borro"),
 	exitBadHead: fmt.Errorf("%w: HEAD del servidor está dañado", app.ErrIntegrity),
 	exitNoRoom: errors.New("no queda sitio en el disco del servidor: cada subida tiene que dejar al menos 1 GiB libre, " +

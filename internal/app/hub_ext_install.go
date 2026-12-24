@@ -32,7 +32,7 @@ func (s *Skills) fetchExts(ctx context.Context, v *extView, items []extPullItem,
 			objs = append(objs, o)
 		}
 	}
-	err = s.d.Hub.d.Reader.FetchObjects(ctx, v.srv, v.space, objs, dir)
+	err = s.d.Hub.fetch(ctx, v.view, objs, dir)
 	if errors.Is(err, ErrObjectGone) {
 		err = s.goneExts(ctx, v, items, err)
 	}
@@ -73,8 +73,8 @@ func (s *Skills) openExt(ctx context.Context, v *view, x *domain.HubExt, rev *do
 		return domain.ExtPayload{}, err
 	}
 	defer done(&err)
-	plain := filepath.Join(plainDir, "ext"+BundleExt)
-	if err := h.d.Objects.OpenFile(v.identity, filepath.Join(dir, rev.Object+".age"), plain); err != nil {
+	plain, err := h.unseal(v, rev.Object, dir, filepath.Join(plainDir, "ext"+BundleExt))
+	if err != nil {
 		return domain.ExtPayload{}, err
 	}
 	b, err := s.bundles(plainDir).Extract(ctx, plain)

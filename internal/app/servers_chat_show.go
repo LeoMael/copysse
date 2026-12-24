@@ -15,6 +15,7 @@ import (
 type ServerChatShowRequest struct {
 	Server string // como ServerShowRequest
 	Team   string
+	Space  string
 	// Ref es el id, el principio de su id o «herramienta:id», con «@N» para
 	// otra versión guardada que la última.
 	Ref  string
@@ -50,7 +51,7 @@ func (c *ServerContent) ShowChat(ctx context.Context, req ServerChatShowRequest)
 	if err != nil {
 		return nil, err
 	}
-	hit, err := c.locate(ctx, ServerShowRequest{Server: req.Server, Team: req.Team}, id)
+	hit, err := c.locate(ctx, ServerShowRequest{Server: req.Server, Team: req.Team, Space: req.Space}, id)
 	if err != nil {
 		return nil, err
 	}
@@ -99,15 +100,15 @@ func (c *ServerContent) readStored(ctx context.Context, hit *storedHit, rev *dom
 		return nil, err
 	}
 	defer done(&err)
-	err = h.d.Reader.FetchObjects(ctx, hit.v.srv, hit.v.space, []HubObject{{Name: rev.Object, Size: rev.Size}}, dir)
+	err = h.fetch(ctx, hit.v, []HubObject{{Name: rev.Object, Size: rev.Size}}, dir)
 	if errors.Is(err, ErrObjectGone) {
 		err = h.goneObjects(ctx, hit.v, []*domain.HubChat{hit.ch}, err)
 	}
 	if err != nil {
 		return nil, err
 	}
-	plain := filepath.Join(dir, "chat"+BundleExt)
-	if err := h.d.Objects.OpenFile(hit.v.identity, filepath.Join(dir, rev.Object+".age"), plain); err != nil {
+	plain, err := h.unseal(hit.v, rev.Object, dir, filepath.Join(dir, "chat"+BundleExt))
+	if err != nil {
 		return nil, err
 	}
 	b, err := c.bundles(dir).Extract(ctx, plain)

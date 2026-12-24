@@ -33,6 +33,11 @@ type env struct {
 	handoff    *app.Handoff
 	// content es lo que hay en el servidor (server show, server chat rm).
 	content *app.ServerContent
+	// workspaces son los del servidor; loose, lo que va fuera de ellos, y
+	// summary, su resumen.
+	workspaces *app.Workspaces
+	loose      *app.Loose
+	summary    *app.ServerOverview
 	// serverSessions es lo que hay abierto en el servidor; devices, la
 	// identidad fija de este equipo.
 	serverSessions *app.ServerSessions
@@ -68,6 +73,7 @@ func (c *cli) wire(ctx context.Context, o wireOpts) (*env, error) {
 	return &env{tools: g.Tools, sessions: g.Sessions, resolver: g.Resolver, accounts: g.Accounts,
 		shellSetup: g.ShellSetup, creds: g.Creds, overview: g.Overview, auth: g.Auth, doctor: g.Doctor, setup: g.Setup,
 		extensions: g.Extensions, skills: g.Skills, servers: g.Servers, hub: g.Hub, team: g.Team, handoff: g.Handoff, handoffServer: g.HandoffServer, content: g.Content,
+		workspaces: g.Workspaces, loose: g.Loose, summary: g.ServerOverview,
 		serverSessions: g.ServerSessions, devices: g.Devices, chats: g.Chats,
 		prompt: g.Prompt, shell: g.Shell}, nil
 }

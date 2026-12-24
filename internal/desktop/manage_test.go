@@ -355,7 +355,7 @@ func TestAccountPushNoPassphrase(t *testing.T) {
 		t.Errorf("resultado: %s %+v", js, got)
 	}
 	h.hub.deliveries = []app.DeliveryLine{{Delivery: d, State: domain.DeliveryPending}}
-	if ds, err := h.api.Deliveries("vps"); err != nil || !ds[0].NoPassphrase {
+	if ds, err := h.api.Deliveries("vps", ""); err != nil || !ds[0].NoPassphrase {
 		t.Errorf("entregas: %+v %v", ds, err)
 	}
 	var pull app.AccountPullRequest

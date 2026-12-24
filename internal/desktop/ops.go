@@ -117,7 +117,7 @@ func (o *op) finish(res outcome, err error) {
 		last = present.Line{Kind: present.KindWarn, Text: userMessage(err)}
 	}
 	o.events.Emit(EventError, ErrorEvent{OpID: o.id, Lines: lines(append(res.lines, last)), Canceled: canceled(err),
-		Fallback: errors.Is(err, app.ErrFallback)})
+		Fallback: errors.Is(err, app.ErrFallback), NeedsPassword: errors.Is(err, app.ErrNeedsPassword)})
 }
 
 // Review emite el plan; no espera respuesta (la decisión llega con la

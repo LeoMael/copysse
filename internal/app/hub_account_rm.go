@@ -14,9 +14,10 @@ const AuthHubRemove AuthAction = "server_account_rm"
 
 // AccountRemoveRequest es `server account rm`.
 type AccountRemoveRequest struct {
-	Server string
-	ID     string
-	DryRun bool
+	Server    string
+	Workspace string // "" = el último usado o, si no está ahí, donde esté
+	ID        string
+	DryRun    bool
 }
 
 // AccountRemoveResult es el resultado de RemoveDelivery.
@@ -36,7 +37,9 @@ func (h *Hub) RemoveDelivery(ctx context.Context, req AccountRemoveRequest, c Co
 	if c == nil {
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
 	}
-	v, err := h.open(ctx, HubTarget{Server: req.Server})
+	v, err := h.openWith(ctx, HubTarget{Server: req.Server, Workspace: req.Workspace}, func(idx *domain.HubIndex) bool {
+		return findDelivery(idx, req.ID) != nil
+	})
 	if err != nil {
 		return nil, notJoined(domain.Server{Name: req.Server}, err)
 	}
@@ -45,7 +48,7 @@ func (h *Hub) RemoveDelivery(ctx context.Context, req AccountRemoveRequest, c Co
 		return nil, usageHint(fmt.Sprintf("no hay ninguna entrega de cuenta %s en %s", text.Sanitize(req.ID), v.srv.Name),
 			" (míralas con «copysse server account ls»)")
 	}
-	line := DeliveryLine{Delivery: *d, State: d.State(h.now())}
+	line := DeliveryLine{Delivery: *d, State: d.State(h.now()), Space: v.space}
 	pv := &HubAccountPreview{Action: AuthHubRemove, Server: v.srv, Space: v.space, Delivery: d}
 	res := &AccountRemoveResult{Server: v.srv.Name, Rev: v.head.Rev, Delivery: line, DryRun: req.DryRun, Preview: pv}
 	if req.DryRun {

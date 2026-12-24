@@ -45,7 +45,7 @@ func (h *Hub) PullAccount(ctx context.Context, req AccountPullRequest, c Confirm
 	if _, err := checkAccountRequest(req.Team, req.Hub.Space, domain.DefaultDeliveryTTL); err != nil {
 		return nil, err
 	}
-	v, err := h.open(ctx, req.Hub)
+	v, err := h.openUsed(ctx, req.Hub)
 	if err != nil {
 		return nil, err
 	}
@@ -129,17 +129,18 @@ func (h *Hub) takeAndInstall(ctx context.Context, v *view, d *domain.HubDelivery
 // carga sea la del registro: mismo id y caducidad (sellados dentro) y misma
 // herramienta y modo (el modo decide las confirmaciones de peligro).
 func (h *Hub) openDelivery(v *view, d *domain.HubDelivery, sealed []byte, pass string) (domain.SecretPayload, error) {
-	sum := sha256.Sum256(sealed)
-	want := strings.TrimSuffix(d.Object[strings.IndexByte(d.Object, '-')+1:], ".age")
-	if hex.EncodeToString(sum[:]) != want {
-		return domain.SecretPayload{}, integrityError("la entrega no coincide con su sha256")
-	}
-	var inner bytes.Buffer
-	if err := h.d.Cipher.Open(v.identity, bytes.NewReader(sealed), &inner); err != nil {
+	if err := checkCredSum(d, sealed); err != nil {
 		return domain.SecretPayload{}, err
 	}
-	defer clear(inner.Bytes())
-	p, seal, err := h.openInner(v, d, inner.Bytes(), pass)
+	if d.PassOnly() != v.plain {
+		return domain.SecretPayload{}, integrityError("la entrega no va cifrada como las de este workspace: no la abro")
+	}
+	inner, err := h.openOuter(v, sealed)
+	if err != nil {
+		return domain.SecretPayload{}, err
+	}
+	defer clear(inner)
+	p, seal, err := h.openInner(v, d, inner, pass)
 	if err != nil {
 		return domain.SecretPayload{}, fmt.Errorf("abrir la entrega: %w", err)
 	}
@@ -148,6 +149,25 @@ func (h *Hub) openDelivery(v *view, d *domain.HubDelivery, sealed []byte, pass s
 			"(otro id, otra caducidad, otra herramienta u otro modo): no la instalo")
 	}
 	return p, nil
+}
+
+// checkCredSum: lo bajado es lo que dice el nombre de la entrega.
+func checkCredSum(d *domain.HubDelivery, sealed []byte) error {
+	sum := sha256.Sum256(sealed)
+	if hex.EncodeToString(sum[:]) != strings.TrimSuffix(d.Object[strings.IndexByte(d.Object, '-')+1:], ".age") {
+		return integrityError("la entrega no coincide con su sha256")
+	}
+	return nil
+}
+
+// openOuter quita la capa de la llave del espacio, si la hay (sealOuter).
+func (h *Hub) openOuter(v *view, sealed []byte) ([]byte, error) {
+	if v.plain {
+		return bytes.Clone(sealed), nil
+	}
+	var inner bytes.Buffer
+	err := h.d.Cipher.Open(v.identity, bytes.NewReader(sealed), &inner)
+	return inner.Bytes(), err
 }
 
 // consume anota el uso en el registro y, sin --keep, borra la entrega.
@@ -187,19 +207,24 @@ func (h *Hub) forgetDelivery(ctx context.Context, v *view, d *domain.HubDelivery
 type DeliveryLine struct {
 	Delivery domain.HubDelivery
 	State    string
+	Space    string // el workspace donde está
 }
 
-// Deliveries es el registro de entregas de cuenta del espacio personal
+// Deliveries es el registro de entregas de cuenta de un workspace
 // (`server ls --accounts`): nunca lleva secretos.
 func (h *Hub) Deliveries(ctx context.Context, tg HubTarget) ([]DeliveryLine, error) {
 	v, err := h.open(ctx, tg)
 	if err != nil {
 		return nil, err
 	}
+	return h.deliveryLines(v), h.saveState(ctx, v)
+}
+
+func (h *Hub) deliveryLines(v *view) []DeliveryLine {
 	now := h.now()
 	out := make([]DeliveryLine, 0, len(v.index.Accounts))
 	for _, d := range v.index.Accounts {
-		out = append(out, DeliveryLine{Delivery: *d, State: d.State(now)})
+		out = append(out, DeliveryLine{Delivery: *d, State: d.State(now), Space: v.space})
 	}
-	return out, h.saveState(ctx, v)
+	return out
 }

@@ -49,22 +49,16 @@ func (a *API) ServerChecks(name string) ([]Check, error) {
 
 // StartServerSetup prepara en el servidor un usuario dedicado sin
 // contraseña ni sudo, con una sola conexión como administrador, y lo
-// registra. La frase del espacio llega aquí (dos veces en la pantalla); la
-// contraseña de sudo, solo si hace falta, con op:input secreto. Con
-// req.Team prepara el usuario de ese grupo, o añade o quita un miembro: el
-// usuario del grupo no tiene espacio personal, así que no lleva frase.
-func (a *API) StartServerSetup(req ServerSetupReq, spacePassphrase string) (string, error) {
+// registra. La contraseña de sudo, solo si hace falta, llega con op:input
+// secreto. Con req.Team prepara el usuario de ese grupo, o añade o quita un
+// miembro.
+func (a *API) StartServerSetup(req ServerSetupReq) (string, error) {
 	r, err := setupRequest(req)
 	if err != nil {
 		return "", err
 	}
-	if r.Team != "" {
-		spacePassphrase = ""
-	} else if err := checkNewPhrase(spacePassphrase); err != nil {
-		return "", err
-	}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
-		srv, _, err := a.hubWith(c, &opPhrases{space: spacePassphrase})
+		srv, _, err := a.hubWith(c, &opPhrases{})
 		if err != nil {
 			return outcome{}, err
 		}
@@ -91,34 +85,6 @@ func setupRequest(req ServerSetupReq) (app.ServerSetupRequest, error) {
 		return r, userError(err)
 	}
 	return r, nil
-}
-
-// StartServerUse registra un usuario que ya existe en el servidor (dedicado
-// o uno normal) y crea o abre su espacio personal, como `server add`: sin
-// administrador y sin tocar nada allí más que la carpeta del almacén.
-func (a *API) StartServerUse(req ServerUseReq, spacePassphrase string) (string, error) {
-	srv := domain.Server{Name: strings.TrimSpace(req.Name), Target: strings.TrimSpace(req.Target),
-		Identity: strings.TrimSpace(req.Identity)}
-	if strings.HasSuffix(srv.Identity, ".pub") {
-		return "", errors.New("elige la llave privada: el archivo sin «.pub»")
-	}
-	if err := srv.Validate(); err != nil {
-		return "", userError(err)
-	}
-	if err := checkNewPhrase(spacePassphrase); err != nil {
-		return "", err
-	}
-	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
-		s, _, err := a.hubWith(c, &opPhrases{space: spacePassphrase})
-		if err != nil {
-			return outcome{}, err
-		}
-		res, err := s.Add(ctx, app.ServerAddRequest{Server: srv, OpenPersonal: true}, c)
-		if err != nil {
-			return outcome{lines: hubFailure(err)}, err
-		}
-		return outcome{lines: present.ServerAddResult(res)}, nil
-	}), nil
 }
 
 // StartServerRemove olvida el servidor en este equipo; con purge borra antes

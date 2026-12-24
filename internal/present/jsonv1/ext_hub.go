@@ -21,6 +21,7 @@ type ExtLine struct {
 	Note    string `json:"note,omitempty"`
 	Account string `json:"account,omitempty"` // la de este equipo donde está
 	Scope   string `json:"scope,omitempty"`
+	Space   string `json:"space,omitempty"` // el workspace donde está guardada
 	// Bytes y Files: lo que ocupa su contenido.
 	Bytes       int64 `json:"bytes"`
 	Files       int   `json:"files"`
@@ -49,7 +50,7 @@ func ExtLines(ls []app.HubExtLine) []ExtLine {
 	out := []ExtLine{}
 	for _, l := range ls {
 		out = append(out, ExtLine{Tool: string(l.Tool), Kind: string(l.Kind), Name: san(l.Name), Key: san(l.Key()), Ref: san(l.Ref()),
-			Description: san(l.Description), Status: string(l.Status), Note: sanLines(l.Note), Account: l.Account, Scope: string(l.Scope),
+			Description: san(l.Description), Status: string(l.Status), Note: sanLines(l.Note), Account: l.Account, Scope: string(l.Scope), Space: l.Space,
 			Bytes: l.Bytes, Files: l.Files, RunsCode: l.RunsCode, Plugin: l.Plugin, WithSecrets: l.WithSecrets, Rev: l.Rev, Versions: l.Versions,
 			Size: l.Size, StoredSize: l.StoredSize, Author: memberLabel(l.Author), By: memberLabel(l.By), PushedAt: stamp(l.PushedAt),
 			Code: sanAll(l.Code), Secrets: secrets(l.Secrets), Action: string(l.Action), Dest: san(l.Dest)})
@@ -80,7 +81,7 @@ type ExtPushData struct {
 // ExtPush traduce Skills.Push.
 func ExtPush(r *app.ExtPushResult) (ExtPushData, []Warning) {
 	pv := PreviewOf(r.Preview)
-	d := ExtPushData{Server: r.Server, Space: domain.PersonalSpace, Rev: r.Rev, Pushed: ExtLines(r.Pushed), Kept: ExtLines(r.Kept),
+	d := ExtPushData{Server: r.Server, Space: r.Space, Rev: r.Rev, Pushed: ExtLines(r.Pushed), Kept: ExtLines(r.Kept),
 		Skipped: ExtLines(r.Skipped), Unchanged: r.Unchanged, DryRun: r.DryRun}
 	if r.DryRun {
 		d.Preview = pv
@@ -105,7 +106,7 @@ type ExtPullData struct {
 // ExtPull traduce Skills.Pull.
 func ExtPull(r *app.ExtPullResult) (ExtPullData, []Warning) {
 	pv := PreviewOf(r.Preview)
-	d := ExtPullData{Server: r.Server, Space: domain.PersonalSpace, Rev: r.Rev, Installed: ExtLines(r.Installed), Kept: ExtLines(r.Kept),
+	d := ExtPullData{Server: r.Server, Space: r.Space, Rev: r.Rev, Installed: ExtLines(r.Installed), Kept: ExtLines(r.Kept),
 		Skipped: ExtLines(r.Skipped), UpToDate: r.UpToDate, DryRun: r.DryRun}
 	if r.Install != nil {
 		d.BackupDir = san(r.Install.BackupDir)
@@ -143,7 +144,7 @@ type ExtRemoteRemoveData struct {
 
 // ExtRemoteRemove traduce Skills.RemoteRemove.
 func ExtRemoteRemove(r *app.ExtRemoteRemoveResult) (ExtRemoteRemoveData, []Warning) {
-	d := ExtRemoteRemoveData{Server: r.Server, Space: domain.PersonalSpace, Rev: r.Rev, Removed: ExtLines(r.Removed), Freed: r.Freed,
+	d := ExtRemoteRemoveData{Server: r.Server, Space: r.Space, Rev: r.Rev, Removed: ExtLines(r.Removed), Freed: r.Freed,
 		DryRun: r.DryRun}
 	if r.DryRun {
 		d.Preview = PreviewOf(r.Preview)

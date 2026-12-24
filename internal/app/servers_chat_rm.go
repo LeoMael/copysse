@@ -35,6 +35,7 @@ type ChatRemoveRequest struct {
 type ChatRemovePreview struct {
 	Server   domain.Server
 	Space    string
+	Plain    bool // el workspace va sin cifrar
 	Team     bool
 	Chats    []HubStoredChat // su Ref ata el borrado a lo que se enseña
 	Freed    int64           // lo que se libera en el servidor (sin lo que usa otro chat)
@@ -75,7 +76,7 @@ func (c *ServerContent) RemoveChats(ctx context.Context, req ChatRemoveRequest, 
 		return nil, usageError("elige al menos una conversación")
 	}
 	h := c.d.Hub
-	v, err := h.open(ctx, req.Hub)
+	v, err := h.openWith(ctx, req.Hub, hasStored(req.IDs[0]))
 	if err != nil {
 		return nil, notJoined(domain.Server{Name: req.Hub.Server, Team: teamOf(req.Hub)}, err)
 	}
@@ -115,6 +116,12 @@ func (c *ServerContent) RemoveChats(ctx context.Context, req ChatRemoveRequest, 
 	return res, nil
 }
 
+// hasStored dice si un índice tiene el chat de ref.
+func hasStored(ref string) func(*domain.HubIndex) bool {
+	id, _, err := splitRef(ref)
+	return func(idx *domain.HubIndex) bool { return err == nil && len(findStored(idx, id)) > 0 }
+}
+
 // removedChats son los chats con su estado de después de borrarlos.
 func removedChats(chats []HubStoredChat) []HubStoredChat {
 	out := make([]HubStoredChat, 0, len(chats))
@@ -130,6 +137,7 @@ func removedChats(chats []HubStoredChat) []HubStoredChat {
 	return out
 }
 
+// teamOf es el grupo de tg ("" si es el servidor propio).
 func teamOf(tg HubTarget) string {
 	if tg.Space == domain.PersonalSpace {
 		return ""
@@ -202,7 +210,7 @@ func (h *Hub) removePreview(ctx context.Context, v *view, chats []*domain.HubCha
 	if err != nil {
 		return nil, err
 	}
-	pv := &ChatRemovePreview{Server: v.srv, Space: v.space, Team: v.team}
+	pv := &ChatRemovePreview{Server: v.srv, Space: v.space, Plain: v.plain, Team: v.team}
 	sizes := v.index.ObjectSizes()
 	for _, o := range drop {
 		pv.Freed += sizes[objectOf(o)]

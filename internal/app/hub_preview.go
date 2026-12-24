@@ -38,6 +38,7 @@ type HubChatLine struct {
 type HubPushPreview struct {
 	Server     domain.Server
 	Space      string
+	Plain      bool          // el workspace va sin cifrar
 	Chats      []HubChatLine // se suben (o se separan y se suben como rama)
 	Behind     []HubChatLine // más nuevas en el servidor: no se tocan
 	Unchanged  int
@@ -54,6 +55,8 @@ type HubPushPreview struct {
 type HubPullPreview struct {
 	Server     domain.Server
 	Space      string
+	Team       bool
+	Plain      bool          // el workspace va sin cifrar
 	Chats      []HubChatLine // se instalan (o se separan)
 	LocalNewer []HubChatLine
 	Skipped    []HubSkippedChat // no se pueden instalar: se saltan y sigue con los demás
@@ -72,7 +75,7 @@ func (*HubPushPreview) isPreview() {}
 func (*HubPullPreview) isPreview() {}
 
 func (h *Hub) pushPreview(ctx context.Context, v *view, items []pushItem, req PushRequest) *HubPushPreview {
-	pv := &HubPushPreview{Server: v.srv, Space: v.space, WithMemory: req.WithMemory, DryRun: req.DryRun}
+	pv := &HubPushPreview{Server: v.srv, Space: v.space, Plain: v.plain, WithMemory: req.WithMemory, DryRun: req.DryRun}
 	projects := map[string]domain.HubProject{}
 	for _, it := range items {
 		line := localLine(it)
@@ -121,7 +124,7 @@ func localLine(it pushItem) HubChatLine {
 }
 
 func pullPreview(v *view, items []pullItem, req PullRequest) *HubPullPreview {
-	pv := &HubPullPreview{Server: v.srv, Space: v.space, DryRun: req.DryRun}
+	pv := &HubPullPreview{Server: v.srv, Space: v.space, Team: v.team, Plain: v.plain, DryRun: req.DryRun}
 	for _, it := range items {
 		line := chatLine(it.chat, it.status)
 		switch {

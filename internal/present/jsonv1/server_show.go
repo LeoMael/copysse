@@ -52,13 +52,16 @@ type ServerWork struct {
 
 // ServerSpace es lo guardado en un espacio. Con error, no se pudo leer.
 type ServerSpace struct {
-	Server string       `json:"server"`
-	Space  string       `json:"space"`
-	Team   bool         `json:"team"`
-	Rev    int          `json:"rev"`
-	Size   int64        `json:"size"`
-	Chats  []StoredChat `json:"chats"`
-	Error  *Error       `json:"error,omitempty"`
+	Server string `json:"server"`
+	Space  string `json:"space"`
+	Team   bool   `json:"team"`
+	// Encrypted: con frase; Locked: y sin abrir en este equipo (error lo dice).
+	Encrypted bool         `json:"encrypted"`
+	Locked    bool         `json:"locked,omitempty"`
+	Rev       int          `json:"rev"`
+	Size      int64        `json:"size"`
+	Chats     []StoredChat `json:"chats"`
+	Error     *Error       `json:"error,omitempty"`
 }
 
 // ServerShowData es `server show`.
@@ -67,10 +70,28 @@ type ServerShowData struct {
 	Target  string        `json:"target,omitempty"`
 	Working ServerWork    `json:"working"`
 	Stored  []ServerSpace `json:"stored"`
-	// Accounts (las entregas de cuenta) y Skills, del espacio personal; no van
-	// si solo se miran grupos.
+	// Accounts (las entregas de cuenta) y Skills, de los workspaces; no van si
+	// solo se miran grupos.
 	Accounts *ServerAccounts `json:"accounts,omitempty"`
 	Skills   *ServerSkills   `json:"skills,omitempty"`
+	Loose    *ServerLoose    `json:"loose,omitempty"`
+}
+
+// ServerLoose es lo suelto. Con error, no se pudo leer.
+type ServerLoose struct {
+	Items []LooseItem `json:"items"`
+	Error *Error      `json:"error,omitempty"`
+}
+
+func serverLoose(l app.ServerLoose) *ServerLoose {
+	if l.List == nil && l.Err == nil {
+		return nil // no se mira
+	}
+	out := &ServerLoose{Items: []LooseItem{}, Error: blockError(l.Err)}
+	if l.List != nil {
+		out.Items = looseItems(l.List.Items)
+	}
+	return out
 }
 
 // ServerAccounts son las entregas de cuenta. Con error, no se pudieron leer.
@@ -92,12 +113,13 @@ func ServerShow(r *app.ServerShowResult) ServerShowData {
 	d := ServerShowData{Server: r.Server.Name, Target: san(r.Server.Target), Stored: []ServerSpace{},
 		Working: ServerWork{Handoffs: HandoffStatus(r.Working.Handoffs).Handoffs, Error: blockError(r.Working.Err)}}
 	for _, s := range r.Spaces {
-		d.Stored = append(d.Stored, ServerSpace{Server: s.Server, Space: s.Space, Team: s.Team, Rev: s.Rev, Size: s.Size,
+		d.Stored = append(d.Stored, ServerSpace{Server: s.Server, Space: s.Space, Team: s.Team, Encrypted: !s.Plain, Locked: s.Locked,
+			Rev: s.Rev, Size: s.Size,
 			Chats: storedChats(s.Chats), Error: blockError(s.Err)})
 	}
 	if r.Server.Name != "" {
 		d.Accounts = &ServerAccounts{Deliveries: Accounts("", r.Accounts.Deliveries).Accounts, Error: blockError(r.Accounts.Err)}
-		d.Skills = serverSkills(r.Skills)
+		d.Skills, d.Loose = serverSkills(r.Skills), serverLoose(r.Loose)
 	}
 	return d
 }

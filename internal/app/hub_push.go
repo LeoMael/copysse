@@ -37,6 +37,7 @@ type PushedChat struct {
 type PushResult struct {
 	Server    string
 	Space     string
+	Plain     bool // el workspace va sin cifrar
 	Rev       int
 	Pushed    []PushedChat
 	Forked    []ForkedChat
@@ -64,7 +65,7 @@ func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *Push
 	if c == nil {
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
 	}
-	v, err := h.open(ctx, req.Hub)
+	v, err := h.openUsed(ctx, req.Hub)
 	if err != nil {
 		return nil, err
 	}
@@ -88,12 +89,12 @@ func (h *Hub) Push(ctx context.Context, req PushRequest, c Confirmer) (res *Push
 		return nil, err
 	}
 	pv.Warnings = append(pv.Warnings, h.deviceWarning()...)
-	res = &PushResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
+	res = &PushResult{Server: v.srv.Name, Space: v.space, Plain: v.plain, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
 		Unchanged: pv.Unchanged, Behind: pv.Behind}
 	if req.DryRun || len(pv.Chats) == 0 {
 		return res, review(ctx, c, pv)
 	}
-	if err := gateAsk(ctx, c, pv, h.pushAsks(v, pv, len(req.IDs) > 0)...); err != nil {
+	if err := h.askPlain(ctx, c, v, pv, h.pushAsks(v, pv, len(req.IDs) > 0)); err != nil {
 		return nil, err
 	}
 	dir, done, err := h.scratch()
@@ -200,15 +201,18 @@ func (h *Hub) commitPush(ctx context.Context, v *view, req PushRequest, ups []pu
 // sale bien, la vista pasa a ser la nueva.
 func (h *Hub) commit(ctx context.Context, v *view, next *domain.HubIndex, cm HubCommit) (int, error) {
 	next.Rev = v.head.Rev + 1
-	enc, err := encodeIndex(h.d.Cipher, v.identity, v.recipient, next)
+	enc, err := h.encode(v, next)
 	if err != nil {
 		return 0, err
 	}
 	sum := sha256.Sum256(enc)
 	cm.BaseRev, cm.Index, cm.IndexSHA = v.head.Rev, enc, hex.EncodeToString(sum[:])
+	if v.plain {
+		cm = plainCommit(cm)
+	}
 	rev, err := h.d.Writer.Commit(ctx, v.srv, v.space, cm)
 	if err != nil {
-		return 0, err
+		return 0, h.whyUnreadable(ctx, v, workspaceOfSpace(v.space), err)
 	}
 	v.head, v.index = domain.HubHead{Rev: rev, SHA: cm.IndexSHA}, next
 	return rev, nil

@@ -13,7 +13,8 @@ func TestHubBadOptionsJSON(t *testing.T) {
 	for _, cmd := range []string{"push", "pull", "server add", "server setup", "server ls", "server show", "server chat rm", "server chat show",
 		"server rm", "server check", "server key", "team init", "team join", "team ls", "team repair", "handoff",
 		"handoff status", "handoff back", "server sessions", "server session attach", "server session stop", "server session rm",
-		"server account ls", "server account rm", "device", "device rename"} {
+		"server account ls", "server account rm", "server summary", "space ls", "space new", "space open", "space rm", "loose ls",
+		"loose rm", "device", "device rename"} {
 		args := append(strings.Fields(cmd), "--no-existe")
 		code, obj, out := jsonRun(t, "", append(args, "--json")...)
 		e, _ := obj["error"].(map[string]any)
@@ -29,7 +30,8 @@ func TestHubBadOptionsJSON(t *testing.T) {
 		"server session": {"server", "session", "nada"}, "server account": {"server", "account", "nada"}, "device": {"device", "nada"},
 		"server sessions": {"server", "sessions", "sobra"}, "server session stop": {"server", "session", "stop"},
 		"server account rm": {"server", "account", "rm", "a", "b"}, "device rename": {"device", "rename", "a@b"},
-		"push": {"push", "--no-delivery-passphrase"}, "pull": {"pull", "--no-delivery-passphrase"}} {
+		"space": {"space", "nada"}, "loose": {"loose", "nada"}, "space new": {"space", "new", "x"}, "space open": {"space", "open"},
+		"loose rm": {"loose", "rm"}, "push": {"push", "--no-delivery-passphrase"}, "pull": {"pull", "--no-delivery-passphrase"}} {
 		code, obj, out := jsonRun(t, "", append(args, "--json")...)
 		if e, _ := obj["error"].(map[string]any); code != 2 || obj["cmd"] != cmd || e["code"] != "usage" {
 			t.Errorf("%v: %d %s", args, code, out)

@@ -39,6 +39,10 @@ type HubDeps struct {
 	// NewID da un UUID v4 nuevo (ramas e ids de entrega).
 	NewID func() string
 	Clock func() time.Time
+	// Memo y Spaces, opcionales, son los workspaces: lo que este equipo
+	// recuerda de ellos y lo que dice el servidor (nil = solo «personal»).
+	Memo   WorkspaceMemory
+	Spaces WorkspaceAdmin
 }
 
 // Hub sube y baja conversaciones y entregas de cuenta a un espacio del
@@ -61,11 +65,14 @@ func NewHub(d HubDeps) (*Hub, error) {
 	return &Hub{d: d}, nil
 }
 
-// HubTarget elige servidor y espacio ("" = el único o el de por defecto, y
-// el personal).
+// HubTarget elige servidor ("" = el fijado, el último usado o el único) y
+// espacio.
 type HubTarget struct {
 	Server string
-	Space  string
+	// Space es un grupo; "" o «personal», el servidor propio.
+	Space string
+	// Workspace, en el servidor propio, es cuál ("" = el último usado).
+	Workspace string
 }
 
 // view es un espacio leído: HEAD, el índice ya verificado y descifrado,
@@ -80,6 +87,8 @@ type view struct {
 	state     domain.SyncState
 	loaded    domain.SyncState // state tal como se leyó o se guardó la última vez
 	team      bool             // espacio de un grupo
+	plain     bool             // workspace sin cifrar: sin llave (hub_plain.go)
+	plainOK   bool             // y aquí ya se aceptó subir a él
 }
 
 func (h *Hub) now() time.Time { return clockNow(h.d.Clock).UTC().Truncate(time.Second) }
@@ -87,33 +96,43 @@ func (h *Hub) now() time.Time { return clockNow(h.d.Clock).UTC().Truncate(time.S
 // open resuelve el servidor, carga la llave y lee el espacio. Un índice con
 // una revisión menor que la más alta vista aquí es un error de integridad.
 func (h *Hub) open(ctx context.Context, tg HubTarget) (*view, error) {
-	space := tg.Space
-	if space == "" {
-		space = domain.PersonalSpace
-	}
-	if space != domain.PersonalSpace {
-		if err := domain.ValidTeamName(space); err != nil {
-			return nil, usageError("%v", err)
-		}
-	}
-	srv, err := resolveFor(ctx, h.d.Servers, tg.Server, space)
+	v, err := h.locateSpace(ctx, tg)
 	if err != nil {
 		return nil, err
 	}
-	v := &view{srv: srv, space: space, team: space != domain.PersonalSpace}
-	if v.identity, err = h.d.Keys.LoadKey(ctx, srv.Name, space); err != nil {
-		return nil, err
-	}
-	if v.recipient, err = h.d.Cipher.Recipient(v.identity); err != nil {
+	if err := h.unlock(ctx, v, v.space); err != nil {
 		return nil, err
 	}
 	if err := h.loadState(ctx, v); err != nil {
 		return nil, err
 	}
 	if err := h.reload(ctx, v); err != nil {
-		return v, err
+		return v, h.whyUnreadable(ctx, v, v.space, err)
 	}
 	return v, h.seen(ctx, v)
+}
+
+// locateSpace elige el servidor y el espacio de tg, sin conectar.
+func (h *Hub) locateSpace(ctx context.Context, tg HubTarget) (*view, error) {
+	team := teamOf(tg)
+	if team != "" {
+		if err := domain.ValidTeamName(team); err != nil {
+			return nil, usageError("%v", err)
+		}
+		if tg.Workspace != "" {
+			return nil, flagsError("--space y --team no van juntos: un grupo tiene su propio espacio",
+				"un grupo tiene su propio espacio: no se elige workspace")
+		}
+	}
+	srv, err := resolveFor(ctx, h.d.Servers, tg.Server, team)
+	if err != nil {
+		return nil, err
+	}
+	v := &view{srv: srv, space: team, team: team != ""}
+	if !v.team {
+		v.space, err = h.workspaceOf(ctx, srv, tg)
+	}
+	return v, err
 }
 
 // seen anota la revisión que se acaba de ver si es nueva, también cuando lo
@@ -137,7 +156,7 @@ func (h *Hub) reload(ctx context.Context, v *view) error {
 	}
 	idx := newIndex(v.space)
 	if head.Rev > 0 {
-		if idx, err = decodeIndex(h.d.Cipher, v.identity, enc); err != nil {
+		if idx, err = h.decode(v, enc); err != nil {
 			if v.team {
 				base := fmt.Sprintf("%v; pudo romperlo otro miembro del grupo", err)
 				return WithSteps(fmt.Errorf("%w; si lo rompió otro miembro del grupo, se repara con «copysse team repair %s»",
@@ -152,6 +171,7 @@ func (h *Hub) reload(ctx context.Context, v *view) error {
 	}
 	v.head, v.index = head, idx
 	dropStaleBases(v)
+	dropStaleExts(v) // un workspace lleva las dos cosas en su índice
 	return nil
 }
 

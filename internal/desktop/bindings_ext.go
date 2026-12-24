@@ -164,10 +164,10 @@ func (a *API) ExtFavoriteSet(kind, name string, on bool) ([]ExtFavorite, error) 
 	return favoritesOf(refs), nil
 }
 
-// ExtRemoteList son las extensiones de tu espacio personal en el servidor
+// ExtRemoteList son las extensiones de un workspace del servidor
 // ("" = el de por defecto).
-func (a *API) ExtRemoteList(server string) (RemoteExtList, error) {
-	l, err := a.d.Manage.Skills.RemoteList(a.base, extHub(server))
+func (a *API) ExtRemoteList(server, space string) (RemoteExtList, error) {
+	l, err := a.d.Manage.Skills.RemoteList(a.base, extHub(server, space))
 	if err != nil {
 		return RemoteExtList{}, userError(err)
 	}
@@ -176,11 +176,11 @@ func (a *API) ExtRemoteList(server string) (RemoteExtList, error) {
 
 // ExtRemoteShow enseña una extensión del servidor (RemoteExt.Ref): se baja y
 // se descifra en una carpeta temporal que se borra.
-func (a *API) ExtRemoteShow(server, ref, file string) (ExtDetail, error) {
+func (a *API) ExtRemoteShow(server, space, ref, file string) (ExtDetail, error) {
 	if ref == "" {
 		return ExtDetail{}, errors.New("elige la extensión")
 	}
-	d, err := a.d.Manage.Skills.RemoteShow(a.base, extHub(server), ref, file)
+	d, err := a.d.Manage.Skills.RemoteShow(a.base, extHub(server, space), ref, file)
 	if err != nil {
 		return ExtDetail{}, userError(err)
 	}
@@ -214,7 +214,9 @@ func (a *API) DefaultExtExportPath(tool string) (string, error) {
 	return filepath.Join(home, app.DefaultExtBundleName(domain.ToolID(tool), a.d.Clock())), nil
 }
 
-func extHub(server string) app.HubTarget { return app.HubTarget{Server: strings.TrimSpace(server)} }
+func extHub(server, space string) app.HubTarget {
+	return app.HubTarget{Server: strings.TrimSpace(server), Workspace: space}
+}
 
 func extRef(r ExtRef) domain.ExtRef {
 	return domain.ExtRef{Kind: domain.ExtKind(r.Kind), Name: r.Name, Origin: domain.ExtOrigin(r.Origin), Project: r.Project,

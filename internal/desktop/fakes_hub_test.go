@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"copysse/internal/app"
+	"copysse/internal/domain"
 )
 
 // fakeServers delega en funciones de cada prueba (nil = un resultado vacío).
@@ -17,6 +18,85 @@ type fakeServers struct {
 	keys   func(context.Context, app.ServerSetupRequest) (*app.TeamMembersResult, error)
 	// install: el nombre que llegó y dónde quedó copysse.
 	install func(context.Context, string, app.Confirmer) (string, error)
+	use     func(context.Context, app.ServerUseRequest, app.Confirmer) (*app.ServerUseResult, error)
+	forget  func(context.Context, app.ServerForgetRequest, app.Confirmer) (*app.ServerForgetResult, error)
+	instKey func(context.Context, app.ServerInstallKeyRequest, app.Confirmer) (*app.ServerInstallKeyResult, error)
+	closed  []string // los que se desconectaron
+	sshKeys []domain.LocalKey
+	hosts   []app.SSHHostLine
+}
+
+func (f *fakeServers) Use(ctx context.Context, r app.ServerUseRequest, c app.Confirmer) (*app.ServerUseResult, error) {
+	return f.use(ctx, r, c)
+}
+func (f *fakeServers) Disconnect(_ context.Context, name string) (*app.ServerDisconnectResult, error) {
+	f.closed = append(f.closed, name)
+	return &app.ServerDisconnectResult{Name: name, WasConnected: true}, nil
+}
+func (f *fakeServers) Forget(ctx context.Context, r app.ServerForgetRequest, c app.Confirmer) (*app.ServerForgetResult, error) {
+	return f.forget(ctx, r, c)
+}
+func (f *fakeServers) InstallKey(ctx context.Context, r app.ServerInstallKeyRequest, c app.Confirmer) (*app.ServerInstallKeyResult, error) {
+	return f.instKey(ctx, r, c)
+}
+func (f *fakeServers) LocalKeys(context.Context) (*app.LocalKeysResult, error) {
+	return &app.LocalKeysResult{Keys: f.sshKeys}, nil
+}
+func (f *fakeServers) SSHHosts(context.Context) ([]app.SSHHostLine, error) { return f.hosts, nil }
+
+// fakeWorkspaces, fakeLoose y fakeSummary delegan en funciones de cada prueba.
+type fakeWorkspaces struct {
+	list app.WorkspaceListResult
+	make func(context.Context, app.WorkspaceNewRequest, app.Confirmer) (*app.WorkspaceResult, error)
+	open func(context.Context, app.WorkspaceOpenRequest) (*app.WorkspaceResult, error)
+	rm   func(context.Context, app.WorkspaceRemoveRequest, app.Confirmer) (*app.WorkspaceRemoveResult, error)
+}
+
+func (f *fakeWorkspaces) List(context.Context, app.WorkspaceListRequest) (*app.WorkspaceListResult, error) {
+	return &f.list, nil
+}
+func (f *fakeWorkspaces) New(ctx context.Context, r app.WorkspaceNewRequest, c app.Confirmer) (*app.WorkspaceResult, error) {
+	return f.make(ctx, r, c)
+}
+func (f *fakeWorkspaces) Open(ctx context.Context, r app.WorkspaceOpenRequest) (*app.WorkspaceResult, error) {
+	return f.open(ctx, r)
+}
+func (f *fakeWorkspaces) Remove(ctx context.Context, r app.WorkspaceRemoveRequest, c app.Confirmer) (*app.WorkspaceRemoveResult, error) {
+	return f.rm(ctx, r, c)
+}
+
+type fakeLoose struct {
+	items   []domain.LooseItem
+	push    func(context.Context, app.LoosePushRequest, app.Confirmer) (*app.LoosePushResult, error)
+	exts    func(app.LooseExtRequest) (*app.LoosePushResult, error)
+	account func(context.Context, app.AccountPushRequest, string) (*app.LoosePushResult, error)
+	pull    func(context.Context, app.LoosePullRequest, app.Confirmer) (*app.LoosePullResult, error)
+	rm      func(app.LooseRemoveRequest) (*app.LooseRemoveResult, error)
+}
+
+func (f *fakeLoose) List(context.Context, string) (*app.LooseListResult, error) {
+	return &app.LooseListResult{Items: f.items}, nil
+}
+func (f *fakeLoose) Push(ctx context.Context, r app.LoosePushRequest, c app.Confirmer) (*app.LoosePushResult, error) {
+	return f.push(ctx, r, c)
+}
+func (f *fakeLoose) PushExts(_ context.Context, r app.LooseExtRequest, _ app.Confirmer) (*app.LoosePushResult, error) {
+	return f.exts(r)
+}
+func (f *fakeLoose) PushAccount(ctx context.Context, r app.AccountPushRequest, label string, _ app.Confirmer) (*app.LoosePushResult, error) {
+	return f.account(ctx, r, label)
+}
+func (f *fakeLoose) Pull(ctx context.Context, r app.LoosePullRequest, c app.Confirmer) (*app.LoosePullResult, error) {
+	return f.pull(ctx, r, c)
+}
+func (f *fakeLoose) Remove(_ context.Context, r app.LooseRemoveRequest, _ app.Confirmer) (*app.LooseRemoveResult, error) {
+	return f.rm(r)
+}
+
+type fakeSummary struct{ res app.ServerSummary }
+
+func (f *fakeSummary) Summary(context.Context, string) (*app.ServerSummary, error) {
+	return &f.res, nil
 }
 
 func (f *fakeServers) InstallCopysse(ctx context.Context, name string, c app.Confirmer) (string, error) {

@@ -42,13 +42,13 @@ const extSynopsis = `  copysse ext list   [-t HERRAMIENTA] [--account CUENTA] [-
   copysse ext trash  list | restore ID... [--damaged] | empty [--older-than 7d] [--dry-run] [--accept trash_empty] [--json]
   copysse ext fav    add TIPO:NOMBRE... | rm TIPO:NOMBRE... | ls [--json]
   copysse ext push   (TIPO:NOMBRE... | --fav | --kind TIPO,... | --all) [--from HERR[:CUENTA]] [--server S]
-                     [--scope account|machine] [--replace] [--with-secrets] [--dry-run] [-y] [--accept IDS] [--json]
-                     sube extensiones, cifradas, a tu espacio del servidor
+                     [--space W | --loose [--plain] [--label NOMBRE]] [--scope account|machine] [--replace] [--with-secrets] [--dry-run] [-y] [--accept IDS] [--json]
+                     sube extensiones, a un workspace (el último usado, o --space W) o sueltas (--loose)
   copysse ext pull   (TIPO:NOMBRE... | --fav | --all | --list) [--to HERR[:CUENTA]] [--server S]
-                     [--replace] [--allow-plugin] [--dry-run] [-y] [--accept IDS] [--json]
-                     trae extensiones de tu espacio del servidor
+                     [--space W] [--replace] [--allow-plugin] [--dry-run] [-y] [--accept IDS] [--json]
+                     trae extensiones de un workspace
   copysse ext remote ls | show TIPO:NOMBRE[@VERSIÓN] [--file RUTA] | rm TIPO:NOMBRE@VERSIÓN... [--dry-run]
-                     [--server S] [--accept server_ext_rm] [--json]
+                     [--server S] [--space W] [--accept server_ext_rm] [--json]
                      lo que hay en el servidor, verlo sin instalarlo y borrarlo de allí`
 
 // extUsage es la ayuda de `copysse ext`; extUsageText rellena
@@ -92,7 +92,7 @@ Lo que no es tuyo (las skills de la nube, las que trae el producto) no se copia.
 
 Todas admiten --json (un solo objeto; nunca pregunta). Lo que falte por confirmar es el
 código 3.
-push y pull solo usan tu espacio personal: en un grupo serían código de otra persona.
+push y pull solo usan tus workspaces: en un grupo serían código de otra persona.
 Lo que lleva posibles secretos no se sube sin --with-secrets.
 
 Ejemplos:

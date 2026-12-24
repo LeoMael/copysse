@@ -12,14 +12,15 @@ import (
 
 // serverActions son las acciones de `copysse server`.
 var serverActions = map[string]func(*cli, context.Context, []string) error{
-	"add":   (*cli).cmdServerAdd,
-	"setup": (*cli).cmdServerSetup,
-	"ls":    (*cli).cmdServerList,
-	"rm":    (*cli).cmdServerRemove,
-	"check": (*cli).cmdServerCheck,
-	"key":   (*cli).cmdServerKey,
-	"show":  (*cli).cmdServerShow,
-	"chat":  (*cli).cmdServerChat,
+	"add":     (*cli).cmdServerAdd,
+	"setup":   (*cli).cmdServerSetup,
+	"ls":      (*cli).cmdServerList,
+	"rm":      (*cli).cmdServerRemove,
+	"check":   (*cli).cmdServerCheck,
+	"key":     (*cli).cmdServerKey,
+	"show":    (*cli).cmdServerShow,
+	"summary": (*cli).cmdServerSummary,
+	"chat":    (*cli).cmdServerChat,
 	// Lo que hay abierto allí y las cuentas subidas (server_session.go y
 	// server_account.go).
 	"sessions": (*cli).cmdServerSessions,
@@ -96,14 +97,14 @@ func (c *cli) serverMembers(ctx context.Context, req app.ServerSetupRequest, hf 
 
 func (c *cli) cmdServerList(ctx context.Context, args []string) error {
 	fs := c.newFlags("server ls")
-	accounts := fs.Bool("accounts", false, "registro de entregas de cuenta del espacio personal (se conecta)")
+	accounts := fs.Bool("accounts", false, "registro de entregas de cuenta del último workspace usado (se conecta)")
 	hf := addHubFlags(fs, true)
 	if _, err := parse(fs, args); err != nil {
 		return c.optionErr("server ls", args, err)
 	}
 	return c.hubRun(ctx, "server ls", hf, func(e *env, _ *app.ConfirmGate) (*hubOutput, error) {
 		if *accounts {
-			return deliveries(ctx, e, hf)
+			return deliveries(ctx, e, hf, "")
 		}
 		list, err := e.servers.List(ctx)
 		if err != nil {

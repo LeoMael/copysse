@@ -83,6 +83,7 @@ var errorCodes = []struct {
 	{app.ErrEnvIncomplete, ExitEnvIncomplet, "env_incomplete"},
 	{app.ErrHubLocked, ExitBusy, "busy"},
 	{app.ErrWrongPassphrase, ExitIntegrity, "wrong_passphrase"},
+	{app.ErrSpaceDowngrade, ExitIntegrity, "space_downgrade"}, // envuelve a ErrIntegrity: va antes
 	{app.ErrIntegrity, ExitIntegrity, "integrity"},
 	{app.ErrCanceled, ExitCanceled, "canceled"},
 	{context.Canceled, ExitCanceled, "canceled"},

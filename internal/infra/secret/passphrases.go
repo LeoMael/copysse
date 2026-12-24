@@ -24,6 +24,7 @@ var _ app.Passphrases = (*Passphrases)(nil)
 var passLabels = map[string]string{
 	app.PassSpace:    "Frase de paso de tu espacio en el servidor",
 	app.PassDelivery: "Frase de entrega de la cuenta (no se guarda en ningún sitio)",
+	app.PassLoose:    "Frase de lo que va suelto (no se guarda: hará falta para bajarlo)",
 	app.PassSSH:      "Contraseña de tu usuario en el servidor (no se guarda)",
 	app.PassSSHKey:   "Frase de paso de tu llave ssh (no se guarda)",
 	app.PassSudo:     "Contraseña de sudo del administrador en el servidor (no se guarda)",

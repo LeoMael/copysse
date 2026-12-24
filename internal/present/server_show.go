@@ -5,7 +5,6 @@ import (
 	"time"
 
 	"copysse/internal/app"
-	"copysse/internal/domain"
 	"copysse/internal/infra/text"
 )
 
@@ -28,6 +27,7 @@ func ServerShow(r *app.ServerShowResult, now time.Time, o PlanOptions) Lines {
 	if r.Server.Name != "" {
 		out = append(out, accountBlock(r.Accounts, o)...)
 		out = append(out, skillBlock(r.Skills, o)...)
+		out = append(out, looseBlock(r.Loose, o)...)
 	}
 	return out
 }
@@ -70,6 +70,17 @@ func skillBlock(s app.ServerSkills, o PlanOptions) Lines {
 	return out
 }
 
+// looseBlock es lo que va fuera de los workspaces (nada si no hay).
+func looseBlock(l app.ServerLoose, o PlanOptions) Lines {
+	if l.Err != nil {
+		return info("", "Suelto:").add(KindError, "  ✗ No se pudo leer: "+san(ErrorText(l.Err, o.Hints)))
+	}
+	if l.List == nil || len(l.List.Items) == 0 {
+		return nil
+	}
+	return append(info(""), LooseList(l.List)...)
+}
+
 func workLines(w app.ServerWork, now time.Time, o PlanOptions) Lines {
 	if w.Err != nil {
 		return Lines(nil).add(KindError, "  ✗ No se pudo leer: "+san(ErrorText(w.Err, o.Hints)))
@@ -86,9 +97,12 @@ func workLines(w app.ServerWork, now time.Time, o PlanOptions) Lines {
 
 // spaceLines es lo guardado en un espacio, o por qué no se pudo leer.
 func spaceLines(s app.HubSpaceContent, o PlanOptions) Lines {
-	head := "  Tu espacio personal"
+	head := "  Tu " + workspaceName(s.Space, s.Plain)
 	if s.Team {
 		head = "  Grupo " + san(s.Space) + " (" + san(s.Server) + ")"
+	}
+	if s.Locked {
+		return info(head + ": con frase, sin abrir en este equipo" + cliHint(o, " («copysse space open "+san(s.Space)+"»)", ""))
 	}
 	if s.Err != nil {
 		return info(head+":").add(KindError, "    ✗ No se pudo leer: "+san(ErrorText(s.Err, o.Hints)))
@@ -140,7 +154,7 @@ func versionsText(c app.HubStoredChat) string {
 // las identifica (el de HERRAMIENTA:ID@N).
 func ChatVersions(r *app.HubChatVersions) Lines {
 	out := info(fmt.Sprintf("«%s» (%s %s), en %s de %s:", titleOf(r.Chat.Title), san(string(r.Chat.Tool)), r.Chat.ID,
-		spaceLabel(r.Space, r.Team), san(r.Server)))
+		spaceLabel(r.Space, r.Team, r.Plain), san(r.Server)))
 	for i, v := range r.Versions {
 		line := fmt.Sprintf("  %s · %s · %s · n.º %d", when(v.PushedAt), san(v.By.Label()), text.HumanSize(v.Size), v.N)
 		if i == 0 {
@@ -156,7 +170,7 @@ func ChatVersions(r *app.HubChatVersions) Lines {
 
 // ChatRemovePreviewWith dibuja lo que se va a borrar del servidor.
 func ChatRemovePreviewWith(pv *app.ChatRemovePreview, o PlanOptions) Lines {
-	out := info(fmt.Sprintf("Servidor %s (%s), %s", san(pv.Server.Name), san(pv.Server.Target), spaceLabel(pv.Space, pv.Team)))
+	out := info(fmt.Sprintf("Servidor %s (%s), %s", san(pv.Server.Name), san(pv.Server.Target), spaceLabel(pv.Space, pv.Team, pv.Plain)))
 	out = out.add(KindDanger, "Se borrarán del servidor, con todas sus versiones:")
 	for _, c := range pv.Chats {
 		out = append(out, storedLines(c, "  ", o)...)
@@ -167,7 +181,7 @@ func ChatRemovePreviewWith(pv *app.ChatRemovePreview, o PlanOptions) Lines {
 	out = out.add(KindInfo, "Se liberan "+text.HumanSize(pv.Freed)+". Lo de este equipo no se toca: las que están aquí "+
 		"pasan a «"+StatusLabel(app.SyncLocalOnly)+"».")
 	note := "Los otros equipos que ya las bajaron las conservan."
-	if pv.Team || pv.Space != domain.PersonalSpace {
+	if pv.Team {
 		note = "Las personas del grupo que ya las bajaron las conservan."
 	}
 	out = out.add(KindInfo, note)

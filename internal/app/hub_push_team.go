@@ -37,7 +37,7 @@ func (h *Hub) pushAsks(v *view, pv *HubPushPreview, byID bool) []domain.Confirma
 	asks := []domain.Confirmation{{ID: domain.ConfirmHubPush, Text: "¿Subir " +
 		text.Pluralf(len(pv.Chats), "%d conversación", "%d conversaciones") + " a " + v.srv.Name + "?"}}
 	if !v.team {
-		return asks
+		return append(plainAsks(v), asks...)
 	}
 	if n := newToTeam(v, pv); n > 0 && !byID {
 		asks = append(asks, domain.Confirmation{ID: domain.ConfirmTeamNew, Danger: true, Text: fmt.Sprintf(

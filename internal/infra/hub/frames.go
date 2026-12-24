@@ -23,7 +23,9 @@ import (
 type frameWriter struct {
 	dir  string
 	want map[string]int64
-	done map[string]bool
+	// plain son los que no van cifrados (cambia la extensión con la que quedan).
+	plain map[string]bool
+	done  map[string]bool
 
 	head []byte
 	cur  string
@@ -113,7 +115,7 @@ func (w *frameWriter) finish() error {
 		_ = os.Remove(part)
 		return fmt.Errorf("%w: el objeto %s… no coincide con su sha256", app.ErrIntegrity, w.cur[:12])
 	}
-	if err := os.Rename(part, filepath.Join(w.dir, w.cur+".age")); err != nil {
+	if err := os.Rename(part, filepath.Join(w.dir, objectFile(w.cur, w.plain[w.cur]))); err != nil {
 		return err
 	}
 	if w.done == nil {

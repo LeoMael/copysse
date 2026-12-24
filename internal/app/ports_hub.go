@@ -19,8 +19,10 @@ type ServerRepo interface {
 
 // HubObject es un objeto del espacio con el tamaño que fija el índice.
 type HubObject struct {
-	Name string // sha256 del cifrado
+	Name string // sha256 de lo que hay en el servidor
 	Size int64
+	// Plain: no va cifrado (es un .copysse); se baja a dir/<objeto>.copysse.
+	Plain bool
 }
 
 // HubReader lee un espacio del servidor sin bloquearlo (infra/hub).
@@ -43,26 +45,29 @@ type HubReader interface {
 // HubObjectInfo es un objeto que hay en el servidor, con la fecha de su
 // subida (cero si el servidor no la sabe).
 type HubObjectInfo struct {
-	Name     string // sha256 del cifrado
+	Name     string // sha256 de lo que hay en el servidor
+	Plain    bool   // es un .copysse sin cifrar
 	Size     int64
 	Uploaded time.Time
 }
 
 // HubUpload es un archivo local que se sube con su nombre en el servidor.
 type HubUpload struct {
-	Name string // <sha256>.age o <caducidad>-<sha256>.age
+	Name string // <sha256>.age, <sha256>.copysse o <caducidad>-<sha256>.age
 	Path string // archivo local
 }
 
 // HubCommit es una escritura en un espacio: va entera en una sola llamada
 // ssh y se aplica con el candado y compare-and-swap sobre BaseRev.
 type HubCommit struct {
-	BaseRev  int
-	Index    []byte // índice nuevo, ya cifrado
-	IndexSHA string // sha256 de Index
-	Objects  []HubUpload
-	Creds    []HubUpload
-	Drop     []string // "objects/<sha>.age" o "credenciales/<nombre>"
+	BaseRev int
+	Index   []byte // índice nuevo, ya cifrado (o no, con PlainIndex)
+	// PlainIndex: el índice va sin cifrar (un workspace sin cifrar o lo suelto).
+	PlainIndex bool
+	IndexSHA   string // sha256 de Index
+	Objects    []HubUpload
+	Creds      []HubUpload
+	Drop       []string // "objects/<sha>.age", "objects/<sha>.copysse" o "credenciales/<nombre>"
 }
 
 // HubWriter escribe en un espacio.
@@ -153,6 +158,14 @@ type ObjectFiles interface {
 	SealFile(recipient, src, dir string) (sha string, size int64, err error)
 	// SealBytes es SealFile con un contenido en memoria.
 	SealBytes(recipient string, plain []byte, dir, prefix string) (name, path string, err error)
+	// StoreFile copia src tal cual en dir/<sha256>.copysse.
+	StoreFile(src, dir string) (sha string, size int64, err error)
+	// StoreBytes deja data, ya cifrada, en dir/<prefix><sha256>.age.
+	StoreBytes(data []byte, dir, prefix string) (name, path string, err error)
+	// SealFilePass cifra src solo con la frase en dir/<sha256>.age, y
+	// OpenFilePass lo descifra en dst (0600, sin pisar; ErrWrongPassphrase).
+	SealFilePass(pass, src, dir string) (sha string, size int64, err error)
+	OpenFilePass(pass, src, dst string) error
 	// OpenFile descifra src con identity en dst (0600, sin pisar).
 	OpenFile(identity, src, dst string) error
 }
@@ -195,6 +208,7 @@ type SpaceKeys interface {
 const (
 	PassSpace    = "space"    // la del espacio (envuelve su identidad)
 	PassDelivery = "delivery" // la de una entrega de cuenta; nunca se guarda
+	PassLoose    = "loose"    // la de lo que se sube suelto; nunca se guarda
 )
 
 // Passphrases pide frases de paso (terminal o --passphrase-stdin).

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -15,6 +16,8 @@ type ServerContentDeps struct {
 	Hub     *Hub
 	Handoff *Handoff // los traspasos de este equipo
 	Skills  StoredSkills
+	// Loose, opcional, es lo suelto del servidor.
+	Loose LooseLister
 	// Bundles abre paquetes extrayéndolos dentro de dir (nil = los de
 	// Sessions, en la carpeta temporal), como SkillsDeps.Bundles.
 	Bundles func(dir string) BundleIO
@@ -23,6 +26,11 @@ type ServerContentDeps struct {
 // StoredSkills dice qué skills hay guardadas en un espacio (Skills).
 type StoredSkills interface {
 	RemoteList(ctx context.Context, tg HubTarget) (*HubExtList, error)
+}
+
+// LooseLister dice qué hay suelto en un servidor (Loose).
+type LooseLister interface {
+	List(ctx context.Context, server string) (*LooseListResult, error)
 }
 
 // ServerContent enseña lo que hay en el servidor (los traspasos y lo
@@ -42,6 +50,7 @@ func NewServerContent(d ServerContentDeps) (*ServerContent, error) {
 type ServerShowRequest struct {
 	Server string // "" = el único o el de por defecto; el de un grupo, solo ese grupo
 	Team   string // solo ese grupo
+	Space  string // solo ese workspace del servidor propio
 }
 
 // ServerWork es «Trabajando allí»: los traspasos de este equipo con el
@@ -58,9 +67,16 @@ type ServerAccounts struct {
 	Err        error
 }
 
-// ServerSkills son las skills subidas.
+// ServerSkills son las skills subidas (de todos los workspaces que se leyeron:
+// cada una dice el suyo).
 type ServerSkills struct {
 	List *HubExtList // nil si no se miran o con Err
+	Err  error
+}
+
+// ServerLoose es lo suelto.
+type ServerLoose struct {
+	List *LooseListResult // nil si no se mira o con Err
 	Err  error
 }
 
@@ -69,12 +85,14 @@ type ServerShowResult struct {
 	// Server es el servidor personal (cero si solo se miran grupos).
 	Server  domain.Server
 	Working ServerWork
-	// Spaces es «Guardado allí»: el espacio personal y cada grupo de los
-	// servidores de grupo de este equipo. El que no se pudo leer lleva Err.
+	// Spaces es «Guardado allí»: cada workspace y cada grupo de los servidores
+	// de grupo de este equipo. El que no se pudo leer lleva Err.
 	Spaces []HubSpaceContent
-	// Accounts y Skills, del espacio personal (vacíos si solo se miran grupos).
+	// Accounts, Skills y Loose, del servidor propio (vacíos si solo se miran
+	// grupos; Loose, tampoco con Space).
 	Accounts ServerAccounts
 	Skills   ServerSkills
+	Loose    ServerLoose
 }
 
 // Show lee todos los bloques. Solo lee: en el servidor no cambia nada. Lo que
@@ -90,10 +108,17 @@ func (c *ServerContent) Show(ctx context.Context, req ServerShowRequest) (*Serve
 		if srv.Team == "" {
 			out.Server = srv
 			out.Working = c.working(ctx, srv)
-			out.Accounts = c.accounts(ctx, srv)
-			out.Skills = c.skills(ctx, srv)
+			if req.Space == "" {
+				out.Loose = c.loose(ctx, srv)
+			}
 		}
-		out.Spaces = append(out.Spaces, c.space(ctx, srv))
+		for _, p := range c.places(ctx, srv, req.Space) {
+			out.Spaces = append(out.Spaces, c.space(ctx, p))
+			if srv.Team == "" && !p.locked {
+				c.addAccounts(ctx, p, &out.Accounts)
+				c.addSkills(ctx, p, &out.Skills)
+			}
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -106,30 +131,61 @@ func (c *ServerContent) working(ctx context.Context, srv domain.Server) ServerWo
 	return ServerWork{Handoffs: ls, Err: err}
 }
 
-func (c *ServerContent) accounts(ctx context.Context, srv domain.Server) ServerAccounts {
-	ls, err := c.d.Hub.Deliveries(ctx, spaceOf(srv))
-	if err != nil {
-		return ServerAccounts{Err: notJoined(srv, err)}
+// places son los sitios que se miran de srv. Si no se puede ni preguntar, uno
+// solo, y que lo diga su bloque.
+func (c *ServerContent) places(ctx context.Context, srv domain.Server, space string) []spacePlace {
+	if srv.Team == "" && space != "" {
+		return []spacePlace{workspacePlace(srv, space, false)}
 	}
-	return ServerAccounts{Deliveries: ls}
+	ps, err := c.d.Hub.places(ctx, srv)
+	if err != nil {
+		return []spacePlace{workspacePlace(srv, domain.PersonalSpace, false)}
+	}
+	return ps
 }
 
-func (c *ServerContent) skills(ctx context.Context, srv domain.Server) ServerSkills {
-	if c.d.Skills == nil {
-		return ServerSkills{}
+func (c *ServerContent) loose(ctx context.Context, srv domain.Server) ServerLoose {
+	if c.d.Loose == nil {
+		return ServerLoose{}
 	}
-	ls, err := c.d.Skills.RemoteList(ctx, spaceOf(srv))
-	if err != nil {
-		return ServerSkills{Err: notJoined(srv, err)}
-	}
-	return ServerSkills{List: ls}
+	ls, err := c.d.Loose.List(ctx, srv.Name)
+	return ServerLoose{List: ls, Err: err}
 }
 
-func (c *ServerContent) space(ctx context.Context, srv domain.Server) HubSpaceContent {
-	res, err := c.d.Hub.Stored(ctx, spaceOf(srv))
+func (c *ServerContent) addAccounts(ctx context.Context, p spacePlace, out *ServerAccounts) {
+	ls, err := c.d.Hub.Deliveries(ctx, p.tg)
+	if err != nil && out.Err == nil {
+		out.Err = notJoined(p.srv, err)
+	}
+	out.Deliveries = append(out.Deliveries, ls...)
+}
+
+func (c *ServerContent) addSkills(ctx context.Context, p spacePlace, out *ServerSkills) {
+	if c.d.Skills == nil || out.Err != nil {
+		return
+	}
+	ls, err := c.d.Skills.RemoteList(ctx, p.tg)
+	switch {
+	case err != nil:
+		*out = ServerSkills{Err: notJoined(p.srv, err)}
+	case out.List == nil:
+		out.List = ls
+	default:
+		out.List.Exts = append(out.List.Exts, ls.Exts...)
+		out.List.Size += ls.Size
+	}
+}
+
+func (c *ServerContent) space(ctx context.Context, p spacePlace) HubSpaceContent {
+	bad := HubSpaceContent{Server: p.srv.Name, Space: cmp.Or(p.srv.Team, p.tg.Workspace), Team: p.srv.Team != ""}
+	if p.locked {
+		bad.Locked, bad.Err = true, spaceLocked(p.srv, p.tg.Workspace)
+		return bad
+	}
+	res, err := c.d.Hub.Stored(ctx, p.tg)
 	if err != nil {
-		tg := spaceOf(srv)
-		return HubSpaceContent{Server: tg.Server, Space: tg.Space, Team: srv.Team != "", Err: notJoined(srv, err)}
+		bad.Err = notJoined(p.srv, err)
+		return bad
 	}
 	c.keepHandedOff(ctx, res.Chats)
 	return *res
@@ -152,19 +208,12 @@ func (c *ServerContent) keepHandedOff(ctx context.Context, chats []HubStoredChat
 	}
 }
 
-// spaceOf es el espacio de un servidor: el personal o el de su grupo.
-func spaceOf(srv domain.Server) HubTarget {
-	if srv.Team != "" {
-		return HubTarget{Server: srv.Name, Space: srv.Team}
-	}
-	return HubTarget{Server: srv.Name, Space: domain.PersonalSpace}
-}
-
 // notJoined dice, sin nombrar la CLI en la app, que a este equipo le falta
 // la llave del espacio.
 func notJoined(srv domain.Server, err error) error {
-	if !errors.Is(err, ErrNotConnected) {
-		return err
+	var hinted *HintError
+	if !errors.Is(err, ErrNotConnected) || srv.Team == "" && errors.As(err, &hinted) {
+		return err // ya dice qué workspace es y cómo abrirlo
 	}
 	base, cli, step := "este equipo no tiene la llave de tu espacio en "+srv.Name,
 		": quita el servidor y vuelve a añadirlo con «copysse server add»", StepServers
@@ -240,37 +289,49 @@ func (c *ServerContent) locate(ctx context.Context, req ServerShowRequest, ref s
 	if req.Server != "" {
 		list = list[:1] // el nombrado va primero
 	}
+	var all []spacePlace
+	for _, srv := range list {
+		all = append(all, c.places(ctx, srv, req.Space)...)
+	}
 	var found []*storedHit
 	var places []string
 	var failed error
-	for _, srv := range list {
-		hit, err := c.locateIn(ctx, srv, ref)
+	for _, p := range all {
+		hit, err := c.locateIn(ctx, p, ref)
 		switch {
 		case errors.Is(err, ErrUsage) || ctx.Err() != nil:
 			return nil, err
 		case err != nil && failed == nil:
-			failed = notJoined(srv, err)
+			failed = notJoined(p.srv, err)
 		case hit != nil:
 			found = append(found, hit)
 			places = append(places, storedPlace(hit.v))
 		}
 	}
+	return onlyHit(found, places, failed, ref)
+}
+
+// onlyHit es el único chat encontrado.
+func onlyHit(found []*storedHit, places []string, failed error, ref string) (*storedHit, error) {
 	switch {
 	case len(found) == 1:
 		return found[0], nil
 	case len(found) > 1:
 		return nil, usageHint("esa conversación está guardada en varios sitios: "+strings.Join(places, ", "),
-			"; elige uno con --team o --server")
+			"; elige uno con --space, --team o --server")
 	case failed != nil:
 		return nil, failed
 	}
 	return nil, noStored(ref, " en el servidor")
 }
 
-// locateIn busca ref en el espacio de srv (nil si no está).
-func (c *ServerContent) locateIn(ctx context.Context, srv domain.Server, ref string) (*storedHit, error) {
+// locateIn busca ref en el sitio p (nil si no está).
+func (c *ServerContent) locateIn(ctx context.Context, p spacePlace, ref string) (*storedHit, error) {
+	if p.locked {
+		return nil, spaceLocked(p.srv, p.tg.Workspace)
+	}
 	h := c.d.Hub
-	v, err := h.open(ctx, spaceOf(srv))
+	v, err := h.open(ctx, p.tg)
 	if err != nil {
 		return nil, err
 	}

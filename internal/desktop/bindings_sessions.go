@@ -114,7 +114,7 @@ func (a *API) ServerChatShow(req ServerChatReq) (ServerChatTranscript, error) {
 	if req.Rev > 0 {
 		ref = fmt.Sprintf("%s@%d", ref, req.Rev)
 	}
-	res, err := a.d.Server.Content.ShowChat(a.base, app.ServerChatShowRequest{Server: req.Server, Team: req.Team, Ref: ref,
+	res, err := a.d.Server.Content.ShowChat(a.base, app.ServerChatShowRequest{Server: req.Server, Team: req.Team, Space: req.Space, Ref: ref,
 		Page: app.TranscriptPage{From: req.From, Limit: req.Limit}})
 	if err != nil {
 		return ServerChatTranscript{}, userError(teamHubError(err, req.Team))

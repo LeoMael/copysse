@@ -21,6 +21,35 @@ type ServersService interface {
 	Key(ctx context.Context, req app.ServerKeyRequest, c app.Confirmer) (*app.ServerKeyResult, error)
 	ListTeamMembers(ctx context.Context, req app.ServerSetupRequest) (*app.TeamMembersResult, error)
 	InstallCopysse(ctx context.Context, name string, c app.Confirmer) (string, error)
+	Use(ctx context.Context, req app.ServerUseRequest, c app.Confirmer) (*app.ServerUseResult, error)
+	Disconnect(ctx context.Context, name string) (*app.ServerDisconnectResult, error)
+	Forget(ctx context.Context, req app.ServerForgetRequest, c app.Confirmer) (*app.ServerForgetResult, error)
+	InstallKey(ctx context.Context, req app.ServerInstallKeyRequest, c app.Confirmer) (*app.ServerInstallKeyResult, error)
+	LocalKeys(ctx context.Context) (*app.LocalKeysResult, error)
+	SSHHosts(ctx context.Context) ([]app.SSHHostLine, error)
+}
+
+// WorkspacesService es app.Workspaces.
+type WorkspacesService interface {
+	List(ctx context.Context, req app.WorkspaceListRequest) (*app.WorkspaceListResult, error)
+	New(ctx context.Context, req app.WorkspaceNewRequest, c app.Confirmer) (*app.WorkspaceResult, error)
+	Open(ctx context.Context, req app.WorkspaceOpenRequest) (*app.WorkspaceResult, error)
+	Remove(ctx context.Context, req app.WorkspaceRemoveRequest, c app.Confirmer) (*app.WorkspaceRemoveResult, error)
+}
+
+// LooseService es app.Loose: lo subido fuera de un workspace.
+type LooseService interface {
+	List(ctx context.Context, server string) (*app.LooseListResult, error)
+	Push(ctx context.Context, req app.LoosePushRequest, c app.Confirmer) (*app.LoosePushResult, error)
+	PushExts(ctx context.Context, req app.LooseExtRequest, c app.Confirmer) (*app.LoosePushResult, error)
+	PushAccount(ctx context.Context, req app.AccountPushRequest, label string, c app.Confirmer) (*app.LoosePushResult, error)
+	Pull(ctx context.Context, req app.LoosePullRequest, c app.Confirmer) (*app.LoosePullResult, error)
+	Remove(ctx context.Context, req app.LooseRemoveRequest, c app.Confirmer) (*app.LooseRemoveResult, error)
+}
+
+// SummaryService es app.ServerOverview.
+type SummaryService interface {
+	Summary(ctx context.Context, server string) (*app.ServerSummary, error)
 }
 
 // HubService es app.Hub.
@@ -51,27 +80,37 @@ type ContentService interface {
 }
 
 // HubDeps son las dependencias del servidor propio. Servers, Hub, Team,
-// Handoff y Content sirven para las lecturas y para lo que no pide frases; With y
-// TeamWith dan los mismos casos de uso con las frases de paso de una sola
-// operación (el puente no las guarda).
+// Handoff, Content, Workspaces, Loose y Summary sirven para las lecturas y para
+// lo que no pide frases; With, TeamWith, WorkspacesWith y LooseWith dan los
+// mismos casos de uso con las frases de paso de una sola operación (el puente
+// no las guarda).
 type HubDeps struct {
-	Servers  ServersService
-	Hub      HubService
-	Team     TeamService
-	Handoff  HandoffService
-	Content  ContentService
-	With     func(p app.Passphrases) (ServersService, HubService, error)
-	TeamWith func(p app.Passphrases) (TeamService, error)
+	Servers        ServersService
+	Hub            HubService
+	Team           TeamService
+	Handoff        HandoffService
+	Content        ContentService
+	Workspaces     WorkspacesService
+	Loose          LooseService
+	Summary        SummaryService
+	With           func(p app.Passphrases) (ServersService, HubService, error)
+	TeamWith       func(p app.Passphrases) (TeamService, error)
+	WorkspacesWith func(p app.Passphrases) (WorkspacesService, error)
+	LooseWith      func(p app.Passphrases) (LooseService, error)
 }
 
 func (h HubDeps) ok() bool {
-	return h.Servers != nil && h.Hub != nil && h.Team != nil && h.Handoff != nil && h.Content != nil && h.With != nil &&
-		h.TeamWith != nil
+	uses := h.Servers != nil && h.Hub != nil && h.Team != nil && h.Handoff != nil && h.Content != nil && h.Workspaces != nil &&
+		h.Loose != nil && h.Summary != nil
+	return uses && h.With != nil && h.TeamWith != nil && h.WorkspacesWith != nil && h.LooseWith != nil
 }
 
 // hubFromGraph son las dependencias reales del servidor propio.
 func hubFromGraph(g *compose.Graph) HubDeps {
 	return HubDeps{Servers: g.Servers, Hub: g.Hub, Team: g.Team, Handoff: g.Handoff, Content: g.Content,
+		Workspaces: g.Workspaces, Loose: g.Loose, Summary: g.ServerOverview,
+		WorkspacesWith: func(p app.Passphrases) (WorkspacesService, error) { return g.WorkspacesWith(p) },
+		LooseWith:      func(p app.Passphrases) (LooseService, error) { return g.LooseWith(p, g.Extensions) },
 		With: func(p app.Passphrases) (ServersService, HubService, error) {
 			s, h, err := g.HubWith(p)
 			if err != nil {

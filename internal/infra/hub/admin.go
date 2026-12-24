@@ -91,7 +91,7 @@ func (c Client) ReturnCred(ctx context.Context, s domain.Server, space, name str
 }
 
 func checkCred(space, name string) error {
-	if err := domain.ValidSpaceName(space); err != nil {
+	if err := domain.ValidStoreSpace(space); err != nil {
 		return err
 	}
 	if !domain.ValidCredObject(name) {

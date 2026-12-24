@@ -168,7 +168,7 @@ func testTeamRemove(t *testing.T, w *world, a, b *machine) {
 	if ak := w.exec("cat " + teamHome + "/.ssh/authorized_keys"); strings.Contains(ak, "copysse:ana") {
 		t.Fatalf("la línea de ana sigue: %s", ak)
 	}
-	if r := b.run("", "pull", "--team", "acme", "--list", "--json"); r.code != 5 || errCode(r) != "connect" {
+	if r := b.run("", "pull", "--team", "acme", "--list", "--json"); !keptOut(r) {
 		t.Fatalf("ana tenía que quedarse fuera: %d %s", r.code, r.stdout)
 	}
 	expect(t, a.run("", "pull", "--team", "acme", "--list", "--json"), 0, "leo sigue dentro")

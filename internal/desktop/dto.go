@@ -232,6 +232,8 @@ type ErrorEvent struct {
 	// Fallback: conviene pasar al método manual (app.ErrFallback, p. ej. la
 	// llave automática no apareció a tiempo).
 	Fallback bool `json:"fallback"`
+	// NeedsPassword: el servidor pide la contraseña (o la frase de la llave).
+	NeedsPassword bool `json:"needsPassword"`
 }
 
 // FileKind es lo que contiene un archivo (DetectFile): "conversations",

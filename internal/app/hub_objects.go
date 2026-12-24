@@ -64,11 +64,11 @@ func (h *Hub) exportChat(ctx context.Context, v *view, sp exportSpec, dir string
 			return nil, err
 		}
 	}
-	sha, size, err := h.d.Objects.SealFile(v.recipient, out, dir)
+	sha, size, path, err := h.seal(v, out, dir)
 	if err != nil {
-		return nil, fmt.Errorf("cifrar %s: %w", lc.session.ID, err)
+		return nil, fmt.Errorf("preparar %s para subirla: %w", lc.session.ID, err)
 	}
-	return &preparedRev{lc: lc, stat: *st, object: sha, size: size, path: filepath.Join(dir, sha+".age"),
+	return &preparedRev{lc: lc, stat: *st, object: sha, size: size, path: path,
 		project: hubProject(res.Preview.Plan.Project), title: h.shown(v, lc.session.Label()),
 		toolVersion: res.Preview.ToolVersion, withMemory: res.Bundle.Manifest.WithMemory}, nil
 }
@@ -102,8 +102,8 @@ func (h *Hub) importChat(ctx context.Context, v *view, obj, dir string, tg Targe
 		return nil, err
 	}
 	defer done(&err)
-	plain := filepath.Join(plainDir, obj+BundleExt)
-	if err := h.d.Objects.OpenFile(v.identity, filepath.Join(dir, obj+".age"), plain); err != nil {
+	plain, err := h.unseal(v, obj, dir, filepath.Join(plainDir, obj+BundleExt))
+	if err != nil {
 		return nil, err
 	}
 	return h.d.Sessions.ImportSessions(ctx, plain, tg, req, c)

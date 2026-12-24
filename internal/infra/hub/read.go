@@ -16,7 +16,7 @@ import (
 // Head devuelve HEAD y el índice cifrado al que apunta, comprobado contra
 // el sha256 de HEAD antes de devolverlo (nadie descifra algo sin verificar).
 func (c Client) Head(ctx context.Context, s domain.Server, space string) (domain.HubHead, []byte, error) {
-	if err := domain.ValidSpaceName(space); err != nil {
+	if err := domain.ValidStoreSpace(space); err != nil {
 		return domain.HubHead{}, nil, err
 	}
 	out, err := c.small(ctx, s, "head", []string{space}, nil, maxIndex)
@@ -53,13 +53,21 @@ func sum(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// FetchObjects descarga los objetos a dir/<objeto>.age en una sola llamada
+// objectFile es el archivo de un objeto: <sha>.age o, sin cifrar, <sha>.copysse.
+func objectFile(sha string, plain bool) string {
+	if plain {
+		return sha + ".copysse"
+	}
+	return sha + ".age"
+}
+
+// FetchObjects descarga los objetos a dir (objectFile) en una sola llamada
 // ssh. Cada uno tiene que llegar con el tamaño que fija el índice (entre
 // todos, como mucho maxFetch) y se escribe en un temporal; solo pasa a su
 // nombre si su sha256 coincide: un objeto cambiado en el servidor nunca
 // llega a descifrarse.
 func (c Client) FetchObjects(ctx context.Context, s domain.Server, space string, objs []app.HubObject, dir string) error {
-	if err := domain.ValidSpaceName(space); err != nil {
+	if err := domain.ValidStoreSpace(space); err != nil {
 		return err
 	}
 	want, err := wantedObjects(objs)
@@ -67,10 +75,12 @@ func (c Client) FetchObjects(ctx context.Context, s domain.Server, space string,
 		return err
 	}
 	names := make([]string, 0, len(want))
+	plain := map[string]bool{}
 	for _, o := range objs {
-		names = append(names, o.Name)
+		plain[o.Name] = o.Plain
+		names = append(names, strings.TrimSuffix(objectFile(o.Name, o.Plain), ".age"))
 	}
-	fw := &frameWriter{dir: dir, want: want}
+	fw := &frameWriter{dir: dir, want: want, plain: plain}
 	err = c.call(ctx, s, "fetch", append([]string{space}, names...), nil, fw)
 	if cerr := fw.close(); err == nil {
 		err = cerr

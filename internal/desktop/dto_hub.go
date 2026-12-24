@@ -15,6 +15,13 @@ type Server struct {
 	// Team, si no es "", dice que es el usuario de ese grupo en el servidor
 	// (copysse-<grupo>): sale en Servidor → Grupos, no como servidor propio.
 	Team string `json:"team"`
+	Port int    `json:"port"` // 0 = el de ssh
+	// Identity es la llave privada con la que entra ("" = la que elija ssh).
+	Identity   string `json:"identity"`
+	LastUsed   bool   `json:"lastUsed"`
+	Connection string `json:"connection"` // connected | closed | unknown
+	// Resolved es a dónde lleva según ssh (null si no se sabe).
+	Resolved *SSHDest `json:"resolved,omitempty"`
 }
 
 // HubChat es una conversación del servidor o de este equipo con su estado.
@@ -38,6 +45,7 @@ type HubList struct {
 
 // Delivery es una entrega de cuenta del registro (nunca el secreto).
 type Delivery struct {
+	Space     string `json:"space"` // el workspace donde está
 	ID        string `json:"id"`
 	Tool      string `json:"tool"`
 	Account   string `json:"account"`
@@ -68,16 +76,6 @@ type ServerSetupReq struct {
 	RemoveMember string `json:"removeMember"`
 }
 
-// ServerUseReq es la petición de StartServerUse (server add): entrar con un
-// usuario que ya existe en el servidor, dedicado o no.
-type ServerUseReq struct {
-	Name   string `json:"name"`
-	Target string `json:"target"` // usuario@equipo
-	// Identity es la ruta absoluta de la llave privada ssh de este equipo
-	// ("" = la que elija ssh).
-	Identity string `json:"identity"`
-}
-
 // PushReq es la petición de StartPush.
 type PushReq struct {
 	Server     string   `json:"server"` // "" = el único o el de por defecto
@@ -85,7 +83,8 @@ type PushReq struct {
 	Account    string   `json:"account"`
 	IDs        []string `json:"ids"` // vacío = todas las que cambiaron (de todos los proyectos)
 	WithMemory bool     `json:"withMemory"`
-	Team       string   `json:"team"` // "" = tu espacio personal; si no, el grupo (push --team)
+	Team       string   `json:"team"`  // "" = un workspace tuyo; si no, el grupo (push --team)
+	Space      string   `json:"space"` // el workspace ("" = el último usado; con team, no vale)
 }
 
 // PullReq es la petición de HubList y StartPull.
@@ -93,13 +92,15 @@ type PullReq struct {
 	Server  string   `json:"server"`
 	Tool    string   `json:"tool"` // "" = todas
 	Account string   `json:"account"`
-	IDs     []string `json:"ids"`  // vacío = todas las nuevas en el servidor (de todos los proyectos)
-	Cwd     string   `json:"cwd"`  // "" = la del paquete (se confirma)
-	Team    string   `json:"team"` // "" = tu espacio personal; si no, el grupo (pull --team)
+	IDs     []string `json:"ids"`   // vacío = todas las nuevas en el servidor (de todos los proyectos)
+	Cwd     string   `json:"cwd"`   // "" = la del paquete (se confirma)
+	Team    string   `json:"team"`  // "" = un workspace tuyo; si no, el grupo (pull --team)
+	Space   string   `json:"space"` // el workspace ("" = el último usado; con team, no vale)
 }
 
 // AccountPushReq es la petición de StartAccountPush.
 type AccountPushReq struct {
+	Space    string `json:"space"` // el workspace ("" = el último usado)
 	Server   string `json:"server"`
 	Tool     string `json:"tool"`
 	Account  string `json:"account"`
@@ -112,6 +113,7 @@ type AccountPushReq struct {
 
 // AccountPullReq es la petición de StartAccountPull.
 type AccountPullReq struct {
+	Space    string `json:"space"` // el workspace ("" = el último usado)
 	Server   string `json:"server"`
 	Delivery string `json:"delivery"` // "" = la más reciente pendiente
 	Tool     string `json:"tool"`     // "" = la de la entrega

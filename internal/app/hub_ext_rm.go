@@ -22,6 +22,7 @@ type ExtRemoteRemoveRequest struct {
 // equipo no se toca.
 type ExtRemoteRemovePreview struct {
 	Server   domain.Server
+	Space    string       // el workspace
 	Items    []HubExtLine // su Ref ata el borrado a lo que se enseña
 	Freed    int64
 	Warnings []domain.Warning
@@ -42,6 +43,7 @@ func (pv *ExtRemoteRemovePreview) Refs() []string {
 // ExtRemoteRemoveResult es el resultado de RemoteRemove.
 type ExtRemoteRemoveResult struct {
 	Server string
+	Space  string // el workspace
 	Rev    int
 	// Removed son las borradas, con su estado de ahora: SyncLocalOnly si
 	// sigue en este equipo, SyncNone si no y SyncUnknown si no se sabe.
@@ -73,12 +75,12 @@ func (s *Skills) RemoteRemove(ctx context.Context, req ExtRemoteRemoveRequest, c
 	if err != nil {
 		return nil, err
 	}
-	pv, err := s.remoteRemovePreview(ctx, v.view, exts)
+	pv, err := s.remoteRemovePreview(ctx, v, exts)
 	if err != nil {
 		return nil, err
 	}
 	pv.DryRun = req.DryRun
-	res := &ExtRemoteRemoveResult{Server: v.srv.Name, Rev: v.head.Rev, Freed: pv.Freed, DryRun: req.DryRun, Preview: pv}
+	res := &ExtRemoteRemoveResult{Server: v.srv.Name, Space: v.workspace, Rev: v.head.Rev, Freed: pv.Freed, DryRun: req.DryRun, Preview: pv}
 	if req.DryRun {
 		return res, review(ctx, c, pv)
 	}
@@ -133,19 +135,19 @@ func pickExts(v *view, refs []string) (exts []*domain.HubExt, pinned bool, err e
 	return exts, pinned, nil
 }
 
-func (s *Skills) remoteRemovePreview(ctx context.Context, v *view, exts []*domain.HubExt) (*ExtRemoteRemovePreview, error) {
+func (s *Skills) remoteRemovePreview(ctx context.Context, v *extView, exts []*domain.HubExt) (*ExtRemoteRemovePreview, error) {
 	_, drop, err := withoutExts(v.index, exts)
 	if err != nil {
 		return nil, err
 	}
-	pv := &ExtRemoteRemovePreview{Server: v.srv}
+	pv := &ExtRemoteRemovePreview{Server: v.srv, Space: v.workspace}
 	sizes := v.index.ObjectSizes()
 	for _, o := range drop {
 		pv.Freed += sizes[objectOf(o)]
 	}
 	loc := s.locals()
 	for _, x := range exts {
-		pv.Items = append(pv.Items, loc.line(ctx, v, x))
+		pv.Items = append(pv.Items, loc.line(ctx, v.view, x))
 	}
 	pv.Warnings = remoteRemoveWarnings(pv.Items)
 	return pv, ctx.Err()
@@ -183,8 +185,8 @@ func requirePinnedExts(c Confirmer, pv *ExtRemoteRemovePreview, pinned bool) err
 func remoteRemoveAsk(v *view, pv *ExtRemoteRemovePreview) domain.Confirmation {
 	n := len(pv.Items)
 	return domain.Confirmation{ID: domain.ConfirmServerExtRm, Danger: true, Text: fmt.Sprintf(
-		"Se %s de tu espacio de %s %s, con todas sus versiones. No se puede deshacer. Lo de este equipo no se toca. ¿Borrar?",
-		text.Plural(n, "borra", "borran"), v.srv.Name, text.Pluralf(n, "%d extensión", "%d extensiones"))}
+		"Se %s de %s %s, con todas sus versiones. No se puede deshacer. Lo de este equipo no se toca. ¿Borrar?",
+		text.Plural(n, "borra", "borran"), storedPlace(v), text.Pluralf(n, "%d extensión", "%d extensiones"))}
 }
 
 // remoteRemoveLoop confirma el índice sin ellas y reintenta si otro equipo

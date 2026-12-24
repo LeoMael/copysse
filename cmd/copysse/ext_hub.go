@@ -16,13 +16,15 @@ import (
 // declara solo para decir por qué no vale.
 type extHubFlags struct {
 	hf     *hubFlags
+	place  placeFlags
 	team   string
 	dryRun bool
 }
 
-func addExtHub(fs *flag.FlagSet) *extHubFlags {
+func addExtHub(fs *flag.FlagSet, push bool) *extHubFlags {
 	f := &extHubFlags{hf: addHubFlags(fs, true)}
-	fs.StringVar(&f.team, "team", "", "no se admite: las extensiones solo van a tu espacio personal")
+	f.place.add(fs, push)
+	fs.StringVar(&f.team, "team", "", "no se admite: las extensiones solo van a tus workspaces")
 	return f
 }
 
@@ -34,12 +36,12 @@ func (f *extHubFlags) addDryRun(fs *flag.FlagSet) {
 func (f *extHubFlags) target() (app.HubTarget, error) {
 	if f.team != "" {
 		return app.HubTarget{}, errors.New("--team no vale con las extensiones: en un grupo serían código de otra persona; " +
-			"van solo a tu espacio personal")
+			"van solo a tus workspaces")
 	}
-	return app.HubTarget{Server: f.hf.server}, nil
+	return app.HubTarget{Server: f.hf.server, Workspace: f.place.space}, f.place.check(f.hf)
 }
 
-// cmdExtPush sube extensiones a tu espacio del servidor.
+// cmdExtPush sube extensiones a un workspace del servidor o sueltas.
 func (c *cli) cmdExtPush(ctx context.Context, args []string) error {
 	const name = "ext push"
 	fs := c.newFlags(name)
@@ -51,7 +53,7 @@ func (c *cli) cmdExtPush(ctx context.Context, args []string) error {
 	scope := fs.String("scope", "", scopeFlagHelp)
 	fs.BoolVar(&req.Replace, "replace", false, "subir también las que se separaron (la del servidor queda como versión anterior)")
 	fs.BoolVar(&req.WithSecrets, "with-secrets", false, "subir también las que llevan posibles secretos (peligro: --accept with_secrets)")
-	f := addExtHub(fs)
+	f := addExtHub(fs, true)
 	f.addDryRun(fs)
 	pos, err := parse(fs, args)
 	if err == nil {
@@ -70,6 +72,13 @@ func (c *cli) cmdExtPush(ctx context.Context, args []string) error {
 		return c.optionErr(name, args, err)
 	}
 	req.DryRun = f.dryRun
+	if f.place.loose {
+		loose := app.LooseExtRequest{ExtPushRequest: req, Plain: f.place.plain, Label: f.place.label}
+		return c.loosePush(ctx, name, f.hf, func(e *env, g *app.ConfirmGate) (*app.LoosePushResult, error) {
+			res, err := e.loose.PushExts(ctx, loose, g)
+			return res, extFailure(err, req.From)
+		})
+	}
 	return c.hubRun(ctx, name, f.hf, func(e *env, g *app.ConfirmGate) (*hubOutput, error) {
 		res, err := e.skills.Push(ctx, req, g)
 		if err != nil {
@@ -104,7 +113,7 @@ func pushSelection(pos []string, kinds string, all, fav bool) (app.ExtSelection,
 	return app.ExtSelection{Refs: refs, Kinds: ks}, err
 }
 
-// cmdExtPull trae extensiones de tu espacio del servidor.
+// cmdExtPull trae extensiones de un workspace del servidor.
 func (c *cli) cmdExtPull(ctx context.Context, args []string) error {
 	const name = "ext pull"
 	fs := c.newFlags(name)
@@ -115,7 +124,7 @@ func (c *cli) cmdExtPull(ctx context.Context, args []string) error {
 	fs.BoolVar(&req.Replace, "replace", false, "reemplazar, con respaldo, las que aquí son distintas; por defecto se conservan")
 	fs.BoolVar(&req.AllowPlugin, "allow-plugin", false, allowPluginHelp)
 	list := fs.Bool("list", false, "solo listar lo que hay en el servidor")
-	f := addExtHub(fs)
+	f := addExtHub(fs, false)
 	f.addDryRun(fs)
 	pos, err := parse(fs, args)
 	if err == nil {
@@ -187,7 +196,7 @@ func (c *cli) cmdExtRemote(ctx context.Context, args []string) error {
 func (c *cli) extRemoteLs(ctx context.Context, args []string) error {
 	const name = "ext remote ls"
 	fs := c.newFlags(name)
-	f := addExtHub(fs)
+	f := addExtHub(fs, false)
 	pos, err := parse(fs, args)
 	if err == nil {
 		err = noPositional(pos, name)
@@ -205,7 +214,7 @@ func (c *cli) extRemoteLs(ctx context.Context, args []string) error {
 func (c *cli) extRemoteRm(ctx context.Context, args []string) error {
 	const name = "ext remote rm"
 	fs := c.newFlags(name)
-	f := addExtHub(fs)
+	f := addExtHub(fs, false)
 	f.addDryRun(fs)
 	pos, err := parse(fs, args)
 	if err == nil && len(pos) == 0 {
@@ -233,7 +242,7 @@ func (c *cli) extRemoteShow(ctx context.Context, args []string) error {
 	const name = "ext remote show"
 	fs := c.newFlags(name)
 	file := fs.String("file", "", "archivo de la extensión que se enseña (por defecto SKILL.md o el único que tenga)")
-	f := addExtHub(fs)
+	f := addExtHub(fs, false)
 	pos, err := parse(fs, args)
 	if err == nil && len(pos) != 1 {
 		err = errors.New("uso: copysse ext remote show TIPO:NOMBRE[@VERSIÓN] [--file RUTA]")

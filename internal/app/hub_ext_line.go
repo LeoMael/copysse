@@ -22,6 +22,8 @@ type HubExtLine struct {
 	// del equipo: Scope lo dice).
 	Account string
 	Scope   domain.ExtScope
+	// Space es el workspace donde está guardada (solo en RemoteList).
+	Space string
 	// Del contenido (de la última versión del servidor o, al subir, de aquí).
 	Bytes       int64
 	Files       int
@@ -60,7 +62,8 @@ func (l HubExtLine) Ref() string {
 // HubExtList es lo que hay en el espacio de las extensiones.
 type HubExtList struct {
 	Server string
-	Space  string // siempre el personal
+	Space  string // el workspace
+	Plain  bool   // va sin cifrar
 	Rev    int
 	Size   int64 // lo que ocupan todas las versiones, cifradas
 	Exts   []HubExtLine
@@ -82,13 +85,13 @@ func (s *Skills) RemoteList(ctx context.Context, tg HubTarget) (*HubExtList, err
 	if err != nil {
 		return nil, err
 	}
-	out := &HubExtList{Server: v.srv.Name, Space: domain.PersonalSpace, Rev: v.head.Rev}
+	out := &HubExtList{Server: v.srv.Name, Space: v.workspace, Plain: v.plain, Rev: v.head.Rev}
 	loc := s.locals()
 	for _, x := range v.index.SortedExts() {
-		out.Exts = append(out.Exts, loc.line(ctx, v.view, x))
-	}
-	for _, n := range v.index.ObjectSizes() {
-		out.Size += n
+		l := loc.line(ctx, v.view, x)
+		l.Space = v.workspace
+		out.Exts = append(out.Exts, l)
+		out.Size += l.StoredSize
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

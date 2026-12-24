@@ -39,6 +39,7 @@ type PulledChat struct {
 type PullResult struct {
 	Server     string
 	Space      string
+	Plain      bool // el workspace va sin cifrar
 	Rev        int
 	Installed  []PulledChat
 	Forked     []ForkedChat
@@ -67,7 +68,7 @@ func (h *Hub) Pull(ctx context.Context, req PullRequest, c Confirmer) (res *Pull
 	if c == nil {
 		return nil, fmt.Errorf("%w: falta Confirmer", ErrMisconfig)
 	}
-	v, err := h.open(ctx, req.Hub)
+	v, err := h.openUsed(ctx, req.Hub)
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +82,8 @@ func (h *Hub) Pull(ctx context.Context, req PullRequest, c Confirmer) (res *Pull
 		pv.Skipped[i].Chat.Title = h.shown(v, pv.Skipped[i].Chat.Title)
 	}
 	pv.Warnings = append(h.experimentalWarnings(chatTools(pv.Chats), "pull"), h.foreignWarning(v, items)...)
-	res = &PullResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
+	pv.Warnings = append(pv.Warnings, plainWarnings(v, len(pv.Chats))...)
+	res = &PullResult{Server: v.srv.Name, Space: v.space, Plain: v.plain, Rev: v.head.Rev, DryRun: req.DryRun, Preview: pv,
 		UpToDate: pv.UpToDate, LocalNewer: pv.LocalNewer, Skipped: pv.Skipped}
 	if req.DryRun || len(pv.Chats) == 0 {
 		return res, review(ctx, c, pv)

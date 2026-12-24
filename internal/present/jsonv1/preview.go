@@ -33,6 +33,11 @@ type Preview struct {
 	// que libera.
 	Stored []StoredChat `json:"stored,omitempty"`
 	Freed  int64        `json:"freed,omitempty"`
+	// Workspace es el que se crea o se borra (space_new, space_rm); Also, lo que
+	// se borra con él, y Loose, lo suelto que se sube, se baja o se borra.
+	Workspace *Workspace  `json:"workspace,omitempty"`
+	Also      []string    `json:"also,omitempty"`
+	Loose     []LooseItem `json:"loose,omitempty"`
 	// Sessions, Kept y Trash: lo que mueve a la papelera `session rm` (o deja
 	// `session prune`) y lo que borra `session trash empty`; Freed, su tamaño.
 	Sessions []LocalSession `json:"sessions,omitempty"`
@@ -107,6 +112,9 @@ func chatsPreviewOf(p app.Preview) *Preview {
 		return stopPreview(v)
 	case *app.ServerSessionRmPreview:
 		return sessionRmPreview(v)
+	}
+	if out := workspacePreviewOf(p); out != nil {
+		return out
 	}
 	return extPreviewOf(p)
 }

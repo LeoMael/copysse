@@ -174,12 +174,19 @@ func HubAccountPreview(pv *app.HubAccountPreview) Lines {
 		out = info(fmt.Sprintf("Dejar la sesión de %s (cuenta %s, %s) en %s.", pv.Payload.Tool, san(pv.Account.Name),
 			DescribeMode(pv.Payload.Mode), san(pv.Server.Name)))
 	} else {
+		if d.Tool == "" { // suelta: no se sabe de quién es hasta abrirla
+			return append(info(fmt.Sprintf("Instalar una cuenta suelta de %s, que caduca el %s.", san(pv.Server.Name), when(d.ExpiresAt))),
+				Warnings(pv.Warnings)...)
+		}
 		out = info(fmt.Sprintf("Instalar la sesión de %s que dejó %s (cuenta %s, %s).", d.Tool, san(d.From.Label()),
 			san(d.Account), DescribeMode(d.Mode)))
 	}
-	if d != nil && d.NoPassphrase() {
+	switch {
+	case d != nil && d.NoPassphrase():
 		out = out.add(KindDanger, "  Va SIN frase de entrega: cifrada solo con la llave del espacio.")
-	} else {
+	case d != nil && d.PassOnly():
+		out = out.add(KindInfo, "  Va cifrada con una frase de entrega que no se guarda; es lo único que la protege.")
+	default:
 		out = out.add(KindInfo, "  Va cifrada dos veces: con la llave del espacio y con una frase de entrega que no se guarda.")
 	}
 	if d != nil {

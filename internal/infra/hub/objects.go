@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"copysse/internal/app"
 )
@@ -16,6 +17,8 @@ import (
 // (app.ObjectFiles). Cifrar y descifrar es cosa de Cipher (infra/secret).
 type Objects struct {
 	Cipher app.SpaceCipher
+	// Pass cifra solo con una frase (lo suelto).
+	Pass app.PassFiles
 }
 
 var _ app.ObjectFiles = Objects{}
@@ -47,20 +50,49 @@ func (o Objects) seal(recipient string, src io.Reader, dir, prefix string) (stri
 	if o.Cipher == nil {
 		return "", "", app.ErrMisconfig
 	}
+	return store(dir, prefix, ".age", func(w io.Writer) error { return o.Cipher.Seal(recipient, src, w) })
+}
+
+// StoreFile copia src tal cual en dir/<sha256>.copysse (un sitio sin cifrar).
+func (Objects) StoreFile(src, dir string) (string, int64, error) {
+	in, err := os.Open(src)
+	if err != nil {
+		return "", 0, err
+	}
+	defer in.Close()
+	var size int64
+	name, _, err := store(dir, "", app.BundleExt, func(w io.Writer) (err error) {
+		size, err = io.Copy(w, in)
+		return err
+	})
+	return strings.TrimSuffix(name, app.BundleExt), size, err
+}
+
+// StoreBytes deja data, que ya viene cifrada, en dir/<prefix><sha256>.age.
+func (Objects) StoreBytes(data []byte, dir, prefix string) (string, string, error) {
+	return store(dir, prefix, ".age", func(w io.Writer) error {
+		_, err := w.Write(data)
+		return err
+	})
+}
+
+// store escribe un archivo nuevo de dir que se llama como el sha256 de lo que
+// escribe write.
+func store(dir, prefix, ext string, write func(io.Writer) error) (string, string, error) {
 	tmp, err := os.CreateTemp(dir, ".seal-*")
 	if err != nil {
 		return "", "", err
 	}
 	defer os.Remove(tmp.Name())
 	h := sha256.New()
-	err = o.Cipher.Seal(recipient, src, io.MultiWriter(tmp, h))
+	err = write(io.MultiWriter(tmp, h))
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		return "", "", err
 	}
-	name := prefix + hex.EncodeToString(h.Sum(nil)) + ".age"
+	name := prefix + hex.EncodeToString(h.Sum(nil)) + ext
 	path := filepath.Join(dir, name)
 	if err := os.Rename(tmp.Name(), path); err != nil {
 		return "", "", err
@@ -74,6 +106,41 @@ func (o Objects) OpenFile(identity, src, dst string) error {
 	if o.Cipher == nil {
 		return app.ErrMisconfig
 	}
+	return open(src, dst, func(in io.Reader, out io.Writer) error { return o.Cipher.Open(identity, in, out) })
+}
+
+// SealFilePass cifra src solo con la frase en dir/<sha256>.age.
+func (o Objects) SealFilePass(pass, src, dir string) (string, int64, error) {
+	if o.Pass == nil {
+		return "", 0, app.ErrMisconfig
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return "", 0, err
+	}
+	defer in.Close()
+	name, path, err := store(dir, "", ".age", func(w io.Writer) error { return o.Pass.SealWithPass(in, w, pass) })
+	if err != nil {
+		return "", 0, err
+	}
+	fi, err := os.Stat(path)
+	if err != nil {
+		return "", 0, err
+	}
+	return strings.TrimSuffix(name, ".age"), fi.Size(), nil
+}
+
+// OpenFilePass es OpenFile con una frase.
+func (o Objects) OpenFilePass(pass, src, dst string) error {
+	if o.Pass == nil {
+		return app.ErrMisconfig
+	}
+	return open(src, dst, func(in io.Reader, out io.Writer) error { return o.Pass.OpenWithPass(in, out, pass) })
+}
+
+// open escribe en dst (0600; nunca pisa) lo que read saca de src. Si falla, dst
+// no queda.
+func open(src, dst string, read func(io.Reader, io.Writer) error) error {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
@@ -83,7 +150,7 @@ func (o Objects) OpenFile(identity, src, dst string) error {
 	if err != nil {
 		return err
 	}
-	err = o.Cipher.Open(identity, in, out)
+	err = read(in, out)
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}

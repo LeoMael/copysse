@@ -39,8 +39,11 @@ type ServerWork struct {
 // StoredSpace es lo guardado en el espacio personal o en un grupo.
 type StoredSpace struct {
 	Server string       `json:"server"`
-	Team   string       `json:"team"` // "" = tu espacio personal
-	Size   int64        `json:"size"` // lo que ocupan todas las versiones, cifradas
+	Team   string       `json:"team"`   // "" = un workspace tuyo
+	Space  string       `json:"space"`  // el workspace ("" en un grupo)
+	Plain  bool         `json:"plain"`  // sin cifrar
+	Locked bool         `json:"locked"` // va con frase y aquí no está abierto
+	Size   int64        `json:"size"`   // lo que ocupan todas las versiones, cifradas
 	Chats  []StoredChat `json:"chats"`
 	Error  string       `json:"error"` // "" = se pudo leer
 }
@@ -95,7 +98,8 @@ type ChatVersions struct {
 // StoredChatRef nombra una conversación guardada en un espacio.
 type StoredChatRef struct {
 	Server string `json:"server"`
-	Team   string `json:"team"` // "" = tu espacio personal
+	Team   string `json:"team"` // "" = un workspace tuyo
+	Space  string `json:"space"`
 	Tool   string `json:"tool"`
 	ID     string `json:"id"`
 }
@@ -103,7 +107,8 @@ type StoredChatRef struct {
 // ChatRemoveReq es la petición de StartChatRemove (server chat rm).
 type ChatRemoveReq struct {
 	Server string `json:"server"`
-	Team   string `json:"team"` // "" = tu espacio personal
+	Team   string `json:"team"` // "" = un workspace tuyo
+	Space  string `json:"space"`
 	// IDs: cada una, «id» o «herramienta:id».
 	IDs []string `json:"ids"`
 }

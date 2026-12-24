@@ -49,9 +49,9 @@ func TestServersAndChecks(t *testing.T) {
 // la contraseña de sudo se pide con op:input secreto; ninguna queda en el
 // puente ni sale en los eventos.
 func TestServerSetupFlow(t *testing.T) {
-	const space, sudo = "frase del espacio SECRETA", "contraseña-de-sudo-SECRETA"
+	const sudo = "contraseña-de-sudo-SECRETA"
 	h := newHarness(t)
-	var gotSpace, gotSudo string
+	var gotSudo string
 	h.srv.setup = func(ctx context.Context, r app.ServerSetupRequest, c app.Confirmer) (*app.ServerSetupResult, error) {
 		if r.Admin != "root@vps.example" || r.Name != "vps" {
 			t.Errorf("petición: %+v", r)
@@ -60,12 +60,11 @@ func TestServerSetupFlow(t *testing.T) {
 		if ok, err := c.Confirm(ctx, domain.Confirmation{ID: app.ConfirmServerSetup, Danger: true, Text: "¿Como root?"}); err != nil || !ok {
 			return nil, app.ErrCanceled
 		}
-		gotSpace, _ = h.phrases.Passphrase(ctx, app.PassSpace, true)
 		gotSudo, _ = h.phrases.Passphrase(ctx, app.PassSudo, false)
 		return &app.ServerSetupResult{Server: domain.Server{Name: "vps", Target: "copysse@vps.example"},
 			Preview: &app.ServerSetupPreview{User: "copysse"}, Existing: true}, nil
 	}
-	id, err := h.api.StartServerSetup(ServerSetupReq{Admin: " root@vps.example ", Name: "vps"}, space)
+	id, err := h.api.StartServerSetup(ServerSetupReq{Admin: " root@vps.example ", Name: "vps"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +73,6 @@ func TestServerSetupFlow(t *testing.T) {
 	if !q.payload.(ConfirmEvent).Danger {
 		t.Fatalf("preparar como root tiene que ser una confirmación de peligro: %+v", q.payload)
 	}
-	h.assertNoSecrets(t, space)
 	_ = h.api.Answer(id, q.payload.(ConfirmEvent).ConfirmID, true)
 	in := h.ev.next(t, EventInput)
 	if !in.payload.(InputEvent).Secret {
@@ -82,12 +80,12 @@ func TestServerSetupFlow(t *testing.T) {
 	}
 	_ = h.api.Input(id, in.payload.(InputEvent).InputID, sudo)
 	seen = append(seen, q, in, h.ev.next(t, EventDone))
-	if gotSpace != space || gotSudo != sudo {
-		t.Fatalf("el caso de uso no recibió las frases: %q %q", gotSpace, gotSudo)
+	if gotSudo != sudo {
+		t.Fatalf("el caso de uso no recibió la contraseña: %q", gotSudo)
 	}
-	h.assertNoSecrets(t, space, sudo)
+	h.assertNoSecrets(t, sudo)
 	for _, e := range seen {
-		if js := jsonOf(t, e.payload); strings.Contains(js, space) || strings.Contains(js, sudo) {
+		if js := jsonOf(t, e.payload); strings.Contains(js, sudo) {
 			t.Errorf("un secreto sale en %s: %s", e.name, js)
 		}
 	}
@@ -98,12 +96,14 @@ func TestServerStartValidation(t *testing.T) {
 	h := newHarness(t)
 	long := "una frase bien larga"
 	cases := map[string]func() (string, error){
-		"sin administrador": func() (string, error) { return h.api.StartServerSetup(ServerSetupReq{}, long) },
-		"frase corta":       func() (string, error) { return h.api.StartServerSetup(ServerSetupReq{Admin: "root@vps"}, "corta") },
+		"sin administrador": func() (string, error) { return h.api.StartServerSetup(ServerSetupReq{}) },
+		"frase corta":       func() (string, error) { return h.api.StartWorkspaceNew("vps", "trabajo", true, "corta") },
 		"frase con salto de línea": func() (string, error) {
-			return h.api.StartServerUse(ServerUseReq{Name: "vps", Target: "copysse@vps"}, long+"\nx")
+			return h.api.StartWorkspaceNew("vps", "trabajo", true, long+"\nx")
 		},
-		"destino no válido": func() (string, error) { return h.api.StartServerUse(ServerUseReq{Name: "vps", Target: "a b"}, long) },
+		"destino no válido": func() (string, error) {
+			return h.api.StartServerConnect(ServerConnectReq{Name: "vps", Target: "a b"}, "")
+		},
 		"quitar sin nombre": func() (string, error) { return h.api.StartServerRemove("", false) },
 		"modo de entrega":   func() (string, error) { return h.api.StartAccountPush(AccountPushReq{Mode: "x"}, long) },
 		"caducidad": func() (string, error) {
@@ -144,7 +144,7 @@ func TestHubListAndDeliveries(t *testing.T) {
 	h.hub.deliveries = []app.DeliveryLine{{State: domain.DeliveryConsumed, Delivery: domain.HubDelivery{ID: "d-1", Tool: "claude",
 		Account: "default", Mode: domain.AuthToken, Object: "123-abc.age", From: domain.Member{Name: "mael", Device: "fedora"},
 		CreatedAt: at, ExpiresAt: at.Add(24 * time.Hour), Uses: []domain.DeliveryUse{{By: domain.Member{Name: "mael", Device: "mac"}}}}}}
-	ds, err := h.api.Deliveries("vps")
+	ds, err := h.api.Deliveries("vps", "")
 	if err != nil || len(ds) != 1 || ds[0].From != "mael@fedora" || ds[0].UsedBy != "mael@mac" || ds[0].State != "consumed" ||
 		ds[0].ExpiresAt != "2026-11-26T10:00:00Z" || strings.Contains(jsonOf(t, ds), "123-abc") {
 		t.Errorf("Deliveries = %+v, %v", ds, err)

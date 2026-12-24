@@ -31,7 +31,7 @@ func (a *API) ServerChatVersions(ref StoredChatRef) (ChatVersions, error) {
 	if ref.Server == "" || ref.ID == "" {
 		return ChatVersions{}, errors.New("elige la conversación")
 	}
-	res, err := a.d.Server.Content.Versions(a.base, app.ServerShowRequest{Server: ref.Server, Team: ref.Team},
+	res, err := a.d.Server.Content.Versions(a.base, app.ServerShowRequest{Server: ref.Server, Team: ref.Team, Space: ref.Space},
 		domain.ChatKey(domain.ToolID(ref.Tool), ref.ID))
 	if err != nil {
 		return ChatVersions{}, userError(teamHubError(err, ref.Team))
@@ -46,7 +46,7 @@ func (a *API) StartChatRemove(req ChatRemoveReq) (string, error) {
 	if len(req.IDs) == 0 {
 		return "", errors.New("elige al menos una conversación")
 	}
-	r := app.ChatRemoveRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team}, IDs: append([]string(nil), req.IDs...)}
+	r := app.ChatRemoveRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team, Workspace: req.Space}, IDs: append([]string(nil), req.IDs...)}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Server.Content.RemoveChats(ctx, r, c)
 		if err != nil {

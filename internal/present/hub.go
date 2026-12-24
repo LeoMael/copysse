@@ -57,7 +57,7 @@ func HubPushPreview(pv *app.HubPushPreview) Lines { return HubPushPreviewWith(pv
 // HubPushPreviewWith es HubPushPreview con opciones (NoCLIHints: sin
 // nombrar órdenes ni opciones de la CLI).
 func HubPushPreviewWith(pv *app.HubPushPreview, o PlanOptions) Lines {
-	out := info(fmt.Sprintf("Servidor %s (%s), %s", san(pv.Server.Name), san(pv.Server.Target), spaceLabel(pv.Space, pv.Team)))
+	out := info(fmt.Sprintf("Servidor %s (%s), %s", san(pv.Server.Name), san(pv.Server.Target), spaceLabel(pv.Space, pv.Team, pv.Plain)))
 	switch {
 	case len(pv.Chats) == 0:
 		out = out.add(KindOK, "No hay nada que subir: todo está al día.")
@@ -65,6 +65,9 @@ func HubPushPreviewWith(pv *app.HubPushPreview, o PlanOptions) Lines {
 		out = out.add(KindInfo, "Se subirán al grupo (cifradas; el servidor no puede leerlas, las personas del grupo sí):")
 		out = append(out, shareLines(pv.Chats)...)
 		out = append(out, membersLine(pv.Members), memoryLine(pv.WithMemory, o))
+	case pv.Plain:
+		out = out.add(KindDanger, "Se subirán SIN CIFRAR (las puede leer quien entre en esa cuenta del servidor):")
+		out = append(out, chatLines(pv.Chats)...)
 	default:
 		out = out.add(KindInfo, "Se subirán (cifradas; el servidor no puede leerlas):")
 		out = append(out, chatLines(pv.Chats)...)
@@ -86,7 +89,7 @@ func HubPullPreview(pv *app.HubPullPreview) Lines { return HubPullPreviewWith(pv
 
 // HubPullPreviewWith es HubPullPreview con opciones (NoCLIHints).
 func HubPullPreviewWith(pv *app.HubPullPreview, o PlanOptions) Lines {
-	out := info(fmt.Sprintf("Servidor %s (%s), espacio %s", san(pv.Server.Name), san(pv.Server.Target), pv.Space))
+	out := info(fmt.Sprintf("Servidor %s (%s), %s", san(pv.Server.Name), san(pv.Server.Target), spaceLabel(pv.Space, pv.Team, pv.Plain)))
 	if len(pv.Chats) == 0 {
 		out = out.add(KindOK, "No hay nada que bajar.")
 	} else {
@@ -110,12 +113,12 @@ func cliHint(o PlanOptions, cli, plain string) string {
 	return cli
 }
 
-// spaceLabel es «espacio personal» o «grupo acme».
-func spaceLabel(space string, team bool) string {
-	if team || space != domain.PersonalSpace {
+// spaceLabel es «espacio personal», «workspace notas» o «grupo acme».
+func spaceLabel(space string, team, plain bool) string {
+	if team {
 		return "grupo " + san(space)
 	}
-	return "espacio " + san(space)
+	return workspaceName(space, plain)
 }
 
 // memoryLine dice si las instrucciones del agente y la memoria del proyecto
@@ -206,7 +209,7 @@ func forkLines(fs []app.ForkedChat) Lines {
 
 // HubList dibuja `pull --list`.
 func HubList(r *app.HubListResult) Lines {
-	out := info(fmt.Sprintf("%s %s (espacio %s, índice %d):", listTitles[r.Only], san(r.Server), r.Space, r.Rev))
+	out := info(fmt.Sprintf("%s %s (%s, índice %d):", listTitles[r.Only], san(r.Server), spaceLabel(r.Space, r.Team, r.Plain), r.Rev))
 	if len(r.Chats) == 0 {
 		return out.add(KindInfo, "  (ninguna)")
 	}

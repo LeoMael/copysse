@@ -43,6 +43,8 @@ type HubSpaceContent struct {
 	Server string
 	Space  string
 	Team   bool // espacio de un grupo
+	Plain  bool // workspace sin cifrar
+	Locked bool // va con frase y no está abierto aquí (Err lo dice)
 	Rev    int
 	Size   int64 // lo que ocupan todas las versiones, cifradas
 	Chats  []HubStoredChat
@@ -64,6 +66,7 @@ type HubChatVersions struct {
 	Server   string
 	Space    string
 	Team     bool
+	Plain    bool // workspace sin cifrar
 	Chat     HubStoredChat
 	Versions []HubChatVersion
 }
@@ -75,7 +78,7 @@ func (h *Hub) Stored(ctx context.Context, tg HubTarget) (*HubSpaceContent, error
 	if err != nil {
 		return nil, err
 	}
-	out := &HubSpaceContent{Server: v.srv.Name, Space: v.space, Team: v.team, Rev: v.head.Rev}
+	out := &HubSpaceContent{Server: v.srv.Name, Space: v.space, Team: v.team, Plain: v.plain, Rev: v.head.Rev}
 	for _, key := range v.index.SortedKeys() {
 		if ch := v.index.Chats[key]; ch.Head() != nil {
 			out.Chats = append(out.Chats, h.storedChat(ctx, v, ch))
@@ -178,7 +181,15 @@ func storedPlace(v *view) string {
 	if v.team {
 		return "el grupo " + v.space + " (" + v.srv.Name + ")"
 	}
-	return "tu espacio de " + v.srv.Name
+	return workspaceLabel(v.space) + " de " + v.srv.Name
+}
+
+// workspaceLabel es cómo se nombra un workspace a la persona.
+func workspaceLabel(space string) string {
+	if space == domain.PersonalSpace || space == domain.ExtSpace {
+		return "tu espacio"
+	}
+	return "tu workspace " + space
 }
 
 func noStored(ref, where string) error {
@@ -193,7 +204,7 @@ func manyStored(ref string, n int) error {
 
 // storedVersions son las versiones guardadas de ch.
 func (h *Hub) storedVersions(ctx context.Context, v *view, ch *domain.HubChat) *HubChatVersions {
-	out := &HubChatVersions{Server: v.srv.Name, Space: v.space, Team: v.team, Chat: h.storedChat(ctx, v, ch)}
+	out := &HubChatVersions{Server: v.srv.Name, Space: v.space, Team: v.team, Plain: v.plain, Chat: h.storedChat(ctx, v, ch)}
 	for _, r := range slices.Backward(ch.Revs) {
 		out.Versions = append(out.Versions, versionOf(r))
 	}

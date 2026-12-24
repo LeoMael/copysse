@@ -17,6 +17,9 @@ type DeliverySeal struct {
 const (
 	deliveryPrefix       = "d-"
 	deliveryNoPassPrefix = "dn-"
+	// Solo con frase: donde no hay llave de espacio (un workspace sin cifrar y
+	// lo suelto), la de entrega es la única capa.
+	deliveryPassOnlyPrefix = "dp-"
 )
 
 // NewDeliveryID es el id de una entrega. Que no lleve frase va en el propio id
@@ -29,6 +32,12 @@ func NewDeliveryID(rnd string, noPass bool) string {
 	}
 	return deliveryPrefix + rnd
 }
+
+// NewPassOnlyDeliveryID es el id de una entrega cifrada solo con su frase.
+func NewPassOnlyDeliveryID(rnd string) string { return deliveryPassOnlyPrefix + rnd }
+
+// PassOnly: la entrega va cifrada solo con su frase, sin llave de espacio.
+func (d *HubDelivery) PassOnly() bool { return strings.HasPrefix(d.ID, deliveryPassOnlyPrefix) }
 
 // NoPassphrase: según el registro, la entrega se subió sin frase de entrega.
 func (d *HubDelivery) NoPassphrase() bool { return strings.HasPrefix(d.ID, deliveryNoPassPrefix) }

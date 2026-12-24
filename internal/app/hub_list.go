@@ -17,6 +17,8 @@ const (
 type HubListResult struct {
 	Server string
 	Space  string
+	Team   bool
+	Plain  bool // el workspace va sin cifrar
 	Rev    int
 	Only   ListOnly
 	Chats  []HubChatLine
@@ -25,7 +27,7 @@ type HubListResult struct {
 // List compara el servidor con este equipo para la misma selección que
 // Pull (y, sin ids, también lo que solo está aquí). Solo lee el índice.
 func (h *Hub) List(ctx context.Context, req PullRequest) (*HubListResult, error) {
-	v, err := h.open(ctx, req.Hub)
+	v, err := h.openUsed(ctx, req.Hub)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +35,7 @@ func (h *Hub) List(ctx context.Context, req PullRequest) (*HubListResult, error)
 	if err != nil {
 		return nil, err
 	}
-	res := &HubListResult{Server: v.srv.Name, Space: v.space, Rev: v.head.Rev, Only: req.Only}
+	res := &HubListResult{Server: v.srv.Name, Space: v.space, Team: v.team, Plain: v.plain, Rev: v.head.Rev, Only: req.Only}
 	for _, it := range items {
 		if req.Only != ListLocal || uploads(it.status) {
 			res.Chats = append(res.Chats, chatLine(it.chat, it.status))

@@ -66,17 +66,24 @@ func (s *Skills) sealExt(ctx context.Context, v *extView, src *extSource, p doma
 		return nil, err
 	}
 	defer done(&err)
-	p.Ext.Path, p.Ext.Account, p.Ext.Warnings, p.Secrets = "", "", nil, nil // de este equipo: no hacen falta allí
-	out := filepath.Join(plainDir, "ext"+BundleExt)
-	one := &extSource{tool: src.tool, acc: src.acc, payloads: []domain.ExtPayload{p}}
-	if _, err := s.d.Ext.writeExtBundle(ctx, &ExtPreview{Output: out}, one, nil); err != nil {
+	out, err := s.bundleExt(ctx, src, p, plainDir)
+	if err != nil {
 		return nil, err
 	}
-	sha, size, err := h.d.Objects.SealFile(v.recipient, out, dir)
+	sha, size, path, err := h.seal(v.view, out, dir)
 	if err != nil {
-		return nil, fmt.Errorf("cifrar %s: %w", p.Ext.Key, err)
+		return nil, fmt.Errorf("preparar %s para subirla: %w", p.Ext.Key, err)
 	}
-	return &sealedExt{object: sha, size: size, path: filepath.Join(dir, sha+".age")}, nil
+	return &sealedExt{object: sha, size: size, path: path}, nil
+}
+
+// bundleExt escribe en dir el paquete de una extensión.
+func (s *Skills) bundleExt(ctx context.Context, src *extSource, p domain.ExtPayload, dir string) (string, error) {
+	p.Ext.Path, p.Ext.Account, p.Ext.Warnings, p.Secrets = "", "", nil, nil // de este equipo: no hacen falta allí
+	out := filepath.Join(dir, "ext"+BundleExt)
+	one := &extSource{tool: src.tool, acc: src.acc, payloads: []domain.ExtPayload{p}}
+	_, err := s.d.Ext.writeExtBundle(ctx, &ExtPreview{Output: out}, one, nil)
+	return out, err
 }
 
 // sameExts: en el servidor sigue lo que se vio de cada una.

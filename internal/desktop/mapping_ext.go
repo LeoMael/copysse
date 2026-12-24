@@ -94,7 +94,7 @@ func extBundleOf(b *app.ExtBundle) ExtBundle {
 }
 
 func remoteExtOf(l app.HubExtLine, fav favorites) RemoteExt {
-	out := RemoteExt{Tool: string(l.Tool), Kind: string(l.Kind), Name: san(l.Name), Key: san(l.Key()), Ref: san(l.Ref()),
+	out := RemoteExt{Space: san(l.Space), Tool: string(l.Tool), Kind: string(l.Kind), Name: san(l.Name), Key: san(l.Key()), Ref: san(l.Ref()),
 		Description: san(l.Description), Status: string(l.Status), StatusLabel: present.ExtStatusLabel(l.Status), Account: san(l.Account),
 		Scope: string(l.Scope), Bytes: l.Bytes, Files: l.Files, RunsCode: l.RunsCode, Plugin: l.Plugin, WithSecrets: l.WithSecrets, Rev: l.Rev,
 		Versions: l.Versions, Size: l.Size, StoredSize: l.StoredSize, Author: san(l.Author.Label()), By: san(l.By.Label()),

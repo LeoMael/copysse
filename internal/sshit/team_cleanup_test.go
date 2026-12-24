@@ -71,7 +71,7 @@ func testTeamKeyChange(t *testing.T, w *world, a, b *machine) {
 	if d["member_replaced"] != true || d["sessions_uncut"] == true {
 		t.Fatalf("cambio de llave: %v", d)
 	}
-	if r := b.run("", "pull", "--team", "acme", "--list", "--json"); r.code != 5 || errCode(r) != "connect" {
+	if r := b.run("", "pull", "--team", "acme", "--list", "--json"); !keptOut(r) {
 		t.Fatalf("con la llave vieja ana tenía que quedarse fuera: %d %s", r.code, r.stdout)
 	}
 	setupAs(t, a, "devolver la llave de ana", "--member", "ana", "--member-key", filepath.Join(b.home, ".ssh", "id_ed25519.pub"))
@@ -103,4 +103,10 @@ func testTeamStoreCap(t *testing.T, w *world, a *machine) {
 	if d := setupAs(t, a, "tope por defecto", "--member", "leo", "--max-store", "10G"); d["max_store"] != float64(10<<30) {
 		t.Fatalf("--max-store 10G: %v", d)
 	}
+}
+
+// keptOut dice si el servidor no dejó entrar: con su llave rechazada, un sshd
+// que además admite contraseñas la pide.
+func keptOut(r result) bool {
+	return r.code == 5 && (errCode(r) == "connect" || errCode(r) == "needs_password")
 }

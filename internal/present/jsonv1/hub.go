@@ -65,6 +65,7 @@ type Forked struct {
 type PushData struct {
 	Server    string     `json:"server"`
 	Space     string     `json:"space"`
+	Encrypted bool       `json:"encrypted"`
 	Rev       int        `json:"rev"`
 	Pushed    []Pushed   `json:"pushed"`
 	Forked    []Forked   `json:"forked"`
@@ -80,7 +81,7 @@ type PushData struct {
 // Con --dry-run van además los avisos de la vista previa (team_share,
 // team_scrub, secrets…), los mismos que enseña la vista previa sin -y.
 func Push(r *app.PushResult) (PushData, []Warning) {
-	d := PushData{Server: r.Server, Space: r.Space, Rev: r.Rev, Pushed: []Pushed{}, Forked: forked(r.Forked),
+	d := PushData{Server: r.Server, Space: r.Space, Encrypted: !r.Plain, Rev: r.Rev, Pushed: []Pushed{}, Forked: forked(r.Forked),
 		Behind: lines(r.Behind), Unchanged: r.Unchanged, DryRun: r.DryRun}
 	for _, p := range r.Pushed {
 		d.Pushed = append(d.Pushed, Pushed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Rev: p.Rev, Size: p.Size})
@@ -118,6 +119,7 @@ type Skipped struct {
 type PullData struct {
 	Server     string      `json:"server"`
 	Space      string      `json:"space"`
+	Encrypted  bool        `json:"encrypted"`
 	Rev        int         `json:"rev"`
 	Installed  []Installed `json:"installed"`
 	Forked     []Forked    `json:"forked"`
@@ -133,7 +135,7 @@ type PullData struct {
 // avisos ("forked" y "chat_skipped"); con --dry-run, también los de la
 // vista previa.
 func Pull(r *app.PullResult) (PullData, []Warning) {
-	d := PullData{Server: r.Server, Space: r.Space, Rev: r.Rev, Installed: []Installed{}, Forked: forked(r.Forked),
+	d := PullData{Server: r.Server, Space: r.Space, Encrypted: !r.Plain, Rev: r.Rev, Installed: []Installed{}, Forked: forked(r.Forked),
 		LocalNewer: lines(r.LocalNewer), Skipped: skipped(r.Skipped), UpToDate: r.UpToDate, DryRun: r.DryRun}
 	for _, p := range r.Installed {
 		in := Installed{Tool: string(p.Tool), ID: p.ID, Title: san(p.Title), Account: p.Account, By: san(p.By.Label()), Rev: p.Rev,
@@ -144,9 +146,11 @@ func Pull(r *app.PullResult) (PullData, []Warning) {
 		d.Installed = append(d.Installed, in)
 	}
 	ws := append(forkWarnings(r.Forked), skipWarnings(r.Skipped)...)
+	if r.Preview != nil && (r.DryRun || r.Plain) { // de un sitio sin cifrar, siempre
+		ws = append(ws, Warnings(r.Preview.Warnings)...)
+	}
 	if r.DryRun && r.Preview != nil {
 		d.Plan, d.Preview = lines(r.Preview.Chats), PreviewOf(r.Preview)
-		ws = append(ws, Warnings(r.Preview.Warnings)...)
 	}
 	return d, ws
 }
@@ -169,9 +173,10 @@ func skipWarnings(ss []app.HubSkippedChat) []Warning {
 
 // ListData es `pull --list`.
 type ListData struct {
-	Server string `json:"server"`
-	Space  string `json:"space"`
-	Rev    int    `json:"rev"`
+	Server    string `json:"server"`
+	Space     string `json:"space"`
+	Encrypted bool   `json:"encrypted"`
+	Rev       int    `json:"rev"`
 	// Only es el filtro: "remote" (--remote) o "local" (--local).
 	Only  string     `json:"only,omitempty"`
 	Chats []ChatLine `json:"chats"`
@@ -179,7 +184,7 @@ type ListData struct {
 
 // List traduce Hub.List.
 func List(r *app.HubListResult) ListData {
-	return ListData{Server: r.Server, Space: r.Space, Rev: r.Rev, Only: string(r.Only), Chats: lines(r.Chats)}
+	return ListData{Server: r.Server, Space: r.Space, Encrypted: !r.Plain, Rev: r.Rev, Only: string(r.Only), Chats: lines(r.Chats)}
 }
 
 func lines(ls []app.HubChatLine) []ChatLine {

@@ -18,7 +18,8 @@ func serverOf(e app.ServerEntry) Server {
 		spaces = append(spaces, san(s))
 	}
 	return Server{Name: san(e.Server.Name), Target: san(e.Server.Target), HubDir: san(e.Server.Hub()),
-		Default: e.Server.Default, Spaces: spaces, Team: san(e.Server.Team)}
+		Default: e.Server.Default, Spaces: spaces, Team: san(e.Server.Team), Port: e.Server.Port, Identity: san(e.Server.Identity), LastUsed: e.LastUsed,
+		Connection: string(e.Conn), Resolved: sshDestOf(e.Resolved)}
 }
 
 // serverChecks son las comprobaciones de `server check` con el mismo tipo
@@ -65,7 +66,7 @@ func deliveryOf(l app.DeliveryLine) Delivery {
 	for _, u := range d.Uses {
 		used = append(used, san(u.By.Label()))
 	}
-	return Delivery{ID: san(d.ID), Tool: string(d.Tool), Account: san(d.Account), Mode: string(d.Mode),
+	return Delivery{Space: san(l.Space), ID: san(d.ID), Tool: string(d.Tool), Account: san(d.Account), Mode: string(d.Mode),
 		From: san(d.From.Label()), CreatedAt: rfc3339(d.CreatedAt), ExpiresAt: rfc3339(d.ExpiresAt), Keep: d.Keep,
 		State: l.State, UsedBy: strings.Join(used, ", "), NoPassphrase: d.NoPassphrase()}
 }

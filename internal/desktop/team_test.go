@@ -129,7 +129,7 @@ func TestTeamStartValidation(t *testing.T) {
 		},
 		"sin nombre del servidor": func() (string, error) { return h.api.StartTeamJoin(TeamJoinReq{Team: "acme", Host: "vps"}, long) },
 		"grupo del setup": func() (string, error) {
-			return h.api.StartServerSetup(ServerSetupReq{Admin: "root@vps", Team: "A"}, "")
+			return h.api.StartServerSetup(ServerSetupReq{Admin: "root@vps", Team: "A"})
 		},
 	}
 	for name, start := range cases {
@@ -151,7 +151,7 @@ func TestTeamMemberSetup(t *testing.T) {
 			Member: "ana"}, Facts: &app.ProvisionFacts{KeyAdded: true, Members: 2}}, nil
 	}
 	req := ServerSetupReq{Admin: "root@vps", Team: "acme", Member: "ana", MemberKey: "/home/u/ana.pub"}
-	if _, err := h.api.StartServerSetup(req, ""); err != nil {
+	if _, err := h.api.StartServerSetup(req); err != nil {
 		t.Fatal(err)
 	}
 	done := h.ev.next(t, EventDone)

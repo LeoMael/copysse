@@ -28,7 +28,7 @@ func extHubPreview(p app.Preview, o PlanOptions) Lines {
 }
 
 func extPushPreview(pv *app.ExtPushPreview, o PlanOptions) Lines {
-	out := info(fmt.Sprintf("Subir a tu espacio de %s, de %s (%s):", san(pv.Server.Name), san(string(pv.Account.Tool)),
+	out := info(fmt.Sprintf("Subir a tu %s de %s, de %s (%s):", workspaceName(pv.Space, pv.Plain), san(pv.Server.Name), san(string(pv.Account.Tool)),
 		san(pv.Account.Name)))
 	for _, l := range pv.Items {
 		out = out.add(KindInfo, fmt.Sprintf("  ↑ %s  %s, %s  %s", san(l.Key()), text.HumanSize(l.Bytes),
@@ -105,7 +105,7 @@ func extSkippedHints(skipped []app.HubExtLine, o PlanOptions) Lines {
 const allowPluginHint = "Con --allow-plugin se instalan también las que son plugins (pide confirmarlo: --accept ext_plugin)."
 
 func extPullPreview(pv *app.ExtPullPreview, o PlanOptions) Lines {
-	out := info(fmt.Sprintf("Instalar de tu espacio de %s:", san(pv.Server.Name)))
+	out := info(fmt.Sprintf("Instalar de tu %s de %s:", workspaceName(pv.Space, pv.Plain), san(pv.Server.Name)))
 	for _, l := range pv.Items {
 		kind, verb := KindInfo, "+"
 		if l.Action == app.ExtReplace {
@@ -126,7 +126,7 @@ func extPullPreview(pv *app.ExtPullPreview, o PlanOptions) Lines {
 }
 
 func extRemoteRemovePreview(pv *app.ExtRemoteRemovePreview, o PlanOptions) Lines {
-	out := info(fmt.Sprintf("Servidor %s (%s), tu espacio personal", san(pv.Server.Name), san(pv.Server.Target)))
+	out := info(fmt.Sprintf("Servidor %s (%s), tu %s", san(pv.Server.Name), san(pv.Server.Target), workspaceName(pv.Space, false)))
 	out = out.add(KindDanger, "Se borrarán del servidor, con todas sus versiones:")
 	for _, l := range pv.Items {
 		out = append(out, extStoredLine(l, "  "))
@@ -156,9 +156,9 @@ func extStoredLine(l app.HubExtLine, pad string) Line {
 // ExtRemoteTable dibuja lo que hay en el servidor.
 func ExtRemoteTable(r *app.HubExtList) Lines {
 	if len(r.Exts) == 0 {
-		return info("No hay extensiones en tu espacio de " + san(r.Server) + ".")
+		return info("No hay extensiones en tu " + workspaceName(r.Space, r.Plain) + " de " + san(r.Server) + ".")
 	}
-	out := info(fmt.Sprintf("En tu espacio de %s: %s, %s", san(r.Server), text.Pluralf(len(r.Exts), "%d extensión", "%d extensiones"),
+	out := info(fmt.Sprintf("En tu %s de %s: %s, %s", workspaceName(r.Space, r.Plain), san(r.Server), text.Pluralf(len(r.Exts), "%d extensión", "%d extensiones"),
 		text.HumanSize(r.Size)))
 	for _, l := range r.Exts {
 		out = append(out, extStoredLine(l, "  "))

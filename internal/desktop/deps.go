@@ -80,6 +80,8 @@ type Events interface {
 // Dialogs son los diálogos nativos de archivos ("" = cancelado).
 type Dialogs interface {
 	OpenFile(title, pattern string) (string, error)
+	// OpenFileIn es OpenFile empezando en dir (si existe).
+	OpenFileIn(title, dir, pattern string) (string, error)
 	OpenDir(title string) (string, error)
 	SaveFile(title, defaultName string) (string, error)
 }

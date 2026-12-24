@@ -21,10 +21,19 @@ die() { exit "$1"; }
 num() { case $1 in ''|*[!0-9]*) return 1 ;; esac; return 0; }
 hex64() { case $1 in *[!0-9a-f]*) return 1 ;; esac; [ ${#1} -eq 64 ]; }
 spacename() { case $1 in ''|*[!a-z0-9-]*) return 1 ;; esac; [ ${#1} -le 32 ]; }
-objname() { case $1 in *.age) hex64 "${1%.age}" ;; *) return 1 ;; esac; }
+# Los objetos de un espacio con frase son <sha256>.age; los de uno sin cifrar,
+# <sha256>.copysse; en lo suelto valen los dos (space pone kinds).
+kinds=age
+objname() {
+	case $1 in *.age | *.copysse) ;; *) return 1 ;; esac
+	case " $kinds " in *" ${1##*.} "*) hex64 "${1%.*}" ;; *) return 1 ;; esac
+}
+# Una entrega de cuenta va siempre cifrada, también donde lo demás no lo va.
 credname() {
 	case $1 in *-*.age) ;; *) return 1 ;; esac
-	num "${1%%-*}" && objname "${1#*-}"
+	num "${1%%-*}" || return 1
+	set -- "${1#*-}"
+	hex64 "${1%.age}"
 }
 
 [ $# -ge 2 ] || die 10
@@ -52,17 +61,25 @@ now=$(date +%s)
 # Borra antes de cada orden lo caducado: entregas de cuenta cuya caducidad
 # (el número del nombre) ya pasó y subidas a medias de hace más de 1 h.
 clean() {
-	for c in "$dir"/spaces/*/credenciales/*; do
+	for c in "$dir"/spaces/*/credenciales/* "$dir"/loose/credenciales/*; do
 		[ -f "$c" ] || continue
 		n=${c##*/}
 		e=${n%%-*}
 		num "$e" || continue
 		[ "$e" -le "$now" ] && rm -f "$c"
 	done
-	for u in "$dir"/spaces/*/tmp/*; do
+	for u in "$dir"/spaces/*/tmp/* "$dir"/loose/tmp/*; do
 		[ -d "$u" ] || continue
 		n=${u##*/}
 		t=${n%%.*}
+		num "$t" || continue
+		[ $((now - t)) -gt 3600 ] && rm -rf "$u"
+	done
+	# Los workspaces a medio borrar (wsrm).
+	for u in "$dir"/spaces/.rm.*; do
+		[ -d "$u" ] && [ ! -L "$u" ] || continue
+		t=${u##*/.rm.}
+		t=${t%%.*}
 		num "$t" || continue
 		[ $((now - t)) -gt 3600 ] && rm -rf "$u"
 	done
@@ -70,10 +87,32 @@ clean() {
 }
 [ -d "$dir" ] && clean
 
+# space ESPACIO: su carpeta (sd), la extensión de su índice (ix) y las de sus
+# objetos (kinds). @loose es lo suelto, fuera de spaces/. En un grupo no hay ni
+# lo uno ni lo otro: solo su espacio, cifrado.
 space() {
+	ix=age
+	kinds=age
+	if [ "${1:-}" = @loose ]; then
+		[ -z "$gate" ] || die 10
+		sd=$dir/loose ix=json kinds="age copysse"
+		return 0
+	fi
 	spacename "${1:-}" || die 10
 	[ -z "$gate" ] || [ "$1" = "$gate" ] || die 10
 	sd=$dir/spaces/$1
+	if plainspace "$sd"; then
+		[ -z "$gate" ] || die 10
+		ix=json kinds=copysse
+	fi
+}
+
+# plainspace CARPETA: su space.json dice que va sin cifrar. Sin el campo (los
+# de antes de la v0.5.0), va cifrado.
+plainspace() {
+	[ -f "$1/space.json" ] || return 1
+	case $(cat "$1/space.json") in *'"encrypted":false'*) return 0 ;; esac
+	return 1
 }
 
 # Candado (lock ESPERA, sobre la carpeta $lk): mkdir es atómico y el dueño
@@ -217,9 +256,7 @@ op_init() {
 	case ${3:-} in age1*) ;; *) die 10 ;; esac
 	case $3 in *[!a-z0-9]*) die 10 ;; esac
 	num "${4:-}" || die 10
-	mkdir -p "$dir/spaces" || die 1
-	chmod 700 "$dir" "$dir/spaces" || die 1
-	[ -f "$dir/hub.json" ] || printf '{"format":1,"created_at":%s}\n' "$now" >"$dir/hub.json"
+	mkhub
 	mkdir "$sd" 2>/dev/null || die 12
 	mkdir "$sd/index" "$sd/objects" "$sd/tmp" "$sd/credenciales" || die 1
 	cat >"$sd/tmp/key.age" || die 15
@@ -239,41 +276,140 @@ op_key() {
 op_head() {
 	space "${1:-}"
 	[ -d "$sd" ] || die 11
-	printf '%s\n' "$MARK"
 	if [ -f "$sd/HEAD" ]; then
 		read -r rev sha <"$sd/HEAD"
 		num "$rev" && hex64 "$sha" || die 18
-		printf '%s %s\n' "$rev" "$sha"
-		cat "$sd/index/$rev.age"
+		# Falta si está dañado, o si space.json dice ahora otra cosa (con frase o sin cifrar).
+		[ -f "$sd/index/$rev.$ix" ] || die 18
+		printf '%s\n%s %s\n' "$MARK" "$rev" "$sha"
+		cat "$sd/index/$rev.$ix"
 	else
-		printf '0 -\n'
+		printf '%s\n0 -\n' "$MARK"
 	fi
 }
 
-# fetch ESPACIO OBJ...: por cada objeto, una línea "<sha> <tamaño>" y sus bytes.
+# fetch ESPACIO OBJ...: por cada objeto (<sha> es <sha>.age), una línea
+# "<sha> <tamaño>" y sus bytes.
 op_fetch() {
 	space "${1:-}"
 	shift
-	for o in "$@"; do hex64 "$o" || die 10; [ -f "$sd/objects/$o.age" ] || die 16; done
+	for o in "$@"; do
+		case $o in *.*) ;; *) o=$o.age ;; esac
+		objname "$o" || die 10
+		[ -f "$sd/objects/$o" ] || die 16
+	done
 	printf '%s\n' "$MARK"
 	for o in "$@"; do
-		f=$sd/objects/$o.age
-		printf '%s %s\n' "$o" "$(($(wc -c <"$f")))"
+		case $o in *.*) ;; *) o=$o.age ;; esac
+		f=$sd/objects/$o
+		printf '%s %s\n' "${o%.*}" "$(($(wc -c <"$f")))"
 		cat "$f"
 	done
 }
 
+# wsls: una línea «ws NOMBRE TIPO CIFRADO CREADO REV OBJETOS KIB ENTREGAS» por
+# espacio y, si hay algo suelto, «loose REV OBJETOS KIB ENTREGAS». ENTREGAS son
+# las de cuenta sin caducar (clean ya borró las otras).
+op_wsls() {
+	printf '%s\n' "$MARK"
+	for s in "$dir"/spaces/*; do
+		[ -f "$s/space.json" ] || continue
+		n=${s##*/}
+		spacename "$n" || continue
+		j=$(cat "$s/space.json")
+		kind=workspace
+		case $j in *'"kind":"personal"'*) kind=personal ;; *'"kind":"team"'*) kind=team ;; esac
+		enc=1
+		plainspace "$s" && enc=0
+		at=${j#*'"created_at":'}
+		at=${at%%[!0-9]*}
+		num "$at" || at=0
+		printf 'ws %s %s %s %s %s\n' "$n" "$kind" "$enc" "$at" "$(counts "$s")"
+	done
+	[ -d "$dir/loose" ] && printf 'loose %s\n' "$(counts "$dir/loose")"
+	return 0
+}
+
+# counts CARPETA: «REV OBJETOS KIB ENTREGAS».
+counts() {
+	rev=0
+	[ -f "$1/HEAD" ] && read -r rev _ <"$1/HEAD"
+	num "$rev" || rev=0
+	objs=0
+	for f in "$1"/objects/*.age "$1"/objects/*.copysse; do [ -f "$f" ] && objs=$((objs + 1)); done
+	creds=0
+	for f in "$1"/credenciales/*.age; do [ -f "$f" ] && creds=$((creds + 1)); done
+	printf '%s %s %s %s' "$rev" "$objs" "$(kbsum "$1")" "$creds"
+}
+
+# ownname: los nombres que usa copysse no se crean ni se borran como workspace.
+ownname() { case $1 in personal-copysse-extensions | copysse-* | -*) return 0 ;; esac; return 1; }
+
+# wsnew NOMBRE CIFRADO DESTINATARIO CREADO: un workspace. CIFRADO 1 exige el
+# destinatario y la llave envuelta por stdin; 0, «-» y nada. Si se corta a
+# medias, no queda.
+op_wsnew() {
+	spacename "${1:-}" && ! ownname "$1" && num "${4:-}" || die 10
+	case ${2:-} in
+	1)
+		case ${3:-} in age1*) ;; *) die 10 ;; esac
+		case $3 in *[!a-z0-9]*) die 10 ;; esac
+		;;
+	0) [ "${3:-}" = - ] || die 10 ;;
+	*) die 10 ;;
+	esac
+	sd=$dir/spaces/$1
+	mkhub
+	mkdir "$sd" 2>/dev/null || die 12
+	trap '[ -f "$sd/space.json" ] || rm -rf "$sd"' EXIT
+	trap 'exit 1' HUP INT TERM PIPE
+	mkdir "$sd/index" "$sd/objects" "$sd/tmp" "$sd/credenciales" || die 1
+	if [ "$2" = 1 ]; then
+		cat >"$sd/key.age" || die 15
+		[ -s "$sd/key.age" ] || die 15
+		about='"encrypted":true,"recipient":"'$3'"'
+	else
+		about='"encrypted":false'
+	fi
+	printf '{"format":1,"kind":"workspace","name":"%s",%s,"created_at":%s}\n' "$1" "$about" "$4" >"$sd/space.tmp" &&
+		mv "$sd/space.tmp" "$sd/space.json" || die 1
+	printf '%s\n' "$MARK"
+}
+
+# wsrm NOMBRE: aparta el workspace con mv, con su candado, y lo borra. Las
+# skills de «personal» están en un espacio aparte y se van con él.
+op_wsrm() {
+	spacename "${1:-}" && ! ownname "$1" || die 10
+	[ -d "$dir/spaces/$1" ] || die 11
+	trap unlock EXIT
+	trap 'exit 1' HUP INT TERM PIPE
+	dropspace "$1"
+	[ "$1" = personal ] && [ -d "$dir/spaces/personal-copysse-extensions" ] && dropspace personal-copysse-extensions
+	printf '%s\n' "$MARK"
+}
+
+dropspace() {
+	sd=$dir/spaces/$1
+	lk=$sd/lock stale=120
+	lock 15 || die 14
+	gone=$dir/spaces/.rm.$now.$$.$1
+	mv "$sd" "$gone" || die 1
+	locked=0
+	rm -rf "$gone"
+}
+
 # commit ESPACIO BASE SHA ESPERA [FORMATO]: stdin es un tar (FORMATO tar, el
 # de por defecto) o piezas (frames, el de los grupos) con objects/,
-# credenciales/, index.age y drop. Primero se sube a tmp/; después, con el
-# candado y si HEAD sigue en BASE, se mueve todo y HEAD se reemplaza con mv
-# (atómico).
+# credenciales/, index.age (index.json si el espacio va sin cifrar) y drop.
+# Primero se sube a tmp/; después, con el candado y si HEAD sigue en BASE, se
+# mueve todo y HEAD se reemplaza con mv (atómico).
 op_commit() {
 	space "${1:-}"
 	num "${2:-}" && hex64 "${3:-}" && num "${4:-}" || die 10
 	base=$2 sha=$3 lockwait=$4 format=${5:-tar}
 	case $format in tar) [ -z "$gate" ] || die 10 ;; frames) ;; *) die 10 ;; esac
 	[ "$lockwait" -le 60 ] || lockwait=60
+	[ "$1" = @loose ] && mkloose
 	[ -d "$sd" ] || die 11
 	up=$sd/tmp/$now.$$
 	mkdir "$up" || die 1
@@ -284,7 +420,7 @@ op_commit() {
 	else
 		unframe || die 15
 	fi
-	[ -f "$up/index.age" ] || die 15
+	[ -f "$up/index.$ix" ] || die 15
 	lk=$sd/lock stale=120
 	lock "$lockwait" || die 14
 	cur=0
@@ -295,13 +431,26 @@ op_commit() {
 	move credenciales "$up" || die 15
 	# Antes de tocar el índice y HEAD: el candado sigue siendo nuestro.
 	held || die 14
-	mv "$up/index.age" "$sd/index/$new.age" || die 1
+	mv "$up/index.$ix" "$sd/index/$new.$ix" || die 1
 	printf '%s %s\n' "$new" "$sha" >"$sd/HEAD.tmp" && mv "$sd/HEAD.tmp" "$sd/HEAD" || die 1
 	[ -f "$up/drop" ] && drop <"$up/drop"
 	i=$((new - 10))
-	while [ "$i" -gt 0 ] && [ -f "$sd/index/$i.age" ]; do rm -f "$sd/index/$i.age"; i=$((i - 1)); done
+	while [ "$i" -gt 0 ] && [ -f "$sd/index/$i.$ix" ]; do rm -f "$sd/index/$i.$ix"; i=$((i - 1)); done
 	unlock
 	printf '%s\n%s\n' "$MARK" "$new"
+}
+
+# mkhub crea la carpeta del almacén si falta.
+mkhub() {
+	mkdir -p "$dir/spaces" || die 1
+	chmod 700 "$dir" "$dir/spaces" || die 1
+	[ -f "$dir/hub.json" ] || printf '{"format":1,"created_at":%s}\n' "$now" >"$dir/hub.json"
+}
+
+# mkloose crea la de lo suelto con la primera subida.
+mkloose() {
+	mkhub
+	mkdir -p "$sd/index" "$sd/objects" "$sd/tmp" "$sd/credenciales" || die 1
 }
 
 # unframe lee una subida en piezas: cada una empieza con una cabecera de
@@ -450,7 +599,8 @@ drop() {
 	return 0
 }
 
-# objects ESPACIO: una línea «<sha> <tamaño> <fecha>» por objeto del espacio;
+# objects ESPACIO: una línea «<sha> <tamaño> <fecha>» por objeto del espacio
+# (<sha>.copysse si no va cifrado);
 # la fecha (segundos desde 1970) es la de su subida, o 0 si no se sabe. Con
 # ella, los clientes borran al confirmar los objetos que ningún índice
 # nombra (los de una subida que no los necesitaba).
@@ -458,7 +608,7 @@ op_objects() {
 	space "${1:-}"
 	[ -d "$sd" ] || die 11
 	printf '%s\n' "$MARK"
-	for f in "$sd"/objects/*.age; do
+	for f in "$sd"/objects/*.age "$sd"/objects/*.copysse; do
 		[ -f "$f" ] && [ ! -L "$f" ] || continue
 		n=${f##*/}
 		objname "$n" || continue
@@ -517,6 +667,6 @@ if [ -n "$gate" ]; then
 	case $op in probe | spaces | init | key | head | fetch | objects | commit | fixperms) ;; *) die 10 ;; esac
 fi
 case $op in
-probe | spaces | init | key | head | fetch | objects | commit | take | untake | fixperms | purge) "op_$op" "$@" ;;
+probe | spaces | init | key | head | fetch | objects | commit | take | untake | fixperms | purge | wsls | wsnew | wsrm) "op_$op" "$@" ;;
 *) die 10 ;;
 esac

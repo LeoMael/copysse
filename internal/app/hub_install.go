@@ -101,7 +101,7 @@ func (h *Hub) fetchHeads(ctx context.Context, v *view, chats []*domain.HubChat, 
 			objs = append(objs, HubObject{Name: r.Object, Size: r.Size})
 		}
 	}
-	err := h.d.Reader.FetchObjects(ctx, v.srv, v.space, objs, dir)
+	err := h.fetch(ctx, v, objs, dir)
 	if errors.Is(err, ErrObjectGone) {
 		return h.goneObjects(ctx, v, chats, err)
 	}

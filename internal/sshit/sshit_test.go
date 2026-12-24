@@ -53,6 +53,7 @@ func TestServer(t *testing.T) {
 	step("content", func(t *testing.T) { testContent(t, w, a, b) })
 	step("team", func(t *testing.T) { testTeam(t, w, a, b) })
 	step("handoff", func(t *testing.T) { testHandoff(t, w, a, b) })
+	step("workspaces", func(t *testing.T) { testWorkspaces(t, w, a, b) })
 	step("sessions", func(t *testing.T) { testSessions(t, w, a, b) })
 	step("old_remote", func(t *testing.T) { testOldRemote(t, w, a) })
 	step("server_rm", func(t *testing.T) { testRemove(t, a) })
@@ -97,8 +98,18 @@ func testSetup(t *testing.T, w *world, a, b *machine) {
 	}
 	r = b.run(adminPass+"\n"+spacePass+"\n", "server", "setup", "admin@vps", "--name", "vps", "--passphrase-stdin",
 		"--accept", "server_setup", "--json")
-	if d := expect(t, r, 0, "setup B"); d["key_added"] != true || d["space_created"] != false {
+	if d := expect(t, r, 0, "setup B"); d["key_added"] != true {
 		t.Fatalf("setup B: %s", r.stdout)
+	}
+	// Preparar solo conecta: el workspace se crea aparte, y B lo abre con la
+	// misma frase.
+	if d := expect(t, a.run(spacePass+"\n", "space", "new", "personal", "--encrypted", "--passphrase-stdin", "--json"), 0,
+		"space new A"); d["created"] != true {
+		t.Fatalf("space new: %v", d)
+	}
+	expect(t, b.run("otra-frase-distinta-9\n", "space", "open", "personal", "--passphrase-stdin", "--json"), 8, "frase equivocada")
+	if d := expect(t, b.run(spacePass+"\n", "space", "open", "personal", "--passphrase-stdin", "--json"), 0, "space open B"); d["opened"] != true {
+		t.Fatalf("space open: %v", d)
 	}
 }
 

@@ -59,7 +59,7 @@ func hubPreview(p app.Preview, o PlanOptions) Lines {
 	if out := serverSessionPreview(p, o); out != nil {
 		return out
 	}
-	return extHubPreview(p, o)
+	return spacePreview(p, o)
 }
 
 // serverSessionPreview dibuja las de las sesiones del servidor.

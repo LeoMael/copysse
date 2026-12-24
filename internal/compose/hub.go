@@ -39,10 +39,10 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 		Upload: &app.CopysseUpload{Link: handoff.Link{SSH: ssh}, Audit: handoff.Link{SSH: ssh}, Self: uploadBinary(o), GOOS: runtime.GOOS, GOARCH: runtime.GOARCH,
 			Version: o.Version}}
 	g.hubDeps = app.HubDeps{Servers: repo, Reader: client, Writer: client, Creds: client, Keys: store,
-		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space}, Logs: hubstate.Logs{},
+		State: store, Cipher: space, Pass: space, Objects: hub.Objects{Cipher: space, Pass: secret.PassFiles{}}, Logs: hubstate.Logs{},
 		Phrases: phrases, Tools: in.reg, Accounts: g.Resolver, Sessions: g.Sessions, Auth: g.Auth, FS: in.fs,
 		Projects: sys.Projects{}, Scratch: hubScratch(o.TempDir), Secrets: secretscan.Scanner{}, Me: me, Device: thisDevice,
-		NewID: ids.NewUUID}
+		NewID: ids.NewUUID, Memo: store, Spaces: client}
 	g.Servers, g.Hub, err = g.HubWith(phrases)
 	if err != nil {
 		return err
@@ -50,8 +50,10 @@ func (g *Graph) wireHub(in *infra, o Options) (err error) {
 	if g.Skills, err = g.SkillsWith(g.Extensions); err != nil {
 		return err
 	}
-	g.Team, err = g.TeamWith(phrases)
-	return err
+	if g.Team, err = g.TeamWith(phrases); err != nil {
+		return err
+	}
+	return g.wireWorkspaces()
 }
 
 // SkillsWith es un Skills igual que g.Skills pero con otro Extensions (el de

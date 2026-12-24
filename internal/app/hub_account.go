@@ -56,6 +56,9 @@ type AccountPushResult struct {
 func accountConfirmations(pv *HubAccountPreview, mode domain.AuthMode, keep bool) []domain.Confirmation {
 	noPass := pv.Delivery.NoPassphrase()
 	who := "Quien tenga el servidor y las dos frases (la del espacio y la de entrega) puede usar tu cuenta. ¿Seguir?"
+	if pv.Delivery.PassOnly() {
+		who = "Va cifrada solo con la frase de entrega: quien entre en el servidor y la sepa puede usar tu cuenta. ¿Seguir?"
+	}
 	if noPass {
 		who = "Va sin frase de entrega: quien tenga la llave de tu espacio (o su frase) y entre en el servidor puede usar tu " +
 			"cuenta. ¿Seguir?"
@@ -103,9 +106,12 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 	if err != nil {
 		return nil, err
 	}
-	v, err := h.open(ctx, req.Hub)
+	v, err := h.openUsed(ctx, req.Hub)
 	if err != nil {
 		return nil, err
+	}
+	if v.plain && req.NoPassphrase {
+		return nil, errPlainAccount
 	}
 	mode := h.accountMode(ctx, req)
 	acc, p, ws, err := h.d.Auth.payload(ctx, req.Local, mode)
@@ -113,7 +119,7 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 		return nil, err
 	}
 	now := h.now()
-	d := &domain.HubDelivery{ID: domain.NewDeliveryID(h.d.NewID()[:8], req.NoPassphrase), Tool: p.Tool, Account: acc.Name, Mode: p.Mode,
+	d := &domain.HubDelivery{ID: deliveryID(v, h.d.NewID()[:8], req.NoPassphrase), Tool: p.Tool, Account: acc.Name, Mode: p.Mode,
 		From: h.d.Me(), CreatedAt: now, ExpiresAt: now.Add(ttl), Keep: req.Keep}
 	pv := &HubAccountPreview{Action: AuthHubPush, Server: v.srv, Space: v.space, Account: acc, Payload: payloadInfo(p),
 		Delivery: d, Warnings: append(ws, h.deviceWarning()...)}
@@ -131,6 +137,18 @@ func (h *Hub) PushAccount(ctx context.Context, req AccountPushRequest, c Confirm
 	return &AccountPushResult{Server: v.srv.Name, Rev: rev, Delivery: *d, Preview: pv}, nil
 }
 
+// errPlainAccount: una cuenta nunca queda sin cifrar.
+var errPlainAccount = flagsError("--no-delivery-passphrase no vale en un workspace sin cifrar: una cuenta nunca se guarda sin cifrar",
+	"en un workspace sin cifrar una cuenta lleva siempre su frase: nunca se guarda sin cifrar")
+
+// deliveryID dice, además de cuál es, cómo va cifrada (hub_delivery.go).
+func deliveryID(v *view, rnd string, noPass bool) string {
+	if v.plain {
+		return domain.NewPassOnlyDeliveryID(rnd)
+	}
+	return domain.NewDeliveryID(rnd, noPass)
+}
+
 // sealInner es la capa interna de la entrega: con frase de entrega (que se
 // pide) o, sin ella, autenticada con la llave del espacio.
 func (h *Hub) sealInner(ctx context.Context, v *view, d *domain.HubDelivery, p domain.SecretPayload) ([]byte, error) {
@@ -141,8 +159,10 @@ func (h *Hub) sealInner(ctx context.Context, v *view, d *domain.HubDelivery, p d
 	if err != nil {
 		return nil, err
 	}
-	if err := h.checkDeliveryPass(ctx, v, pass); err != nil {
-		return nil, err
+	if !v.plain { // sin cifrar no hay frase del espacio con la que confundirla
+		if err := h.checkDeliveryPass(ctx, v, pass); err != nil {
+			return nil, err
+		}
 	}
 	return h.d.Pass.LockDelivery(p, d.Seal(), pass)
 }
@@ -171,7 +191,7 @@ func checkAccountRequest(team, space string, ttl time.Duration) (time.Duration, 
 		return 0, usageHint("las cuentas nunca van a un grupo", ": --account no se puede usar con --team")
 	}
 	if space != "" && space != domain.PersonalSpace {
-		return 0, usageError("las cuentas solo van al espacio personal")
+		return 0, usageError("las cuentas solo van a tus workspaces, nunca a un grupo")
 	}
 	if ttl == 0 {
 		ttl = domain.DefaultDeliveryTTL
@@ -210,7 +230,7 @@ func (h *Hub) storeDelivery(ctx context.Context, v *view, d *domain.HubDelivery,
 		return 0, err
 	}
 	defer done(&err)
-	name, path, err := h.d.Objects.SealBytes(v.recipient, inner, dir, strconv.FormatInt(d.ExpiresAt.Unix(), 10)+"-")
+	name, path, err := h.sealOuter(v, inner, dir, strconv.FormatInt(d.ExpiresAt.Unix(), 10)+"-")
 	clear(inner)
 	if err != nil {
 		return 0, err
@@ -220,6 +240,15 @@ func (h *Hub) storeDelivery(ctx context.Context, v *view, d *domain.HubDelivery,
 		next.Accounts = pruneDeliveries(append(next.Accounts, d), h.now())
 		return HubCommit{Creds: []HubUpload{{Name: name, Path: path}}}
 	})
+}
+
+// sealOuter es la capa de fuera: la llave del espacio. En un workspace sin
+// cifrar no la hay, y queda la de la frase.
+func (h *Hub) sealOuter(v *view, inner []byte, dir, prefix string) (name, path string, err error) {
+	if v.plain {
+		return h.d.Objects.StoreBytes(inner, dir, prefix)
+	}
+	return h.d.Objects.SealBytes(v.recipient, inner, dir, prefix)
 }
 
 // retryCommit aplica change sobre una copia del índice y confirma; si HEAD

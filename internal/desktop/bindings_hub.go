@@ -26,9 +26,10 @@ func (a *API) HubList(req PullReq) (HubList, error) {
 	return hubListOf(res), nil
 }
 
-// Deliveries es el registro de entregas de cuenta del espacio personal.
-func (a *API) Deliveries(server string) ([]Delivery, error) {
-	list, err := a.d.Server.Hub.Deliveries(a.base, app.HubTarget{Server: server})
+// Deliveries es el registro de entregas de cuenta de un workspace ("" = el
+// último usado).
+func (a *API) Deliveries(server, space string) ([]Delivery, error) {
+	list, err := a.d.Server.Hub.Deliveries(a.base, app.HubTarget{Server: server, Workspace: space})
 	if err != nil {
 		return nil, userError(err)
 	}
@@ -66,29 +67,20 @@ func (a *API) StartPull(req PullReq) (string, error) {
 	}), nil
 }
 
-// StartAccountPush deja la sesión de una cuenta en el espacio personal,
+// StartAccountPush deja la sesión de una cuenta en un workspace,
 // cifrada dos veces: con la llave del espacio y con la frase de entrega,
 // que llega aquí y nunca se guarda. Caduca y, sin keep, sirve una sola vez.
 // Con req.NoPassphrase (apagado por defecto) va solo con la llave del espacio:
 // dos confirmaciones de peligro más (no_delivery_passphrase y, con keep,
 // keep_no_passphrase), y la frase tiene que llegar vacía.
 func (a *API) StartAccountPush(req AccountPushReq, deliveryPassphrase string) (string, error) {
-	m := domain.AuthMode(req.Mode)
-	if m != domain.AuthToken && m != domain.AuthCreds {
-		return "", errors.New("elige el modo: token o creds")
+	r, err := accountPushRequest(req)
+	if err != nil {
+		return "", err
 	}
 	if err := checkDeliveryPhrase(req.NoPassphrase, deliveryPassphrase); err != nil {
 		return "", err
 	}
-	ttl := time.Duration(req.TTLHours) * time.Hour
-	if req.TTLHours == 0 {
-		ttl = domain.DefaultDeliveryTTL
-	}
-	if err := domain.ValidDeliveryTTL(ttl); err != nil {
-		return "", errors.New("la caducidad debe estar entre 1 hora y 7 días")
-	}
-	r := app.AccountPushRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account), Mode: m,
-		TTL: ttl, Keep: req.Keep, NoPassphrase: req.NoPassphrase}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		_, hub, err := a.hubWith(c, &opPhrases{delivery: deliveryPassphrase})
 		if err != nil {
@@ -102,6 +94,23 @@ func (a *API) StartAccountPush(req AccountPushReq, deliveryPassphrase string) (s
 	}), nil
 }
 
+// accountPushRequest valida lo que se puede sin conectarse.
+func accountPushRequest(req AccountPushReq) (app.AccountPushRequest, error) {
+	m := domain.AuthMode(req.Mode)
+	if m != domain.AuthToken && m != domain.AuthCreds {
+		return app.AccountPushRequest{}, errors.New("elige el modo: token o creds")
+	}
+	ttl := time.Duration(req.TTLHours) * time.Hour
+	if req.TTLHours == 0 {
+		ttl = domain.DefaultDeliveryTTL
+	}
+	if err := domain.ValidDeliveryTTL(ttl); err != nil {
+		return app.AccountPushRequest{}, errors.New("la caducidad debe estar entre 1 hora y 7 días")
+	}
+	return app.AccountPushRequest{Hub: app.HubTarget{Server: req.Server, Workspace: req.Space}, Local: target(req.Tool, req.Account),
+		Mode: m, TTL: ttl, Keep: req.Keep, NoPassphrase: req.NoPassphrase}, nil
+}
+
 // StartAccountPull instala una entrega de cuenta con su frase de entrega.
 // Una frase incorrecta no revela nada y la entrega vuelve a su sitio. Con
 // req.NoPassphrase, una entrega sin frase, que se nombra por su id: pide además
@@ -111,7 +120,7 @@ func (a *API) StartAccountPull(req AccountPullReq, deliveryPassphrase string) (s
 	if err := checkPullPhrase(req.NoPassphrase, deliveryPassphrase); err != nil {
 		return "", err
 	}
-	r := app.AccountPullRequest{Hub: app.HubTarget{Server: req.Server}, Local: target(req.Tool, req.Account),
+	r := app.AccountPullRequest{Hub: app.HubTarget{Server: req.Server, Workspace: req.Space}, Local: target(req.Tool, req.Account),
 		Delivery: req.Delivery, NoPassphrase: req.NoPassphrase}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		_, hub, err := a.hubWith(c, &opPhrases{delivery: deliveryPassphrase})
@@ -154,11 +163,11 @@ func checkPullPhrase(none bool, phrase string) error {
 }
 
 func pullRequest(req PullReq) app.PullRequest {
-	return app.PullRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team}, Local: target(req.Tool, req.Account),
+	return app.PullRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team, Workspace: req.Space}, Local: target(req.Tool, req.Account),
 		IDs: append([]string(nil), req.IDs...), All: len(req.IDs) == 0, Cwd: req.Cwd}
 }
 
 func pushRequest(req PushReq) app.PushRequest {
-	return app.PushRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team}, Local: target(req.Tool, req.Account),
+	return app.PushRequest{Hub: app.HubTarget{Server: req.Server, Space: req.Team, Workspace: req.Space}, Local: target(req.Tool, req.Account),
 		IDs: append([]string(nil), req.IDs...), All: len(req.IDs) == 0, WithMemory: req.WithMemory}
 }

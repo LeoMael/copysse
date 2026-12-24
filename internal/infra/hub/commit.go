@@ -26,6 +26,9 @@ func (c Client) Commit(ctx context.Context, s domain.Server, space string, cm ap
 	}
 	write, args := writeCommitTar, []string{space, strconv.Itoa(cm.BaseRev), cm.IndexSHA, c.lockWait()}
 	if s.Team != "" {
+		if cm.PlainIndex {
+			return 0, fmt.Errorf("%w: el espacio de un grupo va siempre cifrado", app.ErrMisconfig)
+		}
 		if len(cm.Creds) > 0 {
 			return 0, fmt.Errorf("%w: las cuentas nunca van a un grupo", app.ErrUsage)
 		}
@@ -53,7 +56,7 @@ func (c Client) Commit(ctx context.Context, s domain.Server, space string, cm ap
 }
 
 func checkCommit(space string, cm app.HubCommit) error {
-	if err := domain.ValidSpaceName(space); err != nil {
+	if err := domain.ValidStoreSpace(space); err != nil {
 		return err
 	}
 	if cm.BaseRev < 0 || len(cm.Index) == 0 || !domain.ValidObject(cm.IndexSHA) || sum(cm.Index) != cm.IndexSHA {
@@ -83,7 +86,11 @@ func checkUploads(cm app.HubCommit) error {
 
 func validDrop(d string) bool {
 	if n, ok := strings.CutPrefix(d, "objects/"); ok {
-		return strings.HasSuffix(n, ".age") && domain.ValidObject(strings.TrimSuffix(n, ".age"))
+		sha, ok := strings.CutSuffix(n, ".age")
+		if !ok {
+			sha, ok = strings.CutSuffix(n, ".copysse")
+		}
+		return ok && domain.ValidObject(sha)
 	}
 	if n, ok := strings.CutPrefix(d, "credenciales/"); ok {
 		return domain.ValidCredObject(strings.TrimSuffix(n, ".taken"))
@@ -110,7 +117,11 @@ func writeCommitTar(w io.Writer, cm app.HubCommit) error {
 			}
 		}
 	}
-	if err := tarBytes(tw, "index.age", cm.Index, now); err != nil {
+	index := "index.age"
+	if cm.PlainIndex {
+		index = "index.json"
+	}
+	if err := tarBytes(tw, index, cm.Index, now); err != nil {
 		return err
 	}
 	drop := strings.Join(cm.Drop, "\n")

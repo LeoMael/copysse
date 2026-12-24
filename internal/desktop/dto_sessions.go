@@ -110,7 +110,8 @@ type ServerStatus struct {
 // ServerChatReq es qué se lee de una conversación guardada en el servidor.
 type ServerChatReq struct {
 	Server string `json:"server"`
-	Team   string `json:"team"` // "" = tu espacio personal
+	Team   string `json:"team"` // "" = un workspace tuyo
+	Space  string `json:"space"`
 	Tool   string `json:"tool"`
 	ID     string `json:"id"`
 	Rev    int    `json:"rev"` // 0 = la última

@@ -37,7 +37,7 @@ func (s *Skills) RemoteShow(ctx context.Context, tg HubTarget, ref, file string)
 		return nil, err
 	}
 	defer done(&err)
-	err = h.d.Reader.FetchObjects(ctx, v.srv, v.space, []HubObject{{Name: rev.Object, Size: rev.Size}}, dir)
+	err = h.fetch(ctx, v.view, []HubObject{{Name: rev.Object, Size: rev.Size}}, dir)
 	if errors.Is(err, ErrObjectGone) {
 		err = s.goneExts(ctx, v, []extPullItem{{x: x}}, err)
 	}

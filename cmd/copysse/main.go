@@ -41,8 +41,10 @@ Uso:
 {{EXTSYNOPSIS}}
                          (mira "copysse ext help")
 
-  copysse server ...     tu servidor SSH propio: add, use, disconnect, forget, install-key, keys, ssh-hosts, setup, ls, show, chat rm, sessions, session, account, check, key, rm (mira "copysse server help")
+  copysse server ...     tu servidor SSH propio: add, use, disconnect, forget, install-key, keys, ssh-hosts, setup, ls, summary, show, chat rm, sessions, session, account, check, key, rm (mira "copysse server help")
   copysse push / pull    sube y baja conversaciones cifradas (y, con --account, la sesión de una cuenta)
+  copysse space ...      tus workspaces en el servidor, con frase o sin cifrar: ls, new, open, rm (mira "copysse space help")
+  copysse loose ...      lo suelto, fuera de un workspace: ls, rm (mira "copysse loose help")
   copysse team ...       grupos en tu servidor: init, join, ls, repair (mira "copysse team help")
   copysse handoff ...    pasar el trabajo al servidor y traerlo de vuelta (mira "copysse handoff help")
 
@@ -101,6 +103,8 @@ var commands = map[string]command{
 	"push":       (*cli).cmdPush,
 	"pull":       (*cli).cmdPull,
 	"team":       (*cli).cmdTeam,
+	"space":      (*cli).cmdSpace,
+	"loose":      (*cli).cmdLoose,
 	"handoff":    (*cli).cmdHandoff,
 	"device":     (*cli).cmdDevice,
 }

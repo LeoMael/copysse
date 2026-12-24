@@ -27,7 +27,11 @@ func token() string { return testToken + strings.Repeat("Z", 60) }
 func (m *machine) project() string {
 	dir := m.dir()
 	must(m.w.t, os.MkdirAll(dir, 0o755))
-	for _, args := range [][]string{{"init", "-q"}, {"remote", "add", "origin", remoteURL}} {
+	steps := [][]string{{"init", "-q"}, {"remote", "add", "origin", remoteURL}}
+	if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+		steps = nil // ya se creó en otro paso
+	}
+	for _, args := range steps {
 		cmd := exec.Command("git", args...)
 		cmd.Dir, cmd.Env = dir, m.env()
 		if out, err := cmd.CombinedOutput(); err != nil {

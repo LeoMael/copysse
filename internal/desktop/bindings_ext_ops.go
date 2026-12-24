@@ -208,10 +208,10 @@ func (a *API) StartExtTrashEmpty(olderThanDays int) (string, error) {
 	}), nil
 }
 
-// StartExtPush sube extensiones, cifradas, a tu espacio personal: ext_push
+// StartExtPush sube extensiones, a un workspace: ext_push
 // y, si llevan posibles secretos y se pidió, with_secrets (peligro).
 func (a *API) StartExtPush(req ExtPushReq) (string, error) {
-	r := app.ExtPushRequest{Hub: extHub(req.Server), Fav: req.Fav, Replace: req.Replace, WithSecrets: req.WithSecrets}
+	r := app.ExtPushRequest{Hub: extHub(req.Server, req.Space), Fav: req.Fav, Replace: req.Replace, WithSecrets: req.WithSecrets}
 	var err error
 	if req.Fav {
 		if req.FromTool == "" {
@@ -230,13 +230,13 @@ func (a *API) StartExtPush(req ExtPushReq) (string, error) {
 	}), nil
 }
 
-// StartExtPull instala extensiones de tu espacio personal: runs_code (peligro)
+// StartExtPull instala extensiones de un workspace: runs_code (peligro)
 // si alguna ejecuta código, ext_plugin (peligro) si se piden plugins y ext_pull.
 func (a *API) StartExtPull(req ExtPullReq) (string, error) {
 	if len(req.Refs) == 0 && !req.Fav && !req.All {
 		return "", errNoExt
 	}
-	r := app.ExtPullRequest{Hub: extHub(req.Server), To: target(req.ToTool, req.ToAccount), Refs: append([]string(nil), req.Refs...),
+	r := app.ExtPullRequest{Hub: extHub(req.Server, req.Space), To: target(req.ToTool, req.ToAccount), Refs: append([]string(nil), req.Refs...),
 		Fav: req.Fav, All: req.All, Replace: req.Replace, AllowPlugin: req.AllowPlugin}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Manage.Skills.Pull(ctx, r, c)
@@ -254,7 +254,7 @@ func (a *API) StartExtRemoteRemove(req ExtRemoteRemoveReq) (string, error) {
 	if len(req.Refs) == 0 {
 		return "", errNoExt
 	}
-	r := app.ExtRemoteRemoveRequest{Hub: extHub(req.Server), Refs: append([]string(nil), req.Refs...)}
+	r := app.ExtRemoteRemoveRequest{Hub: extHub(req.Server, req.Space), Refs: append([]string(nil), req.Refs...)}
 	return a.start(func(ctx context.Context, c app.Confirmer) (outcome, error) {
 		res, err := a.d.Manage.Skills.RemoteRemove(ctx, r, c)
 		if err != nil {
