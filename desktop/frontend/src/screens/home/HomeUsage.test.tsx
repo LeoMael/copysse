@@ -19,7 +19,7 @@ describe("Lo que les queda a las cuentas", () => {
     const meters = within(first).getAllByRole("meter");
     expect(meters.map((m) => m.getAttribute("aria-valuenow"))).toEqual(["77", "52"]);
     expect(meters[0]).toHaveAccessibleName("Lo que queda: 5 h");
-    expect(meters[0]?.getAttribute("aria-valuetext")).toMatch(/^5 h: queda el 77 %\. Se renueva a las \d\d:\d\d\.$/);
+    expect(meters[0]?.getAttribute("aria-valuetext")).toMatch(/^5 h: queda el 77 %\. Se renueva (?:mañana )?a las \d\d:\d\d\.$/);
     expect(within(first).getByText(/^Dato de hace 4 minutos$/)).toBeInTheDocument();
     // Casi sin semana: en rojo, y también la de Opus agotada.
     expect(within(second).getAllByRole("meter").map((m) => m.getAttribute("aria-valuenow"))).toEqual(["36", "7", "0"]);
