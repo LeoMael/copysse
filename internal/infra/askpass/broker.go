@@ -139,11 +139,11 @@ func (b *Broker) Seen() Seen {
 	return b.seen
 }
 
-// KeyPassOnly: se ofrece la frase de una llave y no la contraseña.
-func (b *Broker) KeyPassOnly() bool {
+// Offers dice si se ofrecen la contraseña y la frase de una llave.
+func (b *Broker) Offers() (password, keyPass bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return len(b.offer.KeyPass) > 0 && len(b.offer.Password) == 0
+	return len(b.offer.Password) > 0, len(b.offer.KeyPass) > 0
 }
 
 func (b *Broker) serve() {

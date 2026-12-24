@@ -1209,3 +1209,35 @@ Motor, CLI y app: qué copysse hay en el servidor y ponerlo al día, entregas de
 - En `app`, `TestServerSessions*`, `TestServerSessionRm`, `TestHubFlowRemoveDelivery`, `TestExtOldClientSafe`, `TestExtServerTampering`, `TestExtHostileIndex`, `TestExtRaces` y `TestExtLostReply`; las PoC de las revisiones, invertidas, quedan como pruebas de regresión.
 
 **Sin probar:** nada de esto en el VPS real; Windows y macOS; NFS; un miembro hostil de grupo con red real. **Pendiente:** usar en el servidor una conversación ya subida (v0.5.0, DISENO_v0.4.0.md §8), traer una conversación suelta de allí y leer la que está abierta en el servidor.
+
+## 20. Estado de la v0.5.0 (2026-12-24)
+
+Motor, CLI y app: conectar como cualquier cliente ssh, workspaces, lo suelto, el resumen, usar en el servidor lo guardado y abrir un workspace en otro equipo con un código. Diseño: [DISENO_v0.5.0.md](DISENO_v0.5.0.md). Formatos, firmas y JSON: [API_v0.5.0.md](API_v0.5.0.md), que manda si algo de aquí no coincide.
+
+### 20.1 Qué cambia de lo anterior
+
+- **§10, la huella:** copysse sigue sin aceptarla por ti, pero ahora la enseña y la acepta la persona, en la terminal o en la app (confirmación de peligro `host_key`, que ni `-y` ni `--accept` dan por buena). Con `--json`, código 5 y `--host-key`. Una cambiada, nunca.
+- **§10, la contraseña:** se puede entrar con ella. La pide ssh a copysse por `SSH_ASKPASS` y un socket local 0700 con un token de un solo proceso; nunca va en argv, en el entorno, en `--json` ni a disco. Solo se contesta la pregunta del destino final (ni a un salto ni a un segundo factor). Con la frase de una llave no se admite teclado interactivo, para que el servidor no la imite.
+- **§2, el almacén:** `spaces/<nombre>` admite espacios `workspace`, con frase o **sin cifrar** (`index/<rev>.json`, `objects/<sha256>.copysse`), y `loose/` guarda lo suelto. `personal` y sus skills no se mueven: una v0.3.1 o v0.4 en otro equipo los sigue usando.
+- **`hub.sh`:** órdenes nuevas `wsls`, `wsnew`, `wsrm`, `pairput`, `pairtake` y `pairback`. La puerta de un grupo no las lleva. Los scripts viajan sin comentarios ni sangría y `fetch` pide de 100 en 100 objetos, para caber en la línea de órdenes de Windows (`TestFitsWindows`). Antes, preparar un grupo desde Windows no cabía.
+
+### 20.2 Usar en el servidor (`server run`)
+
+El servidor no puede abrir el workspace, así que no arranca él lo guardado: **este equipo** lo baja, lo abre en una carpeta temporal 0700 y lo manda como un traspaso normal (§5), con su proyecto o en una carpeta vacía. La cuenta de este equipo no se toca y la conversación no se instala aquí. El registro del traspaso apunta de dónde salió (`origin`) y `handoff back` guarda allí la versión nueva; si no se puede, es un aviso, porque el trabajo ya está aquí.
+
+### 20.3 Abrir en otro equipo y recuperar
+
+- **`space pair`** envuelve la llave del workspace con un código de 60 bits (scrypt 2^20, como `key.age`). Está en el servidor 10 minutos como mucho, con su reloj; se toma con `mv` (una vez) y, si el código no era, se devuelve. Nunca en un grupo. Sin PAKE: decisión P4.
+- **`--recovery-code`** genera la frase (130 bits). Se escribe con `WriteNew` (0600, sin pisar) **antes** de crear nada.
+- El código de emparejar es la única cosa secreta que cruza el puente de la app (`op:done.secretCode`): se enseña una vez, no se guarda ni se registra. El de recuperación no lo cruza.
+
+### 20.4 Protección contra la degradación
+
+Un workspace que este equipo vio con frase y ahora dice ir sin cifrar es `space_downgrade` (código 8) y no se usa. Uno sin cifrar visto por primera vez pide `plain_space` antes de subir nada; al bajar de él, `plain_unverified`. Las cuentas van siempre cifradas.
+
+### 20.5 Revisión y pruebas
+
+- La lista de [API_v0.5.0.md](API_v0.5.0.md) §6, punto por punto contra el código. Corregido: el límite de la línea de órdenes en Windows y el teclado interactivo cuando se ofrecen a la vez contraseña y frase de llave.
+- Contenedor (`sshit`), con un sshd de verdad: contraseña, huella nueva, `install-key`, workspaces entre dos equipos, código de un solo uso, un servidor que quita el cifrado, lo suelto y `server run` ida y vuelta. Toda la batería con `-race`.
+
+**Sin probar:** el VPS real, Windows y macOS (el askpass y sus permisos solo están compilados). **Pendiente:** la parte de SSHorus (§9) y juntar las skills de `personal` en su workspace (P5).

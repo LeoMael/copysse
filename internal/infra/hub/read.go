@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -81,7 +82,11 @@ func (c Client) FetchObjects(ctx context.Context, s domain.Server, space string,
 		names = append(names, strings.TrimSuffix(objectFile(o.Name, o.Plain), ".age"))
 	}
 	fw := &frameWriter{dir: dir, want: want, plain: plain}
-	err = c.call(ctx, s, "fetch", append([]string{space}, names...), nil, fw)
+	for part := range slices.Chunk(names, fetchBatch) {
+		if err = c.call(ctx, s, "fetch", append([]string{space}, part...), nil, fw); err != nil {
+			break
+		}
+	}
 	if cerr := fw.close(); err == nil {
 		err = cerr
 	}
@@ -93,6 +98,10 @@ func (c Client) FetchObjects(ctx context.Context, s domain.Server, space string,
 	}
 	return nil
 }
+
+// fetchBatch: cuántos objetos se piden en cada orden, para que quepan en su
+// línea también en Windows (compact).
+const fetchBatch = 100
 
 // wantedObjects valida los nombres y los tamaños esperados (sin repetir
 // objetos) y el total.

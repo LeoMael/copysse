@@ -77,17 +77,19 @@ copysse account usage --live                          # lo que le queda a cada c
 **Usar tu servidor** (opcional)
 
 ```sh
-copysse server add vps usuario@servidor               # un usuario que ya tienes
-copysse push                                          # sube los chats de este proyecto, cifrados
+copysse server add vps usuario@servidor               # con tu llave o con contraseña
+copysse space new trabajo --encrypted                 # un sitio con nombre, cifrado con tu frase
+copysse push                                          # sube los chats de este proyecto
 copysse pull                                          # los baja en otro equipo
-copysse server show                                   # lo que hay en el servidor
+copysse server summary                                # lo que hay en el servidor, de un vistazo
+copysse server run ID --project .                     # sigue allí un chat ya guardado
 copysse server sessions                               # lo que hay abierto allí
 copysse ext push --fav                                # tus skills favoritas, cifradas (ext pull en otro equipo)
 copysse handoff vps --install-copysse                 # el agente sigue en el servidor…
 copysse handoff back                                  # …y lo traes de vuelta
 ```
 
-Todo está en la [guía del servidor](docs/GUIA_SERVIDOR.md). La ayuda completa sale con `copysse help`, `copysse session help`, `copysse device help`, `copysse account help`, `copysse server help`, `copysse team help`, `copysse handoff help`, `copysse auth help` y `copysse ext help`.
+Todo está en la [guía del servidor](docs/GUIA_SERVIDOR.md). La ayuda completa sale con `copysse help`, `copysse session help`, `copysse device help`, `copysse account help`, `copysse server help`, `copysse space help`, `copysse loose help`, `copysse team help`, `copysse handoff help`, `copysse auth help` y `copysse ext help`.
 
 ## Documentación
 

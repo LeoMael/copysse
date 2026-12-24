@@ -3,14 +3,14 @@
 El servidor es **opcional**: sin él, copysse sigue funcionando con archivos y con SSH directo. Es una máquina tuya a la que entras por SSH (un VPS, un NAS, el ordenador de casa). No hay nube de copysse ni cuentas de copysse.
 
 Con él puedes:
-1. **guardar conversaciones cifradas** y seguirlas en otro equipo;
+1. **guardar conversaciones**, cifradas si quieres, y seguirlas en otro equipo o en el propio servidor;
 2. **compartirlas con un grupo**, cada persona con su cuenta;
 3. **pasar el trabajo**: el agente sigue en el servidor y después lo traes de vuelta;
 4. **llevar la sesión de una cuenta** de un equipo a otro;
 5. **guardar tus skills** y ponerlas en cualquier equipo o cuenta;
 6. **ver lo que hay abierto allí** y cómo está el servidor.
 
-En la app, casi todo está en el menú **Servidor** (pestañas Sesiones, Conversaciones, Skills, Cuentas, Estado y Grupos); subir y bajar, también en **Llevar** y **Traer**.
+En la app, casi todo está en el menú **Servidor** (pestañas Resumen, Workspaces, Sesiones, Conversaciones, Skills, Cuentas, Estado y Grupos); subir y bajar, también en **Llevar** y **Traer**.
 
 En los ejemplos, `vps` es el nombre que le das al servidor, `ana@servidor` un usuario tuyo en él y `admin@servidor` quien lo administra. Todas las órdenes admiten `--json`. El diseño está en [SERVIDOR.md](SERVIDOR.md).
 
@@ -18,7 +18,7 @@ En los ejemplos, `vps` es el nombre que le das al servidor, `ana@servidor` un us
 
 | Para | Hace falta |
 |---|---|
-| Todo | Linux o macOS con SSH y tu **llave** (copysse no guarda contraseñas). Una shell de la familia `sh` (sh, bash, zsh o fish; no csh). Haberte conectado una vez con `ssh`, para aceptar su huella: copysse nunca la acepta por ti |
+| Todo | Linux o macOS con SSH y tu llave o tu contraseña (copysse no la guarda). Una shell de la familia `sh` (sh, bash, zsh o fish; no csh). Para la contraseña, OpenSSH 8.4 o posterior en tu equipo |
 | Guardar conversaciones | Las órdenes básicas (`sh`, `mkdir`, `mv`, `rm`, `cat`, `tar`, `df`, `date`, `ls`, `chmod`, `find`, `wc`) y 100 MiB libres. **No hace falta instalar copysse allí** |
 | Crear el usuario dedicado o el de un grupo | Linux, OpenSSH 7.2 o posterior y, **una sola vez**, un administrador (root o alguien con sudo) |
 | Pasar el trabajo | Además: `tmux` ≥ 2.0, `copysse` **0.3.1 o posterior** (se puede subir o actualizar con `--install-copysse`), la herramienta (`claude` o `codex`) instalada para ese usuario y 1 GiB libre. Con la foto de git (lo normal), git ≥ 2.20 allí y **≥ 2.40 en tu equipo** |
@@ -41,12 +41,18 @@ Si ese usuario puede hacerse root (sudo, docker…), copysse lo marca como **pel
 ### Con un usuario que ya tienes
 
 ```sh
-ssh ana@servidor                       # una vez: comprueba y acepta la huella
-copysse server add vps ana@servidor    # con --identity LLAVE si ssh no la elige solo
-copysse server check vps
+copysse server add vps ana@servidor            # o un alias de ~/.ssh/config (copysse server ssh-hosts los enseña)
+copysse server install-key vps                 # opcional: no volver a pedir la contraseña
 ```
 
-En la app: **Servidor → Preparar mi servidor → Usar un usuario que ya tengo**.
+- Entra con tu llave ssh o con contraseña. La contraseña **no se guarda**: sirve para esa conexión, que sigue abierta un rato (en la app, 30 minutos sin uso; en Windows no se puede, así que instala la llave).
+- La primera vez te enseña la **huella** del servidor. Compárala con la que te da tu proveedor y acéptala; si un día cambia, copysse no entra.
+- `install-key` añade una llave de este equipo a ese usuario, como `ssh-copy-id`.
+- Conectar no crea nada en el servidor.
+
+En la app: **Servidor → Conectar un servidor**.
+
+Los servidores que conectas quedan en una lista y se usa **el último usado**. `server use NOMBRE` cambia de servidor (`--default` lo deja fijo), `server disconnect` cierra la conexión y `server forget` lo quita de este equipo sin tocar nada allí.
 
 Si vas a pasar el trabajo y el servidor cierra los procesos al desconectarte (`KillUserProcesses` de systemd), quien lo administre tiene que dejarlos vivir con `loginctl enable-linger ana`. `server setup` ya lo hace con el usuario dedicado.
 
@@ -58,11 +64,40 @@ copysse server setup admin@servidor --name vps
 
 Enseña la orden exacta que ejecutará como root y la confirmas (en un script, `--accept server_setup`). Crea `copysse`, le pone tu llave, comprueba que no pueda hacerse root y lo registra como `copysse@servidor`. El administrador no se vuelve a usar. Es repetible. En la app: **Servidor → Preparar mi servidor → Crear el usuario de copysse (necesita administrador)**.
 
-### La frase de tu espacio
+### Workspaces
 
-Al conectar se pide una frase. Cifra la llave de tu espacio; **no se guarda en ningún sitio** y hace falta en cada equipo nuevo. Tiene que tener al menos 12 caracteres, 8 distintos, y mezclar letras con números, símbolos o espacios. **Si la pierdes y ningún equipo sigue conectado, lo guardado no se puede abrir.**
+Un **workspace** es un sitio con nombre donde van tus conversaciones, skills y cuentas. Puedes tener varios; se usa el último que usaste o el que digas con `--space`.
 
-En tu segundo equipo: el mismo servidor, el mismo usuario y **la misma frase**. Cada equipo entra con su propia llave ssh, que tiene que estar autorizada allí: con un usuario tuyo, la añades como siempre (`ssh-copy-id`); con el dedicado, repite `server setup` desde el segundo equipo (añade su llave y conserva las otras).
+```sh
+copysse space new trabajo --encrypted          # con frase: el servidor solo guarda datos cifrados
+copysse space new casa --encrypted --recovery-code --recovery-file ~/casa.txt   # la frase la genera copysse
+copysse space new notas --plain                # sin cifrar: lo lee quien entre en esa cuenta o administre el servidor
+copysse space ls
+```
+
+- **La frase no se guarda en ningún sitio** y hace falta en cada equipo nuevo. Al menos 12 caracteres, 8 distintos, y mezclar letras con números, símbolos o espacios. **Si la pierdes y ningún equipo lo tiene abierto, lo guardado no se puede abrir.** Con un código de recuperación es igual: guarda el archivo fuera de este equipo.
+- Si ya usabas copysse, lo tuyo está en **«personal»**, con la frase de siempre.
+
+En otro equipo, conecta con el mismo servidor y el mismo usuario y abre el workspace con su frase (`copysse space open trabajo`) o con un código:
+
+```sh
+copysse space pair trabajo                     # en el equipo que ya lo tiene abierto: un código, 10 minutos, vale una vez
+copysse space open trabajo --code              # en el nuevo
+```
+
+`space rm` lo borra entero del servidor, para todos tus equipos. En la app, todo esto está en **Servidor → Workspaces**.
+
+### Lo suelto
+
+Para subir algo sin meterlo en un workspace, cada cosa con su propia frase (o sin cifrar, con `--plain`):
+
+```sh
+copysse push ID --loose --label "para el portátil"
+copysse loose ls
+copysse pull l-…                               # pide su frase
+```
+
+Del que lleva frase, en el servidor solo se ven qué es, el nombre que le pones, la fecha y el tamaño. Una cuenta suelta lleva siempre frase.
 
 ## 3. Conversaciones
 
@@ -102,7 +137,7 @@ copysse pull --list --all --local      # solo lo que falta subir
 
 `server show` solo lee y tiene dos bloques, más las cuentas y las skills subidas:
 - **Trabajando allí**: los traspasos de este equipo, también los que trajiste y se quedaron allí.
-- **Guardado allí**: las conversaciones de tu espacio y de cada grupo, con fecha, autor, versión, tamaño y estado respecto a este equipo. Si un bloque no se puede leer, lo dice y enseña los demás.
+- **Guardado allí**: las conversaciones de cada workspace y de cada grupo, con fecha, autor, versión, tamaño y estado respecto a este equipo. Si un bloque no se puede leer, lo dice y enseña los demás.
 
 En la app: lo que trabaja allí, en **Servidor → Sesiones**; lo guardado, en **Servidor → Conversaciones**, **Skills** y **Cuentas**, con Ver, Traer, Versiones y Borrar del servidor.
 
@@ -201,6 +236,15 @@ Confirmaciones, con `-y` o `--accept`:
 
 Para crear la llave de acceso de una cuenta de Claude Code: `copysse auth token setup --account 2`. «Copiar mi sesión» no viaja nunca en un traspaso.
 
+### Una conversación que ya está guardada en el servidor
+
+```sh
+copysse server run ID --project .              # con su proyecto, que tienes en este equipo
+copysse server run ID --no-project --auth login   # sin proyecto; inicias sesión tú allí
+```
+
+Tu equipo la baja, la abre y arranca allí el agente (el servidor no recibe la llave del workspace). Desde ese momento es un traspaso como los demás: se mira, se entra y se trae igual. Al traerla, la versión nueva se guarda también en su workspace; sin proyecto, lo que haya hecho queda en `~/copysse-work`. En la app: **Servidor → Conversaciones → Usar en el servidor**.
+
 ### Mirarlo
 
 ```sh
@@ -229,7 +273,7 @@ copysse push --account --accept account_share     # deja la sesión de la cuenta
 copysse pull --account --accept account_share     # en el otro equipo
 ```
 
-Va cifrada dos veces: con tu espacio y con una **frase de entrega** que no se guarda. Sirve **una sola vez** y caduca a las 24 h (`--ttl`, de 1h a 168h). Con «Copiar mi sesión» hay que aceptar además `creds_shared`, porque al renovarse la sesión uno de los dos equipos puede quedarse fuera. La llave de acceso (`--mode token`) no tiene ese problema. Nunca va a un grupo.
+Va cifrada dos veces: con tu workspace y con una **frase de entrega** que no se guarda. Sirve **una sola vez** y caduca a las 24 h (`--ttl`, de 1h a 168h). Con «Copiar mi sesión» hay que aceptar además `creds_shared`, porque al renovarse la sesión uno de los dos equipos puede quedarse fuera. La llave de acceso (`--mode token`) no tiene ese problema. Nunca va a un grupo.
 
 ```sh
 copysse server account ls          # lo que dejaste y quién lo usó
@@ -238,7 +282,7 @@ copysse server account rm ID       # quitar una entrega (no toca ninguna cuenta)
 
 ### Sin la frase de entrega
 
-La frase está **encendida por defecto**: déjala si puedes. Sin ella, quien entre en uno de tus equipos conectados (o robe la llave de tu espacio) y llegue al servidor puede usar la cuenta mientras no caduque, o dejar otra en su lugar.
+La frase está **encendida por defecto**: déjala si puedes. Sin ella, quien entre en uno de tus equipos conectados (o robe la llave de tu workspace) y llegue al servidor puede usar la cuenta mientras no caduque, o dejar otra en su lugar.
 
 ```sh
 copysse push --account --no-delivery-passphrase --accept account_share,no_delivery_passphrase
@@ -249,7 +293,7 @@ Al traerla hay que decir **cuál** (su id empieza por `dn-`; lo da `server accou
 
 ## 7. Skills
 
-Skills, comandos, agentes y reglas. Van cifradas a tu espacio personal, nunca a un grupo.
+Skills, comandos, agentes y reglas. Van a un workspace o sueltas, nunca a un grupo.
 
 ```sh
 copysse ext fav add skill:revisar                   # marcar favoritas (en este equipo)
@@ -297,9 +341,12 @@ Hace falta un copysse de la v0.4.0 allí. Para instalarlo o ponerlo al día: `co
 
 | Qué pasa | Qué hacer |
 |---|---|
-| Código 5, «la huella del servidor no está en known_hosts» | `ssh usuario@servidor` una vez en una terminal y comprueba la huella |
-| Código 5, sin permiso | Tu llave no está autorizada para ese usuario, o hay que decir cuál: `server add … --identity LLAVE`. Con `--json` y en la app no se puede pedir la contraseña de la llave: cárgala antes con `ssh-add` |
-| «frase de paso incorrecta» al conectar | El espacio ya existe: hace falta la misma frase que en tu primer equipo |
+| Código 5, `host_key_unknown` | El servidor es nuevo para este equipo: comprueba la huella y repite con `--host-key SHA256:…`. Si dice que **ha cambiado**, averigua por qué antes de tocar `known_hosts` |
+| Código 5, `needs_password` | Se cerró la conexión y no hay llave: `copysse server use vps`, o `copysse server install-key vps` para no volver a escribirla |
+| `space_downgrade` (código 8) | Un workspace que tenía frase sale ahora sin cifrar: alguien lo cambió en el servidor. No subas nada y mira quién más entra allí |
+| «no hay ningún código pendiente en el servidor» | Duran 10 minutos y valen una vez: genera otro |
+| Código 5, sin permiso | Tu llave no está autorizada para ese usuario, o hay que decir cuál: `server add … --identity LLAVE`. Con `--json` no se puede pedir la frase de la llave: cárgala antes con `ssh-add` (la app sí la pide) |
+| «frase de paso incorrecta» al abrir un workspace | Hace falta la misma frase que en tu primer equipo, o un código (`copysse space pair` allí) |
 | Subí algo y no lo encuentro | `copysse server show`. Si no está, `copysse pull --list --all --local` dice lo que falta subir |
 | La borré del servidor y ha vuelto | Un `push` sin ids la volvió a subir desde un equipo que la tiene (§3) |
 | `server chat rm` dice que está traspasada | Tráela antes: `copysse handoff back --id …`. Vale también para las que trajiste con `--keep-remote` |

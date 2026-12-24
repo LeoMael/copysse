@@ -141,8 +141,12 @@ func askpassVersion(v string) bool {
 // servidor pueda imitar esa pregunta.
 func offerArgs(b *askpass.Broker) []string {
 	out := []string{"-o", "NumberOfPasswordPrompts=1"}
-	if b.KeyPassOnly() {
-		out = append(out, "-o", "KbdInteractiveAuthentication=no", "-o", "PasswordAuthentication=no")
+	password, keyPass := b.Offers()
+	if keyPass {
+		out = append(out, "-o", "KbdInteractiveAuthentication=no")
+	}
+	if keyPass && !password {
+		out = append(out, "-o", "PasswordAuthentication=no")
 	}
 	return out
 }

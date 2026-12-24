@@ -4,9 +4,9 @@ Estado del proyecto y decisiones ya tomadas para lo que viene. Si se pierde el c
 
 Fecha: 2026-12-24.
 
-## 1. Estado actual (v0.4.1 publicada; v0.5.0 en curso)
+## 1. Estado actual (v0.4.1 publicada; v0.5.0 hecha, sin publicar)
 
-**v0.5.0**, en la rama `dev-0.5.0`: diseño en [DISENO_v0.5.0.md](DISENO_v0.5.0.md) y especificación en [API_v0.5.0.md](API_v0.5.0.md) (bloques A a E).
+**v0.5.0**, hecha en la rama `dev-0.5.0` (2026-12-24): [NOTAS_v0.5.0.md](NOTAS_v0.5.0.md), estado y revisión en [SERVIDOR.md](SERVIDOR.md) §20, diseño en [DISENO_v0.5.0.md](DISENO_v0.5.0.md) y especificación en [API_v0.5.0.md](API_v0.5.0.md). Falta unirla a `master`, la etiqueta `v0.5.0` y probarla en el VPS y en Windows y macOS reales.
 
 La v0.4.1 es la última versión publicada ([NOTAS_v0.4.1.md](NOTAS_v0.4.1.md)). De la v0.4.0 falta probarla en el VPS ([NOTAS_v0.4.0.md](NOTAS_v0.4.0.md), [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md)). Para usar el servidor, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
 
@@ -44,13 +44,9 @@ Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](dis
 - Nombre de equipo viejo del PC del usuario (`DA-B6-C7-8E-B2-08`): apuntarlo como alias con `device rename` de ida y vuelta, tras instalar la v0.4.0.
 - `Presentación de marca Copysse IA.png` sigue fuera de git: el usuario no ha dicho si subirlo.
 
-**Fallos menores que quedan:** 14 errores que nombran órdenes de la CLI (`clihints_scan_test.go`); una rama de más si se pierde la respuesta de un `push`; en la app, listas largas sin virtualizar en Servidor, Traer y la papelera (no es una fuga); leer en el servidor una conversación **abierta** allí, o traer una suelta, no existe todavía; `internal/app` deja `make test` en el límite del minuto.
+**Fallos menores que quedan:** 14 errores que nombran órdenes de la CLI (`clihints_scan_test.go`); una rama de más si se pierde la respuesta de un `push`; preparar un usuario dedicado o un grupo aún exige que la huella esté ya en `known_hosts`; en la app, listas largas sin virtualizar en Servidor, Traer y la papelera (no es una fuga); leer en el servidor una conversación **abierta** allí, o traer una suelta, no existe todavía; `internal/app` deja `make test` en el límite del minuto.
 
-**Para la v0.5.0:**
-- **«Usar en el servidor»** (DISENO_v0.4.0.md §8): arrancar allí una conversación ya subida (`server run ID`), con inicio de sesión propio del servidor y skills instaladas en su usuario.
-- **Emparejar un equipo con un código** de un solo uso y código de recuperación (DISENO_v0.4.0.md §6).
-- **Fase 4, SSHorus** ([SERVIDOR.md](SERVIDOR.md) §11).
-- **Límites de uso de cada cuenta:** hechos el 2026-12-14 para Claude Code y Codex (abajo); falta publicarlos.
+**De la v0.5.0** quedó hecho «Usar en el servidor», emparejar un equipo con un código y el código de recuperación. Sigue pendiente la **fase 4, SSHorus** ([SERVIDOR.md](SERVIDOR.md) §11): copysse ya le da `version --json` y `server ls --json` con `resolved`.
 
 ### Idea del usuario: ver los límites de cada cuenta (2026-12-01). Hecho para Claude Code y Codex el 2026-12-14, sin publicar
 
@@ -78,7 +74,8 @@ Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](dis
 | El lector de chats de **Codex** con registros de verdad, y qué hace OpenCode con sus límites | pruebas reales |
 | Windows y macOS reales (nada firmado; en macOS no hay pidfd; en Windows, con un Codex abierto no se borra ninguna conversación suya) | equipos |
 | **Fase 4**, SSHorus ([SERVIDOR.md](SERVIDOR.md) §11), con «Abrir en SSHorus» | — |
-| **«Usar en el servidor»** (v0.5.0) | el usuario decide cuándo |
+| ~~«Usar en el servidor»~~ | hecho en la v0.5.0 |
+| Contraseña, huella e `install-key` de la v0.5.0 en el VPS (avisando antes) y en Windows (OpenSSH de serie) | pruebas reales |
 
 ### Servidor propio: estado
 

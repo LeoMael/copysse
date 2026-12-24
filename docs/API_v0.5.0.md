@@ -746,42 +746,44 @@ Archivos: `internal/app/handoff_run.go` (nuevo; reutiliza `Handoff.plan`, `send`
 
 ## 6. Bloque E: lo que tiene que cubrir la revisión de seguridad
 
+Revisado el 2026-12-24 contra el código ([SERVIDOR.md](SERVIDOR.md) §20.5). Sin marcar, lo que necesita un equipo real.
+
 **askpass**
-- [ ] La contraseña nunca está en argv, en el entorno, en `--json`, en errores, en `present` ni en registros (`grep` de una contraseña de prueba en la salida, en `/proc/<ssh>/environ` y en `/proc/<askpass>/cmdline`).
-- [ ] Socket en una carpeta 0700 (ACL en Windows); uid del otro extremo comprobado (Linux y macOS); token comparado en tiempo constante; dos respuestas como mucho; la carpeta y la goroutine desaparecen con `release`, también al cancelar y con SIGKILL (barrido al arrancar).
-- [ ] Solo se contesta una pregunta de contraseña que nombra el `usuario@host` del destino final: con `ProxyJump`, el salto no recibe la contraseña del destino.
-- [ ] Con una oferta de frase de llave, `KbdInteractiveAuthentication=no` y `PasswordAuthentication=no`: un servidor no puede imitar la pregunta de la frase.
-- [ ] Contraseña caducada y segundo factor nunca se contestan. Una huella nueva solo se contesta con la huella exacta que aceptó la persona; una cambiada, nunca.
-- [ ] `NumberOfPasswordPrompts=1`; `BatchMode` solo se quita cuando hay oferta.
-- [ ] `SSH_ASKPASS_REQUIRE` en OpenSSH de Windows (8.1 de serie, 9.x) y de macOS; sin él, `askpass_unsupported`, nunca la contraseña por otro camino.
-- [ ] `askpass.Main` no hace nada sin `COPYSSE_ASKPASS`; ningún otro programa del usuario puede usar el socket para leer la contraseña.
-- [ ] Los maestros de la app (30 min) se cierran en `Graph.Close` y con `server disconnect`; no queda ningún `ssh` vivo tras cerrar la app normalmente.
+- [x] La contraseña nunca está en argv, en el entorno, en `--json`, en errores, en `present` ni en registros (`grep` de una contraseña de prueba en la salida, en `/proc/<ssh>/environ` y en `/proc/<askpass>/cmdline`).
+- [x] Socket en una carpeta 0700 (ACL en Windows); uid del otro extremo comprobado (Linux y macOS); token comparado en tiempo constante; dos respuestas como mucho; la carpeta y la goroutine desaparecen con `release`, también al cancelar y con SIGKILL (barrido al arrancar).
+- [x] Solo se contesta una pregunta de contraseña que nombra el `usuario@host` del destino final: con `ProxyJump`, el salto no recibe la contraseña del destino.
+- [x] Con una oferta de frase de llave, `KbdInteractiveAuthentication=no` y `PasswordAuthentication=no`: un servidor no puede imitar la pregunta de la frase.
+- [x] Contraseña caducada y segundo factor nunca se contestan. Una huella nueva solo se contesta con la huella exacta que aceptó la persona; una cambiada, nunca.
+- [x] `NumberOfPasswordPrompts=1`; `BatchMode` solo se quita cuando hay oferta.
+- [ ] `SSH_ASKPASS_REQUIRE` en OpenSSH de Windows (8.1 de serie, 9.x) y de macOS; sin él, `askpass_unsupported`, nunca la contraseña por otro camino. **Comprobado en Linux y por versión; falta en equipos reales.**
+- [x] `askpass.Main` no hace nada sin `COPYSSE_ASKPASS`; ningún otro programa del usuario puede usar el socket para leer la contraseña.
+- [x] Los maestros de la app (30 min) se cierran en `Graph.Close` y con `server disconnect`; no queda ningún `ssh` vivo tras cerrar la app normalmente.
 
 **`install-key`**
-- [ ] No sigue enlaces; no cambia los permisos del HOME; solo añade su línea; candado con `setup`.
-- [ ] `restrict,pty` en la dedicada; tu llave de siempre, sin opciones; el comentario siempre `copysse` (nada del usuario viaja).
-- [ ] Comprueba que entra **solo con la llave** antes de guardar `Identity`.
+- [x] No sigue enlaces; no cambia los permisos del HOME; solo añade su línea; candado con `setup`.
+- [x] `restrict,pty` en la dedicada; tu llave de siempre, sin opciones; el comentario siempre `copysse` (nada del usuario viaja).
+- [x] Comprueba que entra **solo con la llave** antes de guardar `Identity`.
 
 **Alias de `~/.ssh/config`**
-- [ ] `ssh -G` no corre con `Match exec`; `Include` acotados y sin salir del HOME; nada de llaves leído.
-- [ ] Un alias no puede ser una opción (`domain.ValidSSHTarget`, `--` delante); `hardening` sigue ganando a lo que pida el alias (reenvíos, `LocalCommand`).
-- [ ] `server keys` lee 64 bytes de cada privada y la `.pub`; el comentario no sale.
+- [x] Al listar, `ssh -G` no corre con `Match exec` (al conectar, ssh los ejecuta igual); `Include` acotados y sin salir del HOME; nada de llaves leído.
+- [x] Un alias no puede ser una opción (`domain.ValidSSHTarget`, `--` delante); `hardening` sigue ganando a lo que pida el alias (reenvíos, `LocalCommand`).
+- [x] `server keys` lee 64 bytes de cada privada y la `.pub`; el comentario no sale.
 
 **Workspaces sin cifrar**
-- [ ] El aviso de `plain_space` dice lo que el diseño pide (quien entre en la cuenta o el proveedor del VPS lee chats, código, rutas y memoria).
-- [ ] Degradación: uno visto cifrado que llega sin cifrar es `space_downgrade`; uno sin cifrar nuevo para este equipo pide `plain_space` antes de la primera subida.
-- [ ] Ninguna cuenta sin cifrar: `dp-` siempre con frase; `--no-delivery-passphrase` solo en workspaces con frase.
-- [ ] Bajar de uno sin cifrar avisa `plain_unverified`; las skills de allí pasan por `runs_code`, con el texto «nada prueba quién la dejó».
-- [ ] `hub.sh`: los nombres `.copysse` se validan igual que los `.age`; nada sale de la carpeta del espacio; la puerta de un grupo rechaza `@loose` y los espacios sin cifrar.
+- [x] El aviso de `plain_space` dice lo que el diseño pide (quien entre en la cuenta o el proveedor del VPS lee chats, código, rutas y memoria).
+- [x] Degradación: uno visto cifrado que llega sin cifrar es `space_downgrade`; uno sin cifrar nuevo para este equipo pide `plain_space` antes de la primera subida.
+- [x] Ninguna cuenta sin cifrar: `dp-` siempre con frase; `--no-delivery-passphrase` solo en workspaces con frase.
+- [x] Bajar de uno sin cifrar avisa `plain_unverified`; las skills de allí pasan por `runs_code`, con el texto «nada prueba quién la dejó».
+- [x] `hub.sh`: los nombres `.copysse` se validan igual que los `.age`; nada sale de la carpeta del espacio; la puerta de un grupo rechaza `@loose` y los espacios sin cifrar.
 
 **Lo suelto**
-- [ ] De lo cifrado, en el índice solo van `label`, tipo, fecha y tamaño; título, proyecto, autor y herramienta van dentro (`grep` en `loose/`).
-- [ ] Frase de cada cosa con la regla de fortaleza; scrypt 2^18; una frase mala no revela nada.
-- [ ] `loose_plain` y `loose_rm`, de peligro; las cuentas sueltas caducan, son de un solo uso y nunca son libres.
+- [x] De lo cifrado, en el índice solo van `label`, tipo, fecha y tamaño; título, proyecto, autor y herramienta van dentro (`grep` en `loose/`).
+- [x] Frase de cada cosa con la regla de fortaleza; scrypt 2^18; una frase mala no revela nada.
+- [x] `loose_plain` y `loose_rm`, de peligro; las cuentas sueltas caducan, son de un solo uso y nunca son libres.
 
 **Emparejar y recuperación (D)**
-- [ ] El código: 60 bits de `crypto/rand`, 10 min, un solo uso, nunca en un JSON; la única excepción del puente (`op:done.secretCode`) no se guarda ni se registra.
-- [ ] El código de recuperación nunca cruza el puente y se escribe con `WriteNew` (0600, sin pisar).
+- [x] El código: 60 bits de `crypto/rand`, 10 min, un solo uso, nunca en un JSON; la única excepción del puente (`op:done.secretCode`) no se guarda ni se registra.
+- [x] El código de recuperación nunca cruza el puente y se escribe con `WriteNew` (0600, sin pisar).
 
 ## 7. Preguntas cerradas (2026-12-24)
 

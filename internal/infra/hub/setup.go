@@ -15,13 +15,17 @@ import (
 )
 
 //go:embed setup.sh
-var setupScript string
+var setupSource string
+
+var setupScript = compact(setupSource)
 
 // setupUserScript es lo que hace el propio usuario dentro de su carpeta
 // (setup.sh lo ejecuta con runuser, setpriv o su): root nunca escribe allí.
 //
 //go:embed setup_user.sh
-var setupUserScript string
+var setupUserSource string
+
+var setupUserScript = compact(setupUserSource)
 
 var _ app.ServerProvisioner = Client{}
 

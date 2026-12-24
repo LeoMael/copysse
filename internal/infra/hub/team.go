@@ -16,13 +16,19 @@ import (
 // del grupo y ejecuta el hub.sh instalado junto a ella.
 //
 //go:embed gate.sh
-var gateScript string
+var gateSource string
+
+var gateScript = compact(gateSource)
+
+var gateHubScript = gateHub(hubSource)
 
 // setupTeamScript es lo que hace el usuario del grupo en su carpeta: la
 // puerta, las llaves limitadas y el almacén (root nunca escribe allí).
 //
 //go:embed setup_team.sh
-var setupTeamScript string
+var setupTeamSource string
+
+var setupTeamScript = compact(setupTeamSource)
 
 // GateDir es la carpeta de la puerta, relativa a la del usuario del grupo.
 const GateDir = ".copysse-gate"
@@ -43,13 +49,13 @@ func ForcedCommand(team, hubDir string) string {
 // GateFiles son los archivos de la puerta, con su ruta relativa a la carpeta
 // del usuario del grupo: lo que instala setup_team.sh.
 func GateFiles() map[string]string {
-	return map[string]string{GateDir + "/gate.sh": gateScript, GateDir + "/hub.sh": script}
+	return map[string]string{GateDir + "/gate.sh": gateScript, GateDir + "/hub.sh": gateHubScript}
 }
 
 // teamUserScript es setup_team.sh con la puerta y hub.sh delante, como dos
 // funciones que los escriben (documentos en línea sin expansión).
 func teamUserScript() string {
-	return heredocFunc("gate_file", gateEOF, gateScript) + heredocFunc("hub_file", hubEOF, script) + setupTeamScript
+	return heredocFunc("gate_file", gateEOF, gateScript) + heredocFunc("hub_file", hubEOF, gateHubScript) + setupTeamScript
 }
 
 func heredocFunc(name, eof, body string) string {

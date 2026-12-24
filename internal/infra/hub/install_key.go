@@ -13,7 +13,9 @@ import (
 )
 
 //go:embed install_key.sh
-var installKeyScript string
+var installKeySource string
+
+var installKeyScript = compact(installKeySource)
 
 var _ app.KeyInstaller = Client{}
 

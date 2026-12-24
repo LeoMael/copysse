@@ -315,6 +315,7 @@ op_fetch() {
 	done
 }
 
+#[propio: lo que hay hasta #propio] no va en la puerta de un grupo (gateHub).
 # wsls: una línea «ws NOMBRE TIPO CIFRADO CREADO REV OBJETOS KIB ENTREGAS» por
 # espacio y, si hay algo suelto, «loose REV OBJETOS KIB ENTREGAS». ENTREGAS son
 # las de cuenta sin caducar (clean ya borró las otras).
@@ -457,6 +458,8 @@ op_pairback() {
 	mv "$f.taken" "$f" || die 1
 	printf '%s\n' "$MARK"
 }
+
+#propio]
 
 # commit ESPACIO BASE SHA ESPERA [FORMATO]: stdin es un tar (FORMATO tar, el
 # de por defecto) o piezas (frames, el de los grupos) con objects/,

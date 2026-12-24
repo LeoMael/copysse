@@ -22,7 +22,9 @@ import (
 )
 
 //go:embed hub.sh
-var script string
+var hubSource string
+
+var script = compact(hubSource)
 
 // mark es la línea que el script escribe antes de sus datos: lo que la
 // shell de login del servidor imprima antes (un .bashrc ruidoso) se descarta.

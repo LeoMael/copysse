@@ -407,3 +407,25 @@ Sobre `compose.Graph.Chats`, `Extensions`, `Skills`, `ServerSessions`, `Content`
 - **Antigravity, en vivo** (2026-12-14). `AccountUsageProbe(tool, name)` ejecuta `agy --output-format json -p "/usage"` (agy 1.5.21 o posterior; en una anterior, `/usage` podría llegar al modelo) y devuelve lo que **queda** de cada grupo de modelos («Gemini», «Claude y GPT»), con 5 h y semana. Usa la sesión de la cuenta y no gasta turnos ni tokens; si la respuesta trae turnos o no es la orden `usage`, es un error. **No deja nada en la cuenta:** corre con `--gemini_dir` en una carpeta temporal privada (`copysse-agy-usage-`, infra/scratch: si el proceso muere, la barre el siguiente arranque), con una copia de la llave de la cuenta (la principal usa el llavero del sistema) y una carpeta de trabajo vacía. Al terminar se borra entera: ni logs, ni índices de conversaciones, ni historial en `~/.gemini*`.
 - **Cuándo se pregunta** lo elige Ajustes → «Lo que te queda» → «Consultar lo real» (antes «Consultar Antigravity»; vale para las tres) (`copysse.liveUsage`, lista cerrada): «Al pulsar» (por defecto: «Consultar ahora» en su tarjeta o fila) o «Automático» (al abrir Inicio o Cuentas, y como mucho cada 5 minutos). La respuesta se guarda solo en memoria (`liveUsage:TOOL:NOMBRE`, fuera de `MUTABLE_QUERIES`: una operación no vuelve a preguntar). En la CLI, `copysse account usage --live` (pregunta a todas las que se puede, también las que lo apuntan en disco).
 
+## Ampliación: conectar, workspaces y usar en el servidor (v0.5.0, 2026-12-24)
+
+Los tipos, en `desktop/frontend/src/bridge/{serverTypes,workspaceTypes,opTypes}.ts` y, con los mismos nombres, en `internal/desktop/dto*.go`. Qué hace cada cosa: [API_v0.5.0.md](API_v0.5.0.md) §4 y §5.
+
+| Método | Devuelve / Notas |
+|---|---|
+| `SSHHosts()`, `LocalSSHKeys()`, `PickSSHKey()` | Los alias de `~/.ssh/config`, las llaves de `~/.ssh` (nunca su contenido) y el diálogo para elegir una |
+| `StartServerConnect(req, contraseña)` | Conecta y recuerda. Pregunta la huella nueva (`host_key`, **de peligro**) y, si la llave tiene una frase, la pide con `op:input`. Si falta la contraseña, `op:error` lo dice |
+| `StartServerInstallKey(server, contraseña)` | «No volver a pedir la contraseña» |
+| `SelectServer(name)`, `ServerDisconnect(name)`, `StartServerForget(name)` | El último usado, cerrar la conexión y quitarlo de aquí. La conexión de la app dura 30 min sin uso y se cierra al salir |
+| `ServerSummary(server)` | Todo de un vistazo; lo que falla, en `errors` |
+| `Workspaces(server, items)`, `StartWorkspaceNew(server, name, encrypted, frase)`, `StartWorkspaceOpen(server, name, frase)`, `StartWorkspaceRemove(server, name)` | `plain_space` y `space_rm`, **de peligro** |
+| `StartWorkspacePair(server, name)`, `StartWorkspaceOpenCode(server, name, código)` | El código llega en `op:done.secretCode` |
+| `StartWorkspaceNewRecovery(server, name, path)` | Guarda el código de recuperación en `path` (de `SaveFile`; nuevo) antes de crear. El código no cruza el puente |
+| `LooseList(server)`, `StartLoosePush(req, frase)`, `StartLoosePull(req, frase)`, `StartLooseRemove(server, ids)` | `loose_plain` y `loose_rm`, **de peligro** |
+| `StartServerRun(req, frase)` | «Usar en el servidor». La frase, solo si es algo suelto. Termina como un traspaso: `op:done.handoff` |
+
+**Cambios en lo anterior:**
+- `op:done.secretCode` es la **única excepción** a «ningún secreto va hacia el frontend»: solo en `StartWorkspacePair`. Vive en el estado de esa operación y se pierde al cerrar el diálogo; nunca en una caché, `localStorage` ni un registro.
+- `StartServerUse` desaparece (`StartServerConnect`), y `StartServerSetup` ya no recibe la frase del espacio.
+- `Deliveries`, `ExtRemoteList` y `ExtRemoteShow` reciben el workspace (`""` = el último usado).
+- `HandoffReturn` gana `savedSpace` y `savedRev`: dónde quedó guardado lo que se trajo.

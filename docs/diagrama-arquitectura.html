@@ -282,7 +282,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
 <script id="spec" type="application/json">
 {
   "titulo": "Arquitectura de copysse",
-  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con el servidor propio de las fases 1, 2 y 3 y lo de las v0.3.0 y v0.4.0 (gestión, papelera, skills y sesiones del servidor). Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, y todo lo que guardas en él va cifrado antes de salir. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
+  "subtitulo": "Dónde vive cada pieza y cómo viajan chats, cuentas y extensiones, con tu servidor propio (workspaces, traspasos y grupos) al día de la v0.5.0. Todo corre en tu PC; el servidor es opcional, es tuyo y solo se habla con él por ssh, y lo que guardas en él va cifrado antes de salir, salvo lo que tú elijas dejar sin cifrar. Pulsa una ficha para ver qué es y qué guarda, o abre el recorrido animado.",
   "enlaces": [
     {
       "texto": "Servidor propio (SERVIDOR.md)",
@@ -567,7 +567,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "guarda": [
         "Conexiones compartidas 60 s, solo para el almacén"
       ],
-      "tech": "<p>Cada <code>ssh</code> lleva <code>-a -x -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o Tunnel=no -o PermitLocalCommand=no</code>, <code>ConnectTimeout=10</code> y <code>ServerAliveInterval=15</code>/<code>ServerAliveCountMax=3</code>, y <code>--</code> delante del destino. Nunca <code>StrictHostKeyChecking=no</code>; con <code>--json</code>, <code>BatchMode=yes</code>.</p><p>Llave propia con <code>-i</code> e <code>IdentitiesOnly=yes</code>. <code>Exec</code> (administrador) nunca multiplexa; <code>ExecShared</code> (almacén) usa <code>ControlPersist=60</code>.</p><p>Entorno por lista blanca (<code>remote/env.go</code>): nunca pasa una variable con SECRET, TOKEN, PASSWORD o ACCESS_KEY. <code>auth send</code> (<code>infra/transport</code>) va por aquí.</p><p>La orden para engancharse a un traspaso (<code>attach</code>, <code>remote.AttachArgv</code>) lleva el mismo endurecimiento, sin reenvíos y sin multiplexar (auditoría M4 de la fase 3).</p>"
+      "tech": "<p>Cada <code>ssh</code> lleva <code>-a -x -o ClearAllForwardings=yes -o ForwardAgent=no -o ForwardX11=no -o Tunnel=no -o PermitLocalCommand=no</code>, <code>ConnectTimeout=10</code> y <code>ServerAliveInterval=15</code>/<code>ServerAliveCountMax=3</code>, y <code>--</code> delante del destino. Nunca <code>StrictHostKeyChecking=no</code>; con <code>--json</code>, <code>BatchMode=yes</code>.</p><p>Llave propia con <code>-i</code> e <code>IdentitiesOnly=yes</code>. <code>Exec</code> (administrador) nunca multiplexa; <code>ExecShared</code> (almacén) usa <code>ControlPersist=60</code>.</p><p>Entorno por lista blanca (<code>remote/env.go</code>): nunca pasa una variable con SECRET, TOKEN, PASSWORD o ACCESS_KEY. <code>auth send</code> (<code>infra/transport</code>) va por aquí.</p><p>La orden para engancharse a un traspaso (<code>attach</code>, <code>remote.AttachArgv</code>) lleva el mismo endurecimiento, sin reenvíos y sin multiplexar (auditoría M4 de la fase 3).</p><p>v0.5.0: la contraseña, si hace falta, se la da copysse a ssh por <code>SSH_ASKPASS</code> y un socket privado (<code>infra/askpass</code>): nunca en la línea de órdenes, en el entorno ni en disco.</p>"
     },
     "config": {
       "x": 95,
@@ -690,15 +690,15 @@ details.det[open] summary::before{transform:rotate(45deg)}
       "y": 410,
       "ic": "db",
       "k": "data",
-      "n": "Tu almacén",
-      "tag": "~/.copysse-hub · cifrado",
-      "simple": "Tus chats, cifrados antes de salir de tu PC. El servidor solo ve nombres sin sentido, tamaños y horas.",
+      "n": "Tus workspaces",
+      "tag": "~/.copysse-hub",
+      "simple": "Los sitios con nombre donde guardas chats, skills y cuentas, y lo suelto. Con frase, el servidor solo ve nombres sin sentido, tamaños y horas; en uno sin cifrar, lo lee quien entre en esa cuenta.",
       "guarda": [
         "key.age (llave del espacio, con tu frase)",
         "HEAD e índice firmado",
         "Objetos: un .copysse cifrado cada uno"
       ],
-      "tech": "<ul><li>Identidad age X25519 por espacio; <code>key.age</code> la envuelve con tu frase (scrypt 2^20).</li><li><code>index/&lt;rev&gt;.age</code>: índice cifrado con HMAC-SHA256 (HKDF de la identidad), con su <code>rev</code> y su espacio; un índice más antiguo es el código 8.</li><li><code>objects/&lt;sha256&gt;.age</code>: se comprueban tamaño y sha256 antes de abrirlos. 5 versiones por chat.</li><li><code>server show</code> lo enseña y <code>server chat rm</code> borra un chat con todas sus versiones; la primera versión de un chat numera desde la <code>rev</code> del índice en la que entra, así que una línea nueva nunca repite un número (SERVIDOR.md §18.3).</li></ul>"
+      "tech": "<ul><li>Identidad age X25519 por espacio; <code>key.age</code> la envuelve con tu frase (scrypt 2^20).</li><li><code>index/&lt;rev&gt;.age</code>: índice cifrado con HMAC-SHA256 (HKDF de la identidad), con su <code>rev</code> y su espacio; un índice más antiguo es el código 8.</li><li><code>objects/&lt;sha256&gt;.age</code>: se comprueban tamaño y sha256 antes de abrirlos. 5 versiones por chat.</li><li><code>server show</code> lo enseña y <code>server chat rm</code> borra un chat con todas sus versiones; la primera versión de un chat numera desde la <code>rev</code> del índice en la que entra, así que una línea nueva nunca repite un número (SERVIDOR.md §18.3).</li></ul><p>v0.5.0: <code>spaces/&lt;nombre&gt;</code>, con frase (<code>.age</code>) o sin cifrar (<code>.copysse</code>), y <code>loose/</code> para lo suelto. Uno que este PC vio con frase y ahora dice ir sin cifrar es <code>space_downgrade</code>: no se usa.</p>"
     },
     "entregas": {
       "x": 1240,
@@ -741,7 +741,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
         "Su índice, su HEAD y sus objetos",
         "5 versiones de cada una"
       ],
-      "tech": "<p>SERVIDOR.md §19.4 y EXTENSIONES.md §13. Espacio aparte, con la llave del personal: un copysse v0.3.1 borraría por huérfanos los objetos que su índice no nombra (<code>TestExtOldClientSafe</code>). Candado, MAC y limpieza propios; lo crea el primer <code>ext push</code>.</p><p><code>ext remote show</code> y <code>pull</code> descifran en una carpeta temporal 0700 que se borra siempre. Los MCP y los plugins no van.</p>"
+      "tech": "<p>SERVIDOR.md §19.4 y EXTENSIONES.md §13. Espacio aparte, con la llave del personal: un copysse v0.3.1 borraría por huérfanos los objetos que su índice no nombra (<code>TestExtOldClientSafe</code>). Candado, MAC y limpieza propios; lo crea el primer <code>ext push</code>.</p><p><code>ext remote show</code> y <code>pull</code> descifran en una carpeta temporal 0700 que se borra siempre. Los MCP y los plugins no van.</p><p>Las de «personal» van en su espacio aparte; las de un workspace nuevo, en el propio workspace.</p>"
     },
     "tmux": {
       "x": 880,
@@ -1601,7 +1601,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
   "resumen": {
     "chip": "Arquitectura",
     "titulo": "Cómo está armado",
-    "simple": "copysse es un programa de tu PC. La terminal y la app usan el mismo núcleo, que pregunta a un adaptador por herramienta dónde guarda los chats y las cuentas, y escribe con un instalador que siempre deja copia. Si tienes un servidor, copysse solo habla con él por ssh, con usuarios propios y sin sudo (o uno que ya tienes), y cifra lo que guardas antes de que salga: el servidor no puede leerlo. Solo mientras dura un trabajo pasado al servidor está en claro allí.",
+    "simple": "copysse es un programa de tu PC. La terminal y la app usan el mismo núcleo, que pregunta a un adaptador por herramienta dónde guarda los chats y las cuentas, y escribe con un instalador que siempre deja copia. Si tienes un servidor, copysse solo habla con él por ssh, con usuarios propios y sin sudo (o uno que ya tienes), y cifra lo que guardas antes de que salga: el servidor no puede leerlo, salvo lo que tú dejes sin cifrar. Solo mientras dura un trabajo pasado al servidor está en claro allí.",
     "tech": [
       "<b>Capas:</b> <code>cmd</code>/<code>desktop</code> → <code>app</code> → puertos ← <code>tools/*</code> → <code>infra</code>; <code>compose</code> es la única raíz de composición (ARQUITECTURA.md §1).",
       "<b>App ↔ núcleo:</b> Wails v2 en el mismo proceso; operaciones con <code>opId</code> y eventos <code>op:review</code>, <code>op:confirm</code>, <code>op:done</code>.",
@@ -3951,6 +3951,270 @@ details.det[open] summary::before{transform:rotate(45deg)}
       ]
     },
     {
+      "n": "Conectar con tu servidor (contraseña o llave)",
+      "c": "ok",
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "ui",
+            "puente",
+            "core"
+          ],
+          "w": "conectar",
+          "t": "Escribes usuario y servidor",
+          "s": "Como en cualquier programa de ssh. También vale un alias que ya tengas en tu configuración de ssh.",
+          "d": "<code>StartServerConnect</code>; en la terminal, <code>copysse server add vps ana@servidor</code>."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd"
+          ],
+          "w": "huella",
+          "t": "El servidor se presenta",
+          "s": "Si es nuevo, copysse te enseña su huella y tú decides si es el tuyo. Si un día cambia, no entra.",
+          "d": "Confirmación de peligro <code>host_key</code>; con <code>--json</code>, código 5 <code>host_key_unknown</code> y <code>--host-key</code>.",
+          "rt": "SHA256:…"
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd"
+          ],
+          "w": "contraseña",
+          "t": "Entra con tu llave o tu contraseña",
+          "s": "La contraseña se usa para esa conexión y se borra. No se guarda en ningún sitio.",
+          "d": "<code>infra/askpass</code>: solo contesta la pregunta del destino final, nunca la de un salto ni un segundo factor.",
+          "k": "ok"
+        },
+        {
+          "path": [
+            "core",
+            "config"
+          ],
+          "w": "último usado",
+          "t": "Lo recuerda",
+          "s": "El servidor queda en tu lista y pasa a ser el que se usa. Allí no se ha creado nada.",
+          "d": "<code>servers.json</code> y <code>servers-last.json</code>."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd"
+          ],
+          "w": "install-key",
+          "t": "Opcional: no volver a pedirla",
+          "s": "Añade una llave de este PC a tu usuario del servidor y comprueba que se entra solo con ella.",
+          "d": "<code>server install-key</code>: como <code>ssh-copy-id</code>, con <code>restrict,pty</code> si la llave es la de copysse."
+        }
+      ]
+    },
+    {
+      "n": "Abrir un workspace en otro PC con un código",
+      "c": "ok",
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "cli",
+            "core"
+          ],
+          "w": "space pair",
+          "t": "Pides un código",
+          "s": "En el PC donde ya lo tienes abierto. Así no hace falta escribir la frase en el otro.",
+          "d": "<code>copysse space pair trabajo</code>, o «Dar acceso a otro equipo…» en la app."
+        },
+        {
+          "path": [
+            "core",
+            "llaves"
+          ],
+          "w": "leer",
+          "t": "Envuelve la llave con el código",
+          "s": "Copia la llave del workspace y la cierra con un código al azar. El código solo lo ves tú.",
+          "d": "60 bits, scrypt 2^20, igual que <code>key.age</code> con la frase."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "almacen"
+          ],
+          "w": "pairput",
+          "t": "La deja esperando",
+          "s": "El servidor la guarda 10 minutos como mucho y no puede abrirla.",
+          "d": "<code>spaces/W/pair/&lt;caducidad&gt;-&lt;sha256&gt;.age</code>; cada código sustituye al anterior.",
+          "set": {
+            "almacen": [
+              "espera 10 min",
+              "info"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "almacen"
+          ],
+          "w": "pairtake",
+          "t": "El otro PC la recoge",
+          "s": "Escribes el código en el otro PC. Solo uno puede tomarla, y vale una vez.",
+          "d": "<code>space open trabajo --code</code>; se aparta con <code>mv</code>. Si el código no era, se devuelve (<code>pairback</code>).",
+          "rt": "llave cerrada",
+          "set": {
+            "almacen": [
+              "usado",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "llaves"
+          ],
+          "w": "abrir",
+          "t": "Ya está abierto allí",
+          "s": "La abre con el código y la guarda, como si hubieras escrito la frase.",
+          "d": "Comprueba que es la llave de ese workspace antes de guardarla.",
+          "k": "ok"
+        }
+      ]
+    },
+    {
+      "n": "Usar en el servidor un chat ya guardado",
+      "c": "ok",
+      "estado": {
+        "titulo": "La conversación",
+        "lista": [
+          [
+            "GUARDADA",
+            "Guardada"
+          ],
+          [
+            "ALLI",
+            "Trabajando allí"
+          ],
+          [
+            "AQUI",
+            "De vuelta y guardada"
+          ]
+        ],
+        "inicial": "GUARDADA"
+      },
+      "pasos": [
+        {
+          "path": [
+            "tu",
+            "ui",
+            "puente",
+            "core"
+          ],
+          "w": "usar allí",
+          "t": "Pulsas «Usar en el servidor»",
+          "s": "Eliges una conversación guardada y si va con su proyecto o sin él.",
+          "d": "<code>StartServerRun</code>; en la terminal, <code>copysse server run ID</code>."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "almacen"
+          ],
+          "w": "fetch",
+          "t": "Tu PC la baja y la abre",
+          "s": "El servidor no tiene la llave del workspace, así que la abre tu PC, en una carpeta temporal que se borra.",
+          "d": "No se instala en tus cuentas.",
+          "rt": "cifrada"
+        },
+        {
+          "path": [
+            "core",
+            "puente",
+            "ui",
+            "tu"
+          ],
+          "w": "confirmar",
+          "t": "Te enseña qué va a viajar",
+          "s": "La versión, el proyecto y con qué cuenta trabajará. Lo normal es que uses la sesión que ya hay allí.",
+          "d": "Confirmación <code>server_run</code>; mandar una llave es de peligro (<code>handoff_token</code>)."
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "trabajo"
+          ],
+          "w": "enviar",
+          "t": "La manda como un traspaso",
+          "s": "Desde aquí es igual que pasar el trabajo: su carpeta, su conversación y nada más.",
+          "d": "<code>handoff receive</code>; sin proyecto, una carpeta vacía."
+        },
+        {
+          "path": [
+            "cu_user",
+            "tmux"
+          ],
+          "w": "claude --resume",
+          "t": "El agente la sigue allí",
+          "s": "En una sesión de tmux, aunque apagues tu PC.",
+          "d": "<code>tmux -L copysse</code>.",
+          "st": "ALLI",
+          "set": {
+            "tmux": [
+              "trabajando",
+              "ok"
+            ]
+          }
+        },
+        {
+          "path": [
+            "tu",
+            "cli",
+            "core"
+          ],
+          "w": "handoff back",
+          "t": "La traes de vuelta",
+          "s": "Cuando quieras, con lo que haya hecho.",
+          "d": "<code>copysse handoff back --id h-…</code>.",
+          "set": {
+            "tmux": [
+              "",
+              "mut"
+            ]
+          }
+        },
+        {
+          "path": [
+            "core",
+            "ssh",
+            "sshd",
+            "cu_user",
+            "almacen"
+          ],
+          "w": "commit",
+          "t": "Y se guarda en su workspace",
+          "s": "La versión nueva queda también donde estaba guardada. Si no se puede, te avisa: el trabajo ya está en tu PC.",
+          "d": "Un <code>push</code> normal al workspace de origen; aviso <code>origin_not_saved</code>.",
+          "st": "AQUI",
+          "k": "ok"
+        }
+      ]
+    },
+    {
       "n": "SSHorus con botones (fase 4)",
       "c": "prop",
       "pasos": [
@@ -3975,7 +4239,7 @@ details.det[open] summary::before{transform:rotate(45deg)}
           "t": "Lee la respuesta fija",
           "tag": "Pendiente",
           "s": "SSHorus enseña la vista previa y los avisos de peligro, y solo después repite con --accept.",
-          "d": "Falta <code>copysse version --json</code>, que hoy no existe."
+          "d": "<code>copysse version --json</code> dice qué admite (<code>features</code>)."
         },
         {
           "path": [

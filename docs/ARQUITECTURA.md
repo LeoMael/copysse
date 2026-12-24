@@ -18,7 +18,7 @@ De un vistazo: [diagrama interactivo de la arquitectura](diagrama-arquitectura.h
 
 ## 2. Paquetes
 
-Estado real a 2026-12-01 (v0.4.0):
+Estado real a 2026-12-24 (v0.5.0):
 
 ```
 cmd/copysse/              CLI fina: flags → caso de uso → present. Un signal.NotifyContext por comando.
@@ -35,7 +35,9 @@ internal/app/             Casos de uso y puertos
   chats*.go, trash.go     Chats: listar, leer y mandar a la papelera las conversaciones de este equipo (§8)
   ext_*.go                Extensions (EXTENSIONES.md §4) y Skills: ver, borrar, favoritas y servidor
   servers*.go, hub*.go, team*.go, spaces.go   servidor propio, almacén y grupos (docs/SERVIDOR.md)
+  workspaces*.go, loose*.go   workspaces, emparejar otro equipo y lo suelto (docs/API_v0.5.0.md)
   handoff*.go             pasar el trabajo, aquí y en el servidor; servers_sessions*.go, lo que hay abierto allí
+  handoff_run.go, handoff_origin.go   usar en el servidor lo guardado allí y guardarlo al volver
   device.go               Devices: el nombre fijo de este equipo
   auth*.go, doctor*.go    inicio de sesión, revocación y diagnóstico
   contracttest/           contratos comunes a todos los adaptadores (+ mutantes que deben fallar)
@@ -68,7 +70,8 @@ internal/infra/
   accountsrepo/           registro de cuentas (JSON) y carpetas de cuenta
   setupmark/              marca de "equipo preparado" (app.SetupMarker)
   transport/              ssh con payload por stdin (sobre infra/remote)
-  remote/                 el único que lanza ssh: Quote, "--" ante el destino, BatchMode, multiplexado, llaves locales
+  remote/                 el único que lanza ssh: Quote, "--" ante el destino, BatchMode, multiplexado, llaves locales, alias
+  askpass/                contesta a ssh la contraseña o la huella por un socket privado (nunca en argv ni en el entorno)
   hub/                    almacén del servidor propio (hub.sh y setup.sh embebidos) y objetos cifrados locales
   hubstate/ serverrepo/   llaves y estado de cada espacio; servidores registrados (docs/SERVIDOR.md)
   sys/                    rutas por SO, git endurecido, Runner único de procesos, procesos vivos, permisos, prompts

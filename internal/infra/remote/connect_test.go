@@ -86,6 +86,33 @@ func TestOfferPassword(t *testing.T) {
 	}
 }
 
+// TestOfferArgs: con la frase de una llave, el servidor no escribe ninguna
+// pregunta (podría imitar la de la frase).
+func TestOfferArgs(t *testing.T) {
+	for _, c := range []struct {
+		pass, key string
+		want      []string
+	}{
+		{"p", "", nil},
+		{"p", "k", []string{"KbdInteractiveAuthentication=no"}},
+		{"", "k", []string{"KbdInteractiveAuthentication=no", "PasswordAuthentication=no"}},
+	} {
+		b, err := askpass.Listen("/x", askpass.Offer{Password: []byte(c.pass), KeyPass: []byte(c.key)}, t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Join(offerArgs(b), " ")
+		b.Close()
+		want := "-o NumberOfPasswordPrompts=1"
+		for _, o := range c.want {
+			want += " -o " + o
+		}
+		if got != want {
+			t.Errorf("%q %q: %s", c.pass, c.key, got)
+		}
+	}
+}
+
 func TestAskpassVersion(t *testing.T) {
 	for v, want := range map[string]bool{"OpenSSH_8.3p1": false, "OpenSSH_8.4p1": true, "OpenSSH_10.6p1, OpenSSL": true,
 		"OpenSSH_for_Windows_8.1p1": false, "OpenSSH_for_Windows_9.5p1": true, "dropbear": false} {
