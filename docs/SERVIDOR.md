@@ -1240,4 +1240,6 @@ Un workspace que este equipo vio con frase y ahora dice ir sin cifrar es `space_
 - La lista de [API_v0.5.0.md](API_v0.5.0.md) §6, punto por punto contra el código. Corregido: el límite de la línea de órdenes en Windows y el teclado interactivo cuando se ofrecen a la vez contraseña y frase de llave.
 - Contenedor (`sshit`), con un sshd de verdad: contraseña, huella nueva, `install-key`, workspaces entre dos equipos, código de un solo uso, un servidor que quita el cifrado, lo suelto y `server run` ida y vuelta. Toda la batería con `-race`.
 
-**Sin probar:** el VPS real, Windows y macOS (el askpass y sus permisos solo están compilados). **Pendiente:** la parte de SSHorus (§9) y juntar las skills de `personal` en su workspace (P5).
+- VPS real (2026-12-24, con una configuración aparte y un chat inventado): conectar con llave, workspace con frase, subir y bajar, código de un solo uso, lo suelto y `server run` con el Claude de allí, ida, vuelta y limpieza. Sin sesión iniciada allí, su trabajo se simuló. «personal» quedó idéntico.
+
+**Sin probar:** contraseña, huella nueva e `install-key` en el VPS; el agente trabajando allí con sesión; Windows y macOS (el askpass y sus permisos solo están compilados). **Pendiente:** la parte de SSHorus (§9) y juntar las skills de `personal` en su workspace (P5).

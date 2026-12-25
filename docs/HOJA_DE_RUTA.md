@@ -4,9 +4,9 @@ Estado del proyecto y decisiones ya tomadas para lo que viene. Si se pierde el c
 
 Fecha: 2026-12-24.
 
-## 1. Estado actual (v0.4.1 publicada; v0.5.0 hecha, sin publicar)
+## 1. Estado actual (v0.4.1 publicada; v0.5.0 etiquetada)
 
-**v0.5.0**, hecha en la rama `dev-0.5.0` (2026-12-24): [NOTAS_v0.5.0.md](NOTAS_v0.5.0.md), estado y revisión en [SERVIDOR.md](SERVIDOR.md) §20, diseño en [DISENO_v0.5.0.md](DISENO_v0.5.0.md) y especificación en [API_v0.5.0.md](API_v0.5.0.md). Falta unirla a `master`, la etiqueta `v0.5.0` y probarla en el VPS y en Windows y macOS reales.
+**v0.5.0**, hecha en la rama `dev-0.5.0` (2026-12-24): [NOTAS_v0.5.0.md](NOTAS_v0.5.0.md), estado y revisión en [SERVIDOR.md](SERVIDOR.md) §20, diseño en [DISENO_v0.5.0.md](DISENO_v0.5.0.md) y especificación en [API_v0.5.0.md](API_v0.5.0.md). Etiqueta `v0.5.0` → CI → release en borrador, que publica el usuario. Probada en el VPS (SERVIDOR.md §20.5). Falta probarla en Windows y macOS reales.
 
 La v0.4.1 es la última versión publicada ([NOTAS_v0.4.1.md](NOTAS_v0.4.1.md)). De la v0.4.0 falta probarla en el VPS ([NOTAS_v0.4.0.md](NOTAS_v0.4.0.md), [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md)). Para usar el servidor, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
 
@@ -75,7 +75,7 @@ Diseño: [DISENO_v0.4.0.md](DISENO_v0.4.0.md) y maqueta [diseno-v0.4.0.html](dis
 | Windows y macOS reales (nada firmado; en macOS no hay pidfd; en Windows, con un Codex abierto no se borra ninguna conversación suya) | equipos |
 | **Fase 4**, SSHorus ([SERVIDOR.md](SERVIDOR.md) §11), con «Abrir en SSHorus» | — |
 | ~~«Usar en el servidor»~~ | hecho en la v0.5.0 |
-| Contraseña, huella e `install-key` de la v0.5.0 en el VPS (avisando antes) y en Windows (OpenSSH de serie) | pruebas reales |
+| Contraseña, huella nueva e `install-key` en el VPS (allí solo se probó con llave), y todo en Windows (OpenSSH de serie) | pruebas reales |
 
 ### Servidor propio: estado
 
