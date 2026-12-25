@@ -4,11 +4,13 @@ Estado del proyecto y decisiones ya tomadas para lo que viene. Si se pierde el c
 
 Fecha: 2026-12-24.
 
-## 1. Estado actual (v0.4.1 publicada; v0.5.0 etiquetada)
+## 1. Estado actual (v0.5.0 publicada)
 
-**v0.5.0**, hecha en la rama `dev-0.5.0` (2026-12-24): [NOTAS_v0.5.0.md](NOTAS_v0.5.0.md), estado y revisión en [SERVIDOR.md](SERVIDOR.md) §20, diseño en [DISENO_v0.5.0.md](DISENO_v0.5.0.md) y especificación en [API_v0.5.0.md](API_v0.5.0.md). Etiqueta `v0.5.0` → CI → release en borrador, que publica el usuario. Probada en el VPS (SERVIDOR.md §20.5). Falta probarla en Windows y macOS reales.
+**v0.5.0**, la última versión publicada (2026-12-24, https://github.com/LeoMael/copysse/releases/tag/v0.5.0), hecha en la rama `dev-0.5.0` (2026-12-24): [NOTAS_v0.5.0.md](NOTAS_v0.5.0.md), estado y revisión en [SERVIDOR.md](SERVIDOR.md) §20, diseño en [DISENO_v0.5.0.md](DISENO_v0.5.0.md) y especificación en [API_v0.5.0.md](API_v0.5.0.md). Instalada en el PC del usuario y probada en el VPS (SERVIDOR.md §20.5). Falta probarla en Windows y macOS reales, y en el VPS la contraseña, `install-key` y un agente de verdad (allí Claude no tiene la sesión iniciada).
 
-La v0.4.1 es la última versión publicada ([NOTAS_v0.4.1.md](NOTAS_v0.4.1.md)). De la v0.4.0 falta probarla en el VPS ([NOTAS_v0.4.0.md](NOTAS_v0.4.0.md), [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md)). Para usar el servidor, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
+**Fugas y procesos sueltos** (revisado el 2026-12-24): `TestLongSession` (`internal/sshit`) conecta, cancela y desconecta muchas veces contra un sshd real y comprueba que no crecen la memoria, las gorutinas ni los descriptores, y que al cerrar no queda ningún `ssh`.
+
+Anterior: v0.4.1 ([NOTAS_v0.4.1.md](NOTAS_v0.4.1.md)). De la v0.4.0 falta probarla en el VPS ([NOTAS_v0.4.0.md](NOTAS_v0.4.0.md), [AUDITORIA_v0.4.0.md](AUDITORIA_v0.4.0.md)). Para usar el servidor, [GUIA_SERVIDOR.md](GUIA_SERVIDOR.md).
 
 - **Herramientas:** Claude Code (completo), Codex, Antigravity CLI y OpenCode. Para cada una: cuentas múltiples, inicio de sesión, conversaciones y extensiones, según lo que permita.
 - **App de escritorio:** menú de seis (Inicio, Gestión, Llevar, Traer, Servidor, Este equipo), sin selector global de herramienta. Ver [UX_DESKTOP.md](UX_DESKTOP.md).
